@@ -73,7 +73,8 @@ control, así que si una lección se rompe, salta.
 
 ## Y por dentro
 
-El [README](README.md) cuenta las decisiones de diseño del juego terminado: por
+El [README](https://github.com/dhighwayman/caveman-farmer/blob/main/README.md)
+cuenta las decisiones de diseño del juego terminado: por
 qué los recursos, los momentos del día, las herramientas y las fases de la casa
 son todos **tablas** en vez de comportamientos, por qué la interfaz pequeña se
 dibuja en `_draw` en vez de importarse, y cómo el importador de arte convierte
