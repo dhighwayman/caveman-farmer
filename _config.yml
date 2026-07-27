@@ -1,0 +1,30 @@
+# GitHub Pages serves this repository as the course website.
+#
+# The root is the site's source rather than curso/, because Pages' "deploy from a
+# branch" option only offers the root or /docs — and moving the lessons would mean
+# rewriting every path in the README, in CLAUDE.md and in curso/verificar.py.
+#
+# The .md links between lessons keep working untouched: Pages enables
+# jekyll-relative-links by default, which rewrites them to the rendered URLs. That
+# is the whole reason this needs no build step of its own.
+
+title: Caveman Farmer
+description: >-
+  Un juego 2D en Godot 4, construido paso a paso desde una ventana vacía hasta un
+  campo que hay que despejar, con casa, herramientas y pesca.
+lang: es
+
+theme: jekyll-theme-primer
+
+# The game itself is not a website. It stays in the repository, but there is no
+# point rendering .gd and .tscn files as pages.
+exclude:
+  - art_src
+  - scenes
+  - scripts
+  - tools
+  - project.godot
+  - curso/verificar.py
+  - CLAUDE.md
+  - .DS_Store
+  - .claude

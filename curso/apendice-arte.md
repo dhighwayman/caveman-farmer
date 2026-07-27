@@ -1,0 +1,317 @@
+# Apéndice: de dónde sale el arte
+
+En la lección 0 copiaste los PNG y a otra cosa. Este apéndice cuenta cómo se
+hicieron, por si quieres generar los tuyos. No hace falta para terminar el
+curso.
+
+Todo el arte del juego se generó con **Nano Banana** (el modelo de imagen de
+Google) y se procesó con `tools/import_art.py`, un script de Python sin
+dependencias que está en el proyecto terminado.
+
+## Por qué hace falta procesarlo
+
+Un generador de imágenes no te da sprites listos. Da PNG de 1400 píxeles con
+problemas muy concretos, y los mismos cada vez:
+
+**El fondo transparente no es transparente.** Si pides fondo transparente, te
+devuelve el damero gris de Photoshop *pintado en los píxeles*. La imagen es 100%
+opaca.
+
+**La paleta acaba dibujada.** Si le pasas una lista de colores hexadecimales, hay
+una probabilidad alta de que te la dibuje como leyenda con muestras y etiquetas
+en un lado de la imagen.
+
+**Nada tiene el tamaño que pides.** Pides tiles idénticos y salen de anchos
+distintos. Pides proporción 2:1 y sale 1,85:1.
+
+**Nada es realmente seamless.** Por mucho que insistas en que la textura tiene
+que repetirse sin costura, el patrón se rompe en el borde.
+
+## Qué hace el script
+
+Los comandos, todos sobre imágenes que dejas en `art_src/`:
+
+```
+python3 tools/import_art.py inspect   art_src/foo.png   # ¿qué ha encontrado?
+python3 tools/import_art.py character art_src/foo.png
+python3 tools/import_art.py crops     art_src/foo.png
+python3 tools/import_art.py actions   art_src/foo.png   # golpear, coger, sembrar
+python3 tools/import_art.py props     art_src/foo.png   # árboles, menas, arbustos
+python3 tools/import_art.py tiles     art_src/foo.png   # arte isométrico
+python3 tools/import_art.py ground    art_src/foo.png   # arte cenital plano
+python3 tools/import_art.py icons     art_src/foo.png   # iconos del HUD
+python3 tools/import_art.py edges                       # sin imagen: ver abajo
+```
+
+Todos llevan por defecto el tamaño que usa este juego, así que una llamada pelada
+reproduce el fichero que hay en `assets/`. Los tamaños solo se pasan a mano cuando
+quieres cambiar la escala del mundo:
+
+```
+python3 tools/import_art.py tiles art_src/foo.png 32       # lado del tile
+python3 tools/import_art.py props art_src/foo.png 80 6    # alto de celda, columnas
+```
+
+Las técnicas que resuelven los cuatro problemas de arriba:
+
+**Recorte del fondo por inundación.** Se toman muestras del borde de la imagen
+para aprender de qué tonos es el fondo, y se rellena hacia dentro desde los
+bordes. Funciona con damero, con negro o con blanco sin cambiar nada. Y a
+diferencia de aplicar un umbral a toda la imagen, no puede comerse los contornos
+oscuros que están *dentro* de un sprite, porque solo alcanza lo que está conectado
+con el exterior.
+
+**Anclaje por partes, no por caja.** Los fotogramas se centran por el centroide
+de cabeza y hombros en el caso del personaje (si los centraras por su caja, los
+brazos al balancearse desplazarían el cuerpo) y por la base del tallo en el caso
+de las plantas (que se ensanchan al crecer).
+
+**Reconstrucción de la geometría en los tiles isométricos.** El generador se negó
+sistemáticamente a dibujar un rombo plano: devolvía losas 3D con pared lateral.
+Da igual, porque la cara superior de un tile isométrico *es* un cuadrado del
+mundo, solo que dibujado girado. El script localiza los vértices del rombo y lo
+des-rota. Los tiles cuadrados del suelo del campo salieron así.
+
+**Costura forzada.** Se desplaza una copia de la textura media casilla, lo que
+pone su centro justo donde estaba la costura, y se funde hacia ella solo en un
+margen del 25%. Los bordes opuestos acaban siendo columnas contiguas del
+original, que encajan solas. El centro no se toca, así que sigue nítido.
+
+**Agrupar por cercanía, no por huecos.** Para una hoja de fotogramas en rejilla
+basta partir por las filas y columnas vacías. Para una fila de objetos sueltos no:
+la copa del árbol vuela por encima de la pila de leños que tiene al lado, así que
+no hay ninguna columna vacía entre los dos y llegan como un solo fotograma. `props`
+mete los píxeles opacos en una rejilla gruesa de 16 píxeles y une las celdas que
+se tocan,
+que es una forma barata de dilatar la silueta. Lo que agrupa pasa a ser **la
+distancia entre píxeles**, no cómo se alinean las cajas: tres guijarros a cinco
+píxeles siguen siendo un objeto, y el árbol y los leños, lejos en línea recta, no.
+
+**Cuantización a paleta.** La que más se nota, y la que menos se ve venir, porque
+el arreglo parece una pérdida de información. Promediar un original de 1400
+píxeles hasta 30 deja casi cada píxel de un color ligeramente distinto: medido en
+la hoja de recursos de este juego, 2250 píxeles opacos salían con **1818 colores
+distintos**. Ni una superficie plana en todo el sprite, así que se ve blando por
+muchos píxeles que le pongas — el problema no era la resolución. Un *median cut* a
+24 tonos devuelve las manchas planas con las que estaba dibujado y las formas
+aparecen de golpe. Una sola paleta por hoja, no una por fotograma, para que un
+ciclo de andar no titile y los seis recursos vivan en el mismo mundo.
+
+**Contorno redibujado.** El original lleva contornos, pero a estas reducciones se
+promedian y desaparecen, y sin ellos un sprite se disuelve sobre un suelo de tono
+parecido. Se vuelve a dibujar un borde de un píxel con un tono oscurecido de la
+propia paleta del sprite. Los tiles se cuantizan pero **no** se contornean: un
+borde alrededor de cada casilla es justo la rejilla oscura que `strip_border`
+existe para quitar.
+
+**Tiles de transición calculados, no dibujados.** El único comando sin imagen de
+entrada es `edges`, y por una razón de fondo: una transición entre dos materiales es
+direccional (cuatro lados y cuatro esquinas por frontera), y sobre todo **tiene que
+encajar al píxel** con los tiles que ya existen. Un generador no puede dibujar algo
+que cuadre con una imagen que no ha visto. Así que se calculan: se copia el vecino
+desde las *mismas coordenadas* — eso es lo que hace que encaje — con un límite que
+serpentea, y tres serpenteos distintos por borde para que la frontera no delate su
+periodo cada 32 píxeles. Está contado con los tropiezos en la
+[lección 14](14-orilla-y-linde.md).
+
+**Escala compartida o escala individual, según para qué.** `props` y `character`
+escalan todos los fotogramas por un mismo factor, porque ahí el tamaño relativo
+*es* información: un árbol tiene que empequeñecer a un guijarro. `icons` hace lo
+contrario y escala cada uno por su cuenta para que llene su celda, porque un
+guijarro dibujado a su tamaño real al lado de un número no se vería.
+
+## Los prompts
+
+El patrón que funcionó, tras varios intentos:
+
+- **Adjunta imágenes de referencia** de lo que ya tengas. Vale mucho más que
+  describir la paleta con hexadecimales, y de paso evita que te dibuje la leyenda.
+- **Pide fondo negro puro**, no transparente. Es más fácil de recortar limpiamente
+  que un damero, y el script lo maneja igual.
+- **Prohíbe explícitamente lo que no quieres**: «no checkerboard, no colour
+  swatches, no legend, no labels, no text».
+- **Da ejemplos numéricos concretos.** «Exactamente el doble de ancho que de alto»
+  lo ignoraba; «si mide 400 de ancho debe medir exactamente 200 de alto» ya no.
+- **Para texturas repetibles, define qué significa**: que el borde izquierdo
+  continúe en el derecho y el superior en el inferior.
+- **Prohíbe el degradado** en tiles de suelo. Un sombreado de esquina a esquina se
+  repite en cada casilla y dibuja una rejilla visible sobre todo el campo.
+- **Pide separación entre fotogramas de todas formas.** Aunque `props` agrupe por
+  cercanía, cuanto más aire haya entre objetos menos hay que afinar nada.
+
+Los prompts de los primeros lotes están en el historial del proyecto. Los tres de
+las lecciones 11 y 13 van aquí enteros, porque son los que mejor enseñan el patrón.
+
+### Los recursos del campo (`props.png`)
+
+> Top-down pixel art game sprites, viewed from a high three-quarter angle, in the
+> same style, palette and lighting as the attached reference images.
+>
+> Draw exactly six separate objects in one horizontal row, left to right, in this
+> order:
+> 1. a broadleaf tree with a thick brown trunk and a rounded green canopy
+> 2. a small stack of two cut logs lying on the ground, pale end grain showing
+> 3. a boulder of grey rock with pale mineral veins running through it
+> 4. three small loose grey pebbles
+> 5. a round leafy bush covered in small red berries
+> 6. the same bush stripped bare: berries gone, sparse leaves, twigs showing
+>
+> Relative sizes matter and must be exact. The tree is by far the tallest. If the
+> tree is 400 pixels tall, then the bush is about 130 pixels tall, the stripped
+> bush about 110, the boulder about 120, the log stack about 90 and the pebbles
+> about 60. Do not scale them all to the same height.
+>
+> All six stand on the same invisible ground line: the bottom of every object sits
+> on one horizontal line across the image.
+>
+> Background: pure solid black (#000000) everywhere, including between the
+> objects. Leave a black gap of at least 80 pixels between neighbouring objects so
+> that none of them touch or overlap. No shadow under the objects, no ground
+> plane, no grass, no horizon.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame, no border. Nothing in the
+> image except the six objects on black.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Las dos cosas que hacen falta ahí y que no son obvias: **las alturas relativas
+con números**, porque el modelo por defecto dibuja los seis del mismo tamaño y el
+script conserva la proporción que le des; y **la línea de suelo común**, porque el
+anclaje mira el 20% inferior del fotograma.
+
+Lo del hueco de 80 píxeles se pidió y no se cumplió, y es instructivo por qué: el
+modelo mide la distancia entre los objetos *a la altura donde están*, y la copa del
+árbol vuela por encima del hueco. Se puede insistir, o se puede arreglar en el
+importador, que es lo que se hizo — de ahí el agrupado por cercanía de arriba.
+
+### Los iconos del contador (`icons.png`)
+
+> Three pixel art icons in one horizontal row, left to right, in the same style
+> and palette as the attached reference images:
+> 1. a single cut log seen from the side, with the pale end grain showing
+> 2. a single grey rock
+> 3. a sprig of green herb with three leaves and one small red berry
+>
+> Each one is a bold, chunky, readable silhouette, because it will be shown at
+> 16x16 pixels next to a number. Keep the detail minimal.
+>
+> Draw the three at roughly the same size: if the log is 300 pixels wide, the rock
+> and the sprig should each fit inside a box of about 300 by 300 pixels.
+>
+> Background: pure solid black (#000000). Leave a black gap of at least 100 pixels
+> between icons so they never touch. No shadows.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame. Nothing but the three icons
+> on black.
+>
+> Crisp pixel art, hard edges, limited palette, no gradients, no glow, no blur.
+
+Aquí el orden **sí** importa y el tamaño relativo **no**, justo al revés que
+arriba: el script nombra los ficheros por posición (`icon_wood`, `icon_stone`,
+`icon_herb`) y luego escala cada icono para que llene su celda.
+
+Y aquí sí aparece la marca del generador. Por mucho que el prompt la prohíba,
+Gemini estampa su destello de cuatro puntas en la esquina inferior derecha, en un
+gris de 77 exacto en los tres canales. Es opaco, así que el recorte del fondo no lo
+toca y llega como una figura más. `icons` sabe cuántos iconos espera, y como las
+figuras vuelven ordenadas de izquierda a derecha, el destello es siempre la última:
+sobra, se descarta y lo dice por pantalla. En la hoja de recursos no hace falta
+nada, porque ahí el destello salió lo bastante apagado como para que el recorte del
+fondo se lo llevara solo.
+
+### Las acciones del cavernícola (`player_act.png`)
+
+> Pixel art sprite sheet of the SAME caveman character as in the attached reference
+> image, in the same style, palette, proportions and lighting. He is bare-handed,
+> seen from the same high three-quarter side view, facing right.
+>
+> Draw 12 frames in 3 rows of 4, left to right, top to bottom.
+>
+> Row 1 - SWING, bringing both fists down onto something in front of him:
+>   1. standing, both arms raised high above his head, leaning back slightly
+>   2. arms coming down, torso starting to bend forward
+>   3. impact: arms fully down and forward at knee height, torso bent, one foot
+>      forward and braced
+>   4. recovering, arms halfway back up, torso straightening
+>
+> Row 2 - PICK, bending down to pick something off the ground:
+>   1. standing, starting to lean forward
+>   2. bent over, one arm reaching down towards the ground
+>   3. crouched low, hand at ground level, closing on the object
+>   4. standing back up, holding the object against his chest
+>
+> Row 3 - PLANT, crouching to press a seed into the soil:
+>   1. standing, starting to crouch
+>   2. crouched on one knee, one hand reaching towards the ground
+>   3. crouched, both hands pressing down at ground level
+>   4. standing back up, brushing his hands together
+>
+> In every frame his feet stay in the same place on the ground, and he is the same
+> height whenever he is standing, so the sprite does not drift between frames.
+> Within each row the bottom of his feet sits on one common horizontal line.
+>
+> All 12 poses are the same character at exactly the same scale as the reference: if
+> he is 250 pixels tall standing in the reference, he is 250 pixels tall standing in
+> the first frame of every row.
+>
+> Background: pure solid black (#000000) everywhere, including between the frames.
+> Leave a black gap of at least 60 pixels between neighbouring frames, both
+> horizontally and vertically, so that no two frames touch. No shadows, no ground
+> plane, no horizon.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame borders, no grid lines.
+> Nothing in the image except the 12 poses on black.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Tres cosas de este prompt que salieron bien y merecen copiarse:
+
+**La rejilla explícita.** «12 frames in 3 rows of 4» más el orden «left to right,
+top to bottom» sale exactamente en ese orden, que es el que `Vframes = 3` espera.
+
+**Describir cada pose por separado**, numerada. Pedir «una animación de golpear»
+devuelve cuatro dibujos parecidos; pedir los cuatro momentos concretos devuelve una
+animación.
+
+**Decir dónde está el impacto.** El fotograma 3 de cada fila es el que llega, y por
+eso `IMPACT` vale lo mismo para las tres.
+
+Y una que no se cumplió: pedimos fondo negro y llegó **blanco**. Da igual, el
+recorte por inundación aprende el tono del borde y funciona igual con blanco que con
+negro — es justo la razón de no usar un umbral fijo.
+
+### Y después
+
+```
+python3 tools/import_art.py inspect art_src/props.png   # ¿cuántos ve?
+python3 tools/import_art.py props   art_src/props.png
+python3 tools/import_art.py icons   art_src/icons.png
+```
+
+`inspect` usa la detección por huecos, la de las hojas en rejilla, así que en una
+fila de objetos sueltos puede dar de menos: con la imagen de este juego dice 5,
+porque junta el árbol con los leños. No es un fallo — sirve para ver que la imagen
+se ha leído y que el fondo se ha recortado. El número que hay que mirar es el que
+imprime `props`, que sí agrupa por cercanía:
+
+```
+6 shapes found
+wrote assets/props.png (336x84)
+frame cell = 56x84, 6 columns, 1 rows -> offset = (0, -42), 25 colours
+```
+
+Si ahí no dice 6, sube o baja el `gap` de `find_shapes`: más alto junta objetos que
+deberían ir sueltos, más bajo desmonta uno en trozos. Y el `offset` que imprime es
+el que va en el `Sprite2D` de `scenes/prop.tscn`.
+
+## Si prefieres no generar nada
+
+Hay bibliotecas de arte libre con tilesets cenitales listos:
+[Kenney](https://kenney.nl/assets) (dominio público) y
+[OpenGameArt](https://opengameart.org/) son los sitios habituales. Un tileset ya
+hecho por alguien que sabe dibujar te ahorrará todo este apéndice.

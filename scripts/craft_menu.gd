@@ -1,0 +1,135 @@
+extends CanvasLayer
+
+## The workshop: who you are, what you carry, and what you can make of it.
+##
+## One screen rather than three, because a character sheet, an inventory and a
+## crafting bench all answer the same question — what have I got. It stops the
+## world while it is open, like the quit dialog, and for the same reason: reading
+## a list is not something to do while the day turns.
+##
+## The four recipe rows are built here rather than laid out in the scene, so
+## `Toolkit.KINDS` decides how many there are.
+
+signal craft_requested(kind: int)
+signal tool_picked(kind: int)
+
+const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
+
+@onready var _counts := {
+	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
+	&"stone": $Center/Panel/Box/Columns/Bag/Counters/Stone/Count,
+	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
+	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
+}
+@onready var _shelter: Label = $Center/Panel/Box/Columns/Bench/Shelter
+@onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
+@onready var _recipes: VBoxContainer = $Center/Panel/Box/Columns/Bench/Recipes
+@onready var _day: Label = $Center/Panel/Box/Columns/Who/Day
+@onready var _energy: Control = $Center/Panel/Box/Columns/Who/Energy
+@onready var _close: Button = $Center/Panel/Box/Footer/Close
+
+var _buttons := {}  # Toolkit kind -> Button
+var _was_focused: Control = null
+
+
+func _ready() -> void:
+	visible = false
+	_close.pressed.connect(close)
+	_tools.tool_picked.connect(tool_picked.emit)
+	for kind in Toolkit.KINDS:
+		_recipes.add_child(_build_recipe(kind))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if not (event.is_action_pressed("craft") or event.is_action_pressed("ui_cancel")):
+		return
+	close()
+	# Consumed, or the same Escape would go on to open the quit dialog.
+	get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	_was_focused = get_viewport().gui_get_focus_owner()
+	visible = true
+	get_tree().paused = true
+	# Focus the first thing you could actually make, so the keyboard works
+	# without reaching for the mouse. Nothing to make: nothing to focus.
+	for kind in _buttons:
+		if not _buttons[kind].disabled:
+			_buttons[kind].grab_focus()
+			return
+	_close.grab_focus()
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+	if _was_focused:
+		_was_focused.grab_focus()
+
+
+## Everything on the screen at once, because everything on it comes from the same
+## place and there is no point letting the halves drift apart.
+func show_state(carried: Dictionary, tools: Dictionary, held: int,
+		energy: int, most: int, day: int, house: House) -> void:
+	for resource in _counts:
+		_counts[resource].text = str(carried[resource])
+	_tools.show_tools(tools, held)
+	_day.text = "Día %d" % day
+	_energy.show_level(energy, most)
+	_shelter.text = _shelter_text(house)
+	for kind in _buttons:
+		# Greyed either because the bag is short, or because the one you carry is
+		# already as good as new: a worn tool and a fresh one of the same kind is
+		# not a choice worth having, so making one you own renews it instead.
+		_buttons[kind].disabled = (not Toolkit.affordable(carried, kind)
+			or tools.get(kind, 0) >= Toolkit.KINDS[kind]["uses"])
+
+
+## What building the shelter would cost you next. The workshop is where you come
+## to ask what you can afford, and a house you have to guess the price of is a
+## house nobody builds.
+static func _shelter_text(house: House) -> String:
+	var stage := House.FLOOR if not house else house.next_stage()
+	if stage == House.DONE:
+		return "Terminado. Duerme dentro."
+	return "%s: %s" % [House.STAGES[stage]["name"],
+		Toolkit.bill(House.STAGES[stage]["costs"])]
+
+
+func _build_recipe(kind: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+
+	var icon := ToolSlot.new()
+	icon.kind = kind
+	icon.in_bar = false
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var title := Label.new()
+	title.text = Toolkit.KINDS[kind]["name"]
+	var cost := Label.new()
+	cost.text = Toolkit.cost_text(kind)
+	cost.modulate = COST_TONE
+	text.add_child(title)
+	text.add_child(cost)
+	row.add_child(text)
+
+	var button := Button.new()
+	button.text = "Crear"
+	button.custom_minimum_size.x = 52.0
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# `bind` is what lets four identical buttons share one handler: each carries
+	# the kind it is for, so nothing has to work out which row was pressed.
+	button.pressed.connect(craft_requested.emit.bind(kind))
+	row.add_child(button)
+	_buttons[kind] = button
+
+	return row

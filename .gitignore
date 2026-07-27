@@ -1,0 +1,26 @@
+# Godot 4 editor cache and imported assets
+.godot/
+/android/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+
+# Curso: proyecto temporal de verificacion
+curso/build/
+
+# Arte en bruto generado con IA: 13 MB que el juego no usa (lleva .gdignore) y que
+# tools/import_art.py ya ha convertido en lo que hay en assets/. El apendice del
+# curso explica como generar el tuyo, asi que no hace falta el mio.
+art_src/
+
+# Claude Code: settings.json es del proyecto y se comparte; el .local es de esta
+# maquina y lleva rutas de casa dentro.
+.claude/settings.local.json
+
+# Jekyll, si alguna vez se construye el sitio en local
+_site/
+.jekyll-cache/
+Gemfile.lock

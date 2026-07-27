@@ -1,0 +1,176 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+A small top-down pixel-art farming game in Godot 4 (`4.7`, `brew install --cask godot`),
+**and** a Spanish-language course that builds it from nothing, one lesson at a time.
+The two are the same code. Treat `curso/` as part of the deliverable, not documentation.
+
+`README.md` is in English and explains *why* each decision was made; the course
+(`curso/*.md`) is in Spanish and explains *how* to do it in the editor. Both are
+worth reading before changing anything they cover.
+
+## Commands
+
+```bash
+godot --headless --import                 # (re)import assets after adding art
+godot --headless --quit-after 200         # boot the game; clean output == no errors
+python3 curso/verificar.py                # rebuild the course lesson by lesson and run Godot at each checkpoint
+python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sprite
+python3 tools/make_font.py                # redraw the pixel font atlas
+python3 tools/make_icons.py               # redraw the hand-authored HUD icons
+python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
+```
+
+`import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
+`props`, `ground`, `screen`, `emblem`, `icons`, `edges` (the last takes no file).
+Every default is the size this game uses, so a bare run reproduces the committed
+asset. Never hand-edit anything in `assets/` — regenerate it from `art_src/`.
+
+### Verifying a change
+
+There is no test framework. Verification is: **the game boots clean headless**,
+**`verificar.py` passes all checkpoints**, and for anything with behaviour, a
+throwaway driver script:
+
+```bash
+# a temporary file at the project root, `extends SceneTree`, with `_initialize() -> void: _run()`
+godot --headless --fixed-fps 60 --script res://scratch.gd
+```
+
+Two traps that will waste your time:
+
+- **`--fixed-fps 60` is not optional** when the thing under test involves
+  `_physics_process` (any player action). Headless runs idle frames far faster
+  than real time, so physics barely steps and animations never finish.
+- Nodes added to `root` from `_initialize()` do **not** run `_ready()` until the
+  first frame. `await process_frame` twice before touching `@onready` fields, or
+  you get `Nonexistent function ... in base 'Nil'`.
+
+`_draw()` *does* run under `--headless`, so drawing code is exercised. To look at
+layout, render to PNG instead of opening a window (the project is fullscreen):
+`godot --windowed --resolution 960x540 --script res://scratch.gd` and save
+`root.get_texture().get_image()` after `await RenderingServer.frame_post_draw`.
+
+Delete the driver script when done.
+
+## The course is the source of truth
+
+`curso/verificar.py` extracts every block of the form
+
+    **`path/to/file.ext`**
+
+    ```lang
+    ...contents...
+    ```
+
+from the lesson markdown, applies the lessons in order into a temp directory, and
+runs Godot at each checkpoint. **The last lesson's blocks must be byte-identical to
+the files in the repo** — intermediate lessons only have to run clean, so a lesson
+does not need updating just because a later one changed the same file. So:
+
+- Changing a `.gd` or `.tscn` means writing or updating a lesson that contains its
+  full final contents. Generate those blocks *from* the real files rather than
+  retyping them, then round-trip them through the same regex to prove they match.
+- Do not put `**`some inline code`**` immediately before a fenced block; the
+  extractor will treat it as a file path and write a junk file.
+- Lesson numbering drives everything (`^(0[0-9]|1[0-9])-`); the index lives in
+  `curso/README.md`.
+
+`project.godot` is copied from the repo at the start of the build, so input-map
+additions are available to every checkpoint. Lessons still have to *tell* the
+reader to add them (see lesson 1's Input Map table for the format).
+
+## Architecture
+
+**One stage, one script that owns state.** `scripts/main.gd` builds the whole
+world in `_ready()` (ground, border rings, colliders, props, treeline, camera
+limits) and is the **only** place that spends energy, spends materials or mutates
+what you carry. Everything else reports upwards by signal: a prop emits
+`gathered`, the HUD forwards `tool_picked`. Nothing reaches down into another
+node's children.
+
+**Variants are rows in a table, not branches.** Three tables carry almost all of
+the game's content, and they are the pattern to follow for a fourth:
+
+| Table | Holds |
+| --- | --- |
+| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes |
+| `Clock.PHASES` | the eight moments of the day: name, tint, night |
+| `Toolkit.KINDS` | the four tools: cost, durability, which harvestable it helps |
+| `House.STAGES` | the shelter's three stages: materials, energy |
+
+A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
+so there is no lookup to keep in sync. Adding a variant should be one row.
+`Toolkit.KINDS[…]["helps"]` points at a `Harvestable` kind — the axe does not know
+how to chop, it knows it halves the price of a `TREE` — and `Harvestable.GONE`
+(`-1`) is the "matches nothing" value, which is why unfinished tools need no
+special case.
+
+**Small UI is drawn, not imported.** `highlight.gd`, `energy_bar.gd`,
+`clock_dial.gd`, `tool_slot.gd` and `Toolkit.draw_icon` all draw in `_draw()`.
+This is deliberate: a `_draw` that walks the table cannot fall out of step with
+it the way a hand-made image can. `Toolkit.draw_icon` takes coordinates as
+fractions of its box, so one drawing serves the quick bar and the workshop at
+different sizes.
+
+**Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
+`craft_menu.tscn`, `instructions.tscn` — each with `open()`/`close()`, and
+`process_mode = Always` if it pauses the tree. Four rules learned the hard way:
+
+- Godot delivers `_unhandled_input` **bottom-up**: later siblings see the key
+  first. Overlays are instanced *after* `QuitDialog` so they can consume `Esc`
+  before it opens the quit dialog. Always `set_input_as_handled()`.
+- An overlay that pauses the tree must close *itself*. A paused node gets no
+  input, so `main.gd` can open the workshop but cannot hear the key that closes it.
+- `get_tree().paused = false` **before** `change_scene_to_file`. Pausing belongs
+  to the tree, not the scene, so a menu arrived at from a paused game draws
+  perfectly and responds to nothing.
+- Restore `gui_get_focus_owner()` on close, or the keyboard dies on a menu whose
+  focus is on a hidden button.
+
+**Grid.** 32x32 tiles, axis-aligned, cell `(0,0)` centred on the world origin, so
+`world_to_cell` shifts by half a tile before flooring. The active tile is **the
+one under the player's feet**, which is why props carry no collider — anything
+that pushed the player away would be unreachable. Depth is `y_sort_enabled` on
+`Entities`.
+
+**Reachability.** The 40x40 field is ringed by 8 rings of border (`RINGS` read as
+a cross-section) blocked by four static walls, backed by camera limits so the void
+is never visible. Border tiles are scenery: forest-edge trees are real
+`prop.tscn` instances that never enter `_props`, and the dictionary is what makes
+a prop harvestable.
+
+**Dictionaries are the answer.** `_props`, `_crops` and `_tools` hold only what
+exists; an exhausted entry is *erased* rather than left at zero, so `has()` is the
+question and there is no "or is it zero" to remember at each call site.
+
+**One number, one owner.** Where two things must agree, one reads the other rather
+than both holding a copy: `main.gd` takes its tiredness threshold from
+`EnergyBar.WARN`, and both the workshop's greyed-out button and the refusal behind
+it call `Toolkit.can_pay`. A UI that warns at one threshold while the rules use
+another is a UI that lies.
+
+**Costs are checked in full before anything is spent.** `_pay_for` tests materials
+*and* energy up front, because charging one and failing the other leaves the player
+paying twice for the same thing.
+
+**Small world-art is drawn parametrically too**, not just UI: `house.gd` draws the
+hut. Two hard-won rules for top-down structures live in its comments — straw runs
+ridge-to-eaves, so from above the strokes are *vertical*; and the two roof slopes
+need different tones, because the value break at the ridge is what reads as a
+pitch. Texture cannot substitute for that contrast.
+
+## Constraints that bite
+
+- **The pixel font has 103 glyphs.** ASCII minus `@ $ ^ { } | ~ \`` plus
+  `¡¿ÁÉÍÑÓÚÜáéíñóúü`. No `·`, no `«»`, no dashes beyond `-`. A missing glyph
+  renders as an empty box. Check any new UI string against `assets/ui/font.fnt`.
+- Viewport is 960x540 with `scale_mode = integer` and a 1920x1080 window
+  override; the override is 2x exactly because a fractional factor would waste
+  half the screen on bars. Detail and framing are one decision, not two.
+- User-facing text is **Spanish**; code, comments and `README.md` are **English**.
+- Comments explain *why*, at the density of the surrounding files — load-bearing
+  decisions get a sentence, obvious code gets nothing.

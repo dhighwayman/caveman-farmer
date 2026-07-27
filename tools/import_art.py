@@ -1,0 +1,1241 @@
+#!/usr/bin/env python3
+"""Turns raw AI-generated art in art_src/ into game-ready sprites in assets/.
+
+Every asset in the game comes through here. No dependencies: it decodes the
+source PNG, keys out the painted-in backdrop, separates the individual frames -
+by the gaps between them for a sheet on a grid, by how close their pixels are
+for a row of loose objects - then downscales each with area averaging and a
+hard alpha cut so the result is crisp pixel art again.
+
+Every command's defaults are the sizes this game actually uses, so a bare
+invocation reproduces the committed asset.
+
+  python3 tools/import_art.py inspect <file.png>
+  python3 tools/import_art.py character <file.png>
+  python3 tools/import_art.py tiles <file.png>
+  python3 tools/import_art.py crops <file.png>
+  python3 tools/import_art.py actions <file.png>
+  python3 tools/import_art.py props <file.png>
+  python3 tools/import_art.py ground <file.png>
+  python3 tools/import_art.py screen <file.png>
+  python3 tools/import_art.py emblem <file.png>
+  python3 tools/import_art.py icons <file.png>
+  python3 tools/import_art.py edges          (no file: built from the ground tiles)
+"""
+
+import os
+import struct
+import sys
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "assets")
+
+ALPHA_CUT = 128
+
+
+# --------------------------------------------------------------------------
+# PNG encoding and decoding
+# --------------------------------------------------------------------------
+
+def write_png(path, pixels):
+    """pixels: list of rows, each row a list of (r, g, b, a)."""
+    height = len(pixels)
+    width = len(pixels[0])
+    raw = b"".join(
+        b"\x00" + b"".join(struct.pack("BBBB", *px) for px in row) for row in pixels
+    )
+
+    def chunk(tag, data):
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    blob = b"\x89PNG\r\n\x1a\n"
+    blob += chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+    blob += chunk(b"IDAT", zlib.compress(raw, 9))
+    blob += chunk(b"IEND", b"")
+    with open(path, "wb") as handle:
+        handle.write(blob)
+    print("wrote %s (%dx%d)" % (os.path.relpath(path), width, height))
+
+
+def decode_png(path):
+    """Returns (width, height, rows) where rows is a list of lists of RGBA."""
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("%s is not a PNG" % path)
+
+    pos = 8
+    idat = []
+    width = height = depth = ctype = None
+    palette = trns = None
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        tag = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if tag == b"IHDR":
+            width, height, depth, ctype, _, _, interlace = struct.unpack(">IIBBBBB", chunk)
+            if depth != 8 or interlace != 0:
+                raise ValueError("only 8-bit non-interlaced PNGs are supported")
+        elif tag == b"PLTE":
+            palette = chunk
+        elif tag == b"tRNS":
+            trns = chunk
+        elif tag == b"IDAT":
+            idat.append(chunk)
+        elif tag == b"IEND":
+            break
+
+    raw = zlib.decompress(b"".join(idat))
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
+    stride = width * channels
+
+    out = []
+    prev = bytearray(stride)
+    pos = 0
+    for _ in range(height):
+        filt = raw[pos]
+        pos += 1
+        line = bytearray(raw[pos:pos + stride])
+        pos += stride
+        if filt == 1:
+            for x in range(channels, stride):
+                line[x] = (line[x] + line[x - channels]) & 255
+        elif filt == 2:
+            for x in range(stride):
+                line[x] = (line[x] + prev[x]) & 255
+        elif filt == 3:
+            for x in range(stride):
+                left = line[x - channels] if x >= channels else 0
+                line[x] = (line[x] + ((left + prev[x]) >> 1)) & 255
+        elif filt == 4:
+            for x in range(stride):
+                a = line[x - channels] if x >= channels else 0
+                b = prev[x]
+                c = prev[x - channels] if x >= channels else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pred) & 255
+        out.append(line)
+        prev = line
+
+    return width, height, [_to_rgba(line, ctype, channels, palette, trns) for line in out]
+
+
+def _to_rgba(line, ctype, channels, palette, trns):
+    row = []
+    for i in range(0, len(line), channels):
+        if ctype == 6:
+            row.append(tuple(line[i:i + 4]))
+        elif ctype == 2:
+            row.append((line[i], line[i + 1], line[i + 2], 255))
+        elif ctype == 4:
+            g = line[i]
+            row.append((g, g, g, line[i + 1]))
+        elif ctype == 0:
+            g = line[i]
+            row.append((g, g, g, 255))
+        elif ctype == 3:
+            idx = line[i]
+            r, g, b = palette[idx * 3:idx * 3 + 3]
+            a = trns[idx] if trns and idx < len(trns) else 255
+            row.append((r, g, b, a))
+    return row
+
+
+# --------------------------------------------------------------------------
+# Background keying
+# --------------------------------------------------------------------------
+
+SAT_TOL = 16      # how neutral a pixel must be to count as background
+BRIGHT_TOL = 13   # wobble allowed around each background brightness level
+
+
+def _neutral(px):
+    return max(px[0], px[1], px[2]) - min(px[0], px[1], px[2]) <= SAT_TOL
+
+
+def key_background(rows, width, height):
+    """Removes the flat backdrop image generators paint behind sprites.
+
+    Asking for transparency usually returns an opaque checkerboard *drawn* into
+    the pixels, and asking for black returns two near-black tones. Both are
+    neutral grey while the artwork is warm, so we sample the border to learn
+    the background tones and flood-fill inwards from the edges. Flooding rather
+    than thresholding the whole image matters: it cannot eat the dark neutral
+    outlines *inside* a sprite, only pixels actually connected to the outside.
+    """
+    border = []
+    for x in range(0, width, 7):
+        border += [rows[0][x], rows[height - 1][x]]
+    for y in range(0, height, 7):
+        border += [rows[y][0], rows[y][width - 1]]
+    levels = sorted({sum(p[:3]) // 3 for p in border if _neutral(p)})
+    if not levels:
+        return 0
+
+    def is_background(px):
+        if px[3] == 0 or not _neutral(px):
+            return False
+        bright = (px[0] + px[1] + px[2]) // 3
+        return any(abs(bright - level) <= BRIGHT_TOL for level in levels)
+
+    stack = [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+    stack += [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+    seen = bytearray(width * height)
+    keyed = 0
+    while stack:
+        x, y = stack.pop()
+        index = y * width + x
+        if seen[index]:
+            continue
+        seen[index] = 1
+        if not is_background(rows[y][x]):
+            continue
+        rows[y][x] = (0, 0, 0, 0)
+        keyed += 1
+        if x > 0:
+            stack.append((x - 1, y))
+        if x < width - 1:
+            stack.append((x + 1, y))
+        if y > 0:
+            stack.append((x, y - 1))
+        if y < height - 1:
+            stack.append((x, y + 1))
+    return keyed
+
+
+def has_flat_background(rows):
+    """True if the image corners look like a painted-in backdrop."""
+    return all(_neutral(p) for p in (rows[0][0], rows[0][-1], rows[-1][0]))
+
+
+# --------------------------------------------------------------------------
+# Frame detection
+# --------------------------------------------------------------------------
+
+def _runs(occupied, min_len):
+    """Turns a boolean occupancy list into (start, end) runs, ignoring specks."""
+    runs = []
+    start = None
+    for i, value in enumerate(occupied):
+        if value and start is None:
+            start = i
+        elif not value and start is not None:
+            if i - start >= min_len:
+                runs.append((start, i))
+            start = None
+    if start is not None and len(occupied) - start >= min_len:
+        runs.append((start, len(occupied)))
+    return runs
+
+
+def find_frames(rows, width, height):
+    """Finds sprite frames laid out on a grid separated by transparent gaps."""
+    frames = []
+    row_occupied = [any(px[3] >= ALPHA_CUT for px in rows[y]) for y in range(height)]
+    for (top, bottom) in _runs(row_occupied, height // 20):
+        col_occupied = [
+            any(rows[y][x][3] >= ALPHA_CUT for y in range(top, bottom))
+            for x in range(width)
+        ]
+        for (left, right) in _runs(col_occupied, width // 40):
+            box = _tighten(rows, left, top, right, bottom)
+            if box:
+                frames.append(box)
+    return frames
+
+
+def _tighten(rows, left, top, right, bottom):
+    x0, y0, x1, y1 = right, bottom, left, top
+    for y in range(top, bottom):
+        for x in range(left, right):
+            if rows[y][x][3] >= ALPHA_CUT:
+                x0, x1 = min(x0, x), max(x1, x + 1)
+                y0, y1 = min(y0, y), max(y1, y + 1)
+    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+
+
+def find_shapes(rows, width, height, gap=16):
+    """Finds free-standing objects in a row, each cropped and isolated.
+
+    `find_frames` splits on empty rows and columns, which is right for frames on
+    a grid and wrong for a row of loose objects: a tree's canopy hangs over the
+    log pile beside it, so no empty column separates the two and they come back
+    as a single frame.
+
+    So group by how close the *pixels* are instead. Opaque pixels are bucketed
+    into a coarse grid of `gap`-sized cells and touching buckets are joined,
+    which is a cheap stand-in for dilating the mask. Three pebbles scattered a
+    few pixels apart stay one object, while the tree and the logs - far apart,
+    but overlapping in x - come out separate.
+
+    `gap` is the knob: raise it if one object comes apart into pieces, lower it
+    if two objects arrive fused. Anything closer than `gap` is certainly joined
+    and anything further than twice it is certainly not.
+
+    Returns one image per object, cropped to it, with any neighbour's pixels that
+    happened to fall inside the crop cleared.
+    """
+    cols = (width + gap - 1) // gap
+    lines = (height + gap - 1) // gap
+    filled = bytearray(cols * lines)
+    for y in range(height):
+        row = rows[y]
+        base = (y // gap) * cols
+        for x in range(width):
+            if row[x][3] >= ALPHA_CUT:
+                filled[base + x // gap] = 1
+
+    owner = [-1] * (cols * lines)
+    clusters = []
+    for seed in range(cols * lines):
+        if not filled[seed] or owner[seed] >= 0:
+            continue
+        index = len(clusters)
+        owner[seed] = index
+        stack = [seed]
+        cells = []
+        while stack:
+            cell = stack.pop()
+            cells.append(cell)
+            cx, cy = cell % cols, cell // cols
+            for ny in range(max(0, cy - 1), min(lines, cy + 2)):
+                for nx in range(max(0, cx - 1), min(cols, cx + 2)):
+                    near = ny * cols + nx
+                    if filled[near] and owner[near] < 0:
+                        owner[near] = index
+                        stack.append(near)
+        clusters.append(cells)
+
+    found = []
+    for index, cells in enumerate(clusters):
+        x0 = min(c % cols for c in cells) * gap
+        x1 = min(width, (max(c % cols for c in cells) + 1) * gap)
+        y0 = min(c // cols for c in cells) * gap
+        y1 = min(height, (max(c // cols for c in cells) + 1) * gap)
+        # A coarse cell belongs to exactly one cluster, so ownership per cell is
+        # enough to strip a neighbour that reaches into this crop.
+        crop = [[rows[y][x] if owner[(y // gap) * cols + x // gap] == index
+                 else (0, 0, 0, 0)
+                 for x in range(x0, x1)]
+                for y in range(y0, y1)]
+        box = _tighten(crop, 0, 0, x1 - x0, y1 - y0)
+        if box:
+            found.append((x0 + box[0], crop_box(crop, box)))
+    found.sort()
+    return [image for _, image in found]
+
+
+def crop_box(rows, box):
+    x0, y0, x1, y1 = box
+    return [row[x0:x1] for row in rows[y0:y1]]
+
+
+# --------------------------------------------------------------------------
+# Scaling
+# --------------------------------------------------------------------------
+
+def sample(rows, sx0, sy0, sx1, sy1):
+    """Alpha-weighted average of a source rectangle."""
+    r = g = b = a = 0.0
+    count = 0
+    for y in range(int(sy0), max(int(sy0) + 1, int(sy1))):
+        if y < 0 or y >= len(rows):
+            continue
+        line = rows[y]
+        for x in range(int(sx0), max(int(sx0) + 1, int(sx1))):
+            if x < 0 or x >= len(line):
+                continue
+            px = line[x]
+            weight = px[3] / 255.0
+            r += px[0] * weight
+            g += px[1] * weight
+            b += px[2] * weight
+            a += px[3]
+            count += 1
+    if count == 0:
+        return (0, 0, 0, 0)
+    alpha = a / count
+    if alpha < 1.0:
+        return (0, 0, 0, 0)
+    scale = (a / 255.0) or 1.0
+    return (int(r / scale), int(g / scale), int(b / scale), int(alpha))
+
+
+def resample(rows, box, out_w, out_h):
+    x0, y0, x1, y1 = box
+    step_x = (x1 - x0) / out_w
+    step_y = (y1 - y0) / out_h
+    result = []
+    for j in range(out_h):
+        line = []
+        for i in range(out_w):
+            px = sample(rows, x0 + i * step_x, y0 + j * step_y,
+                        x0 + (i + 1) * step_x, y0 + (j + 1) * step_y)
+            line.append(px if px[3] >= ALPHA_CUT else (0, 0, 0, 0))
+        result.append(line)
+    return result
+
+
+def blank(w, h):
+    return [[(0, 0, 0, 0)] * w for _ in range(h)]
+
+
+# --------------------------------------------------------------------------
+# Making it look drawn rather than shrunk
+# --------------------------------------------------------------------------
+
+def _median_cut(counts, want):
+    """Splits a colour histogram into `want` buckets, returning one tone each.
+
+    Repeatedly takes the bucket with the widest spread and cuts it at the
+    *median* of its widest channel, so a bucket splits where its colours
+    actually are rather than at the midpoint of an empty gap. Population weights
+    the choice, which keeps a large flat area from being lumped in with a
+    handful of stray highlight pixels.
+    """
+    boxes = [list(counts.items())]
+    while len(boxes) < want:
+        target, best = None, -1.0
+        for box in boxes:
+            if len(box) < 2:
+                continue
+            spread = max(max(c[ch] for c, _ in box) - min(c[ch] for c, _ in box)
+                         for ch in range(3))
+            weight = spread * sum(n for _, n in box) ** 0.5
+            if weight > best:
+                target, best = box, weight
+        if target is None:
+            break
+        channel = max(range(3), key=lambda ch: max(c[ch] for c, _ in target)
+                      - min(c[ch] for c, _ in target))
+        target.sort(key=lambda item: item[0][channel])
+        half = sum(n for _, n in target) / 2.0
+        running, cut = 0, 1
+        for i, (_, n) in enumerate(target):
+            running += n
+            if running >= half:
+                cut = max(1, min(len(target) - 1, i))
+                break
+        boxes.remove(target)
+        boxes += [target[:cut], target[cut:]]
+
+    palette = []
+    for box in boxes:
+        total = sum(n for _, n in box) or 1
+        palette.append(tuple(
+            int(round(sum(c[ch] * n for c, n in box) / total)) for ch in range(3)))
+    return palette
+
+
+def quantise(frames, want):
+    """Puts every frame on one shared palette of at most `want` colours.
+
+    This is the step that makes the difference between pixel art and a shrunk
+    photograph. Area-averaging a 1400-pixel source down to 30 leaves almost
+    every pixel a slightly different colour - measured on this project's art,
+    2250 opaque pixels came out as 1818 distinct colours - so nothing reads as a
+    surface and the sprite looks soft however many pixels it has. Collapsing
+    them onto a couple of dozen tones restores the flat areas the artwork was
+    drawn with.
+
+    One palette for the whole sheet, not one per frame, so a walk cycle cannot
+    shimmer between frames and the six props stay in the same world.
+    """
+    counts = {}
+    for frame in frames:
+        for row in frame:
+            for px in row:
+                if px[3] >= ALPHA_CUT:
+                    counts[px[:3]] = counts.get(px[:3], 0) + 1
+    if not counts or len(counts) <= want:
+        return frames, list(counts)
+
+    palette = _median_cut(counts, want)
+    nearest = {}
+    for colour in counts:
+        nearest[colour] = min(palette, key=lambda p: sum(
+            (p[ch] - colour[ch]) ** 2 for ch in range(3)))
+    out = []
+    for frame in frames:
+        out.append([[nearest[px[:3]] + (255,) if px[3] >= ALPHA_CUT else (0, 0, 0, 0)
+                     for px in row] for row in frame])
+    return out, palette
+
+
+def ink_of(palette):
+    """A near-black in the sprite's own family, for its outline."""
+    darkest = min(palette, key=sum) if palette else (0, 0, 0)
+    return tuple(int(round(v * 0.45)) for v in darkest) + (255,)
+
+
+def outline(frame, colour):
+    """Grows a one-pixel border of `colour` around the frame's opaque pixels.
+
+    The source art is drawn with outlines, but at these reductions they average
+    away, and without one a sprite dissolves into ground of a similar tone.
+    Redrawing it at the target size is both crisper and cheaper than trying to
+    preserve the original.
+    """
+    height, width = len(frame), len(frame[0])
+    out = blank(width + 2, height + 2)
+    for y in range(height):
+        for x in range(width):
+            if frame[y][x][3] >= ALPHA_CUT:
+                out[y + 1][x + 1] = frame[y][x]
+
+    # Decide from a snapshot: painting into `out` while also reading it would let
+    # each new outline pixel seed the next, and the whole box would fill in.
+    solid = [[px[3] >= ALPHA_CUT for px in row] for row in out]
+    for y in range(height + 2):
+        for x in range(width + 2):
+            if solid[y][x]:
+                continue
+            if any(0 <= y + dy <= height + 1 and 0 <= x + dx <= width + 1
+                   and solid[y + dy][x + dx]
+                   for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                out[y][x] = colour
+    return out
+
+
+def blit(dest, src, ox, oy):
+    for y, line in enumerate(src):
+        for x, px in enumerate(line):
+            if px[3] > 0 and 0 <= oy + y < len(dest) and 0 <= ox + x < len(dest[0]):
+                dest[oy + y][ox + x] = px
+
+
+# --------------------------------------------------------------------------
+# Commands
+# --------------------------------------------------------------------------
+
+def load_keyed(path):
+    """Decodes a source image and removes any baked-in checkerboard."""
+    width, height, rows = decode_png(path)
+    if has_flat_background(rows):
+        keyed = key_background(rows, width, height)
+        print("keyed out %.1f%% as background" % (100.0 * keyed / (width * height)))
+    return width, height, rows
+
+
+def cmd_inspect(path):
+    width, height, rows = load_keyed(path)
+    opaque = sum(1 for line in rows for px in line if px[3] >= ALPHA_CUT)
+    print("%s: %dx%d, %.1f%% opaque" % (os.path.basename(path), width, height,
+                                        100.0 * opaque / (width * height)))
+    frames = find_frames(rows, width, height)
+    print("%d frames detected:" % len(frames))
+    for i, (x0, y0, x1, y1) in enumerate(frames):
+        print("  %2d  x=%4d y=%4d  %3dx%3d" % (i, x0, y0, x1 - x0, y1 - y0))
+
+
+def _band_centre(frame, top_fraction, bottom_fraction):
+    """Horizontal centre of mass of a horizontal band of the frame."""
+    height = len(frame)
+    first = int(height * top_fraction)
+    last = max(first + 1, int(height * bottom_fraction))
+    total = weighted = 0
+    for y in range(first, min(last, height)):
+        for x, px in enumerate(frame[y]):
+            if px[3] >= ALPHA_CUT:
+                weighted += x
+                total += 1
+    return (weighted / total) if total else len(frame[0]) / 2.0
+
+
+def head_anchor(frame):
+    """Centre of the head and shoulders.
+
+    Aligning on this rather than the bounding box keeps the body still while
+    the arms and legs swing - otherwise the walk cycle slides side to side.
+    """
+    return _band_centre(frame, 0.0, 0.4)
+
+
+def base_anchor(frame):
+    """Centre of the bottom of the frame - a plant's stem where it meets soil.
+
+    Growth stages get wider and bushier as they grow, so centring on the
+    bounding box would make the plant drift sideways as it matures. The stem
+    stays put.
+    """
+    return _band_centre(frame, 0.8, 1.0)
+
+
+def cmd_character(path, frame_h=32, columns=8, first=0, last=-1, colours=16):
+    """Extracts walk frames, aligned by head and feet in a uniform cell."""
+    _build_sheet(path, "player_walk.png", head_anchor, frame_h, columns, first, last,
+                 colours=colours)
+
+
+def cmd_crops(path, frame_h=30, columns=3, first=0, last=-1, colours=14):
+    """Extracts crop growth stages, rooted at a common stem position."""
+    _build_sheet(path, "crop.png", base_anchor, frame_h, columns, first, last,
+                 colours=colours)
+
+
+def cmd_actions(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
+    """Extracts the action poses: swing, pick and plant, four frames each.
+
+    Anchored on the feet, not the head - the opposite of the walk cycle. There
+    the feet move and the head is the still point; here he crouches, so the head
+    drops and the feet are what stay put.
+
+    `frame_h` sizes the *tallest* frame, and the tallest here is the one with
+    both arms overhead rather than a standing pose, so it is not simply the
+    character's height. It is set so that his standing height matches the walk
+    sheet's: 36 for a source drawn 259 tall at full stretch and 228 standing.
+    """
+    _build_sheet(path, "player_act.png", base_anchor, frame_h, columns, first, last,
+                 colours=colours)
+
+
+def cmd_props(path, frame_h=80, columns=6, first=0, last=-1, colours=24):
+    """Extracts the harvestable props, rooted on the ground like the crops.
+
+    Anchored like a crop, and the shared scale factor is the point here rather
+    than a side effect - it is what keeps a tree towering over a pebble instead
+    of both being blown up to fill their cell. Frames come from `find_shapes`
+    because a canopy overhangs whatever is drawn next to it.
+    """
+    _build_sheet(path, "props.png", base_anchor, frame_h, columns, first, last,
+                 shapes=True, colours=colours)
+
+
+def _build_sheet(path, out_name, anchor_of, frame_h, columns, first, last,
+                 shapes=False, colours=16):
+    width, height, rows = load_keyed(path)
+    if shapes:
+        frames = find_shapes(rows, width, height)
+        print("%d shapes found" % len(frames))
+    else:
+        frames = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+    if not frames:
+        raise SystemExit("no frames found")
+    frames = frames[first:] if last < 0 else frames[first:last + 1]
+
+    # Scale every frame by the same factor so relative sizes are preserved:
+    # the character keeps a stable build, and a crop actually looks like it grew.
+    tallest = max(len(f) for f in frames)
+    factor = frame_h / tallest
+    scaled = []
+    for frame in frames:
+        out_w = max(1, round(len(frame[0]) * factor))
+        out_h = max(1, round(len(frame) * factor))
+        scaled.append(resample(frame, (0, 0, len(frame[0]), len(frame)), out_w, out_h))
+
+    # Flatten onto a shared palette, then draw the outline back on. In that
+    # order: outlining first would put the ink into the histogram and spend a
+    # palette slot describing it.
+    scaled, palette = quantise(scaled, colours)
+    scaled = [outline(frame, ink_of(palette)) for frame in scaled]
+
+    anchors = [anchor_of(f) for f in scaled]
+    # Cell must fit the widest frame on both sides of its anchor. Keep the
+    # dimensions even so the sprite offset stays on whole pixels.
+    left = max(anchors)
+    right = max(len(f[0]) - a for f, a in zip(scaled, anchors))
+    cell_w = int(left + right) + 2 + int(left + right) % 2
+    cell_h = max(len(f) for f in scaled) + 1
+    cell_h += cell_h % 2
+
+    sheet_rows = (len(scaled) + columns - 1) // columns
+    sheet = blank(cell_w * columns, cell_h * sheet_rows)
+    for i, frame in enumerate(scaled):
+        col, row = i % columns, i // columns
+        ox = col * cell_w + round(cell_w / 2.0 - anchors[i])   # anchor on centre
+        oy = row * cell_h + (cell_h - len(frame))              # standing on the floor
+        blit(sheet, frame, ox, oy)
+
+    write_png(os.path.join(ASSETS, out_name), sheet)
+    print("frame cell = %dx%d, %d columns, %d rows -> offset = (0, %d), %d colours"
+          % (cell_w, cell_h, columns, sheet_rows, -cell_h // 2,
+             len({px for row in sheet for px in row if px[3] >= ALPHA_CUT})))
+
+
+TILE_NAMES = ["grass", "grass_flowers", "tilled", "soil_wet", "dirt_cracked", "pond"]
+
+GROUND_NAMES = ["water", "forest", "rock", "sand"]
+
+
+def make_seamless(tile, band_fraction=0.25):
+    """Cross-fades a texture's edges with a half-shifted copy of itself.
+
+    Generated textures are never actually tileable however firmly you ask, so
+    their patterns break at the seam. Shifting a copy by half the tile puts its
+    *middle* where the seam is; fading to it across a margin means opposite
+    edges end up as adjacent columns of the original, which join cleanly. Only
+    the margin is touched, so the middle of the tile stays sharp.
+    """
+    height, width = len(tile), len(tile[0])
+    band_x = max(1, int(width * band_fraction))
+    band_y = max(1, int(height * band_fraction))
+
+    def weight(index, size, band):
+        return min(1.0, min(index, size - 1 - index) / float(band))
+
+    out = blank(width, height)
+    for y in range(height):
+        for x in range(width):
+            near = tile[y][x]
+            far = tile[(y + height // 2) % height][(x + width // 2) % width]
+            blend = weight(x, width, band_x) * weight(y, height, band_y)
+            out[y][x] = tuple(
+                [int(round(near[c] * blend + far[c] * (1.0 - blend))) for c in range(3)]
+                + [255])
+    return out
+
+
+def cmd_ground(path, size=32, colours=12):
+    """Extracts seamless square ground textures from flat top-down art."""
+    width, height, rows = load_keyed(path)
+    frames = find_frames(rows, width, height)
+    if not frames:
+        raise SystemExit("no textures found")
+
+    for index, (x0, y0, x1, y1) in enumerate(frames):
+        # Crop the largest centred square rather than squashing the panel,
+        # which would stretch ripples and treetops out of shape.
+        side = min(x1 - x0, y1 - y0)
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        step = side / size
+
+        tile = blank(size, size)
+        for j in range(size):
+            for i in range(size):
+                sx = cx - side / 2.0 + i * step
+                sy = cy - side / 2.0 + j * step
+                tile[j][i] = sample_solid(rows, sx, sy, sx + step, sy + step) \
+                    or (0, 0, 0, 0)
+
+        name = GROUND_NAMES[index] if index < len(GROUND_NAMES) else "ground_%d" % index
+        tile = make_seamless(tile)
+        tile = flatten_shading(tile)
+        if name in DAMP:
+            damp_detail(tile, DAMP[name])
+        tile = quantise([tile], colours)[0][0]
+        write_png(os.path.join(ASSETS, "tile_%s.png" % name), tile)
+
+
+def top_face(rows, box):
+    """Isolates the flat top face of a drawn isometric tile.
+
+    Generators keep giving these tiles a 3D side wall and an inconsistent
+    aspect. The wall hangs straight down from the left and right vertices, so
+    the silhouette stays full width below the horizontal diagonal and "widest
+    scanline" is ambiguous. The vertices themselves are not: the diagonal is
+    the *highest* row that reaches the extreme left and right columns. The top
+    vertex is the highest opaque pixel, the face is symmetric about the
+    diagonal, and everything below is wall. Working from the vertices also
+    ignores any watermark sitting in a corner.
+    """
+    x0, y0, x1, y1 = box
+
+    def first_row_at(column):
+        for y in range(y0, y1):
+            if rows[y][column][3] >= ALPHA_CUT:
+                return y
+        return y1
+
+    left = next(x for x in range(x0, x1)
+                if any(rows[y][x][3] >= ALPHA_CUT for y in range(y0, y1)))
+    right = next(x for x in range(x1 - 1, x0 - 1, -1)
+                 if any(rows[y][x][3] >= ALPHA_CUT for y in range(y0, y1)))
+    diagonal = min(first_row_at(left), first_row_at(right))
+
+    top = next(y for y in range(y0, y1)
+               if any(rows[y][x][3] >= ALPHA_CUT for x in range(left, right + 1)))
+    return (left, top, right + 1, top + 2 * (diagonal - top))
+
+
+def sample_solid(rows, sx0, sy0, sx1, sy1):
+    """Average of the opaque source pixels in a rectangle, ignoring alpha.
+
+    Used for tiles, where the destination shape is decided by the diamond mask
+    rather than by the source's own alpha, so edge pixels must not fade out.
+    """
+    r = g = b = count = 0
+    for y in range(int(sy0), max(int(sy0) + 1, int(sy1))):
+        if y < 0 or y >= len(rows):
+            continue
+        line = rows[y]
+        for x in range(int(sx0), max(int(sx0) + 1, int(sx1))):
+            if 0 <= x < len(line) and line[x][3] >= ALPHA_CUT:
+                r += line[x][0]
+                g += line[x][1]
+                b += line[x][2]
+                count += 1
+    if count:
+        return (r // count, g // count, b // count, 255)
+    return None
+
+
+## Tiles meant to read as uniform ground, so their shading gets flattened.
+FLATTEN = {"grass", "grass_flowers", "soil_wet"}
+
+## Tiles whose base tone must match another's, or the field looks patchy.
+MATCH_BASE = {"grass_flowers": "grass"}
+
+## How far to pull a tile towards its own median, for ground that should read
+## as plain. A single tile's texture repeated across a field turns into a
+## visible grid, and no amount of flattening helps because every copy is
+## identical - the detail itself has to be quietened. The smaller the tile, the
+## more this matters: at 16 pixels a treetop is three pixels wide, so `forest`
+## laid out in bulk reads as a hard checkerboard until it is damped.
+DAMP = {"grass": 0.6, "soil_wet": 0.25, "forest": 0.55, "water": 0.35}
+
+
+def damp_detail(tile, amount):
+    """Blends a tile towards its median, keeping a hint of its texture."""
+    median = median_colour(tile)
+    for y, row in enumerate(tile):
+        for x, px in enumerate(row):
+            if px[3] == 0:
+                continue
+            tile[y][x] = tuple(
+                [int(round(px[c] + (median[c] - px[c]) * amount)) for c in range(3)]
+                + [px[3]])
+    return tile
+
+
+def median_colour(tile):
+    """Per-channel median, which tracks a tile's base tone rather than its
+    scattered details - a handful of bright tufts cannot drag it around."""
+    result = []
+    for channel in range(3):
+        values = sorted(px[channel] for row in tile for px in row if px[3] > 0)
+        result.append(values[len(values) // 2] if values else 0)
+    return result
+
+
+def shift_to_match(tile, target):
+    """Offsets a tile's colours so its base tone lands on `target`."""
+    delta = [t - c for t, c in zip(target, median_colour(tile))]
+    for y, row in enumerate(tile):
+        for x, px in enumerate(row):
+            if px[3] == 0:
+                continue
+            tile[y][x] = tuple(
+                [max(0, min(255, px[c] + delta[c])) for c in range(3)] + [px[3]])
+    return tile
+
+
+def flatten_shading(tile, radius=6):
+    """Removes a tile's large-scale shading so it repeats without banding.
+
+    Generated tiles are lit as single objects - brighter at one corner, darker
+    at the other. Tiled across a field that gradient repeats and the seams read
+    as a grid. Subtracting a blurred copy and adding the average back leaves
+    only the fine detail, so the low frequencies become constant. The blur
+    wraps around the edges, which is what makes the result seamless when the
+    tile is laid next to itself rather than merely flat on its own.
+    """
+    height, width = len(tile), len(tile[0])
+    span = 2 * radius + 1
+    flat = [row[:] for row in tile]
+
+    for channel in range(3):
+        mean = sum(tile[y][x][channel]
+                   for y in range(height) for x in range(width)) / (height * width)
+
+        rowwise = [[sum(tile[y][(x + d) % width][channel]
+                        for d in range(-radius, radius + 1)) / span
+                    for x in range(width)] for y in range(height)]
+        for y in range(height):
+            for x in range(width):
+                blurred = sum(rowwise[(y + d) % height][x]
+                              for d in range(-radius, radius + 1)) / span
+                value = int(round(tile[y][x][channel] - blurred + mean))
+                px = list(flat[y][x])
+                px[channel] = max(0, min(255, value))
+                flat[y][x] = tuple(px)
+
+    return flat
+
+
+# --------------------------------------------------------------------------
+# Transition tiles
+# --------------------------------------------------------------------------
+
+def _hash01(i, seed):
+    return (absi_py((i * 73856093) ^ (seed * 19349663)) % 1024) / 1024.0
+
+
+def absi_py(v):
+    return v if v >= 0 else -v
+
+
+def _wander(along, seed, wobble, feature=5):
+    """A line that strays up to `wobble`, with bumps about `feature` wide.
+
+    Interpolating between hash samples every few pixels rather than hashing each
+    one: per-pixel noise gives a comb, and what is wanted is a coastline. The
+    bumps want to be broad, too - at three pixels the boundary reads as teeth.
+    """
+    a = _hash01(along // feature, seed)
+    b = _hash01(along // feature + 1, seed)
+    t = (along % feature) / float(feature)
+    return (a + (b - a) * t) * wobble
+
+
+def _edge_pixel(side, along, depth, size):
+    """Where the `depth`-th pixel in from `side` is, walking along that side."""
+    if side == "n":
+        return along, depth
+    if side == "s":
+        return along, size - 1 - depth
+    if side == "w":
+        return depth, along
+    return size - 1 - depth, along
+
+
+def reach_in(tile, neighbour, sides, reach=7, wobble=8, seed=1):
+    """Lets `neighbour` encroach into `tile` from each of `sides`.
+
+    Two details carry this. The neighbour's pixels are copied from the *same*
+    coordinates, so the part that reaches in lines up with the full tile of that
+    material next door and the two read as one surface rather than as a patch.
+    And the boundary wanders instead of running straight - a ruler-straight seam
+    between two flat textures is exactly what looks abrupt.
+
+    The two numbers pull against each other. `reach` wants to stay small, because
+    the bank is one tile wide with a neighbour on each side and at a reach of 9
+    on a 32-pixel tile there is hardly any bank left in the middle. But `wobble`
+    wants to be large: interpolating between a handful of samples flattens the
+    line, and measured on this art a wobble of 4 moved the boundary by only two
+    pixels across a whole tile - which is to say, not visibly at all.
+    """
+    size = len(tile)
+    out = [row[:] for row in tile]
+    for index, side in enumerate(sides):
+        for along in range(size):
+            depth = int(round(reach - wobble * 0.5
+                              + _wander(along, seed + index * 31, wobble)))
+            for d in range(max(0, depth)):
+                x, y = _edge_pixel(side, along, d, size)
+                out[y][x] = neighbour[y][x]
+    return out
+
+
+def pebbled(sand, rock, share=38, block=2, damp=0.78):
+    """Sand with gravel from the rock tile dithered into it, and toned down.
+
+    Pure sand next to grass and water reads as a tropical beach; pure rock reads
+    as paving. A bank is both, so mix them - in small blocks rather than per
+    pixel, or the result is noise instead of gravel.
+
+    Then the whole thing is dimmed, because a river bank is wet: at full
+    brightness the sand is the loudest thing on screen and drags the eye away
+    from the field, which is where the game happens.
+
+    Dimming has to *multiply*, not offset. `shift_to_match` moves a tile by a
+    constant per channel, which is right for nudging one flat tone onto another
+    and wrong here: subtracting eighty from a sand median also subtracts eighty
+    from the grey pebbles, and they come out near-black and blue.
+    """
+    out = [row[:] for row in sand]
+    for y in range(len(sand)):
+        for x in range(len(sand[0])):
+            # The same big primes the flowers use. Small ones (40503, 12289)
+            # mix badly at this scale and the gravel comes out in columns.
+            if absi_py(((x // block) * 73856093) ^ ((y // block) * 19349663)) % 100 < share:
+                out[y][x] = rock[y][x]
+    for y, row in enumerate(out):
+        for x, px in enumerate(row):
+            out[y][x] = tuple([int(round(c * damp)) for c in px[:3]]) + (px[3],)
+    return out
+
+
+## How many different wanderings of the same edge go into a sheet. One is not
+## enough: a single tile repeated along a border shows its wobble every 32
+## pixels, and a boundary that repeats reads as a decorative frieze rather than
+## as a coastline. Three is enough to break the eye's hold on the pattern.
+VARIANTS = 3
+
+## The bank's eight tiles, in sheet order: the four straight edges, then the four
+## corners. `water` and `grass` say which sides each material reaches in from.
+## The field is always inward and the river outward, so a cell on the top edge of
+## the bank has river above it and field below - and a corner cell has river on
+## two sides and bank, not field, on the other two.
+SHORE_EDGES = [
+    {"water": "n", "grass": "s"},
+    {"water": "e", "grass": "w"},
+    {"water": "s", "grass": "n"},
+    {"water": "w", "grass": "e"},
+    {"water": "nw", "grass": ""},
+    {"water": "ne", "grass": ""},
+    {"water": "se", "grass": ""},
+    {"water": "sw", "grass": ""},
+]
+
+## The forest's first ring, in the same eight-frame order as the bank: river
+## reaching in from whichever side faces the field, and nothing at the corners -
+## there the river is not adjacent at all, so plain canopy is already right.
+##
+## Four wasted frames buy a uniform table, which is worth more: without them
+## `main.gd` needs a special case for exactly one ring.
+FOREST_EDGES = ["s", "w", "n", "e", "", "", "", ""]
+
+
+def cmd_edges(size=32, colours=14):
+    """Builds the transition tiles from the ground tiles already imported.
+
+    No source image: these are made out of `grass`, `water`, `forest`, `sand` and
+    `rock`, which are all in `assets/` by now. A generator cannot draw a tile
+    that lines up with another tile it has never seen, and this way the seams
+    are exact by construction.
+    """
+    def tile(name):
+        return decode_png(os.path.join(ASSETS, "tile_%s.png" % name))[2]
+
+    grass, water, forest = tile("grass"), tile("water"), tile("forest")
+    bank = pebbled(tile("sand"), tile("rock"))
+
+    frames = []
+    for index, edge in enumerate(SHORE_EDGES):
+        for variant in range(VARIANTS):
+            seed = 11 + index * VARIANTS + variant
+            built = reach_in(bank, water, list(edge["water"]), seed=seed)
+            if edge["grass"]:
+                built = reach_in(built, grass, list(edge["grass"]), seed=seed + 500)
+            frames.append(built)
+    _write_strip("tile_shore.png", frames, colours)
+
+    # The forest can take a deeper fringe than the bank: its treetops are ten
+    # pixels across, so a shallow one just nibbles a single row of them.
+    frames = []
+    for index, side in enumerate(FOREST_EDGES):
+        for variant in range(VARIANTS):
+            frames.append(reach_in(forest, water, list(side), reach=11, wobble=14,
+                                   seed=41 + index * VARIANTS + variant))
+    _write_strip("tile_forest_edge.png", frames, colours)
+
+
+def _write_strip(name, frames, colours):
+    frames = quantise(frames, colours)[0]
+    size = len(frames[0])
+    strip = blank(size * len(frames), size)
+    for i, frame in enumerate(frames):
+        blit(strip, frame, i * size, 0)
+    write_png(os.path.join(ASSETS, name), strip)
+
+
+def strip_border(tile, passes=1):
+    """Eats the dark rim drawn around a tile's edge.
+
+    Every generated tile is outlined. Once they tessellate, neighbouring
+    outlines sit side by side and the field reads as a heavy dark grid, so the
+    outer rings take the colour of the ring just inside them.
+    """
+    height, width = len(tile), len(tile[0])
+    for ring in reversed(range(passes)):
+        for x in range(width):
+            tile[ring][x] = tile[ring + 1][x]
+            tile[height - 1 - ring][x] = tile[height - 2 - ring][x]
+        for y in range(height):
+            tile[y][ring] = tile[y][ring + 1]
+            tile[y][width - 1 - ring] = tile[y][width - 2 - ring]
+    return tile
+
+
+def cmd_tiles(path, size=32, colours=12):
+    """Turns drawn isometric tiles into square, axis-aligned ones.
+
+    The top face of an isometric tile is a square in world space that merely
+    happens to be *drawn* rotated, so it can be unrotated rather than redrawn.
+    Walking the destination square along the diamond's two edge vectors samples
+    the source in its own coordinate space: the apex becomes the top-left
+    corner, the right vertex the top-right, the left vertex the bottom-left.
+    Detail drawn along an isometric axis - the furrows on the tilled tile -
+    comes out parallel to a square edge, which is what makes this work.
+    """
+    width, height, rows = load_keyed(path)
+    frames = find_frames(rows, width, height)
+    if not frames:
+        raise SystemExit("no tiles found")
+
+    built = {}
+    for index, box in enumerate(frames):
+        left, top, right, bottom = top_face(rows, box)
+        middle = (top + bottom) / 2.0
+        apex = ((left + right) / 2.0, top)
+        # One step along each edge of the diamond, per destination pixel.
+        step_u = ((right - apex[0]) / size, (middle - top) / size)
+        step_v = ((left - apex[0]) / size, (middle - top) / size)
+        half_w = (abs(step_u[0]) + abs(step_v[0])) / 2.0
+        half_h = (abs(step_u[1]) + abs(step_v[1])) / 2.0
+
+        tile = blank(size, size)
+        for j in range(size):
+            for i in range(size):
+                u, v = i + 0.5, j + 0.5
+                sx = apex[0] + u * step_u[0] + v * step_v[0]
+                sy = apex[1] + u * step_u[1] + v * step_v[1]
+                px = sample_solid(rows, sx - half_w, sy - half_h,
+                                  sx + half_w, sy + half_h)
+                if px is None:  # a corner landing just outside the diamond
+                    px = sample_solid(rows, sx - half_w * 3, sy - half_h * 3,
+                                      sx + half_w * 3, sy + half_h * 3)
+                tile[j][i] = px or (0, 0, 0, 0)
+
+        name = TILE_NAMES[index] if index < len(TILE_NAMES) else "tile_%d" % index
+        if name in FLATTEN:
+            tile = flatten_shading(tile)
+        if name in DAMP:
+            damp_detail(tile, DAMP[name])
+        strip_border(tile, passes=2)
+        built[name] = tile
+
+    for name, reference in MATCH_BASE.items():
+        if name in built and reference in built:
+            shift_to_match(built[name], median_colour(built[reference]))
+
+    for name, tile in built.items():
+        # Quantised, but never outlined: a border drawn round every tile is
+        # exactly the dark grid `strip_border` exists to get rid of.
+        write_png(os.path.join(ASSETS, "tile_%s.png" % name),
+                  quantise([tile], colours)[0][0])
+
+
+
+
+
+
+def cmd_screen(path, out_w=480, out_h=270):
+    """Fits opaque full-screen art to the viewport, cropping to its aspect."""
+    width, height, rows = decode_png(path)
+    target = out_w / float(out_h)
+    if width / float(height) > target:      # source is wider: trim the sides
+        crop_w, crop_h = int(round(height * target)), height
+    else:                                   # source is taller: trim top/bottom
+        crop_w, crop_h = width, int(round(width / target))
+    x0, y0 = (width - crop_w) // 2, (height - crop_h) // 2
+
+    step_x, step_y = crop_w / float(out_w), crop_h / float(out_h)
+    out = blank(out_w, out_h)
+    for j in range(out_h):
+        for i in range(out_w):
+            sx, sy = x0 + i * step_x, y0 + j * step_y
+            out[j][i] = sample_solid(rows, sx, sy, sx + step_x, sy + step_y) or (0, 0, 0, 255)
+    os.makedirs(os.path.join(ASSETS, "ui"), exist_ok=True)
+    write_png(os.path.join(ASSETS, "ui", "menu_bg.png"), out)
+
+
+def clear_enclosed_white(rows, threshold=235):
+    """Clears near-white pixels the border flood-fill could not reach.
+
+    An emblem drawn as a ring has its backdrop showing through the middle, and
+    that hole is enclosed, so flooding from the edges never gets to it. Only
+    near-white is removed, which leaves the grey stonework untouched.
+    """
+    cleared = 0
+    for line in rows:
+        for x, px in enumerate(line):
+            if px[3] and _neutral(px) and (px[0] + px[1] + px[2]) // 3 >= threshold:
+                line[x] = (0, 0, 0, 0)
+                cleared += 1
+    return cleared
+
+
+def cmd_emblem(path, target_h=72):
+    """Keys out the backdrop and scales the single largest shape down."""
+    width, height, rows = load_keyed(path)
+    clear_enclosed_white(rows)
+    frames = find_frames(rows, width, height)
+    if not frames:
+        raise SystemExit("no shape found")
+    box = max(frames, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+    x0, y0, x1, y1 = box
+    factor = target_h / float(y1 - y0)
+    out = resample(rows, box, max(1, round((x1 - x0) * factor)), target_h)
+    os.makedirs(os.path.join(ASSETS, "ui"), exist_ok=True)
+    write_png(os.path.join(ASSETS, "ui", "emblem.png"), out)
+
+
+ICON_NAMES = ["wood", "stone", "herb"]
+
+
+def cmd_icons(path, size=24, colours=12):
+    """Extracts the square HUD icons, one per shape, centred in its cell.
+
+    The props share one scale factor because their relative sizes carry meaning.
+    These do the opposite: each icon is scaled on its own to fill the cell, so a
+    pebble reads as loudly as a log when it is sitting next to a number.
+    """
+    width, height, rows = load_keyed(path)
+    clear_enclosed_white(rows)
+    frames = find_shapes(rows, width, height)
+    if len(frames) < len(ICON_NAMES):
+        raise SystemExit("found %d icons, need %d" % (len(frames), len(ICON_NAMES)))
+    if len(frames) > len(ICON_NAMES):
+        # The generator stamps its own logo into the bottom-right corner however
+        # firmly the prompt forbids it. It is opaque, so keying leaves it alone
+        # and it arrives here as one more shape - the last one, since shapes come
+        # back left to right.
+        print("ignoring %d extra shape(s), probably the generator's logo"
+              % (len(frames) - len(ICON_NAMES)))
+        frames = frames[:len(ICON_NAMES)]
+
+    os.makedirs(os.path.join(ASSETS, "ui"), exist_ok=True)
+    shrunk = []
+    for frame in frames:
+        src_w, src_h = len(frame[0]), len(frame)
+        # Leave room for the outline the icons get after quantising.
+        factor = min((size - 2) / float(src_w), (size - 2) / float(src_h))
+        shrunk.append(resample(frame, (0, 0, src_w, src_h),
+                               max(1, round(src_w * factor)),
+                               max(1, round(src_h * factor))))
+    shrunk, palette = quantise(shrunk, colours)
+    for name, frame in zip(ICON_NAMES, shrunk):
+        frame = outline(frame, ink_of(palette))
+        out_w, out_h = len(frame[0]), len(frame)
+        cell = blank(size, size)
+        blit(cell, frame, (size - out_w) // 2, (size - out_h) // 2)
+        write_png(os.path.join(ASSETS, "ui", "icon_%s.png" % name), cell)
+
+
+def main():
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    # `edges` is the one command with no source image: it is built out of the
+    # ground tiles that are already in assets/.
+    if sys.argv[1] == "edges":
+        cmd_edges(*[int(a) for a in sys.argv[2:]])
+        return
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
+    command, path = sys.argv[1], sys.argv[2]
+    extra = [int(a) for a in sys.argv[3:]]
+    if command == "inspect":
+        cmd_inspect(path)
+    elif command == "character":
+        cmd_character(path, *extra)
+    elif command == "tiles":
+        cmd_tiles(path, *extra)
+    elif command == "crops":
+        cmd_crops(path, *extra)
+    elif command == "props":
+        cmd_props(path, *extra)
+    elif command == "actions":
+        cmd_actions(path, *extra)
+    elif command == "icons":
+        cmd_icons(path, *extra)
+    elif command == "ground":
+        cmd_ground(path, *extra)
+    elif command == "screen":
+        cmd_screen(path, *extra)
+    elif command == "emblem":
+        cmd_emblem(path, *extra)
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

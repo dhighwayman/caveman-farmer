@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://cunr3b5g8jare"]
+
+[ext_resource type="Script" uid="uid://hexjxobnbboy" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://br8dkad2hgwt0" path="res://scripts/highlight.gd" id="2_highlight"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/quit_dialog.tscn" id="4_quit"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
+[ext_resource type="Script" uid="uid://bg6t0pes637td" path="res://scripts/clock.gd" id="6_clock"]
+[ext_resource type="PackedScene" path="res://scenes/craft_menu.tscn" id="7_craft"]
+[ext_resource type="Script" uid="uid://ccjeygbke682l" path="res://scripts/shoals.gd" id="8_shoals"]
+
+[node name="Main" type="Node2D" unique_id=2028791780]
+script = ExtResource("1_main")
+
+[node name="Clock" type="CanvasModulate" parent="." unique_id=1399128379]
+script = ExtResource("6_clock")
+
+[node name="Ground" type="Node2D" parent="." unique_id=530614623]
+
+[node name="Shoals" type="Node2D" parent="." unique_id=1485892007]
+script = ExtResource("8_shoals")
+
+[node name="Highlight" type="Node2D" parent="." unique_id=1404450633]
+script = ExtResource("2_highlight")
+
+[node name="Entities" type="Node2D" parent="." unique_id=1318997843]
+y_sort_enabled = true
+
+[node name="Player" parent="Entities" unique_id=1660768600 instance=ExtResource("3_player")]
+
+[node name="HUD" parent="." unique_id=918535596 instance=ExtResource("5_hud")]
+
+[node name="QuitDialog" parent="." unique_id=250188503 instance=ExtResource("4_quit")]
+leaves_to = "res://scenes/menu.tscn"
+
+[node name="CraftMenu" parent="." unique_id=2044189491 instance=ExtResource("7_craft")]

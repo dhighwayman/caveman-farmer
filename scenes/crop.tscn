@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/crop.gd" id="1_crop"]
+[ext_resource type="Texture2D" path="res://assets/crop.png" id="2_crop_tex"]
+
+[node name="Crop" type="Node2D"]
+script = ExtResource("1_crop")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_crop_tex")
+hframes = 3
+offset = Vector2(0, -17)

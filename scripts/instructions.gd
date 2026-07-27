@@ -1,0 +1,59 @@
+extends CanvasLayer
+
+## The keys, from the menu. A table rather than a paragraph, and the table is
+## data, so adding a key is a line here and nothing else.
+
+## Every key and what it does, in the order you meet them.
+const KEYS := [
+	["WASD / flechas", "Andar por el campo"],
+	["Espacio / Intro", "Plantar en la casilla que pisas"],
+	["E / F", "Talar, romper o recoger lo que hay en ella"],
+	["1 - 4", "Coger o dejar una herramienta de la barra"],
+	["E / F", "Con la caña, pescar desde la orilla del río"],
+	["B", "Construir el refugio, una fase cada vez"],
+	["R", "Dormir hasta el amanecer"],
+	["I / C", "Abrir el taller: personaje, mochila y crafteo"],
+	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
+]
+
+const KEY_TONE := Color(1.00, 0.87, 0.55)
+
+@onready var _table: GridContainer = $Center/Panel/Box/Table
+@onready var _back: Button = $Center/Panel/Box/Back
+
+var _was_focused: Control = null
+
+
+func _ready() -> void:
+	visible = false
+	_back.pressed.connect(close)
+	for row in KEYS:
+		var key := Label.new()
+		key.text = row[0]
+		key.modulate = KEY_TONE
+		_table.add_child(key)
+		var what := Label.new()
+		what.text = row[1]
+		_table.add_child(what)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not event.is_action_pressed("ui_cancel"):
+		return
+	close()
+	# Consumed, or the same Escape would go on to open the quit dialog.
+	get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	# Remember what had the keyboard, so closing this hands it back rather than
+	# leaving the menu with nothing selected.
+	_was_focused = get_viewport().gui_get_focus_owner()
+	visible = true
+	_back.grab_focus()
+
+
+func close() -> void:
+	visible = false
+	if _was_focused:
+		_was_focused.grab_focus()
