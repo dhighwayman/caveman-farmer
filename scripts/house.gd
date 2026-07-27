@@ -32,33 +32,38 @@ const STAGES := [
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 12},
 ]
 
-const WALL := Color(0.44, 0.30, 0.19)
-const WALL_DARK := Color(0.27, 0.18, 0.12)
-const DOORWAY := Color(0.13, 0.10, 0.08)
+## The logs and the straw, imported from art_src/ by `import_art.py house`. Both
+## are strips and tiles meant to repeat, which is why this node turns texture
+## repeating on - a `draw_texture_rect` that tiles needs it.
+const WALL_TEX := preload("res://assets/hut_wall.png")
+const THATCH_TEX := preload("res://assets/hut_thatch.png")
 
-## The roof in two tones, because a thatch drawn flat is a crate seen from above.
-## The far slope leans away from the light and the near one towards it, and the
-## value break between them along the ridge is what makes it read as a slope at
-## all - more than any amount of texture does.
-const THATCH_FAR := Color(0.56, 0.44, 0.25)
-const THATCH_NEAR := Color(0.72, 0.58, 0.33)
-const STRAW_FAR := Color(0.45, 0.35, 0.20)
-const STRAW_NEAR := Color(0.60, 0.47, 0.26)
+const DOORWAY := Color(0.13, 0.10, 0.08)
+const WALL_EDGE := Color(0.20, 0.13, 0.09)
+
+## The far slope is tinted down and the near one left alone, because a thatch laid
+## at one brightness is a crate seen from above. The value break along the ridge is
+## what makes the eye read a pitch - more than any amount of texture does, which is
+## why the real straw still needs this.
+## Both slopes are taken down a little from the straw's own brightness: the sheet
+## came back a saturated gold that shouts next to the field's greens.
+const ROOF_FAR := Color(0.66, 0.67, 0.72)
+const ROOF_NEAR := Color(0.92, 0.88, 0.80)
 const RIDGE := Color(0.34, 0.26, 0.15)
 const EAVES_SHADE := Color(0.10, 0.12, 0.08, 0.35)
 
-## How thick the walls are drawn, and how wide the doorway they leave.
-const WALL_THICK := 6.0
+## How thick the walls are drawn, and how wide the doorway they leave. The
+## thickness is the wall strip's own height, so the logs land at the size they
+## were drawn at instead of being squashed into a band that does not fit them.
+const WALL_THICK := 12.0
 const DOOR := 16.0
 
 ## How far the roof overhangs its walls, and how much of the front it leaves
 ## uncovered. That strip is the whole trick: a roof drawn over everything hides
-## the doorway, and a house you cannot see the door of does not read as one.
+## the doorway, and a house you cannot see the door of does not read as one. It
+## has to clear `WALL_THICK`, or the front wall ends up half under the eaves.
 const EAVES := 4.0
-const FRONT := 9.0
-
-## How far apart the courses of straw are laid.
-const STRAW_STEP := 3.0
+const FRONT := 14.0
 ## How much of the roof is left standing while you are under it, so you can see
 ## yourself indoors, and how long it takes to get out of the way.
 const ROOF_INSIDE := 0.25
@@ -87,6 +92,8 @@ static func footprint(centre: Vector2i) -> Array:
 func _ready() -> void:
 	# Founding the house *is* laying its floor, so it arrives with one stage done.
 	_built = 1
+	# Without this, a tiled `draw_texture_rect` draws one stretched copy.
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 
 
 ## Which stage comes next, or `DONE`.
@@ -154,28 +161,18 @@ func _draw_walls(walls: Rect2) -> void:
 		Rect2(Vector2(walls.end.x - gap, walls.end.y - WALL_THICK),
 			Vector2(gap, WALL_THICK)),
 	]:
-		draw_rect(band, WALL)
-		draw_rect(band, WALL_DARK, false, 1.0)
+		draw_texture_rect(WALL_TEX, band, true)
+		draw_rect(band, WALL_EDGE, false, 1.0)
 
 	# The dark of the doorway, so the gap reads as a way in rather than as a
 	# missing piece of wall.
 	draw_rect(Rect2(Vector2(walls.position.x + gap, walls.end.y - WALL_THICK),
 		Vector2(DOOR, WALL_THICK)), DOORWAY)
 
-	# The seams between logs. Without them the walls are a brown frame; with them
-	# they are made of trunks, which is what the whole field is short of.
-	for band in [walls.position.y, walls.end.y - WALL_THICK]:
-		var x := walls.position.x + 5.0
-		while x < walls.end.x - 4.0:
-			if band < walls.end.y - WALL_THICK or absf(x - walls.get_center().x) > DOOR * 0.5:
-				draw_line(Vector2(x, band + 1.0),
-					Vector2(x, band + WALL_THICK - 1.0), WALL_DARK, 1.0)
-			x += 5.0
 
-
-## Thatch, laid the way thatch is laid: in courses running from the ridge down to
-## the eaves, which from above means *vertical* strokes rather than horizontal
-## ones. Drawing them across was what made the first version read as decking.
+## Real straw, tiled, with the far slope tinted down. The texture runs its courses
+## from ridge to eaves — vertically, seen from above — which is the one thing the
+## first hand-drawn version got wrong: laid across, thatch reads as decking.
 func _draw_roof(roof: Rect2) -> void:
 	var ridge := roof.position.y + roof.size.y * 0.55
 	var far := Rect2(roof.position, Vector2(roof.size.x, ridge - roof.position.y))
@@ -187,19 +184,8 @@ func _draw_roof(roof: Rect2) -> void:
 	draw_rect(Rect2(Vector2(roof.position.x + 1.0, roof.end.y),
 		Vector2(roof.size.x - 2.0, 3.0)), Color(EAVES_SHADE, EAVES_SHADE.a * _roof))
 
-	draw_rect(far, Color(THATCH_FAR, THATCH_FAR.a * _roof))
-	draw_rect(near, Color(THATCH_NEAR, THATCH_NEAR.a * _roof))
-
-	var x := roof.position.x + 1.0
-	while x < roof.end.x - 1.0:
-		# Ragged ends, from a hash on the column rather than a random number, so
-		# the same house looks the same every time you walk up to it.
-		var ragged: float = absi(int(x) * 2246822519) % 4
-		draw_line(Vector2(x, roof.position.y + 1.0 + ragged * 0.5), Vector2(x, ridge),
-			Color(STRAW_FAR, STRAW_FAR.a * _roof), 1.0)
-		draw_line(Vector2(x, ridge), Vector2(x, roof.end.y - 1.0 - ragged * 0.5),
-			Color(STRAW_NEAR, STRAW_NEAR.a * _roof), 1.0)
-		x += STRAW_STEP
+	draw_texture_rect(THATCH_TEX, far, true, Color(ROOF_FAR, _roof))
+	draw_texture_rect(THATCH_TEX, near, true, Color(ROOF_NEAR, _roof))
 
 	draw_line(Vector2(roof.position.x, ridge), Vector2(roof.end.x, ridge),
 		Color(RIDGE, RIDGE.a * _roof), 2.0)

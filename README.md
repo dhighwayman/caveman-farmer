@@ -235,14 +235,17 @@ It carries no collider, like the props and for the same reason. That is the
 weakest part of it, and what makes the house read as a place anyway is the roof
 fading while you are under it — one tween on one float that `_draw` reads.
 
-Drawing a hut from above took a second attempt worth recording. The first drew
-thatch as **horizontal** lines under a single flat fill, and it came out as
-decking. Two things fixed it: straw runs from ridge to eaves, which seen from above
-means *vertical* strokes; and the two slopes need **different tones**, because the
-value break at the ridge is what makes the eye see a pitch — texture cannot do it.
-A third detail is about reading rather than drawing: the roof stops short of the
-front, leaving the wall and its doorway in view, since a roof that covers
-everything hides the one thing that identifies a house.
+The logs and the straw are real textures (`import_art.py house`), tiled with
+`draw_texture_rect`, which needs `texture_repeat` enabled on the node or it draws
+one stretched copy. What is still *drawn* is the geometry and the two slope tones,
+and that survived from a hand-drawn first attempt worth recording: it laid thatch
+as **horizontal** lines under one flat fill and came out as decking. Straw runs
+ridge-to-eaves, so seen from above the strokes are *vertical*; and the two slopes
+need **different tones**, because the value break at the ridge is what makes the
+eye see a pitch — texture cannot do it, which is why the real straw is still tinted
+per slope. A third detail is about reading rather than drawing: the roof stops
+short of the front, leaving the wall and its doorway in view, since a roof that
+covers everything hides the one thing that identifies a house.
 
 ## How fishing works
 
@@ -342,6 +345,7 @@ python3 tools/import_art.py actions   art_src/foo.png   # swing, pick, plant
 python3 tools/import_art.py props     art_src/foo.png   # tree, log, ore, ...
 python3 tools/import_art.py tiles     art_src/foo.png   # drawn isometric
 python3 tools/import_art.py ground    art_src/foo.png   # flat top-down
+python3 tools/import_art.py house     art_src/foo.png   # hut floor, wall, thatch
 python3 tools/import_art.py icons     art_src/foo.png   # HUD icons
 python3 tools/import_art.py edges                       # no image; see below
 
@@ -360,6 +364,28 @@ bushier. `props` anchors like a crop, and there the shared scale factor is the
 whole point rather than a side effect: it is what keeps a tree towering over a
 pebble instead of both being blown up to fill their cell. All three print the
 sprite `offset` to set in the scene whenever the cell size changes.
+
+`house` is the only mode that yields **more pieces than panels**: three panels
+(flagstones, stacked logs, thatch-with-ridge) give a floor tile, a wall strip and a
+thatch tile, and the thatch is cropped from *beside* the ridge pole rather than
+through it. Three things it taught, none of which are visible in the code:
+
+- **The backdrop was not grey.** `key_background` only accepts a neutral backdrop,
+  and rightly so — that test is what stops the flood eating the warm browns inside
+  the props and character sheets. This sheet came back on `(149, 137, 121)`, a
+  spread of 28, so nothing was keyed and the whole image arrived as one panel. The
+  fix is `key_backdrop` beside it, which **measures** the border's median colour
+  instead of assuming grey. Measuring beats assuming; it just cannot become the
+  default without re-importing every asset and checking each by eye.
+- **The ridge pole did not survive.** Transposed to a 32-pixel strip, the straw
+  lashings along it land every eight pixels and it reads as a ladder. So it is not
+  taken: on screen the ridge is two pixels of dark line, and a drawn line beats a
+  texture at that size. The drawn art still earns its place — it is what says the
+  roof *has* a ridge, which is why the thatch is cropped to one side of it.
+- **Specks tile.** The first thatch crop reached the panel's own dark outline, and
+  the quantiser kept a few of those pixels, which then repeated across the entire
+  roof. Invisible in a 32x32 file, obvious the moment you tile it 3x3 — which is
+  now how the pieces get checked.
 
 `icons` is the deliberate exception — it scales each shape on its own to fill its
 cell, because relative size means nothing next to a number and a pebble drawn

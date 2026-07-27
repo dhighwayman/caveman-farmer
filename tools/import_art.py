@@ -17,6 +17,7 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py actions <file.png>
   python3 tools/import_art.py props <file.png>
   python3 tools/import_art.py ground <file.png>
+  python3 tools/import_art.py house  <file.png>
   python3 tools/import_art.py screen <file.png>
   python3 tools/import_art.py emblem <file.png>
   python3 tools/import_art.py icons <file.png>
@@ -209,6 +210,66 @@ def key_background(rows, width, height):
         if y < height - 1:
             stack.append((x, y + 1))
     return keyed
+
+
+def key_backdrop(rows, width, height, tol=30):
+    """Removes a flat backdrop of *any* colour, by measuring what it actually is.
+
+    `key_background` assumes the backdrop is neutral, which is what generators
+    return most of the time and what every asset in this game was imported with.
+    Sometimes one comes back on a warm grey instead - the shelter sheet's is
+    (149, 137, 121), a spread of 28 - and the neutral test rejects it, so nothing
+    gets keyed and the whole image arrives as one frame.
+
+    Rather than widening `SAT_TOL` for everybody, which would let the flood eat
+    the warm browns *inside* the props and character sheets, this takes the
+    border's median colour as the backdrop and floods what matches it per channel.
+    Measuring beats assuming; it just cannot be the default without re-importing
+    every asset in the game and checking each one by eye.
+    """
+    border = []
+    for x in range(0, width, 7):
+        border += [rows[0][x], rows[height - 1][x]]
+    for y in range(0, height, 7):
+        border += [rows[y][0], rows[y][width - 1]]
+    if not border:
+        return 0
+    base = [sorted(p[c] for p in border)[len(border) // 2] for c in range(3)]
+
+    def is_backdrop(px):
+        return px[3] != 0 and all(abs(px[c] - base[c]) <= tol for c in range(3))
+
+    stack = [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+    stack += [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+    seen = bytearray(width * height)
+    keyed = 0
+    while stack:
+        x, y = stack.pop()
+        index = y * width + x
+        if seen[index]:
+            continue
+        seen[index] = 1
+        if not is_backdrop(rows[y][x]):
+            continue
+        rows[y][x] = (0, 0, 0, 0)
+        keyed += 1
+        if x > 0:
+            stack.append((x - 1, y))
+        if x < width - 1:
+            stack.append((x + 1, y))
+        if y > 0:
+            stack.append((x, y - 1))
+        if y < height - 1:
+            stack.append((x, y + 1))
+    return keyed
+
+
+def load_backdrop_keyed(path, tol=30):
+    """Decodes a source image and removes its flat backdrop, whatever colour."""
+    width, height, rows = decode_png(path)
+    keyed = key_backdrop(rows, width, height, tol)
+    print("keyed out %.1f%% as backdrop" % (100.0 * keyed / (width * height)))
+    return width, height, rows
 
 
 def has_flat_background(rows):
@@ -691,6 +752,126 @@ def make_seamless(tile, band_fraction=0.25):
                 [int(round(near[c] * blend + far[c] * (1.0 - blend))) for c in range(3)]
                 + [255])
     return out
+
+
+## The shelter's pieces, in the order the generated sheet lays them out, with the
+## size each is wanted at and how it gets used.
+##
+## `seam` is which way the piece has to tile: a floor repeats over a field of
+## cells and needs both, a wall only ever repeats along its run, so forcing it
+## seamless top-to-bottom would blur away the shading that says which way is up.
+##
+## The generated sheet's third panel also carries a **ridge pole**, and it is
+## deliberately not taken. Transposed down to a 32-pixel strip, the straw lashings
+## along it land every eight pixels and the beam reads as a ladder; on screen the
+## ridge is two pixels of dark line between two slopes, and a drawn line does that
+## better than a texture can at this size. The art is not wasted - it is what
+## tells you the roof has a ridge at all, which is why the thatch is cropped from
+## one side of it rather than through it.
+HOUSE_PIECES = [
+    {"name": "tile_hut_floor", "size": (32, 32), "seam": "both", "take": "square"},
+    {"name": "hut_wall", "size": (32, 12), "seam": "across", "take": "band"},
+    {"name": "hut_thatch", "size": (32, 32), "seam": "both", "take": "offside"},
+]
+
+
+def _house_box(frame, take):
+    """Which part of a panel a piece comes out of, as (cx, cy, w, h) in source
+    pixels.
+
+    Not the centred square `cmd_ground` takes, because two of the four pieces are
+    the wrong thing at the centre. The thatch panel has the ridge pole running
+    straight down its middle, so a centred crop would bake a beam into a texture
+    meant to repeat; the pole itself is wanted, but as its own piece. And a wall
+    is a strip rather than a square - cropping it square would waste most of the
+    logs and then squash them.
+    """
+    x0, y0, x1, y1 = frame
+    w, h = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+
+    if take == "square":
+        side = min(w, h)
+        return (cx, cy, side, side)
+    if take == "band":
+        # Full width, and tall enough for a course or two of logs to show.
+        return (cx, cy, w, w * 12.0 / 32.0)
+    if take == "offside":
+        # Out towards one edge, clear of the ridge down the middle - and small
+        # enough to stay clear of the panel's own dark outline too, or the
+        # quantiser keeps a few of those pixels and the thatch comes out flecked
+        # with black specks that then tile across the whole roof.
+        side = min(w, h) * 0.38
+        return (cx - w * 0.24, cy, side, side)
+    raise SystemExit("unknown crop %r" % take)
+
+
+def _resample_box(rows, box, out_w, out_h):
+    """Area-averages a source rectangle down to out_w x out_h.
+
+    Like the tile path's resampling, but taking a rectangle described by its
+    centre and size rather than a frame's corners, because two of the three crops
+    are deliberately off-centre in their panel.
+    """
+    cx, cy, w, h = box
+    step_x, step_y = w / out_w, h / out_h
+    left, top = cx - w / 2.0, cy - h / 2.0
+
+    tile = blank(out_w, out_h)
+    for j in range(out_h):
+        for i in range(out_w):
+            sx, sy = left + i * step_x, top + j * step_y
+            tile[j][i] = sample_solid(rows, sx, sy, sx + step_x, sy + step_y) \
+                or (0, 0, 0, 0)
+    return tile
+
+
+def seam_across(tile, band_fraction=0.25):
+    """Cross-fades only the left and right edges, leaving top and bottom alone.
+
+    `make_seamless` shifts by half in both directions at once, which is right for
+    a texture that repeats over a field and wrong for a strip: a wall's top edge
+    is its top edge, and blending the ridge of the logs into their underside
+    would throw away the one bit of shading that says which way is up.
+    """
+    height, width = len(tile), len(tile[0])
+    band = max(1, int(width * band_fraction))
+    out = blank(width, height)
+    for y in range(height):
+        for x in range(width):
+            near = tile[y][x]
+            far = tile[y][(x + width // 2) % width]
+            blend = min(1.0, min(x, width - 1 - x) / float(band))
+            out[y][x] = tuple(
+                [int(round(near[c] * blend + far[c] * (1.0 - blend))) for c in range(3)]
+                + [255])
+    return out
+
+
+def cmd_house(path, colours=16):
+    """Extracts the shelter's floor, wall, thatch and ridge from one sheet.
+
+    The generated sheet holds three panels - flagstones, stacked logs, thatch with
+    its ridge pole - and yields four pieces, because the thatch panel is asked for
+    twice: once for the straw and once for the beam down its middle.
+    """
+    width, height, rows = load_backdrop_keyed(path)
+    frames = find_frames(rows, width, height)
+    if len(frames) < 3:
+        raise SystemExit("expected 3 panels (floor, wall, roof), found %d" % len(frames))
+
+    # Left to right, whatever order the row scan happened to find them in.
+    frames = sorted(frames[:3], key=lambda box: box[0])
+    panels = {"square": frames[0], "band": frames[1], "offside": frames[2]}
+
+    for piece in HOUSE_PIECES:
+        take = piece["take"]
+        out_w, out_h = piece["size"]
+        box = _house_box(panels[take], take)
+        tile = _resample_box(rows, box, out_w, out_h)
+        tile = make_seamless(tile) if piece["seam"] == "both" else seam_across(tile)
+        tile = quantise([tile], colours)[0][0]
+        write_png(os.path.join(ASSETS, "%s.png" % piece["name"]), tile)
 
 
 def cmd_ground(path, size=32, colours=12):
@@ -1229,6 +1410,8 @@ def main():
         cmd_icons(path, *extra)
     elif command == "ground":
         cmd_ground(path, *extra)
+    elif command == "house":
+        cmd_house(path, *extra)
     elif command == "screen":
         cmd_screen(path, *extra)
     elif command == "emblem":

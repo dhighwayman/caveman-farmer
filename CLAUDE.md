@@ -25,9 +25,21 @@ python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
-`props`, `ground`, `screen`, `emblem`, `icons`, `edges` (the last takes no file).
-Every default is the size this game uses, so a bare run reproduces the committed
-asset. Never hand-edit anything in `assets/` — regenerate it from `art_src/`.
+`props`, `ground`, `house`, `screen`, `emblem`, `icons`, `edges` (the last takes no
+file). Every default is the size this game uses, so a bare run reproduces the
+committed asset. Never hand-edit anything in `assets/` — regenerate it from
+`art_src/` (which is gitignored: 13 MB the game never loads).
+
+Two traps when adding an importer mode:
+
+- **`key_background` only keys a *neutral* backdrop**, and that restriction is
+  load-bearing — it is what stops the flood eating warm browns inside sprites. When
+  a sheet comes back on a warm grey, use `key_backdrop`, which measures the
+  border's median colour instead of assuming grey. Do not widen `SAT_TOL`: every
+  existing asset was imported under it.
+- **Check new textures tiled 3x3, not as a single file.** A crop that grazes a
+  panel's dark outline leaves specks the quantiser keeps, and they then repeat
+  across the whole surface — invisible at 32x32, obvious when tiled.
 
 ### Verifying a change
 

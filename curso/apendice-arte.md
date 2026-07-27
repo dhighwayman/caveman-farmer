@@ -39,9 +39,15 @@ python3 tools/import_art.py actions   art_src/foo.png   # golpear, coger, sembra
 python3 tools/import_art.py props     art_src/foo.png   # árboles, menas, arbustos
 python3 tools/import_art.py tiles     art_src/foo.png   # arte isométrico
 python3 tools/import_art.py ground    art_src/foo.png   # arte cenital plano
+python3 tools/import_art.py house     art_src/foo.png   # suelo, pared y paja
 python3 tools/import_art.py icons     art_src/foo.png   # iconos del HUD
 python3 tools/import_art.py edges                       # sin imagen: ver abajo
 ```
+
+`house` es el único que saca **más piezas que paneles**: de las tres del dibujo
+(losas, troncos apilados, paja con su caballete) salen tres texturas, y la del
+tejado se recorta a un lado del caballete en vez de por el medio. La lección 16
+cuenta por qué, y lo que pasó al intentar sacar el caballete también.
 
 Todos llevan por defecto el tamaño que usa este juego, así que una llamada pelada
 reproduce el fichero que hay en `assets/`. Los tamaños solo se pasan a mano cuando

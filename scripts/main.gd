@@ -12,7 +12,7 @@ const WATER := preload("res://assets/tile_water.png")
 const FOREST := preload("res://assets/tile_forest.png")
 const SHORE := preload("res://assets/tile_shore.png")
 const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
-const ROCK := preload("res://assets/tile_rock.png")
+const HUT_FLOOR := preload("res://assets/tile_hut_floor.png")
 
 ## Roughly what fraction of the field grows flowers, as a percentage.
 const FLOWER_CHANCE := 12
@@ -521,7 +521,7 @@ func _found_house(centre: Vector2i) -> void:
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
 	for cell in House.footprint(centre):
-		_tiles[cell].texture = ROCK
+		_tiles[cell].texture = HUT_FLOOR
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking

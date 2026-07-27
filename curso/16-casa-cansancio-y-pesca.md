@@ -522,33 +522,38 @@ const STAGES := [
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 12},
 ]
 
-const WALL := Color(0.44, 0.30, 0.19)
-const WALL_DARK := Color(0.27, 0.18, 0.12)
-const DOORWAY := Color(0.13, 0.10, 0.08)
+## The logs and the straw, imported from art_src/ by `import_art.py house`. Both
+## are strips and tiles meant to repeat, which is why this node turns texture
+## repeating on - a `draw_texture_rect` that tiles needs it.
+const WALL_TEX := preload("res://assets/hut_wall.png")
+const THATCH_TEX := preload("res://assets/hut_thatch.png")
 
-## The roof in two tones, because a thatch drawn flat is a crate seen from above.
-## The far slope leans away from the light and the near one towards it, and the
-## value break between them along the ridge is what makes it read as a slope at
-## all - more than any amount of texture does.
-const THATCH_FAR := Color(0.56, 0.44, 0.25)
-const THATCH_NEAR := Color(0.72, 0.58, 0.33)
-const STRAW_FAR := Color(0.45, 0.35, 0.20)
-const STRAW_NEAR := Color(0.60, 0.47, 0.26)
+const DOORWAY := Color(0.13, 0.10, 0.08)
+const WALL_EDGE := Color(0.20, 0.13, 0.09)
+
+## The far slope is tinted down and the near one left alone, because a thatch laid
+## at one brightness is a crate seen from above. The value break along the ridge is
+## what makes the eye read a pitch - more than any amount of texture does, which is
+## why the real straw still needs this.
+## Both slopes are taken down a little from the straw's own brightness: the sheet
+## came back a saturated gold that shouts next to the field's greens.
+const ROOF_FAR := Color(0.66, 0.67, 0.72)
+const ROOF_NEAR := Color(0.92, 0.88, 0.80)
 const RIDGE := Color(0.34, 0.26, 0.15)
 const EAVES_SHADE := Color(0.10, 0.12, 0.08, 0.35)
 
-## How thick the walls are drawn, and how wide the doorway they leave.
-const WALL_THICK := 6.0
+## How thick the walls are drawn, and how wide the doorway they leave. The
+## thickness is the wall strip's own height, so the logs land at the size they
+## were drawn at instead of being squashed into a band that does not fit them.
+const WALL_THICK := 12.0
 const DOOR := 16.0
 
 ## How far the roof overhangs its walls, and how much of the front it leaves
 ## uncovered. That strip is the whole trick: a roof drawn over everything hides
-## the doorway, and a house you cannot see the door of does not read as one.
+## the doorway, and a house you cannot see the door of does not read as one. It
+## has to clear `WALL_THICK`, or the front wall ends up half under the eaves.
 const EAVES := 4.0
-const FRONT := 9.0
-
-## How far apart the courses of straw are laid.
-const STRAW_STEP := 3.0
+const FRONT := 14.0
 ## How much of the roof is left standing while you are under it, so you can see
 ## yourself indoors, and how long it takes to get out of the way.
 const ROOF_INSIDE := 0.25
@@ -577,6 +582,8 @@ static func footprint(centre: Vector2i) -> Array:
 func _ready() -> void:
 	# Founding the house *is* laying its floor, so it arrives with one stage done.
 	_built = 1
+	# Without this, a tiled `draw_texture_rect` draws one stretched copy.
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 
 
 ## Which stage comes next, or `DONE`.
@@ -644,28 +651,18 @@ func _draw_walls(walls: Rect2) -> void:
 		Rect2(Vector2(walls.end.x - gap, walls.end.y - WALL_THICK),
 			Vector2(gap, WALL_THICK)),
 	]:
-		draw_rect(band, WALL)
-		draw_rect(band, WALL_DARK, false, 1.0)
+		draw_texture_rect(WALL_TEX, band, true)
+		draw_rect(band, WALL_EDGE, false, 1.0)
 
 	# The dark of the doorway, so the gap reads as a way in rather than as a
 	# missing piece of wall.
 	draw_rect(Rect2(Vector2(walls.position.x + gap, walls.end.y - WALL_THICK),
 		Vector2(DOOR, WALL_THICK)), DOORWAY)
 
-	# The seams between logs. Without them the walls are a brown frame; with them
-	# they are made of trunks, which is what the whole field is short of.
-	for band in [walls.position.y, walls.end.y - WALL_THICK]:
-		var x := walls.position.x + 5.0
-		while x < walls.end.x - 4.0:
-			if band < walls.end.y - WALL_THICK or absf(x - walls.get_center().x) > DOOR * 0.5:
-				draw_line(Vector2(x, band + 1.0),
-					Vector2(x, band + WALL_THICK - 1.0), WALL_DARK, 1.0)
-			x += 5.0
 
-
-## Thatch, laid the way thatch is laid: in courses running from the ridge down to
-## the eaves, which from above means *vertical* strokes rather than horizontal
-## ones. Drawing them across was what made the first version read as decking.
+## Real straw, tiled, with the far slope tinted down. The texture runs its courses
+## from ridge to eaves — vertically, seen from above — which is the one thing the
+## first hand-drawn version got wrong: laid across, thatch reads as decking.
 func _draw_roof(roof: Rect2) -> void:
 	var ridge := roof.position.y + roof.size.y * 0.55
 	var far := Rect2(roof.position, Vector2(roof.size.x, ridge - roof.position.y))
@@ -677,19 +674,8 @@ func _draw_roof(roof: Rect2) -> void:
 	draw_rect(Rect2(Vector2(roof.position.x + 1.0, roof.end.y),
 		Vector2(roof.size.x - 2.0, 3.0)), Color(EAVES_SHADE, EAVES_SHADE.a * _roof))
 
-	draw_rect(far, Color(THATCH_FAR, THATCH_FAR.a * _roof))
-	draw_rect(near, Color(THATCH_NEAR, THATCH_NEAR.a * _roof))
-
-	var x := roof.position.x + 1.0
-	while x < roof.end.x - 1.0:
-		# Ragged ends, from a hash on the column rather than a random number, so
-		# the same house looks the same every time you walk up to it.
-		var ragged: float = absi(int(x) * 2246822519) % 4
-		draw_line(Vector2(x, roof.position.y + 1.0 + ragged * 0.5), Vector2(x, ridge),
-			Color(STRAW_FAR, STRAW_FAR.a * _roof), 1.0)
-		draw_line(Vector2(x, ridge), Vector2(x, roof.end.y - 1.0 - ragged * 0.5),
-			Color(STRAW_NEAR, STRAW_NEAR.a * _roof), 1.0)
-		x += STRAW_STEP
+	draw_texture_rect(THATCH_TEX, far, true, Color(ROOF_FAR, _roof))
+	draw_texture_rect(THATCH_TEX, near, true, Color(ROOF_NEAR, _roof))
 
 	draw_line(Vector2(roof.position.x, ridge), Vector2(roof.end.x, ridge),
 		Color(RIDGE, RIDGE.a * _roof), 2.0)
@@ -788,12 +774,11 @@ que `_on_gather_requested` tiene desde la lección 12 con `act()`.
 Y **hay que estar dentro** para seguir construyendo. Una casa que se termina desde
 el otro lado del campo es una entrada de menú, no un sitio.
 
-### El arte, mientras tanto
+### El arte
 
-Las paredes y el tejado están **dibujados en código**, y eso no es lo ideal: es lo
-que se puede hacer sin una imagen. Cuando tengas el dibujo de verdad, esto es lo
-que hay que pedir — tres piezas en una sola imagen, sin texto y sin fondo, vistas
-desde arriba en la misma perspectiva ligera que los árboles del juego:
+Las paredes y el tejado son **texturas de verdad**, y salieron de pedirle esto a un
+generador de imágenes — tres piezas en una sola imagen, sin texto y sin fondo,
+vistas desde arriba en la misma perspectiva ligera que los árboles del juego:
 
 ```
 Top-down pixel art sprite sheet, three separate pieces in a row on a plain
@@ -805,9 +790,77 @@ Stone-age hut, hand-painted pixel art, warm earthy palette, soft top-down
 lighting, each piece drawn as a tileable square, clear dark outlines.
 ```
 
-Y luego un modo nuevo en el importador. No está escrito todavía **a propósito**:
-un importador que nunca ha visto su imagen de entrada es código sin probar, y en
-este repo el importador es justo la pieza que no conviene escribir a ciegas.
+**Las tres piezas en una imagen y no en tres**, porque `import_art.py` escala todos
+los fotogramas de una hoja con **un factor común**, y es eso lo que mantiene las
+proporciones entre ellas. En tres imágenes cada una se escalaría por su cuenta y la
+pared acabaría midiendo lo mismo que el tejado.
+
+El resultado se importa con un modo nuevo:
+
+```
+python3 tools/import_art.py house art_src/tu-imagen.png
+```
+
+Y de ahí salen `assets/tile_hut_floor.png`, `assets/hut_wall.png` y
+`assets/hut_thatch.png`. Escribir ese modo dio **tres sorpresas**, y las tres
+merecen contarse porque ninguna se ve venir leyendo el código.
+
+**El fondo no era gris.** El importador quita el fondo aprendiendo los tonos del
+borde y rellenando hacia dentro, pero solo acepta fondos **neutros** — y con razón,
+porque es lo que devuelven los generadores casi siempre y es lo que protege los
+marrones cálidos que hay *dentro* de los sprites. Esta hoja volvió sobre un gris
+cálido, `(149, 137, 121)`, con 28 de diferencia entre canales. El test de
+neutralidad lo rechazó, no se quitó nada, y la imagen entera llegó como un solo
+panel.
+
+La tentación es subir el umbral. Sería un error: ese mismo umbral es lo que evita
+que el relleno se coma la piel del cavernícola o la corteza de los troncos en las
+otras hojas. Así que en vez de aflojarlo, hay un keyer nuevo al lado que **mide** el
+color del borde en vez de suponerlo:
+
+```python
+    base = [sorted(p[c] for p in border)[len(border) // 2] for c in range(3)]
+
+    def is_backdrop(px):
+        return px[3] != 0 and all(abs(px[c] - base[c]) <= tol for c in range(3))
+```
+
+Medir es mejor que suponer. Lo que no puede es ser lo de siempre sin reimportar
+todo el arte del juego y revisarlo pieza por pieza.
+
+**El caballete no funcionó.** El panel de la paja trae un palo largo por el medio,
+que es justo lo que le da al tejado su cumbrera, y la idea era sacarlo como una
+cuarta pieza girada 90 grados. Reducido a una tira de 32 píxeles, las ataduras de
+paja que lo cruzan caen **cada ocho píxeles** y el palo se lee como una escalera.
+
+Así que no se saca. En pantalla la cumbrera son dos píxeles de línea oscura entre
+dos vertientes, y a ese tamaño una línea dibujada lo hace mejor que cualquier
+textura. El dibujo no se desperdicia: es lo que te dice que el tejado *tiene*
+cumbrera, y por eso la paja se recorta **a un lado** del palo y no a través de él.
+
+**Y las motas negras.** El primer recorte de la paja salía salpicado de puntos
+negros que luego se repetían por todo el tejado. Venían del contorno oscuro del
+propio panel: el recorte llegaba justo al borde y el cuantizador se quedaba unos
+cuantos de esos píxeles. Se arregla recortando más adentro, y es un fallo que solo
+se ve **repitiendo la textura**, nunca mirando el fichero de 32x32.
+
+De ahí que las tres piezas se comprueben tileadas 3x3 antes de darlas por buenas.
+
+Con las texturas puestas, lo que queda de dibujo en `house.gd` es la **geometría y
+los dos tonos**: `draw_texture_rect` con `tile = true` repite la paja y los troncos,
+y las vertientes se tiñen distinto igual que antes. La lección del apartado
+anterior sigue en pie, solo que ahora la aplica la paja de verdad en vez de unas
+rayas.
+
+Un detalle que muerde: `draw_texture_rect` con `tile = true` **no repite nada** si
+el nodo no tiene el repetido de texturas activado. Es una línea en `_ready`:
+
+```gdscript
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+```
+
+Sin ella se dibuja una sola copia estirada, y cuesta un rato entender por qué la
+paja parece derretida.
 
 ## Peces en el río
 
@@ -1432,7 +1485,7 @@ const WATER := preload("res://assets/tile_water.png")
 const FOREST := preload("res://assets/tile_forest.png")
 const SHORE := preload("res://assets/tile_shore.png")
 const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
-const ROCK := preload("res://assets/tile_rock.png")
+const HUT_FLOOR := preload("res://assets/tile_hut_floor.png")
 
 ## Roughly what fraction of the field grows flowers, as a percentage.
 const FLOWER_CHANCE := 12
@@ -1941,7 +1994,7 @@ func _found_house(centre: Vector2i) -> void:
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
 	for cell in House.footprint(centre):
-		_tiles[cell].texture = ROCK
+		_tiles[cell].texture = HUT_FLOOR
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking
