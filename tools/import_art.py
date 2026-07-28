@@ -631,10 +631,17 @@ def base_anchor(frame):
     return _band_centre(frame, 0.8, 1.0)
 
 
-def cmd_character(path, frame_h=32, columns=8, first=0, last=-1, colours=16):
-    """Extracts walk frames, aligned by head and feet in a uniform cell."""
-    _build_sheet(path, "player_walk.png", head_anchor, frame_h, columns, first, last,
-                 colours=colours)
+def cmd_character(paths, frame_h=32, columns=8, first=0, last=-1, colours=16):
+    """Extracts walk frames, aligned by head and feet in a uniform cell.
+
+    Give it one source per direction - side, front, back - and they come out as
+    one sheet of three rows. They have to be imported together rather than one
+    after another, or each direction would get its own palette and the caveman
+    would change complexion every time he turned a corner. The scale, on the
+    other hand, is measured per source: see `per_source` in `_build_sheet`.
+    """
+    _build_sheet(paths, "player_walk.png", head_anchor, frame_h, columns, first, last,
+                 colours=colours, per_source=True)
 
 
 def cmd_crops(path, frame_h=30, columns=3, first=0, last=-1, colours=14):
@@ -687,24 +694,46 @@ def cmd_props(path, frame_h=80, columns=6, first=0, last=-1, colours=24):
                  shapes=True, colours=colours)
 
 
-def _build_sheet(path, out_name, anchor_of, frame_h, columns, first, last,
-                 shapes=False, colours=16):
-    width, height, rows = load_keyed(path)
-    if shapes:
-        frames = find_shapes(rows, width, height)
-        print("%d shapes found" % len(frames))
-    else:
-        frames = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
+                 shapes=False, colours=16, per_source=False):
+    # Several sources are read as one batch, in the order given, because the
+    # palette and the cell have to be decided across all of the frames at once. A
+    # sheet whose rows came from separate runs would have a different-sized
+    # character in each row and, worse, a different-coloured one.
+    if isinstance(paths, str):
+        paths = [paths]
+    frames = []
+    # The tallest frame of the source each frame came from, kept alongside it so
+    # the scale can be worked out per source when that is what is wanted.
+    yardsticks = []
+    for path in paths:
+        width, height, rows = load_keyed(path)
+        if shapes:
+            found = find_shapes(rows, width, height)
+            print("%d shapes found" % len(found))
+        else:
+            found = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+        frames.extend(found)
+        yardsticks.extend([max(len(f) for f in found)] * len(found) if found else [])
     if not frames:
         raise SystemExit("no frames found")
-    frames = frames[first:] if last < 0 else frames[first:last + 1]
+    keep = slice(first, None) if last < 0 else slice(first, last + 1)
+    frames, yardsticks = frames[keep], yardsticks[keep]
 
-    # Scale every frame by the same factor so relative sizes are preserved:
-    # the character keeps a stable build, and a crop actually looks like it grew.
-    tallest = max(len(f) for f in frames)
-    factor = frame_h / tallest
+    # One factor for the whole batch, so relative sizes are preserved: the
+    # character keeps a stable build, and a crop actually looks like it grew.
+    #
+    # `per_source` measures each source separately instead, and is for the case
+    # where the sources are the *same* subject drawn again - the walk cycle from
+    # the front, from the side, from behind. The generator does not draw him the
+    # same size twice, and preserving that difference faithfully would mean he
+    # grew fifteen percent every time he turned a corner. Within a source the
+    # relative sizes still hold, which is what keeps his stride bobbing.
+    if not per_source:
+        yardsticks = [max(yardsticks)] * len(yardsticks)
     scaled = []
-    for frame in frames:
+    for frame, tallest in zip(frames, yardsticks):
+        factor = frame_h / tallest
         out_w = max(1, round(len(frame[0]) * factor))
         out_h = max(1, round(len(frame) * factor))
         scaled.append(resample(frame, (0, 0, len(frame[0]), len(frame)), out_w, out_h))
@@ -1407,24 +1436,29 @@ def main():
     if sys.argv[1] == "edges":
         cmd_edges(*[int(a) for a in sys.argv[2:]])
         return
-    if len(sys.argv) < 3:
+    # The sheet commands take any number of source images, so the arguments are
+    # sorted by what they look like rather than by position: files are sources, in
+    # the order given, and everything else is a numeric option.
+    command = sys.argv[1]
+    paths = [a for a in sys.argv[2:] if a.lower().endswith(".png")]
+    extra = [int(a) for a in sys.argv[2:] if not a.lower().endswith(".png")]
+    if not paths:
         raise SystemExit(__doc__)
-    command, path = sys.argv[1], sys.argv[2]
-    extra = [int(a) for a in sys.argv[3:]]
+    path = paths[0]
     if command == "inspect":
         cmd_inspect(path)
     elif command == "character":
-        cmd_character(path, *extra)
+        cmd_character(paths, *extra)
     elif command == "tiles":
         cmd_tiles(path, *extra)
     elif command == "crops":
-        cmd_crops(path, *extra)
+        cmd_crops(paths, *extra)
     elif command == "props":
-        cmd_props(path, *extra)
+        cmd_props(paths, *extra)
     elif command == "actions":
-        cmd_actions(path, *extra)
+        cmd_actions(paths, *extra)
     elif command == "tools":
-        cmd_tools(path, *extra)
+        cmd_tools(paths, *extra)
     elif command == "icons":
         cmd_icons(path, *extra)
     elif command == "ground":

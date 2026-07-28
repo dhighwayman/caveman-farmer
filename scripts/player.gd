@@ -16,6 +16,18 @@ signal action_hit
 ## Action frames per second. Four frames at 10 makes an action last 0.4 s.
 @export var act_fps := 10.0
 
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+##
+## Note that the side row is not a profile. The caveman was drawn from a high three
+## quarters from the start, facing the camera, and the action sheets are drawn to
+## match, so "sideways" here means turned rather than in silhouette.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
 ## The six actions: three bare-handed and three with a tool in his hands.
 const SWING := 0
 const PICK := 1
@@ -62,6 +74,12 @@ var _walk_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
+## Which walk row is showing, and the last way he turned. They are kept apart
+## because they answer different questions: the row is where he is going now, and
+## the flip is the last *sideways* he faced - which is what the actions use, since
+## they only exist turned.
+var _row := FRONT
+var _facing_left := false
 ## Whichever of the two action sheets the current action is playing on.
 var _sheet: Sprite2D = null
 
@@ -84,17 +102,23 @@ func _physics_process(delta: float) -> void:
 	velocity = input * pace
 	move_and_slide()
 
+	# Sideways wins a diagonal. It has to win something, and it is the only one of
+	# the three that also decides which way he will swing an axe.
 	if not is_zero_approx(input.x):
+		_row = SIDE
 		_face(input.x < 0.0)
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_face(_facing_left)
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
-		_walk.frame = 0
+		_walk.frame = _row * _walk.hframes
 	else:
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
-		_walk.frame = int(_walk_time) % _walk.hframes
+		_walk.frame = _row * _walk.hframes + int(_walk_time) % _walk.hframes
 
 
 ## Starts a one-shot action, or returns false if one is already playing.
@@ -136,8 +160,13 @@ func _animate_action(delta: float) -> void:
 	_sheet.frame = ACTIONS[_action]["row"] * ACTION_FRAMES + step
 
 
+## Remembers which way he last turned, and points every sprite that way. The walk
+## sheet only obeys it on the side row — mirroring the front or the back would move
+## the hide to the other shoulder — while the action sheets always do, because they
+## are only drawn turned.
 func _face(left: bool) -> void:
-	_walk.flip_h = left
+	_facing_left = left
+	_walk.flip_h = left and _row == SIDE
 	_act.flip_h = left
 	_act_tool.flip_h = left
 
