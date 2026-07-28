@@ -9,7 +9,7 @@ const KEYS := [
 	["Espacio / Intro", "Plantar en la casilla que pisas"],
 	["E / F", "Talar, romper o recoger lo que hay en ella"],
 	["1 - 4", "Coger o dejar una herramienta de la barra"],
-	["E / F", "Con la caña, pescar desde la orilla del río"],
+	["E / F", "Con la caña en la orilla, pescar donde burbujea"],
 	["B", "Construir el refugio, una fase cada vez"],
 	["R", "Dormir hasta el amanecer"],
 	["I / C", "Abrir el taller: personaje, mochila y crafteo"],

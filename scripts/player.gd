@@ -16,16 +16,38 @@ signal action_hit
 ## Action frames per second. Four frames at 10 makes an action last 0.4 s.
 @export var act_fps := 10.0
 
-## The three actions, in the order their rows sit in player_act.png.
+## The six actions: three bare-handed and three with a tool in his hands.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
+const CHOP := 3
+const MINE := 4
+const CAST := 5
 
-## Frames per action, and which of them is the one that lands.
+## Which sheet each action is drawn from and which row of it.
+##
+## Two files rather than six rows of one, because the generator's canvas is what
+## caps how tall the character can be drawn: twelve frames of him fit on one, and
+## twenty-four come back at half the detail. They also came back with different
+## cell heights, which is why each sheet is its own sprite with its own offset
+## instead of one sprite swapping textures.
+const ACTIONS := {
+	SWING: {"tool": false, "row": 0},
+	PICK: {"tool": false, "row": 1},
+	PLANT: {"tool": false, "row": 2},
+	CHOP: {"tool": true, "row": 0},
+	MINE: {"tool": true, "row": 1},
+	CAST: {"tool": true, "row": 2},
+}
+
+## Frames per action, and which of them is the one that lands. The same for all
+## six, because all six rows were drawn to that description - for the rod, the
+## frame that lands is the one where the line goes out.
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
-## Not doing anything in particular.
+## Not doing anything in particular. Also what a tool with no job of its own puts
+## in `Toolkit.KINDS[…]["acts"]`.
 const NONE := -1
 
 ## Set from `main.gd` when the energy bar goes red. All it does here is slow you
@@ -34,11 +56,14 @@ var tired := false
 
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
+@onready var _act_tool: Sprite2D = $ActTool
 
 var _walk_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
+## Whichever of the two action sheets the current action is playing on.
+var _sheet: Sprite2D = null
 
 
 func _physics_process(delta: float) -> void:
@@ -85,8 +110,9 @@ func act(action: int) -> bool:
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
-	_act.visible = true
-	_act.frame = action * ACTION_FRAMES
+	_sheet = _act_tool if ACTIONS[action]["tool"] else _act
+	_sheet.visible = true
+	_sheet.frame = ACTIONS[action]["row"] * ACTION_FRAMES
 	return true
 
 
@@ -100,19 +126,20 @@ func _animate_action(delta: float) -> void:
 
 	if step >= ACTION_FRAMES:
 		_action = NONE
-		_act.visible = false
+		_sheet.visible = false
 		_walk.visible = true
 		_walk.frame = 0
 		return
 
-	# The sheet is four columns by three rows and `frame` counts across then
-	# down, so an action's row starts at its number times four.
-	_act.frame = _action * ACTION_FRAMES + step
+	# Both sheets are four columns by three rows and `frame` counts across then
+	# down, so a row starts at its number times four.
+	_sheet.frame = ACTIONS[_action]["row"] * ACTION_FRAMES + step
 
 
 func _face(left: bool) -> void:
 	_walk.flip_h = left
 	_act.flip_h = left
+	_act_tool.flip_h = left
 
 
 func _unhandled_input(event: InputEvent) -> void:

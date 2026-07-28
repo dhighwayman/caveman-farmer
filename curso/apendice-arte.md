@@ -291,12 +291,101 @@ Y una que no se cumplió: pedimos fondo negro y llegó **blanco**. Da igual, el
 recorte por inundación aprende el tono del borde y funciona igual con blanco que con
 negro — es justo la razón de no usar un umbral fijo.
 
+### Las acciones con herramienta (`player_tool.png`)
+
+Las tres primeras filas son a mano desnuda. Cuando el hacha, el pico y la caña
+dejaron de ser un descuento invisible y pasaron a tener animación propia, hicieron
+falta tres filas más: **hachazo, picotazo y lanzar el sedal**.
+
+Y van en un **fichero aparte**, no en seis filas del mismo. La razón es el tamaño:
+Gemini devuelve lienzos de unos 1400x768, y ahí caben doce fotogramas con el
+cavernícola dibujado a 250 píxeles de alto, que es lo que hace que el reescalado a
+36 salga limpio. Veinticuatro fotogramas en el mismo lienzo lo dejan a 120, y
+además la coherencia del personaje se va deshaciendo cuanto más largo es el encargo.
+Dos hojas de doce son dos encargos cortos.
+
+Lo importante del prompt es **adjuntar la hoja de acciones que ya tienes** como
+referencia, no solo el retrato: así el personaje sale del mismo tamaño, y eso es
+justo lo que no se puede arreglar después sin que crezca al golpear.
+
+> Pixel art sprite sheet of the SAME caveman character as in the attached reference
+> sheet, in the same style, palette, proportions, lighting and size. Same high
+> three-quarter side view, facing right. Here he is holding a tool.
+>
+> The three tools are primitive and made of the same materials in every frame:
+>   - the axe is a wooden handle with a grey stone head lashed to it with cord
+>   - the pick is a wooden handle with a grey stone bar lashed across its end
+>   - the rod is a long bent wooden stick with a pale cord hanging from its tip
+>
+> Draw 12 frames in 3 rows of 4, left to right, top to bottom.
+>
+> Row 1 - CHOP, felling a tree with the axe:
+>   1. standing, axe raised high above his head in both hands, leaning back
+>   2. the axe coming down, torso starting to bend forward
+>   3. impact: the axe head striking at knee height in front of him, torso bent,
+>      one foot forward and braced
+>   4. recovering, standing straight again, the axe held low across his body
+>
+> Row 2 - MINE, breaking rock with the pick:
+>   1. standing, pick raised high behind his shoulder in both hands
+>   2. the pick swinging down and forward, torso starting to bend
+>   3. impact: the pick head striking the ground in front of him at knee height,
+>      torso bent, knees flexed
+>   4. recovering, standing straight again, the pick resting on his shoulder
+>
+> Row 3 - CAST, throwing a fishing line with the rod:
+>   1. standing upright, the rod held vertical in front of him in one hand
+>   2. the rod pulled back over his shoulder, both hands on the grip, leaning back
+>   3. the cast: the rod whipped forward and down, its tip low and pointing forward,
+>      a thin pale line flying out ahead of him
+>   4. standing, the rod held out in front at a shallow angle, the line hanging
+>      from its tip, waiting
+>
+> In every frame his feet stay in the same place on the ground, and he is the same
+> height whenever he is standing, so the sprite does not drift between frames.
+> Within each row the bottom of his feet sits on one common horizontal line.
+>
+> All 12 poses are the same character at exactly the same scale as the reference
+> sheet: if he is 250 pixels tall standing there, he is 250 pixels tall standing
+> here. The tool is drawn at a believable size for a man to hold, not oversized.
+>
+> Background: pure solid black (#000000) everywhere, including between the frames.
+> Leave a black gap of at least 60 pixels between neighbouring frames, both
+> horizontally and vertically, so that no two frames touch. No shadows, no ground
+> plane, no horizon.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame borders, no grid lines.
+> Nothing in the image except the 12 poses on black.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Dos cosas que este prompt hace y el otro no hacía falta que hiciera:
+
+**Describe la herramienta antes de las poses**, con sus materiales. Si no, el hacha
+cambia de forma entre fotogramas, y una herramienta que muta a mitad del golpe se
+ve más que un brazo mal dibujado. Además así coincide con el icono dibujado a mano
+de la barra rápida, que es de mango marrón y cabeza gris por decisión de
+`Toolkit.draw_icon`: el mismo objeto en los dos sitios.
+
+**El fotograma 3 sigue siendo el impacto**, también en la fila de la caña, donde
+«impacto» es el momento en que sale el sedal. `IMPACT` vale 2 para las seis filas
+porque las seis se describieron así.
+
+Y una advertencia: el `frame_h` de `tools` es **el mismo 36 que `actions`** solo si
+el personaje llegó del mismo tamaño. Se comprueba en un segundo comparando su altura
+de pie con la de `player_walk.png`; si sale más alto o más bajo, se corrige con el
+argumento y ya.
+
 ### Y después
 
 ```
 python3 tools/import_art.py inspect art_src/props.png   # ¿cuántos ve?
 python3 tools/import_art.py props   art_src/props.png
 python3 tools/import_art.py icons   art_src/icons.png
+python3 tools/import_art.py actions art_src/acciones.png
+python3 tools/import_art.py tools   art_src/acciones_tool.png
 ```
 
 `inspect` usa la detección por huecos, la de las hojas en rejilla, así que en una

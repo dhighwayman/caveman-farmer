@@ -15,6 +15,7 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py tiles <file.png>
   python3 tools/import_art.py crops <file.png>
   python3 tools/import_art.py actions <file.png>
+  python3 tools/import_art.py tools <file.png>      (the same actions, tool in hand)
   python3 tools/import_art.py props <file.png>
   python3 tools/import_art.py ground <file.png>
   python3 tools/import_art.py house  <file.png>
@@ -655,6 +656,22 @@ def cmd_actions(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
     sheet's: 36 for a source drawn 259 tall at full stretch and 228 standing.
     """
     _build_sheet(path, "player_act.png", base_anchor, frame_h, columns, first, last,
+                 colours=colours)
+
+
+def cmd_tools(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
+    """Extracts the same three actions performed with a tool in his hands.
+
+    A second sheet rather than three more rows of `player_act.png`, because the
+    generator's canvas is what limits how tall the character can be drawn: twelve
+    frames of him at 250 pixels fit on one, twenty-four do not. `player.gd` picks
+    the sheet along with the row, so two files cost it one column in a table.
+
+    Same `frame_h` as `cmd_actions` for the same reason: the tallest pose here is
+    the axe overhead, which is the same stretch as both fists overhead. If the
+    generated character comes back a different size, this is the number to correct.
+    """
+    _build_sheet(path, "player_tool.png", base_anchor, frame_h, columns, first, last,
                  colours=colours)
 
 
@@ -1406,6 +1423,8 @@ def main():
         cmd_props(path, *extra)
     elif command == "actions":
         cmd_actions(path, *extra)
+    elif command == "tools":
+        cmd_tools(path, *extra)
     elif command == "icons":
         cmd_icons(path, *extra)
     elif command == "ground":

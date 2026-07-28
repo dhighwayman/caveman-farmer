@@ -17,7 +17,7 @@ two actions — plant a crop, or work whatever is growing on the tile you stand 
 | `Space` / `Enter` | Plant on the highlighted tile |
 | `E` / `F` | Chop, break or pick up whatever is on it |
 | `1` - `4` | Take a tool from the quick bar, or put it away |
-| `E` / `F` | With the rod, cast into the river from the bank |
+| `E` / `F` | With the rod, cast from the bank where the water ripples |
 | `B` | Build the shelter, one stage per press |
 | `R` | Sleep until dawn |
 | `I` / `C` | Open the workshop: character, bag and crafting |
@@ -56,7 +56,7 @@ Run low enough that the energy bar turns red and you are **tired**: you walk at
 60% and you cannot swing at anything. Picking things up, planting and fishing
 still work — being tired narrows what you can do rather than stopping you. The
 river holds **fish**, marked by spreading ripples, and the rod casts into them
-from the last row of grass before the bank.
+from the sand, which is the one ring of border you can walk out onto.
 
 ## Layout
 
@@ -76,10 +76,10 @@ scenes/
 scripts/
   grid.gd          grid cell <-> world position maths
   main.gd          builds the stage, plants, gathers, crafts, pays in energy
-  player.gd        movement, walk cycle and the three action animations
+  player.gd        movement, walk cycle and the six action animations
   crop.gd          growth stages
   harvestable.gd   the five props: hits, cost, yields, what they turn into
-  toolkit.gd       the four tools: cost, durability, which job they help, icons
+  toolkit.gd       the four tools: cost, durability, job helped, gesture, icons
   tool_slot.gd     one quick-bar slot: key, icon, durability
   tool_row.gd      the four slots in a row; used by the HUD and the workshop
   house.gd         the shelter: three stages, and how a hut is drawn from above
@@ -110,7 +110,8 @@ There is no backdrop image - the world is tiles all the way out. A border of
 impassable tiles rings the farmable field, blocked by four static walls (one
 per side, rather than a collider per tile) and backed by camera limits, so the
 view stops at the border's outer edge and the void beyond is never visible.
-That is what lets `BORDER` stay as narrow as 8 tiles.
+That is what lets `BORDER` stay as narrow as 8 tiles. Its first ring, the sand,
+is the exception: the walls sit one ring out so the bank can be walked on.
 
 The project started isometric and was converted; the art was generated as
 isometric diamonds and gets unrotated at import (see below) rather than
@@ -164,7 +165,8 @@ deliberately temporary** - eating and sleeping will replace that one line.
 `Clock.PHASES`: the four tools are one behaviour with four sets of numbers, so
 adding a fifth is a row rather than a branch. A tool's `helps` field names a
 *harvestable*, not an action - the axe does not know how to chop, it knows it
-halves the price of a `TREE` - which keeps `main.gd` the only thing that swings.
+halves the price of a `TREE` and that it is swung *like this* (`acts`) - which
+keeps `main.gd` the only thing that swings.
 The bonfire and the rod point at `Harvestable.GONE`, so their discount can never
 match anything: cooking and fishing aren't in the game, and no special case was
 needed to say so.
@@ -249,10 +251,28 @@ covers everything hides the one thing that identifies a house.
 
 ## How fishing works
 
+You fish with your feet on the sand. `WALKABLE` is how many rings of border you can
+stand on — one, the bank — and the four walls ring the walkable area rather than the
+field, so the shore is inside them. `Grid.in_bounds` still ends at the field, so
+nothing grows or gets built out there: walkable and *field* are two different
+questions, and keeping them apart is what makes the bank a place you go to do one
+thing.
+
 Shoals are placed by the same per-cell hash as the flowers, over the two nearest
-rings of river only: the bank is impassable, so a shoal further out would be a
-promise the shore cannot keep. Fixed rather than rolled, so a stretch you learn is
-good stays good.
+rings of river only: from the bank, `SHOAL_REACH` of 2 lands exactly on the far one,
+so a shoal further out would be a promise the shore cannot keep. Fixed rather than
+rolled, so a stretch you learn is good stays good. That hash is shifted onto
+positive coordinates first, unlike the flowers', because unlike the flowers this
+runs outside the field, and a negative coordinate xored and then made positive does
+not spread the same way — the north bank was coming out with a quarter of the south
+bank's fish.
+
+Casting where nothing moves is refused before anything is spent, the same way a
+stripped bush is free to poke at: the ripples already said where the fish are, so it
+is a mistake the game can simply decline. There is no longer a worse place to fish,
+only places you cannot. That is also why the rate dropped to `SHOAL_CHANCE` of 4 —
+once the ripples are the whole permission they have to be somewhere rather than
+everywhere, and about half the bank is now dead water.
 
 `shoals.gd` draws spreading rings rather than fish, because this is the one thing
 on screen that has to say "something is alive down there" without ever showing a
@@ -283,14 +303,33 @@ the open workshop pauses the tree, and a paused node hears no keyboard.
 
 ## How the animations work
 
-`player_act.png` is a 4x3 grid, one row per action, and the action constants
-*are* their row numbers, so picking a frame is `row * 4 + step`.
+There are six actions across two 4x3 sheets: `player_act.png` holds the three
+bare-handed ones, `player_tool.png` the same three performed with a tool. Two
+files rather than six rows of one, because the image generator's canvas is what
+caps how tall the character can be drawn — twelve frames of him at 260 px fit on
+one, twenty-four come back at half the detail.
 
-The player has two `Sprite2D` children rather than one. The walk cycle is
+That is also where `Player.ACTIONS` comes from. Everywhere else in this codebase a
+kind's *number* doubles as its frame, but with two sheets a number can no longer
+say both which action and which row, so the correspondence gets written down.
+
+The player has three `Sprite2D` children rather than one. The walk cycle is
 anchored on the head (the feet move) and the actions on the feet (he crouches, so
-the head moves), which means the two sheets come out of the importer with
-different cell sizes and offsets. A sprite each is cheaper than forcing them to
-share geometry, and nothing jumps when the state changes.
+the head moves), which means the sheets come out of the importer with different
+cell sizes and offsets — 24x36, 34x40, 40x42, and an offset each that puts the
+feet on `y = 0`. A sprite each is cheaper than forcing them to share geometry, and
+nothing jumps when the state changes.
+
+Which animation plays is decided by the *tool*, in `Toolkit.KINDS[…]["acts"]`,
+next to the discount it gives — the same question answered once. `_helping_tool`
+already returns `NONE` for empty hands, the wrong tool or a broken one, so all
+three keep the bare-handed swing without a single extra branch: chopping with the
+pick in your hands looks exactly like chopping with nothing, which is what it is.
+
+Standing on what you are working means the two sprites share a `y`, and a Y sort
+breaks ties by child order — so the whole swing used to happen behind the trunk.
+`_stand_in_front()` keeps the player last among the entities. It only changes
+ties: anything genuinely in front still has the greater `y`.
 
 `act()` refuses while an action is playing, and that refusal is load-bearing:
 every action that starts runs to the end and emits exactly one `action_hit`, so

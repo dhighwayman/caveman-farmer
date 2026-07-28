@@ -23,18 +23,23 @@ const ROD := 3
 const DISCOUNT := 0.5
 
 ## Everything the four differ in. `costs` is what making one takes out of your
-## bag, `uses` how many jobs it survives before it breaks, and `helps` which
+## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two whose job
-## is not in the game yet.
+## is not in the game yet — and `acts` how the caveman moves while using it.
+##
+## `acts` is the whole reason a tool is visible at all. The axe still does not know
+## how to chop: it knows that a `TREE` costs half and that it is swung *like this*,
+## and `Player` owns what that looks like. `Player.NONE` is the same "matches
+## nothing" value `helps` uses, for the one tool with no job of its own yet.
 const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 20, "helps": Harvestable.GONE},
+		"uses": 20, "helps": Harvestable.GONE, "acts": Player.NONE},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.TREE},
+		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.ORE},
+		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 25, "helps": Harvestable.GONE},
+		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST},
 }
 
 ## What to call each resource when a recipe is read out.

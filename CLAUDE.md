@@ -25,8 +25,8 @@ python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
-`props`, `ground`, `house`, `screen`, `emblem`, `icons`, `edges` (the last takes no
-file). Every default is the size this game uses, so a bare run reproduces the
+`tools`, `props`, `ground`, `house`, `screen`, `emblem`, `icons`, `edges` (the last
+takes no file). Every default is the size this game uses, so a bare run reproduces the
 committed asset. Never hand-edit anything in `assets/` — regenerate it from
 `art_src/` (which is gitignored: 13 MB the game never loads).
 
@@ -111,15 +111,22 @@ the game's content, and they are the pattern to follow for a fourth:
 | --- | --- |
 | `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the four tools: cost, durability, which harvestable it helps |
+| `Toolkit.KINDS` | the four tools: cost, durability, harvestable helped, gesture |
 | `House.STAGES` | the shelter's three stages: materials, energy |
 
 A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
-so there is no lookup to keep in sync. Adding a variant should be one row.
-`Toolkit.KINDS[…]["helps"]` points at a `Harvestable` kind — the axe does not know
-how to chop, it knows it halves the price of a `TREE` — and `Harvestable.GONE`
-(`-1`) is the "matches nothing" value, which is why unfinished tools need no
-special case.
+so there is no lookup to keep in sync. `Player.ACTIONS` is the exception that
+proves it: with the action poses split across two sheets, an action's number can no
+longer say both which action and which row, so that one correspondence is written
+down.
+
+Adding a variant should be one row.
+`Toolkit.KINDS[…]["helps"]` points at a `Harvestable` kind and `["acts"]` at a
+`Player` action — the axe does not know how to chop, it knows it halves the price of
+a `TREE` and that it is swung like *that*. The discount and the animation are chosen
+in the same `if`, because they answer the same question. `Harvestable.GONE` and
+`Player.NONE` (both `-1`) are the "matches nothing" values, which is why unfinished
+tools need no special case.
 
 **Small UI is drawn, not imported.** `highlight.gd`, `energy_bar.gd`,
 `clock_dial.gd`, `tool_slot.gd` and `Toolkit.draw_icon` all draw in `_draw()`.
@@ -147,11 +154,16 @@ different sizes.
 `world_to_cell` shifts by half a tile before flooring. The active tile is **the
 one under the player's feet**, which is why props carry no collider — anything
 that pushed the player away would be unreachable. Depth is `y_sort_enabled` on
-`Entities`.
+`Entities`, and because working something means standing *in* it, the two sprites
+tie on `y`; a Y sort breaks ties by child order, so `_stand_in_front()` keeps the
+player last. Call it after adding anything to `Entities`.
 
 **Reachability.** The 40x40 field is ringed by 8 rings of border (`RINGS` read as
 a cross-section) blocked by four static walls, backed by camera limits so the void
-is never visible. Border tiles are scenery: forest-edge trees are real
+is never visible. The walls ring the field grown by `WALKABLE`, so the first ring —
+the sand — is walkable and the rest is not; `Grid.in_bounds` still ends at the
+field, which is what keeps the bank a place to fish from and not somewhere to farm.
+Border tiles are scenery: forest-edge trees are real
 `prop.tscn` instances that never enter `_props`, and the dictionary is what makes
 a prop harvestable.
 

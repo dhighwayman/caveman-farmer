@@ -28,6 +28,8 @@ interesa cómo se generaron, está el apéndice al final.
 | [14](14-orilla-y-linde.md) | La orilla y la linde del bosque | Un borde que no miente |
 | [15](15-herramientas-y-taller.md) | Herramientas, barra rápida y taller | Crafteo, durabilidad y un menú completo |
 | [16](16-casa-cansancio-y-pesca.md) | Cansarse, dormir, construir y pescar | Una casa, un día que acaba y peces en el río |
+| [17](17-bajar-a-la-orilla.md) | Bajar a la orilla | Se pesca con los pies en la arena y solo donde hay peces |
+| [18](18-herramientas-en-las-manos.md) | Las herramientas en las manos | El hacha, el pico y la caña con animación propia |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -54,7 +56,7 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los diecisiete puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los diecinueve puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 

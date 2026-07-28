@@ -50,20 +50,27 @@ const TIRED_BELOW := EnergyBar.WARN
 ## not that you can be trapped without one.
 const ROUGH_SLEEP := 0.6
 
-## What a cast takes out of you, and how often the line comes back with something
-## - much better where the river ripples, or the ripples would be decoration.
+## What a cast takes out of you, and how often the line comes back with something.
+## One number rather than two, because there is nowhere left to cast that is merely
+## worse: no ripples, no cast.
 const CAST_ENERGY := 2
-const CATCH_AT_SHOAL := 75
-const CATCH_ELSEWHERE := 20
+const CATCH_CHANCE := 70
 
-## How near a shoal has to be, in cells, to count as fishing at it.
-const SHOAL_REACH := 4
+## How near a shoal has to be, in cells, to cast at it. Two, measured from the
+## bank, is exactly the far row of fish - so both rows of river are within reach
+## and nothing beyond them is.
+const SHOAL_REACH := 2
 
 ## Which of the border's rings hold fish, and roughly what fraction of them does,
 ## as a percentage. The two nearest rings only: a shoal you cannot reach from the
-## last row of grass would be a promise the bank does not keep.
+## bank would be a promise the river does not keep.
+##
+## The fraction is low on purpose. Now that the ripples are the whole permission,
+## they have to be somewhere rather than everywhere: at this rate each side of the
+## field gets three or four patches with clear water between them, so walking the
+## bank to find one is part of fishing.
 const SHOAL_RINGS := [2, 3]
-const SHOAL_CHANCE := 9
+const SHOAL_CHANCE := 4
 
 ## The farmable field.
 const GRID_SIZE := Vector2i(40, 40)
@@ -77,6 +84,13 @@ const GRID_SIZE := Vector2i(40, 40)
 ## enough to fill the view once the camera stops at its limits.
 const RINGS := [SHORE, WATER, WATER, WATER, FOREST_EDGE, FOREST, FOREST, FOREST]
 const BORDER := 8
+
+## How many of those rings you can stand on. The bank, and only the bank: the walls
+## start one ring out from the field instead of at its edge, which is what lets you
+## walk down to the water rather than fish it from the last row of grass. Nothing
+## grows or gets built out there - `Grid.in_bounds` still ends at the field - so the
+## shore is somewhere you go to do exactly one thing.
+const WALKABLE := 1
 
 ## How many frames each ring's texture holds. One is a plain tile; more is a
 ## sheet of transitions, and then which frame to use depends on which way the
@@ -138,6 +152,7 @@ func _ready() -> void:
 	_player.gather_requested.connect(_on_gather_requested)
 	_build_props()
 	_build_treeline()
+	_stand_in_front()
 	_build_shoals()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
@@ -245,8 +260,9 @@ func _field_rect() -> Rect2:
 
 
 func _build_banks() -> void:
-	# Four static walls around the field, rather than a body per border tile.
-	var field := _field_rect()
+	# Four static walls around the field, rather than a body per border tile. They
+	# ring the walkable area rather than the field, so the bank is inside them.
+	var field := _field_rect().grow(WALKABLE * Grid.TILE_SIZE.x)
 	var thickness := BORDER * Grid.TILE_SIZE.x
 	var banks := StaticBody2D.new()
 	add_child(banks)
@@ -313,7 +329,14 @@ func _build_shoals() -> void:
 			var cell := Vector2i(x, y)
 			if not SHOAL_RINGS.has(_depth_outside_field(cell)):
 				continue
-			var noise := absi((cell.x * 45589) ^ (cell.y * 196613)) % 100
+			# Shifted onto positive coordinates before hashing, unlike the flowers,
+			# because unlike the flowers this runs *outside* the field: a negative
+			# times an odd multiplier, xored and then made positive, is not the same
+			# spread as a positive one, and the north bank came out with a quarter as
+			# many shoals as the south. Only visible once the ripples decide where
+			# you may fish.
+			var noise := absi(((cell.x + BORDER) * 45589)
+				^ ((cell.y + BORDER) * 196613)) % 100
 			if noise >= SHOAL_CHANCE:
 				continue
 			_fishing[cell] = true
@@ -343,6 +366,19 @@ func _add_prop(cell: Vector2i, kind: int) -> void:
 	prop.emptied.connect(func() -> void: _props.erase(cell))
 	_entities.add_child(prop)
 	_props[cell] = prop
+
+
+## Puts the player last among the entities, which is the tie-break the Y sort uses
+## when two things share a row.
+##
+## It matters because the active tile is the one under your feet: to work a tree you
+## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
+## was added last won, which was the tree - so the whole swing happened behind the
+## trunk. Being last is the one place where "you are in front" is the right answer,
+## and it costs nothing: anything genuinely below you still has the greater `y` and
+## still draws in front.
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
 
 
 func _limit_camera() -> void:
@@ -379,6 +415,7 @@ func _on_plant_requested() -> void:
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
+	_stand_in_front()
 	_crops[cell] = crop
 
 
@@ -390,7 +427,7 @@ func _on_gather_requested() -> void:
 		# Nothing to work underfoot. If you are on the bank with the rod out,
 		# that same key is a cast rather than a wasted press - which is why
 		# fishing needed no key of its own.
-		if _held == Toolkit.ROD and _on_the_bank(cell):
+		if _held == Toolkit.ROD and _on_the_shore(cell):
 			_cast(cell)
 		return
 
@@ -402,12 +439,16 @@ func _on_gather_requested() -> void:
 		return
 	# Priced with whatever is in your hands, and the tool wears the moment the
 	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both.
+	# goes, so one refusal covers both. The right tool also changes how he goes
+	# about it, so what you are holding is finally something you can see rather
+	# than a number you have to remember.
 	var helping := _helping_tool(prop.kind)
 	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
 	if helping != Toolkit.NONE:
 		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-	if not _has_energy(cost) or not _player.act(recipe["action"]):
+		action = Toolkit.KINDS[helping]["acts"]
+	if not _has_energy(cost) or not _player.act(action):
 		return
 	_spend(cost)
 	if helping != Toolkit.NONE:
@@ -440,15 +481,11 @@ func _spend(amount: int) -> void:
 	_player.tired = _tired()
 
 
-## Whether you are standing somewhere you could cast from: the last row of grass
-## before the bank. The bank itself is impassable, so this is as close to the
-## water as anyone gets, and it is what makes "fish from the shore" a place rather
-## than a permission.
-func _on_the_bank(cell: Vector2i) -> bool:
-	if not Grid.in_bounds(cell, GRID_SIZE):
-		return false
-	return (cell.x == 0 or cell.y == 0
-		or cell.x == GRID_SIZE.x - 1 or cell.y == GRID_SIZE.y - 1)
+## Whether you are standing on the bank: the one ring of border you can walk out
+## onto, with your feet on the sand and the water in front of you. Asking the ring
+## rather than listing coordinates means the corners come out right for free.
+func _on_the_shore(cell: Vector2i) -> bool:
+	return _depth_outside_field(cell) == WALKABLE
 
 
 ## Whether any of the river's shoals is within casting distance.
@@ -459,19 +496,25 @@ func _shoal_near(cell: Vector2i) -> bool:
 	return false
 
 
-## Casts a line. Unlike everything else that costs energy, this one can come back
-## with nothing - so the miss has to say something, or an empty line and a broken
-## rod would look identical.
+## Casts a line, if there is anything down there to cast at. Bare water is refused
+## before a thing is spent, the same way a stripped bush is free to poke at: the
+## rings already said where the fish are, so this is a mistake the game can simply
+## decline. It still flashes, or a refusal and a dead key would look identical.
+##
+## Unlike everything else that costs energy, a cast that *is* allowed can still come
+## back with nothing - and that miss has to say something too, for the same reason.
 func _cast(cell: Vector2i) -> void:
-	if not _has_energy(CAST_ENERGY) or not _player.act(Player.PICK):
+	if not _shoal_near(cell):
+		_hud.deny_catch()
+		return
+	if not _has_energy(CAST_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.ROD]["acts"]):
 		return
 	_spend(CAST_ENERGY)
 	_wear(Toolkit.ROD)
 
 	await _player.action_hit
 
-	var chance := CATCH_AT_SHOAL if _shoal_near(cell) else CATCH_ELSEWHERE
-	if randi() % 100 < chance:
+	if randi() % 100 < CATCH_CHANCE:
 		_on_gathered(&"fish", 1)
 	else:
 		_hud.deny_catch()
@@ -520,6 +563,7 @@ func _found_house(centre: Vector2i) -> void:
 	# In `Entities` so the Y sort puts the walls in front of you when you are
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
+	_stand_in_front()
 	for cell in House.footprint(centre):
 		_tiles[cell].texture = HUT_FLOOR
 
