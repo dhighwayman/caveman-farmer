@@ -22,6 +22,7 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py screen <file.png>
   python3 tools/import_art.py emblem <file.png>
   python3 tools/import_art.py icons <file.png>
+  python3 tools/import_art.py tool_icons <file.png>   (the four quick-bar tools)
   python3 tools/import_art.py edges          (no file: built from the ground tiles)
 """
 
@@ -1409,7 +1410,39 @@ def cmd_icons(path, size=24, colours=12):
         print("ignoring %d extra shape(s), probably the generator's logo"
               % (len(frames) - len(ICON_NAMES)))
         frames = frames[:len(ICON_NAMES)]
+    _write_icons(frames, ICON_NAMES, size, colours)
 
+
+TOOL_NAMES = ["fire", "axe", "pick", "rod"]
+
+
+def cmd_tool_icons(path, size=20, colours=12, first=0, last=3):
+    """Extracts the four quick-bar tool icons from the top row of a sheet.
+
+    Same idea as `cmd_icons`, and different in two ways that both come from where
+    the art came back from. Frames rather than shapes, because the four arrived as
+    the first row of a sheet whose other rows are poses, and only the gap-based
+    finder returns those in reading order. And smaller, because these sit inside a
+    slot rather than beside a number: `ToolSlot`'s box is 22x20 whether it is in
+    the quick bar or in the workshop, so one size covers both and nothing is ever
+    scaled at runtime.
+    """
+    width, height, rows = load_keyed(path)
+    frames = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+    frames = frames[first:last + 1]
+    if len(frames) != len(TOOL_NAMES):
+        raise SystemExit("found %d icons, need %d" % (len(frames), len(TOOL_NAMES)))
+    _write_icons(frames, TOOL_NAMES, size, colours)
+
+
+def _write_icons(frames, names, size, colours):
+    """Scales each icon on its own to fill a square cell, and writes them out.
+
+    On its own, unlike the props, which share one factor because their relative
+    sizes carry meaning. Here the opposite is wanted: a pebble has to read as
+    loudly as a log when it is sitting next to a number, and a fishing rod as
+    loudly as an axe when it is sitting in the slot next to it.
+    """
     os.makedirs(os.path.join(ASSETS, "ui"), exist_ok=True)
     shrunk = []
     for frame in frames:
@@ -1420,7 +1453,7 @@ def cmd_icons(path, size=24, colours=12):
                                max(1, round(src_w * factor)),
                                max(1, round(src_h * factor))))
     shrunk, palette = quantise(shrunk, colours)
-    for name, frame in zip(ICON_NAMES, shrunk):
+    for name, frame in zip(names, shrunk):
         frame = outline(frame, ink_of(palette))
         out_w, out_h = len(frame[0]), len(frame)
         cell = blank(size, size)
@@ -1461,6 +1494,8 @@ def main():
         cmd_tools(paths, *extra)
     elif command == "icons":
         cmd_icons(path, *extra)
+    elif command == "tool_icons":
+        cmd_tool_icons(path, *extra)
     elif command == "ground":
         cmd_ground(path, *extra)
     elif command == "house":

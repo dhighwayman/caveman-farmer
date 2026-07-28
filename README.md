@@ -82,7 +82,7 @@ scripts/
   toolkit.gd       the four tools: cost, durability, job helped, gesture, icons
   tool_slot.gd     one quick-bar slot: key, icon, durability
   tool_row.gd      the four slots in a row; used by the HUD and the workshop
-  house.gd         the shelter: three stages, and how a hut is drawn from above
+  house.gd         the shelter: three stages, and how a hut is drawn standing up
   shoals.gd        the ripples that say where the fish are
   craft_menu.gd    the workshop screen
   instructions.gd  the key table
@@ -128,7 +128,7 @@ picked bush schedule its own regrowth: "turns into" and "turns into, later" are
 the same operation with a different delay.
 
 They carry no collider. The active tile is the one under the player's feet
-(lesson 5), so anything that pushed the player away would also be unreachable.
+(lesson 4), so anything that pushed the player away would also be unreachable.
 Walking through a tree is the price; `y_sort_enabled` at least makes it look
 deliberate.
 
@@ -225,7 +225,7 @@ Sleeping is allowed anywhere, and that is a decision rather than a concession: i
 only a finished roof would do, running out of energy before owning one would be a
 stuck game — no energy, no felling, no wood, no house. The open air gives 60%,
 enough to carry on and not enough to settle for. In exchange, **dawn no longer
-restores anything**: the line lesson 12 marked as temporary is gone, because hours
+restores anything**: the line lesson 9 marked as temporary is gone, because hours
 passing is not rest.
 
 The floor is not drawn, it is a **tile swap**, the same way planting swaps in
@@ -237,17 +237,36 @@ It carries no collider, like the props and for the same reason. That is the
 weakest part of it, and what makes the house read as a place anyway is the roof
 fading while you are under it — one tween on one float that `_draw` reads.
 
-The logs and the straw are real textures (`import_art.py house`), tiled with
-`draw_texture_rect`, which needs `texture_repeat` enabled on the node or it draws
-one stretched copy. What is still *drawn* is the geometry and the two slope tones,
-and that survived from a hand-drawn first attempt worth recording: it laid thatch
-as **horizontal** lines under one flat fill and came out as decking. Straw runs
-ridge-to-eaves, so seen from above the strokes are *vertical*; and the two slopes
-need **different tones**, because the value break at the ridge is what makes the
-eye see a pitch — texture cannot do it, which is why the real straw is still tinted
-per slope. A third detail is about reading rather than drawing: the roof stops
-short of the front, leaving the wall and its doorway in view, since a roof that
-covers everything hides the one thing that identifies a house.
+The hut is drawn **at an angle**, not from straight above, because everything else
+is: the trees show their trunks, the caveman is seen from a high three quarters. A
+roof seen from the zenith is a rectangle, and a rectangle with a seam down it reads
+as a crate however good the straw on it is — which is what the first version was.
+
+Standing it up is one rule: **each wall rises up the screen from the ground line it
+stands on**. The back wall's line is the plot's far edge, so it climbs out of the
+footprint; the front wall's is the near edge, so it climbs into it and hides the
+strip of floor closest to you. That difference *is* the depth — no projection, no
+camera maths, two ground lines. The same logs carry three tones (front lit, sides
+turned away, back seen from inside), because three values on one texture is what
+makes a box read as a box.
+
+The logs and the straw are real textures (`import_art.py house`). The walls tile
+them with `draw_texture_rect`, which needs `texture_repeat` enabled on the node or
+it draws one stretched copy. The roof cannot: it is a trapezoid, so it goes through
+`draw_colored_polygon`, whose **UVs are normalised** — dividing each point by the
+texture's size is what stops one 32x32 tile being stretched over the whole roof,
+and taking them from a shared origin is what makes the courses line up where the
+two pitches meet.
+
+Three things the roof needs beyond the texture, all learned by drawing it wrong
+first. Straw runs ridge-to-eaves, so the strokes are *down the slope*; laid across
+it reads as decking. The near pitch is drawn in four courses that darken towards
+the eaves, because one flat tint over a hundred pixels is a painted ramp. And the
+ridge carries a **pole**, lifted from the generated straw panel: it is the one line
+that says two pitches meet there rather than the roof changing colour. A fourth
+detail is about reading rather than drawing — the eaves stop above the front wall,
+leaving it and its doorway in view, since a roof that covers everything hides the
+one thing that identifies a house.
 
 ## How fishing works
 
@@ -319,6 +338,19 @@ the head moves), which means the sheets come out of the importer with different
 cell sizes and offsets — 24x36, 34x40, 40x42, and an offset each that puts the
 feet on `y = 0`. A sprite each is cheaper than forcing them to share geometry, and
 nothing jumps when the state changes.
+
+`player_walk.png` is three rows: the same eight-frame stride seen from the side,
+the front and the back. Only the side row is mirrored — the other two are not
+symmetrical, and flipping them would move the hide to the other shoulder every
+other step. Sideways wins a diagonal, and the *row* and the *flip* are kept as two
+variables because they answer different questions: the row is where he is going,
+the flip is the last sideways he faced, which is what the action sheets use since
+they only exist turned.
+
+The three directions came from three separate generations, and the model drew him
+323, 339 and 373 pixels tall in them. So `cmd_character` measures its scale **per
+source** while sharing one palette and one cell across the batch: preserving that
+difference faithfully would have meant growing fifteen percent on every corner.
 
 Which animation plays is decided by the *tool*, in `Toolkit.KINDS[…]["acts"]`,
 next to the discount it gives — the same question answered once. `_helping_tool`

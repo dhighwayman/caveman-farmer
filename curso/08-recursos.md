@@ -1,4 +1,4 @@
-# 11. Recursos: talar, romper y recoger
+# 8. Recursos: talar, romper y recoger
 
 Hasta ahora el campo estaba vacío y solo se podía plantar. En esta lección se
 llena de cosas con las que hacer algo: **árboles** que se talan, **maderas
@@ -54,9 +54,9 @@ Igual que el cultivo, pero con seis fotogramas y una celda más alta, porque un
 eso, la **base** del dibujo cae en la posición del nodo y el árbol se planta en
 el suelo en vez de flotar.
 
-No lleva colisión. Es una decisión, no un olvido: desde la lección 5 la casilla
+No lleva colisión. Es una decisión, no un olvido: desde la lección 4 la casilla
 activa es **la que pisas**, y si los árboles empujaran no podrías ponerte encima
-para talarlos. A cambio, el Y Sort de la lección 6 se luce: pasa por delante y
+para talarlos. A cambio, el Y Sort de la lección 4 se luce: pasa por delante y
 por detrás de un árbol y mira quién tapa a quién.
 
 ## El script del recurso
@@ -231,7 +231,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		gather_requested.emit()
 ```
 
-Mismo reparto que en la lección 6: el jugador detecta teclas y avisa, sin saber
+Mismo reparto que en la lección 4: el jugador detecta teclas y avisa, sin saber
 qué hay en el campo.
 
 ## Los contadores
@@ -266,7 +266,7 @@ En cada `Icon`, *Stretch Mode* `Keep Centered`, para que el icono se dibuje a su
 tamaño real y no estirado. En cada `Count`, *Vertical Alignment* `Center`, o el
 número queda pegado arriba y el icono no.
 
-El fondo oscuro sale gratis: el `Theme` de la lección 10 ya define el estilo de
+El fondo oscuro sale gratis: el `Theme` de la lección 7 ya define el estilo de
 `PanelContainer`, y sobre hierba clara el texto blanco necesita ese panel para
 leerse.
 
@@ -589,9 +589,19 @@ signal gather_requested
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
 
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
 @onready var _sprite: Sprite2D = $Sprite2D
 
 var _walk_time := 0.0
+## Which walk row is showing.
+var _row := FRONT
 
 
 func _physics_process(delta: float) -> void:
@@ -603,15 +613,21 @@ func _physics_process(delta: float) -> void:
 	velocity = input * speed
 	move_and_slide()
 
+	# Sideways wins a diagonal. It has to win something, and sideways is the one
+	# of the three that is mirrored rather than drawn.
 	if not is_zero_approx(input.x):
+		_row = SIDE
 		_sprite.flip_h = input.x < 0.0
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_sprite.flip_h = false
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
-		_sprite.frame = 0
+		_sprite.frame = _row * _sprite.hframes
 	else:
 		_walk_time += delta * walk_fps
-		_sprite.frame = int(_walk_time) % _sprite.hframes
+		_sprite.frame = _row * _sprite.hframes + int(_walk_time) % _sprite.hframes
 
 
 func _unhandled_input(event: InputEvent) -> void:

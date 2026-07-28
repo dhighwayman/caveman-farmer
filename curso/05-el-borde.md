@@ -1,4 +1,4 @@
-# 7. Río, bosque y colisiones
+# 5. Río, bosque y colisiones
 
 El juego funciona, pero el mundo se acaba de golpe: llegas al borde del campo y
 más allá hay vacío gris. Falta cerrarlo.
@@ -193,7 +193,7 @@ esquina — tampoco debes colarte. Y fíjate en que al llegar al borde la cámar
 para y sigues avanzando tú: en ningún momento se ve el vacío gris.
 
 El recuadro de casilla desaparece al pisar la orilla, gracias al `in_bounds` de
-la lección 5. Plantar tampoco funciona ahí, por la misma comprobación.
+la lección 4. Plantar tampoco funciona ahí, por la misma comprobación.
 
 **Con esto el juego está terminado.**
 

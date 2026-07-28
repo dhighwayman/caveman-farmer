@@ -39,7 +39,7 @@ crop.png                el cultivo, 3 etapas de crecimiento
 ```
 
 Y la carpeta `assets/ui/` completa, con la fuente de píxeles, el tema y el arte de
-las pantallas de título (lecciones 9 y 10):
+las pantallas de título (lecciones 7 y 7):
 
 ```
 ui/font.png  ui/font.fnt  ui/theme.tres  ui/menu_bg.png  ui/emblem.png

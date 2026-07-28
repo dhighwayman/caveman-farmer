@@ -1,4 +1,4 @@
-# 13. Las animaciones del cavernícola
+# 10. Las animaciones del cavernícola
 
 Hasta ahora el cavernícola solo andaba, y trabajar era instantáneo: pulsabas `E` y
 el árbol caía. En esta lección aprende a **golpear**, **agacharse a coger** y
@@ -48,10 +48,14 @@ Abre `player.tscn`:
 | Vframes | `3` |
 | Offset | `(0, -20)` |
 
-**`Vframes = 3`** es nuevo: con las dos, `frame` numera la rejilla de izquierda a
-derecha y luego hacia abajo. El fotograma 0 es el primero de *swing*, el 4 el
-primero de *pick* y el 8 el primero de *plant*. De ahí sale toda la aritmética del
-script.
+`Vframes = 3` no es nuevo — la hoja de andar ya venía en tres filas — pero aquí
+numera otra cosa: el fotograma 0 es el primero de *swing*, el 4 el primero de
+*pick* y el 8 el primero de *plant*. De ahí sale toda la aritmética del script.
+
+Y fíjate en que **las dos hojas tienen tres filas por motivos distintos**: en
+`Walk` son tres puntos de vista del mismo paso, y en `Act` son tres acciones
+distintas. La rejilla es la misma herramienta contando cosas que no se parecen,
+que es justo por lo que conviene un `Sprite2D` para cada una.
 
 ## El script del jugador
 
@@ -74,6 +78,14 @@ signal action_hit
 ## Action frames per second. Four frames at 10 makes an action last 0.4 s.
 @export var act_fps := 10.0
 
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
 ## The three actions, in the order their rows sit in player_act.png.
 const SWING := 0
 const PICK := 1
@@ -93,6 +105,12 @@ var _walk_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
+## Which walk row is showing, and the last way he turned. They are kept apart
+## because they answer different questions: the row is where he is going now, and
+## the flip is the last *sideways* he faced - which is what the actions use, since
+## they only exist turned.
+var _row := FRONT
+var _facing_left := false
 
 
 func _physics_process(delta: float) -> void:
@@ -112,15 +130,21 @@ func _physics_process(delta: float) -> void:
 	velocity = input * speed
 	move_and_slide()
 
+	# Sideways wins a diagonal. It has to win something, and it is the only one of
+	# the three that also decides which way he will swing an axe.
 	if not is_zero_approx(input.x):
+		_row = SIDE
 		_face(input.x < 0.0)
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_face(_facing_left)
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
-		_walk.frame = 0
+		_walk.frame = _row * _walk.hframes
 	else:
 		_walk_time += delta * walk_fps
-		_walk.frame = int(_walk_time) % _walk.hframes
+		_walk.frame = _row * _walk.hframes + int(_walk_time) % _walk.hframes
 
 
 ## Starts a one-shot action, or returns false if one is already playing.
@@ -161,8 +185,13 @@ func _animate_action(delta: float) -> void:
 	_act.frame = _action * ACTION_FRAMES + step
 
 
+## Remembers which way he last turned, and points every sprite that way. The walk
+## sheet only obeys it on the side row — mirroring the front or the back would move
+## the hide to the other shoulder — while the action sheets always do, because they
+## are only drawn turned.
 func _face(left: bool) -> void:
-	_walk.flip_h = left
+	_facing_left = left
+	_walk.flip_h = left and _row == SIDE
 	_act.flip_h = left
 
 
@@ -195,6 +224,29 @@ Que coincida no es casualidad, se pidió así al generar el arte.
 **`_face()` voltea los dos sprites**, no solo el visible. Si solo volteara el
 visible, terminar una acción mirando a la izquierda te dejaría andando hacia la
 derecha.
+
+### Girar es ahora dos cosas
+
+En la lección 3, mirar a un lado era una línea suelta dentro de
+`_physics_process`. Ahora hay dos sprites que voltear y, sobre todo, dos
+preguntas distintas que se estaban contestando con la misma variable:
+
+```gdscript
+func _face(left: bool) -> void:
+	_facing_left = left
+	_walk.flip_h = left and _row == SIDE
+	_act.flip_h = left
+```
+
+**La fila es hacia dónde vas; el reflejo es el último lado al que miraste.** No
+son lo mismo en cuanto el personaje puede andar hacia arriba: la fila pasa a ser
+`BACK`, pero si luego pulsas `E` tiene que golpear hacia algún lado, y el único
+que tiene sentido es el último que elegiste.
+
+De ahí el `and _row == SIDE`: la hoja de andar solo obedece al reflejo en su fila
+de lado, mientras que la de acciones lo obedece siempre, porque **solo existe
+girada**. No hay un cavernícola de espaldas dando un hachazo, y no lo habrá:
+serían dieciocho filas de dibujo para una diferencia que dura cuatro fotogramas.
 
 ## Que el efecto llegue cuando llegan las manos
 
@@ -399,6 +451,7 @@ func _ready() -> void:
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	_build_props()
+	_stand_in_front()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
 	_clock.day_changed.connect(_on_day_changed)
@@ -517,6 +570,19 @@ func _limit_camera() -> void:
 	camera.limit_bottom = int(field.end.y + margin.y)
 
 
+## Puts the player last among the entities, which is the tie-break the Y sort uses
+## when two things share a row.
+##
+## It matters because the active tile is the one under your feet: to work a tree you
+## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
+## was added last won, which was the tree - so the whole swing happened behind the
+## trunk. Being last is the one place where "you are in front" is the right answer,
+## and it costs nothing: anything genuinely below you still has the greater `y` and
+## still draws in front.
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
+
+
 func _player_cell() -> Vector2i:
 	return Grid.world_to_cell(_player.position)
 
@@ -536,6 +602,7 @@ func _on_plant_requested() -> void:
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
+	_stand_in_front()
 	_crops[cell] = crop
 
 
@@ -599,6 +666,34 @@ está: el golpe anterior lo dejó sin `hits`, se liberó, y `_props.erase(cell)`
 la casilla. Guardar la referencia de antes y usarla después sería usar un nodo
 liberado.
 
+### Y el golpe que pasaba detrás del árbol
+
+Con la animación puesta, la primera prueba decepciona: se ve al cavernícola
+levantar los brazos, y en el fotograma que importa **desaparece detrás del
+tronco**.
+
+No lo ha roto esta lección. La casilla activa es la que pisas, así que para talar
+tienes que estar *dentro* del árbol, y entonces los dos sprites comparten `y`. El
+`y_sort` ordena por `y`, y cuando hay empate decide **el orden de los hijos**:
+los recursos se añaden después que el jugador, así que ganaba el árbol. Mientras
+el golpe era un cambio de fotograma apenas se notaba; ahora tapa justo lo que has
+ido a mirar.
+
+Se arregla poniendo al jugador el último:
+
+```gdscript
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
+```
+
+Lo importante es por qué esto **no** rompe el resto de la profundidad: solo
+cambia los empates. Cualquier cosa que esté de verdad por delante tiene la `y`
+mayor y se sigue dibujando encima. Y en un empate, «estás delante de lo que estás
+pisando» es siempre la respuesta buena.
+
+Hay que llamarlo cada vez que aparece una entidad nueva: al construir el campo y
+al plantar. Son las dos por ahora, y la lista crece de una en una.
+
 **El orden `_has_energy` → `act` → `_spend`** también tiene su motivo. Antes `_spend`
 comprobaba y cobraba de una vez, pero ahora hay dos formas de que la acción no
 salga: sin energía, o con otra acción en marcha. Cobrar antes de saber si la
@@ -629,6 +724,9 @@ rápido, y cada golpe cuesta su energía una sola vez.
 
 Intenta andar a mitad de un golpe: no te mueves hasta que acaba.
 
+Y mira dónde está el cavernícola mientras golpea: **por delante del tronco**, no
+detrás. Si lo ves detrás, falta la llamada a `_stand_in_front`.
+
 Sobre un leño se agacha en vez de golpear. Con `Espacio` en hierba libre se
 arrodilla y planta. Y talando de izquierda a derecha, comprueba que al terminar sigue
 mirando al lado que mirabas.
@@ -655,6 +753,8 @@ script = ExtResource("1_player")
 [node name="Walk" type="Sprite2D" parent="."]
 texture = ExtResource("2_player_tex")
 hframes = 8
+vframes = 3
+frame = 8
 offset = Vector2(0, -18)
 
 [node name="Act" type="Sprite2D" parent="."]

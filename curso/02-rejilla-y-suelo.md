@@ -126,7 +126,7 @@ aquí es donde saltará el error.
 variable intentaría buscar el hijo antes de que hubiera árbol, y valdría `null`.
 
 **El diccionario `_tiles`** guarda cada `Sprite2D` por su celda. Todavía no lo
-usamos, pero en la lección 6 necesitaremos cambiarle la textura a un tile
+usamos, pero en la lección 4 necesitaremos cambiarle la textura a un tile
 concreto al plantar, y buscarlo por celda es inmediato.
 
 **Las flores dispersas.** Lo interesante es el `^`, que es un XOR bit a bit. Si

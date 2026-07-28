@@ -1,4 +1,4 @@
-# 16. Cansarse, dormir, construir una casa y pescar
+# 13. Cansarse, dormir y construir una casa
 
 La lección anterior te dio herramientas. Esta le da al día un final y al campo un
 sitio al que volver:
@@ -8,12 +8,12 @@ sitio al que volver:
 - **Dormir** hasta el amanecer. Bajo un techo recuperas todo; a la intemperie,
   menos. Y el amanecer deja de regalarte la energía por el hecho de pasar.
 - Una **casa** que se levanta en tres fases — suelo, paredes, tejado — pagando
-  cada una con lo que llevas encima.
-- **Peces en el río**, y una caña que por fin sirve para algo.
+  cada una con lo que llevas encima, y que es lo primero del juego dibujado **de
+  pie** en vez de visto desde arriba del todo.
 
-Son cuatro piezas y se apoyan unas en otras: talar cansa, cansado no talas,
-dormir arregla eso, y dormir bien necesita una casa que cuesta madera y piedra
-que hay que talar. Ese círculo es el juego.
+Son tres piezas y se apoyan unas en otras: talar cansa, cansado no talas, dormir
+arregla eso, y dormir bien necesita una casa que cuesta madera y piedra que hay
+que talar. Ese círculo es el juego.
 
 ## Cansarse
 
@@ -21,7 +21,7 @@ Empezamos por lo más pequeño, que además es lo que da sentido a todo lo demá
 
 La pregunta de diseño no es «¿a partir de cuánta energía me cargo?» sino **quién
 sabe ese número**. La barra de energía ya se pone roja por debajo de un tercio
-desde la lección 12. Si el cansancio empezara en otro punto, la barra estaría
+desde la lección 9. Si el cansancio empezara en otro punto, la barra estaría
 mintiendo: te avisaría de algo que no pasa, o pasaría algo de lo que no te avisa.
 
 Así que el número no se copia, **se lee de la barra**. Para eso `energy_bar.gd`
@@ -98,16 +98,50 @@ signal action_hit
 ## Action frames per second. Four frames at 10 makes an action last 0.4 s.
 @export var act_fps := 10.0
 
-## The three actions, in the order their rows sit in player_act.png.
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+##
+## Note that the side row is not a profile. The caveman was drawn from a high three
+## quarters from the start, facing the camera, and the action sheets are drawn to
+## match, so "sideways" here means turned rather than in silhouette.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
+## The six actions: three bare-handed and three with a tool in his hands.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
+const CHOP := 3
+const MINE := 4
+const CAST := 5
 
-## Frames per action, and which of them is the one that lands.
+## Which sheet each action is drawn from and which row of it.
+##
+## Two files rather than six rows of one, because the generator's canvas is what
+## caps how tall the character can be drawn: twelve frames of him fit on one, and
+## twenty-four come back at half the detail. They also came back with different
+## cell heights, which is why each sheet is its own sprite with its own offset
+## instead of one sprite swapping textures.
+const ACTIONS := {
+	SWING: {"tool": false, "row": 0},
+	PICK: {"tool": false, "row": 1},
+	PLANT: {"tool": false, "row": 2},
+	CHOP: {"tool": true, "row": 0},
+	MINE: {"tool": true, "row": 1},
+	CAST: {"tool": true, "row": 2},
+}
+
+## Frames per action, and which of them is the one that lands. The same for all
+## six, because all six rows were drawn to that description - for the rod, the
+## frame that lands is the one where the line goes out.
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
-## Not doing anything in particular.
+## Not doing anything in particular. Also what a tool with no job of its own puts
+## in `Toolkit.KINDS[…]["acts"]`.
 const NONE := -1
 
 ## Set from `main.gd` when the energy bar goes red. All it does here is slow you
@@ -116,11 +150,20 @@ var tired := false
 
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
+@onready var _act_tool: Sprite2D = $ActTool
 
 var _walk_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
+## Which walk row is showing, and the last way he turned. They are kept apart
+## because they answer different questions: the row is where he is going now, and
+## the flip is the last *sideways* he faced - which is what the actions use, since
+## they only exist turned.
+var _row := FRONT
+var _facing_left := false
+## Whichever of the two action sheets the current action is playing on.
+var _sheet: Sprite2D = null
 
 
 func _physics_process(delta: float) -> void:
@@ -141,17 +184,23 @@ func _physics_process(delta: float) -> void:
 	velocity = input * pace
 	move_and_slide()
 
+	# Sideways wins a diagonal. It has to win something, and it is the only one of
+	# the three that also decides which way he will swing an axe.
 	if not is_zero_approx(input.x):
+		_row = SIDE
 		_face(input.x < 0.0)
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_face(_facing_left)
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
-		_walk.frame = 0
+		_walk.frame = _row * _walk.hframes
 	else:
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
-		_walk.frame = int(_walk_time) % _walk.hframes
+		_walk.frame = _row * _walk.hframes + int(_walk_time) % _walk.hframes
 
 
 ## Starts a one-shot action, or returns false if one is already playing.
@@ -167,8 +216,9 @@ func act(action: int) -> bool:
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
-	_act.visible = true
-	_act.frame = action * ACTION_FRAMES
+	_sheet = _act_tool if ACTIONS[action]["tool"] else _act
+	_sheet.visible = true
+	_sheet.frame = ACTIONS[action]["row"] * ACTION_FRAMES
 	return true
 
 
@@ -182,19 +232,25 @@ func _animate_action(delta: float) -> void:
 
 	if step >= ACTION_FRAMES:
 		_action = NONE
-		_act.visible = false
+		_sheet.visible = false
 		_walk.visible = true
 		_walk.frame = 0
 		return
 
-	# The sheet is four columns by three rows and `frame` counts across then
-	# down, so an action's row starts at its number times four.
-	_act.frame = _action * ACTION_FRAMES + step
+	# Both sheets are four columns by three rows and `frame` counts across then
+	# down, so a row starts at its number times four.
+	_sheet.frame = ACTIONS[_action]["row"] * ACTION_FRAMES + step
 
 
+## Remembers which way he last turned, and points every sprite that way. The walk
+## sheet only obeys it on the side row — mirroring the front or the back would move
+## the hide to the other shoulder — while the action sheets always do, because they
+## are only drawn turned.
 func _face(left: bool) -> void:
-	_walk.flip_h = left
+	_facing_left = left
+	_walk.flip_h = left and _row == SIDE
 	_act.flip_h = left
+	_act_tool.flip_h = left
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -216,13 +272,14 @@ es el tipo de detalle que no se ve pero se nota.
 Lo que **no** puedes hacer cansado se decide donde se deciden los precios, en
 `main.gd`, y se decide con una sola comparación: si la acción del recurso es
 `Player.SWING`, no. Eso cubre los árboles y las menas sin nombrarlos, porque son
-justo los dos que se trabajan a golpes. Coger cosas del suelo, plantar y pescar
-siguen funcionando, y eso es deliberado: **el cansancio tiene que estrecharte lo
-que puedes hacer, no dejarte sin nada que hacer.**
+justo los dos que se trabajan a golpes. Coger cosas del suelo y plantar siguen
+funcionando, y eso es deliberado: **el cansancio tiene que estrecharte lo que
+puedes hacer, no dejarte sin nada que hacer.** En la lección siguiente esa lista
+gana una entrada más, y es la que mejor lo demuestra: pescar.
 
 ## Dormir
 
-El reloj lleva desde la lección 12 sabiendo pasar de un momento al siguiente.
+El reloj lleva desde la lección 9 sabiendo pasar de un momento al siguiente.
 Ahora tiene que saber saltar a la mañana:
 
 **`scripts/clock.gd`**
@@ -343,7 +400,7 @@ antes de tener casa sería una partida atascada: sin energía no talas, sin tala
 hay madera, sin madera no hay casa. A la intemperie recuperas el 60%, que es
 bastante para seguir y poco para conformarte.
 
-**Y el amanecer deja de curarte.** En la lección 12 esta línea llevaba un
+**Y el amanecer deja de curarte.** En la lección 9 esta línea llevaba un
 comentario diciendo que era temporal:
 
 ```gdscript
@@ -372,18 +429,15 @@ signal tool_picked(kind: int)
 ## How long the screen takes to go black when you lie down, and to come back.
 const BLINK := 0.45
 
-## What a counter flashes when it goes up, and what the fish counter flashes when
-## the line comes back empty. Bright for a gain, cold for a miss - the same place
-## on screen answering "did that work" either way.
+## What a counter flashes when it goes up. A number ticking over in a corner is
+## easy to miss while you are looking at your feet.
 const GAIN := Color(2.0, 1.8, 0.6)
-const MISS := Color(0.45, 0.60, 0.85)
 const SHORT := Color(2.0, 0.6, 0.5)
 
 @onready var _counts := {
 	&"wood": $Panel/Box/Counters/Wood/Count,
 	&"stone": $Panel/Box/Counters/Stone/Count,
 	&"herb": $Panel/Box/Counters/Herb/Count,
-	&"fish": $Panel/Box/Counters/Fish/Count,
 }
 @onready var _energy: EnergyBar = $Panel/Box/Energy
 @onready var _dial: Control = $Clock/Box/Dial
@@ -417,10 +471,6 @@ func deny_materials() -> void:
 	for resource in _counts:
 		_flash(_counts[resource], SHORT)
 
-
-## The line came back empty. Nothing changed, so the flash *is* the news.
-func deny_catch() -> void:
-	_flash(_counts[&"fish"], MISS)
 
 
 func show_phase(phase: int) -> void:
@@ -460,10 +510,10 @@ y no como un teletransporte. La vuelta no se espera a propósito: cuando el mund
 ya es la mañana siguiente, no hay ninguna razón para tenerte parado mirando cómo
 aclara.
 
-**Las tres negativas están juntas y son distintas.** Que te falte energía enrojece
-la barra; que te falten materiales enrojece los contadores; que la caña vuelva
-vacía enfría el contador de pescado. Una negativa que señala al sitio equivocado
-es peor que el silencio, porque te manda a mirar donde no está el problema.
+**Las dos negativas están juntas y son distintas.** Que te falte energía enrojece
+la barra; que te falten materiales enrojece los contadores. Una negativa que
+señala al sitio equivocado es peor que el silencio, porque te manda a mirar donde
+no está el problema.
 
 ## La casa, en tres fases
 
@@ -498,9 +548,16 @@ extends Node2D
 ## are is a single integer. Only a finished house is worth sleeping in, which is
 ## what makes the last stage feel like arriving somewhere.
 ##
-## Walls and roof are drawn rather than sprited, for now: a hut seen from above is
-## a frame, a band and a slope, and drawing it parametrically means the same code
-## works whatever `SIZE` is.
+## Walls and roof are drawn rather than sprited: a hut is a box and a pitched roof,
+## and drawing it parametrically means the same code works whatever `SIZE` is.
+##
+## It is drawn **at an angle**, not from straight above, because everything else in
+## the game is: the trees show their trunks, the caveman is seen from a high three
+## quarters. A roof seen from directly overhead is a rectangle, and a rectangle with
+## a seam down it reads as a crate however good the straw on it is. So the hut
+## stands up: the footprint is where it meets the ground, the walls rise *up the
+## screen* from their ground lines, and the roof spans from the back wall's top to
+## the front wall's, overhanging both.
 
 ## How many cells on a side. Odd, so it can be centred on the cell you are
 ## standing on when you found it — you build the house around yourself.
@@ -531,29 +588,61 @@ const THATCH_TEX := preload("res://assets/hut_thatch.png")
 const DOORWAY := Color(0.13, 0.10, 0.08)
 const WALL_EDGE := Color(0.20, 0.13, 0.09)
 
-## The far slope is tinted down and the near one left alone, because a thatch laid
-## at one brightness is a crate seen from above. The value break along the ridge is
-## what makes the eye read a pitch - more than any amount of texture does, which is
-## why the real straw still needs this.
+## The front wall faces you and gets the light; the two sides turn away from it and
+## the back wall is seen from the inside, in its own shade. Three values on the same
+## logs are what make the box read as a box.
+const WALL_FRONT := Color(1.00, 0.98, 0.94)
+const WALL_SIDE := Color(0.74, 0.72, 0.72)
+const WALL_BACK := Color(0.58, 0.58, 0.62)
+
+## The far slope is tinted down and the near one left alone. The value break along
+## the ridge is what makes the eye read a pitch - more than any amount of texture
+## does, which is why the real straw still needs this.
 ## Both slopes are taken down a little from the straw's own brightness: the sheet
 ## came back a saturated gold that shouts next to the field's greens.
-const ROOF_FAR := Color(0.66, 0.67, 0.72)
-const ROOF_NEAR := Color(0.92, 0.88, 0.80)
+const ROOF_FAR := Color(0.58, 0.59, 0.64)
+const ROOF_NEAR := Color(0.96, 0.93, 0.86)
 const RIDGE := Color(0.34, 0.26, 0.15)
 const EAVES_SHADE := Color(0.10, 0.12, 0.08, 0.35)
 
-## How thick the walls are drawn, and how wide the doorway they leave. The
-## thickness is the wall strip's own height, so the logs land at the size they
-## were drawn at instead of being squashed into a band that does not fit them.
-const WALL_THICK := 12.0
-const DOOR := 16.0
+## What the near slope fades to at the eaves, and in how many steps. Thatch is laid
+## in courses from the ridge down, so stepping the tone down the slope is both the
+## shading and the courses - one flat tint over a hundred pixels of straw reads as a
+## painted ramp however good the texture is.
+const ROOF_EAVES := Color(0.72, 0.70, 0.68)
+const COURSES := 4
 
-## How far the roof overhangs its walls, and how much of the front it leaves
-## uncovered. That strip is the whole trick: a roof drawn over everything hides
-## the doorway, and a house you cannot see the door of does not read as one. It
-## has to clear `WALL_THICK`, or the front wall ends up half under the eaves.
-const EAVES := 4.0
-const FRONT := 14.0
+## The pole along the ridge, and its lashings. Straight off the generated panel,
+## and it earns its place: it is the one line that says the two slopes meet there
+## rather than the roof simply changing colour.
+const POLE := Color(0.44, 0.43, 0.41)
+const POLE_DARK := Color(0.28, 0.27, 0.26)
+const POLE_H := 4.0
+
+## How tall the walls stand **up the screen** from the ground line they sit on, how
+## thick the two side walls are seen almost edge-on, and the doorway they leave.
+## The height is what the whole three-quarter reading rests on: at zero the hut is
+## a floor plan again.
+const WALL_H := 20.0
+const WALL_THICK := 8.0
+const DOOR := 20.0
+
+## The roof, all measured from the walls it sits on. It overhangs the sides by
+## `EAVES`, its ridge floats `RIDGE_RISE` above the back wall, and it narrows by
+## `RIDGE_INSET` on the way up, which is the hip that stops it reading as a flat
+## lid. `FAR_SLOPE` is the sliver of the back pitch you can still see over the
+## ridge from this height - small, but it is what says there is another side.
+const EAVES := 6.0
+const RIDGE_RISE := 6.0
+const RIDGE_INSET := 6.0
+const FAR_SLOPE := 8.0
+const FAR_INSET := 7.0
+
+## How far down the front wall the eaves come. A few pixels, so the roof rests on
+## the wall instead of hovering over it - and no more, because the rest of that
+## wall is where the doorway is, and a house you cannot see the door of does not
+## read as one.
+const EAVES_DROP := 5.0
 ## How much of the roof is left standing while you are under it, so you can see
 ## yourself indoors, and how long it takes to get out of the way.
 const ROOF_INSIDE := 0.25
@@ -630,56 +719,108 @@ func _draw() -> void:
 	if _built > WALLS:
 		_draw_walls(plot)
 	if _built > ROOF:
-		# Overhangs on three sides and stops short of the fourth, leaving the
-		# front wall and its doorway in view.
-		_draw_roof(Rect2(plot.position - Vector2(EAVES, EAVES),
-			Vector2(plot.size.x + EAVES * 2.0, plot.size.y + EAVES - FRONT)))
+		_draw_roof(plot)
 
 
-## Four bands around the edge, with the bottom one broken for a doorway. Drawn as
-## rectangles rather than one outlined rect because the gap is the whole point:
-## a house you cannot walk out of the front of reads as a box.
-func _draw_walls(walls: Rect2) -> void:
-	var gap := (walls.size.x - DOOR) * 0.5
-	for band in [
-		Rect2(walls.position, Vector2(walls.size.x, WALL_THICK)),
-		Rect2(walls.position, Vector2(WALL_THICK, walls.size.y)),
-		Rect2(Vector2(walls.end.x - WALL_THICK, walls.position.y),
-			Vector2(WALL_THICK, walls.size.y)),
-		Rect2(Vector2(walls.position.x, walls.end.y - WALL_THICK),
-			Vector2(gap, WALL_THICK)),
-		Rect2(Vector2(walls.end.x - gap, walls.end.y - WALL_THICK),
-			Vector2(gap, WALL_THICK)),
-	]:
-		draw_texture_rect(WALL_TEX, band, true)
-		draw_rect(band, WALL_EDGE, false, 1.0)
+## The box, standing up. Each wall is drawn from the ground line it stands on and
+## rises `WALL_H` up the screen from there, which is the whole of the trick: the
+## back wall's ground line is the plot's far edge, so it climbs *out* of the
+## footprint, and the front wall's is the near edge, so it climbs *into* it and
+## hides the strip of floor closest to you. That difference is the depth.
+func _draw_walls(plot: Rect2) -> void:
+	# The two sides first, so the front wall's ends cover where they meet it.
+	for side in [plot.position.x, plot.end.x - WALL_THICK]:
+		_logs(Rect2(Vector2(side, plot.position.y - WALL_H),
+			Vector2(WALL_THICK, plot.size.y + WALL_H)), WALL_SIDE)
+
+	_logs(Rect2(Vector2(plot.position.x, plot.position.y - WALL_H),
+		Vector2(plot.size.x, WALL_H)), WALL_BACK)
+
+	# The front, in two pieces with the doorway between them.
+	var gap := (plot.size.x - DOOR) * 0.5
+	var front := plot.end.y - WALL_H
+	_logs(Rect2(Vector2(plot.position.x, front), Vector2(gap, WALL_H)), WALL_FRONT)
+	_logs(Rect2(Vector2(plot.end.x - gap, front), Vector2(gap, WALL_H)), WALL_FRONT)
 
 	# The dark of the doorway, so the gap reads as a way in rather than as a
-	# missing piece of wall.
-	draw_rect(Rect2(Vector2(walls.position.x + gap, walls.end.y - WALL_THICK),
-		Vector2(DOOR, WALL_THICK)), DOORWAY)
+	# missing piece of wall. It stops short of the ground line, leaving a sill:
+	# a doorway drawn to the very bottom looks like the wall is simply broken.
+	draw_rect(Rect2(Vector2(plot.position.x + gap, front),
+		Vector2(DOOR, WALL_H - 2.0)), DOORWAY)
 
 
-## Real straw, tiled, with the far slope tinted down. The texture runs its courses
-## from ridge to eaves — vertically, seen from above — which is the one thing the
-## first hand-drawn version got wrong: laid across, thatch reads as decking.
-func _draw_roof(roof: Rect2) -> void:
-	var ridge := roof.position.y + roof.size.y * 0.55
-	var far := Rect2(roof.position, Vector2(roof.size.x, ridge - roof.position.y))
-	var near := Rect2(Vector2(roof.position.x, ridge),
-		Vector2(roof.size.x, roof.end.y - ridge))
+func _logs(band: Rect2, tone: Color) -> void:
+	draw_texture_rect(WALL_TEX, band, true, tone)
+	draw_rect(band, WALL_EDGE, false, 1.0)
 
-	# A shadow on the ground under the eaves, so the roof sits above the wall
+
+## Real straw over both pitches, the near one big and the far one a sliver above
+## the ridge. The texture runs its courses from ridge to eaves - down the slope,
+## which from here is down the screen - and that is the one thing the first
+## hand-drawn version got wrong: laid across, thatch reads as decking.
+func _draw_roof(plot: Rect2) -> void:
+	var eaves_y := plot.end.y - WALL_H + EAVES_DROP
+	var ridge_y := plot.position.y - WALL_H - RIDGE_RISE
+	var eaves_x := plot.size.x * 0.5 + EAVES
+	var ridge_x := plot.size.x * 0.5 - RIDGE_INSET
+
+	# A shadow across the front wall under the eaves, so the roof sits on the wall
 	# rather than being painted onto it.
-	draw_rect(Rect2(Vector2(roof.position.x + 1.0, roof.end.y),
-		Vector2(roof.size.x - 2.0, 3.0)), Color(EAVES_SHADE, EAVES_SHADE.a * _roof))
+	draw_rect(Rect2(Vector2(-eaves_x + 2.0, eaves_y), Vector2(eaves_x * 2.0 - 4.0, 3.0)),
+		Color(EAVES_SHADE, EAVES_SHADE.a * _roof))
 
-	draw_texture_rect(THATCH_TEX, far, true, Color(ROOF_FAR, _roof))
-	draw_texture_rect(THATCH_TEX, near, true, Color(ROOF_NEAR, _roof))
+	# The sliver of the far pitch that clears the ridge from this height.
+	_thatch(PackedVector2Array([
+		Vector2(-ridge_x + FAR_INSET, ridge_y - FAR_SLOPE),
+		Vector2(ridge_x - FAR_INSET, ridge_y - FAR_SLOPE),
+		Vector2(ridge_x, ridge_y), Vector2(-ridge_x, ridge_y)]), ROOF_FAR)
 
-	draw_line(Vector2(roof.position.x, ridge), Vector2(roof.end.x, ridge),
-		Color(RIDGE, RIDGE.a * _roof), 2.0)
-	draw_rect(roof, Color(RIDGE, RIDGE.a * _roof), false, 1.0)
+	# The near pitch, in courses that darken towards the eaves.
+	for course in COURSES:
+		var from := float(course) / COURSES
+		var to := float(course + 1) / COURSES
+		var top_x := lerpf(ridge_x, eaves_x, from)
+		var bottom_x := lerpf(ridge_x, eaves_x, to)
+		_thatch(PackedVector2Array([
+			Vector2(-top_x, lerpf(ridge_y, eaves_y, from)),
+			Vector2(top_x, lerpf(ridge_y, eaves_y, from)),
+			Vector2(bottom_x, lerpf(ridge_y, eaves_y, to)),
+			Vector2(-bottom_x, lerpf(ridge_y, eaves_y, to))]),
+			ROOF_NEAR.lerp(ROOF_EAVES, to))
+
+	_draw_ridge_pole(ridge_x, ridge_y)
+
+	var edge := Color(RIDGE, RIDGE.a * _roof)
+	draw_line(Vector2(-eaves_x, eaves_y), Vector2(eaves_x, eaves_y), edge, 1.0)
+	draw_line(Vector2(-ridge_x, ridge_y), Vector2(-eaves_x, eaves_y), edge, 1.0)
+	draw_line(Vector2(ridge_x, ridge_y), Vector2(eaves_x, eaves_y), edge, 1.0)
+
+
+## The ridge pole and the two lashings holding it down.
+func _draw_ridge_pole(ridge_x: float, ridge_y: float) -> void:
+	var pole := Rect2(Vector2(-ridge_x - 1.0, ridge_y - POLE_H * 0.5),
+		Vector2(ridge_x * 2.0 + 2.0, POLE_H))
+	draw_rect(pole, Color(POLE, _roof))
+	# One dark line along the underside rather than an outline all round: a log lit
+	# from above is a band of light with a shadow under it, and drawing the shadow
+	# is what rounds it.
+	draw_rect(Rect2(Vector2(pole.position.x, pole.end.y - 1.0),
+		Vector2(pole.size.x, 1.0)), Color(POLE_DARK, _roof))
+	for at in [-0.45, 0.0, 0.45]:
+		draw_rect(Rect2(Vector2(ridge_x * at - 1.0, pole.position.y - 1.0),
+			Vector2(2.0, POLE_H + 2.0)), Color(POLE_DARK, _roof))
+
+
+## Straw over any shape, tiled at the size it was drawn. The UVs are normalised, so
+## dividing by the texture's size is what stops one 32x32 tile being stretched over
+## the whole roof - and taking them from the same origin for every piece is what
+## makes the courses line up where two pitches meet.
+func _thatch(points: PackedVector2Array, tone: Color) -> void:
+	var size := THATCH_TEX.get_size()
+	var uvs := PackedVector2Array()
+	for point in points:
+		uvs.append(point / size)
+	draw_colored_polygon(points, Color(tone, _roof), uvs, THATCH_TEX)
 ```
 
 **`footprint()` es `static`.** Tiene que serlo: la pregunta «¿cabe una casa aquí?»
@@ -696,7 +837,7 @@ toca. Un solo entero para todo el estado de la casa.
 
 ### No tiene colisión
 
-Como los árboles, y por la misma razón que se explicaba en la lección 11: si las
+Como los árboles, y por la misma razón que se explicaba en la lección 8: si las
 paredes empujaran, habría que resolver qué pasa cuando te quedas dentro, y la
 casilla activa sigue siendo la que pisas. Se atraviesan las paredes.
 
@@ -705,28 +846,85 @@ que la casa se sienta un sitio y no un dibujo es otra cosa: **el tejado se apart
 cuando estás debajo.** Un `Tween` sobre un `float` que el `_draw` mira, y de
 repente estar dentro se ve.
 
-### Dibujar un tejado
+### Dibujarla de pie
 
-Aquí hay una lección que costó un intento. La primera versión pintaba el tejado
-como un rectángulo con **líneas horizontales** de paja y una raya al medio. El
-resultado no parecía una choza: parecía una tarima, o una caja de fruta vista
-desde arriba.
+Aquí hay una lección que costó dos intentos. La primera versión dibujaba la casa
+**desde arriba del todo**: un rectángulo de piedra, un marco de troncos y encima
+un rectángulo de paja partido por una raya. No parecía una choza. Parecía una
+caja de fruta.
 
-Dos cosas lo arreglaron, y las dos son sobre cómo se lee un volumen en dos
-dimensiones:
+Y el problema no era la paja: era el punto de vista. Todo lo demás en este juego
+está dibujado **en ángulo** — los árboles enseñan el tronco, el cavernícola se ve
+en tres cuartos. Un tejado visto desde el cenit es un rectángulo, y un rectángulo
+con una costura sigue siendo un rectángulo por buena que sea la textura.
 
-**La paja va en vertical.** Un tejado se cubre en hileras que bajan del caballete
-al alero, y visto desde arriba eso son trazos **verticales**. Dibujarlos cruzados
-es dibujar tablones.
+Así que la casa se pone de pie. La regla que lo hace funcionar cabe en una frase:
+**cada muro arranca de la línea de suelo que le toca y sube por la pantalla desde
+ahí.**
 
-**Dos tonos, no uno.** La vertiente de atrás se aparta de la luz y la de delante
-la recibe; el salto de valor en el caballete es lo que hace que el ojo vea una
-pendiente. Textura no: **contraste**. Con las dos vertientes del mismo color
-puedes dibujar toda la paja del mundo y seguirá siendo una tapa plana.
+```gdscript
+	for side in [plot.position.x, plot.end.x - WALL_THICK]:
+		_logs(Rect2(Vector2(side, plot.position.y - WALL_H),
+			Vector2(WALL_THICK, plot.size.y + WALL_H)), WALL_SIDE)
 
-Y un tercer detalle que no es de dibujo sino de lectura: **el tejado no cubre todo
-el frente.** Deja asomar la última franja de pared, con su puerta. Un tejado que
-tapa la casa entera esconde justo lo que la identifica como casa.
+	_logs(Rect2(Vector2(plot.position.x, plot.position.y - WALL_H),
+		Vector2(plot.size.x, WALL_H)), WALL_BACK)
+```
+
+El muro **trasero** apoya en el borde lejano del solar, así que se sale de él por
+arriba. El **delantero** apoya en el borde cercano, así que se mete dentro y tapa
+la franja de suelo más próxima a ti. Esa diferencia *es* la profundidad: no hay
+proyección isométrica ni matemática de cámara, solo dos líneas de suelo
+distintas.
+
+Los tres muros van con la misma textura de troncos y **tres tonos**: el de
+delante te mira y recibe la luz, los dos laterales se apartan de ella, y el de
+atrás se ve por dentro. Tres valores sobre el mismo dibujo es lo que hace que una
+caja se lea como una caja.
+
+### El tejado, en hiladas y con viga
+
+Sobre esos muros va un tejado que también tiene reglas propias:
+
+**La paja baja del caballete al alero.** Un tejado se cubre en hileras que van
+cuesta abajo, y desde aquí eso son trazos **verticales**. Dibujarlos cruzados es
+dibujar tablones — fue el error de la primera versión y sigue siéndolo.
+
+**Hiladas, no un tono plano.** La vertiente cercana mide más de cien píxeles de
+alto; pintada de un solo color es una rampa. Se dibuja en cuatro bandas que se
+oscurecen hacia el alero, y esas bandas son a la vez el sombreado y las hileras
+de paja de verdad.
+
+**Y una viga en el caballete.** Sale del panel de paja generado, que trae una
+tranca gris atada con cuerdas, y se gana el sitio: es la única línea que dice que
+ahí **se juntan dos vertientes** en vez de que el tejado cambie de color. Por
+encima de ella asoma una franja estrecha y más oscura de la vertiente de atrás,
+que es lo poco que se ve de ella desde esta altura.
+
+Un detalle técnico que hace falta para todo esto: un trapecio no se puede pintar
+con `draw_texture_rect`, que solo sabe de rectángulos. Se pinta con
+`draw_colored_polygon`, y ahí hay una trampa que cuesta encontrar — **las UV van
+normalizadas**:
+
+```gdscript
+func _thatch(points: PackedVector2Array, tone: Color) -> void:
+	var size := THATCH_TEX.get_size()
+	var uvs := PackedVector2Array()
+	for point in points:
+		uvs.append(point / size)
+	draw_colored_polygon(points, Color(tone, _roof), uvs, THATCH_TEX)
+```
+
+Dividir el punto por el tamaño de la textura es lo que evita que un tile de 32x32
+se estire sobre el tejado entero. Y tomar las UV **desde el mismo origen** en
+todas las piezas es lo que hace que las hiladas casen donde se encuentran las dos
+vertientes, en vez de partirse en la juntura.
+
+Y un tercer detalle que no es de dibujo sino de lectura: **el alero no baja hasta
+abajo.** Se queda unos píxeles por debajo del canto del muro delantero, lo justo
+para que el tejado se apoye en él, y deja a la vista el resto de esa pared con su
+puerta. Un tejado que tapa la casa entera esconde justo lo que la identifica como
+casa.
 
 ### Fundar la casa
 
@@ -745,7 +943,7 @@ func _found_house(centre: Vector2i) -> void:
 		_tiles[cell].texture = ROCK
 ```
 
-Va en `Entities`, que es el nodo con `y_sort_enabled` desde la lección 6, así que
+Va en `Entities`, que es el nodo con `y_sort_enabled` desde la lección 4, así que
 la casa se ordena con todo lo demás: si estás detrás, la pared te tapa; si estás
 delante, la tapas tú. Eso sale gratis por estar en el sitio correcto.
 
@@ -769,7 +967,7 @@ func _pay_for(stage: Dictionary) -> bool:
 **Las dos mitades se comprueban antes de gastar ninguna.** Si cobrases los
 materiales y luego descubrieras que no llegas de energía, la fase no se haría y la
 madera ya no estaría: pagarías dos veces por el mismo tejado. Es el mismo cuidado
-que `_on_gather_requested` tiene desde la lección 12 con `act()`.
+que `_on_gather_requested` tiene desde la lección 9 con `act()`.
 
 Y **hay que estar dentro** para seguir construyendo. Una casa que se termina desde
 el otro lado del campo es una entrada de menú, no un sitio.
@@ -862,246 +1060,9 @@ el nodo no tiene el repetido de texturas activado. Es una línea en `_ready`:
 Sin ella se dibuja una sola copia estirada, y cuesta un rato entender por qué la
 paja parece derretida.
 
-## Peces en el río
-
-El río está ahí desde la lección 7 y no ha servido para nada más que para cerrar
-el campo. Ahora tiene peces.
-
-### Dónde están
-
-Con el mismo truco del hash que reparte las flores y los recursos, sobre los dos
-anillos de agua más cercanos:
-
-```gdscript
-const SHOAL_RINGS := [2, 3]
-const SHOAL_CHANCE := 9
-```
-
-**Los dos más cercanos y no los cuatro**, porque la orilla es impasable: un banco
-de peces en el anillo de fuera sería una promesa que la ribera no puede cumplir.
-Y fijos por casilla en vez de sorteados, para que un tramo de orilla que aprendes
-que es bueno **siga siendo bueno**.
-
-### Que se vean
-
-**`scripts/shoals.gd`**
-
-```gdscript
-extends Node2D
-
-## Where the fish are, drawn as rings spreading on the water.
-##
-## Drawn rather than sprited because a shoal is not a shape, it is a movement —
-## and because this is the one thing on screen that has to say "something is alive
-## under there" without ever showing a fish. It is also what stops fishing from
-## being a key you press anywhere along the bank: the river tells you where.
-
-## Seconds a ring takes to spread out and fade, how many are spreading at once,
-## and how far they get.
-const PERIOD := 2.4
-const RINGS := 3
-const REACH := 11.0
-
-const TONE := Color(0.80, 0.91, 0.96)
-
-var _spots: Array[Vector2] = []
-var _time := 0.0
-
-
-func show_spots(spots: Array) -> void:
-	_spots.assign(spots)
-	set_process(not _spots.is_empty())
-	queue_redraw()
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	queue_redraw()
-
-
-func _draw() -> void:
-	for i in _spots.size():
-		for ring in RINGS:
-			# Stagger by ring so each shoal always has one ring on its way out,
-			# and by shoal so the whole river does not pulse in time.
-			var age := fmod(_time / PERIOD + float(ring) / RINGS + i * 0.37, 1.0)
-			draw_arc(_spots[i], REACH * age, 0.0, TAU, 16,
-				Color(TONE, (1.0 - age) * 0.5), 1.0)
-```
-
-Ondas que se abren y se desvanecen, no peces. Es lo único de la pantalla que tiene
-que decir «aquí abajo hay algo vivo» sin mostrar nunca un pez, y una imagen quieta
-no puede decir eso.
-
-**Los dos desfases del `fmod` son el truco entero.** Uno por anillo, para que cada
-banco tenga siempre una onda de camino y no parpadee; y otro por banco, para que
-el río no lata todo a la vez como un metrónomo.
-
-Y es lo que convierte pescar en un **sitio** en vez de en un permiso: sin las
-ondas, la caña sería una tecla que funciona en cualquier punto de la orilla y da
-igual dónde te pongas.
-
-### Pescar
-
-Aquí hay una decisión de las que ahorran mucho trabajo. Pescar **no lleva tecla
-propia**: es la `E` de siempre.
-
-```gdscript
-	var prop: Harvestable = _props.get(cell)
-	if not prop or not prop.workable():
-		if _held == Toolkit.ROD and _on_the_bank(cell):
-			_cast(cell)
-		return
-```
-
-Primero lo que pisas, y si ahí no hay nada que trabajar y llevas la caña en la
-mano y estás en la orilla, entonces es un lanzamiento. **La prioridad hace que no
-haya ambigüedad**: con un tronco a los pies recoges el tronco, y si no, pescas.
-
-`_on_the_bank` es la última fila de hierba del campo. No es una regla inventada:
-la ribera es impasable desde la lección 7, así que esa fila **es** lo más cerca
-del agua que se puede estar.
-
-Lanzar es lo único del juego que puede salir mal:
-
-```gdscript
-	var chance := CATCH_AT_SHOAL if _shoal_near(cell) else CATCH_ELSEWHERE
-	if randi() % 100 < chance:
-		_on_gathered(&"fish", 1)
-	else:
-		_hud.deny_catch()
-```
-
-75% junto a un banco, 20% en cualquier otro sitio. Y **el fallo tiene que decir
-algo**, porque una caña rota y una caña que no pica se ven exactamente igual: no
-pasa nada. De ahí el destello frío en el contador de pescado.
-
-Fíjate también en que **pescar no cansa lo bastante para prohibírselo a un
-cansado**. Al revés: es lo que se puede hacer cuando ya no puedes talar. Eso es lo
-que convierte el cansancio en un cambio de plan y no en una pausa.
-
-### El icono del pez
-
-Los otros tres contadores salieron de `import_art.py icons`. Este no, y merece un
-párrafo porque es el mismo tipo de decisión que el resto del arte:
-
-**`tools/make_icons.py`**
-
-```python
-#!/usr/bin/env python3
-"""Draws the HUD icons that no generated image gave us, into assets/ui/.
-
-The other three counters came out of `import_art.py icons`, from art_src/. The
-fish is here because asking a model for one 24x24 counter icon, keying out what
-came back and fixing it is more work than placing 200 pixels — the same trade
-`make_font.py` makes for its glyphs.
-
-Written as one string per row, one character per pixel. Describing the shape as
-geometry was tried first and abandoned: an ellipse and a wedge at this size come
-out as a blob, because there are not enough pixels for a curve to be a curve.
-Twenty rows you can read is better than a formula you cannot picture.
-
-`import_art.py`'s `outline()` draws the border, which is why the art below is
-22x22 and the file that lands is 24x24 — the outline grows it by one a side.
-
-    python3 tools/make_icons.py            # write the PNGs
-    python3 tools/make_icons.py preview    # print them as text instead
-
-"""
-
-import os
-import sys
-
-from import_art import ink_of, outline, write_png
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-UI = os.path.join(ROOT, "assets", "ui")
-
-# Lit from above like every other sprite in the game: the pale belly along the
-# bottom is what makes the fish read as round rather than as a leaf. Three flat
-# bands and no ramp between them, because at this size a gradient is mud.
-PALETTE = {
-    ".": (0, 0, 0, 0),
-    "d": (72, 130, 158, 255),    # back
-    "s": (112, 178, 200, 255),   # flank
-    "l": (176, 222, 234, 255),   # belly
-    "e": (246, 250, 253, 255),   # eye
-}
-
-# Facing left, tail to the right. The fork in the tail is the one detail worth
-# spending pixels on: it is what says "fish" rather than "pebble".
-FISH = [
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "........ddd...........",
-    "......ddddddd......ddd",
-    "...ddddddddddd....dddd",
-    "..ddddddddddddd..dddd.",
-    ".sssesssssssssssss....",
-    ".ssssssssssssssss.....",
-    ".ssssssssssssssss.....",
-    ".llllllllllllllllll...",
-    "..lllllllllllll..llll.",
-    "...lllllllllll....llll",
-    "......lllllll......lll",
-    "........lll...........",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-]
-
-ICONS = [("icon_fish", FISH)]
-
-
-def to_frame(rows):
-    width = len(rows[0])
-    assert all(len(row) == width for row in rows), "rows are not the same length"
-    return [[PALETTE[ch] for ch in row] for row in rows]
-
-
-def preview(rows):
-    """Prints the art back with the transparent pixels blanked, so a row that is
-    one character out is visible instead of merely wrong."""
-    for row in rows:
-        print("  " + row.replace(".", " "))
-
-
-def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "preview":
-        for name, rows in ICONS:
-            print(name)
-            preview(rows)
-        return
-    for name, rows in ICONS:
-        ink = ink_of([tone[:3] for key, tone in PALETTE.items() if key != "."])
-        write_png(os.path.join(UI, name + ".png"), outline(to_frame(rows), ink))
-
-
-if __name__ == "__main__":
-    main()
-```
-
-Pedirle a un modelo un icono de 24x24, quitarle el fondo pintado y arreglar lo que
-vuelva es más trabajo que **colocar doscientos píxeles**. Es exactamente la
-cuenta que hace `make_font.py` con sus glifos.
-
-Y se escribe como una rejilla de caracteres y no como geometría porque **la
-geometría se probó primero y salió mal**: una elipse y una cuña a este tamaño dan
-un borrón, porque no hay píxeles suficientes para que una curva sea una curva.
-Veinte filas que puedes leer valen más que una fórmula que no puedes imaginarte.
-
-De ahí también el modo `preview`: una fila con un carácter de más o de menos es un
-fallo invisible en el fichero y evidente en la pantalla.
-
 ## Lo que se enteran los demás
 
-El taller gana el pescado en la mochila y una línea con **lo que cuesta la
-siguiente fase de la casa**. Esa línea existe porque una casa cuyo precio hay que
+El taller gana una línea con **lo que cuesta la siguiente fase de la casa**. Esa línea existe porque una casa cuyo precio hay que
 adivinar es una casa que nadie construye:
 
 **`scripts/craft_menu.gd`**
@@ -1128,7 +1089,6 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
 	&"stone": $Center/Panel/Box/Columns/Bag/Counters/Stone/Count,
 	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
-	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
 }
 @onready var _shelter: Label = $Center/Panel/Box/Columns/Bench/Shelter
 @onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
@@ -1276,29 +1236,31 @@ const ROD := 3
 const DISCOUNT := 0.5
 
 ## Everything the four differ in. `costs` is what making one takes out of your
-## bag, `uses` how many jobs it survives before it breaks, and `helps` which
+## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two whose job
-## is not in the game yet.
+## is not in the game yet — and `acts` how the caveman moves while using it.
+##
+## `acts` is the whole reason a tool is visible at all. The axe still does not know
+## how to chop: it knows that a `TREE` costs half and that it is swung *like this*,
+## and `Player` owns what that looks like. `Player.NONE` is the same "matches
+## nothing" value `helps` uses, for the one tool with no job of its own yet.
 const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 20, "helps": Harvestable.GONE},
+		"uses": 20, "helps": Harvestable.GONE, "acts": Player.NONE,
+		"icon": preload("res://assets/ui/icon_fire.png")},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.TREE},
+		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
+		"icon": preload("res://assets/ui/icon_axe.png")},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.ORE},
+		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
+		"icon": preload("res://assets/ui/icon_pick.png")},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 25, "helps": Harvestable.GONE},
+		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
+		"icon": preload("res://assets/ui/icon_rod.png")},
 }
 
 ## What to call each resource when a recipe is read out.
 const RESOURCES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba"}
-
-## The tones the four are drawn in.
-const HANDLE := Color(0.55, 0.38, 0.22)
-const HEAD := Color(0.70, 0.70, 0.66)
-const FLAME := Color(0.94, 0.52, 0.18)
-const EMBER := Color(1.00, 0.84, 0.36)
-const CORD := Color(0.86, 0.87, 0.80)
 
 
 ## A bill of materials as one line of text: "1 madera + 2 piedra". Takes the costs
@@ -1330,68 +1292,28 @@ static func affordable(carried: Dictionary, kind: int) -> bool:
 
 ## Draws a tool inside `box`, faded by `alpha`.
 ##
-## Drawn rather than a sprite sheet for the same reason the clock dial is: four
-## shapes made of lines and triangles cannot fall out of step with `KINDS` the
-## way four hand-made images could. Every coordinate is a fraction of the box, so
-## the same code draws the icon at whatever size the quick bar and the workshop
-## ask for, and `alpha` is what lets an empty slot show a ghost of the tool it is
+## These four used to be drawn here out of lines and triangles, on the grounds that
+## a shape built from the table cannot fall out of step with it. What changed is
+## that the tools stopped being icons: the caveman now holds them, drawn, in
+## `player_tool.png`, and a line-drawn axe with a blade next to a sprite swinging a
+## blunt stone mallet is exactly the falling out of step that reasoning was meant
+## to prevent. So the picture comes from the same generated art as the sprite, and
+## the table holds it in a column like everything else.
+##
+## Centred rather than stretched, because the icons are imported at the size the
+## slot shows them: 22x20 after padding, the same in the quick bar and in the
+## workshop. `alpha` is what lets an empty slot show a ghost of the tool it is
 ## waiting for.
 static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
 		alpha := 1.0) -> void:
-	match kind:
-		FIRE:
-			_line(canvas, box, Vector2(0.15, 0.86), Vector2(0.85, 0.70),
-				HANDLE, 2.0, alpha)
-			_line(canvas, box, Vector2(0.15, 0.70), Vector2(0.85, 0.86),
-				HANDLE, 2.0, alpha)
-			_poly(canvas, box, [Vector2(0.50, 0.10), Vector2(0.74, 0.44),
-				Vector2(0.50, 0.66), Vector2(0.26, 0.44)], FLAME, alpha)
-			_poly(canvas, box, [Vector2(0.50, 0.28), Vector2(0.63, 0.46),
-				Vector2(0.50, 0.58), Vector2(0.37, 0.46)], EMBER, alpha)
-		AXE:
-			_line(canvas, box, Vector2(0.24, 0.90), Vector2(0.64, 0.26),
-				HANDLE, 2.0, alpha)
-			_poly(canvas, box, [Vector2(0.54, 0.34), Vector2(0.68, 0.08),
-				Vector2(0.94, 0.22), Vector2(0.82, 0.46)], HEAD, alpha)
-		PICK:
-			_line(canvas, box, Vector2(0.30, 0.92), Vector2(0.58, 0.24),
-				HANDLE, 2.0, alpha)
-			# The head as two strokes meeting in the middle rather than a
-			# polygon: a pick is a bar bent over the handle, and bending a line
-			# is one point.
-			_line(canvas, box, Vector2(0.12, 0.36), Vector2(0.56, 0.16),
-				HEAD, 3.0, alpha)
-			_line(canvas, box, Vector2(0.56, 0.16), Vector2(0.94, 0.34),
-				HEAD, 3.0, alpha)
-		ROD:
-			_line(canvas, box, Vector2(0.14, 0.90), Vector2(0.82, 0.16),
-				HANDLE, 2.0, alpha)
-			_line(canvas, box, Vector2(0.82, 0.16), Vector2(0.70, 0.60),
-				CORD, 1.0, alpha)
-			canvas.draw_circle(
-				(box.position + Vector2(0.70, 0.68) * box.size).round(),
-				2.0, Color(CORD, CORD.a * alpha))
-
-
-static func _line(canvas: CanvasItem, box: Rect2, from: Vector2, to: Vector2,
-		colour: Color, width: float, alpha: float) -> void:
-	# Rounded to whole pixels for the same reason the clock's stones are: a line
-	# that lands on half a pixel comes out grey and a pixel wider.
-	canvas.draw_line((box.position + from * box.size).round(),
-		(box.position + to * box.size).round(),
-		Color(colour, colour.a * alpha), width)
-
-
-static func _poly(canvas: CanvasItem, box: Rect2, points: Array,
-		colour: Color, alpha: float) -> void:
-	var scaled := PackedVector2Array()
-	for point in points:
-		scaled.append((box.position + point * box.size).round())
-	canvas.draw_colored_polygon(scaled, Color(colour, colour.a * alpha))
+	var icon: Texture2D = KINDS[kind]["icon"]
+	canvas.draw_texture(icon,
+		(box.position + (box.size - icon.get_size()) * 0.5).round(),
+		Color(1.0, 1.0, 1.0, alpha))
 ```
 
 Las instrucciones del menú principal se enteran solas de las teclas nuevas, porque
-desde la lección 15 son una tabla:
+desde la lección 12 son una tabla:
 
 **`scripts/instructions.gd`**
 
@@ -1407,7 +1329,6 @@ const KEYS := [
 	["Espacio / Intro", "Plantar en la casilla que pisas"],
 	["E / F", "Talar, romper o recoger lo que hay en ella"],
 	["1 - 4", "Coger o dejar una herramienta de la barra"],
-	["E / F", "Con la caña, pescar desde la orilla del río"],
 	["B", "Construir el refugio, una fase cada vez"],
 	["R", "Dormir hasta el amanecer"],
 	["I / C", "Abrir el taller: personaje, mochila y crafteo"],
@@ -1523,21 +1444,6 @@ const TIRED_BELOW := EnergyBar.WARN
 ## not that you can be trapped without one.
 const ROUGH_SLEEP := 0.6
 
-## What a cast takes out of you, and how often the line comes back with something
-## - much better where the river ripples, or the ripples would be decoration.
-const CAST_ENERGY := 2
-const CATCH_AT_SHOAL := 75
-const CATCH_ELSEWHERE := 20
-
-## How near a shoal has to be, in cells, to count as fishing at it.
-const SHOAL_REACH := 4
-
-## Which of the border's rings hold fish, and roughly what fraction of them does,
-## as a percentage. The two nearest rings only: a shoal you cannot reach from the
-## last row of grass would be a promise the bank does not keep.
-const SHOAL_RINGS := [2, 3]
-const SHOAL_CHANCE := 9
-
 ## The farmable field.
 const GRID_SIZE := Vector2i(40, 40)
 
@@ -1588,18 +1494,16 @@ const TREELINE_DENSITY := 55
 @onready var _hud: CanvasLayer = $HUD
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
-@onready var _shoals: Node2D = $Shoals
 
 var _tiles := {}  # Vector2i -> Sprite2D
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable
-var _carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
+var _carried := {&"wood": 0, &"stone": 0, &"herb": 0}
 var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
 var _held := Toolkit.NONE
 var _energy := MAX_ENERGY
 var _day := 1
 var _house: House = null
-var _fishing := {}  # Vector2i -> true, for the water cells that hold fish
 var _resting := false
 
 
@@ -1611,7 +1515,7 @@ func _ready() -> void:
 	_player.gather_requested.connect(_on_gather_requested)
 	_build_props()
 	_build_treeline()
-	_build_shoals()
+	_stand_in_front()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
 	_clock.day_changed.connect(_on_day_changed)
@@ -1776,24 +1680,6 @@ func _build_treeline() -> void:
 			_entities.add_child(tree)
 
 
-## The fish, scattered through the two nearest rings of river with the same hash
-## trick as the flowers. Fixed per cell rather than rolled, so a stretch of bank
-## you learn is a good spot stays a good spot.
-func _build_shoals() -> void:
-	var spots := []
-	for y in range(-BORDER, GRID_SIZE.y + BORDER):
-		for x in range(-BORDER, GRID_SIZE.x + BORDER):
-			var cell := Vector2i(x, y)
-			if not SHOAL_RINGS.has(_depth_outside_field(cell)):
-				continue
-			var noise := absi((cell.x * 45589) ^ (cell.y * 196613)) % 100
-			if noise >= SHOAL_CHANCE:
-				continue
-			_fishing[cell] = true
-			spots.append(Grid.cell_to_world(cell))
-	_shoals.show_spots(spots)
-
-
 ## Which prop belongs on a cell, or GONE for bare grass.
 func _prop_kind(cell: Vector2i) -> int:
 	# Same trick as the flowers, with different multipliers so the props do not
@@ -1816,6 +1702,19 @@ func _add_prop(cell: Vector2i, kind: int) -> void:
 	prop.emptied.connect(func() -> void: _props.erase(cell))
 	_entities.add_child(prop)
 	_props[cell] = prop
+
+
+## Puts the player last among the entities, which is the tie-break the Y sort uses
+## when two things share a row.
+##
+## It matters because the active tile is the one under your feet: to work a tree you
+## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
+## was added last won, which was the tree - so the whole swing happened behind the
+## trunk. Being last is the one place where "you are in front" is the right answer,
+## and it costs nothing: anything genuinely below you still has the greater `y` and
+## still draws in front.
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
 
 
 func _limit_camera() -> void:
@@ -1852,6 +1751,7 @@ func _on_plant_requested() -> void:
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
+	_stand_in_front()
 	_crops[cell] = crop
 
 
@@ -1860,11 +1760,6 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _props.get(cell)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot. If you are on the bank with the rod out,
-		# that same key is a cast rather than a wasted press - which is why
-		# fishing needed no key of its own.
-		if _held == Toolkit.ROD and _on_the_bank(cell):
-			_cast(cell)
 		return
 
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
@@ -1875,12 +1770,16 @@ func _on_gather_requested() -> void:
 		return
 	# Priced with whatever is in your hands, and the tool wears the moment the
 	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both.
+	# goes, so one refusal covers both. The right tool also changes how he goes
+	# about it, so what you are holding is finally something you can see rather
+	# than a number you have to remember.
 	var helping := _helping_tool(prop.kind)
 	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
 	if helping != Toolkit.NONE:
 		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-	if not _has_energy(cost) or not _player.act(recipe["action"]):
+		action = Toolkit.KINDS[helping]["acts"]
+	if not _has_energy(cost) or not _player.act(action):
 		return
 	_spend(cost)
 	if helping != Toolkit.NONE:
@@ -1911,43 +1810,6 @@ func _spend(amount: int) -> void:
 	_hud.show_energy(_energy, MAX_ENERGY)
 	# The one place energy leaves is the one place that can notice you are spent.
 	_player.tired = _tired()
-
-
-## Whether you are standing somewhere you could cast from: the last row of grass
-## before the bank. The bank itself is impassable, so this is as close to the
-## water as anyone gets, and it is what makes "fish from the shore" a place rather
-## than a permission.
-func _on_the_bank(cell: Vector2i) -> bool:
-	if not Grid.in_bounds(cell, GRID_SIZE):
-		return false
-	return (cell.x == 0 or cell.y == 0
-		or cell.x == GRID_SIZE.x - 1 or cell.y == GRID_SIZE.y - 1)
-
-
-## Whether any of the river's shoals is within casting distance.
-func _shoal_near(cell: Vector2i) -> bool:
-	for spot in _fishing:
-		if absi(spot.x - cell.x) <= SHOAL_REACH and absi(spot.y - cell.y) <= SHOAL_REACH:
-			return true
-	return false
-
-
-## Casts a line. Unlike everything else that costs energy, this one can come back
-## with nothing - so the miss has to say something, or an empty line and a broken
-## rod would look identical.
-func _cast(cell: Vector2i) -> void:
-	if not _has_energy(CAST_ENERGY) or not _player.act(Player.PICK):
-		return
-	_spend(CAST_ENERGY)
-	_wear(Toolkit.ROD)
-
-	await _player.action_hit
-
-	var chance := CATCH_AT_SHOAL if _shoal_near(cell) else CATCH_ELSEWHERE
-	if randi() % 100 < chance:
-		_on_gathered(&"fish", 1)
-	else:
-		_hud.deny_catch()
 
 
 ## Puts up the next stage of the shelter, founding one under your feet if there is
@@ -1993,6 +1855,7 @@ func _found_house(centre: Vector2i) -> void:
 	# In `Entities` so the Y sort puts the walls in front of you when you are
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
+	_stand_in_front()
 	for cell in House.footprint(centre):
 		_tiles[cell].texture = HUT_FLOOR
 
@@ -2119,7 +1982,7 @@ sitio que se lo cuenta al jugador, porque `_spend()` es el único sitio por el q
 la energía se va — la misma razón por la que era el único sitio que la cobraba.
 
 **Abrir el taller y construir están en `main.gd`; cerrar el taller no.** Ya pasaba
-en la lección 15 y sigue pasando: el taller pausa el árbol, y un nodo pausado no
+en la lección 12 y sigue pasando: el taller pausa el árbol, y un nodo pausado no
 recibe teclas.
 
 **`_resting` protege un `await`.** Entre que la pantalla empieza a fundirse y que
@@ -2142,15 +2005,11 @@ Pulsa **F5** y entra al campo.
    de piedra de 3x3 a tu alrededor.
 6. Sin salirte de él, `B` otra vez con 14 maderas: paredes, con una puerta en la
    fila de abajo. Y otra vez con 10 hierbas y 4 maderas: tejado.
-7. Sal andando. El tejado se ve entero. Vuelve a entrar: **se aparta** y te ves
-   dentro.
-8. Pulsa `R` dentro. Amanece con la energía **al 100%**.
-9. Craftea una caña (`I`, y `1`-`4` para cogerla), vete al borde del campo junto
-   al río y busca las **ondas** en el agua. Pulsa `E` mirando al agua desde la
-   última fila de hierba: unas veces sacas un pez y otras no. Lejos de las ondas,
-   casi nunca.
-10. Abre el taller: el pescado tiene su contador, y debajo de las recetas dice
-    qué fase de la casa toca y lo que cuesta.
+7. Sal andando y ponte **debajo** de la casa. Se ve entera y de pie: la pared de
+   delante con su puerta, el tejado apoyado encima y la viga cruzando el
+   caballete. Ponte **encima** y te tapa, como te taparía un árbol.
+8. Vuelve a entrar: el tejado **se aparta** y te ves dentro.
+9. Pulsa `R` dentro. Amanece con la energía **al 100%**.
 
 Si construyes la casa, duermes dentro y amaneces al 100% mientras el mismo `R` a
 la intemperie te deja al 60%, está todo en su sitio.
@@ -2160,11 +2019,10 @@ la intemperie te deja al 60%, está todo en su sitio.
 **`scenes/hud.tscn`**
 
 ```
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="2_wood"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="3_stone"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
@@ -2226,20 +2084,6 @@ texture = ExtResource("4_herb")
 stretch_mode = 3
 
 [node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
-layout_mode = 2
-text = "0"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
 layout_mode = 2
 text = "0"
 vertical_alignment = 1
@@ -2310,7 +2154,7 @@ color = Color(0, 0, 0, 0)
 **`scenes/craft_menu.tscn`**
 
 ```
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/craft_menu.gd" id="1_craft"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="2_row"]
@@ -2319,7 +2163,6 @@ color = Color(0, 0, 0, 0)
 [ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="5_wood"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="6_stone"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="7_herb"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
@@ -2462,22 +2305,6 @@ layout_mode = 2
 text = "hierba"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
-custom_minimum_size = Vector2(18, 0)
-layout_mode = 2
-text = "0"
-horizontal_alignment = 2
-vertical_alignment = 1
-
 [node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
 layout_mode = 2
 text = "pescado"
@@ -2540,7 +2367,6 @@ text = "Cerrar"
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
 [ext_resource type="Script" uid="uid://bg6t0pes637td" path="res://scripts/clock.gd" id="6_clock"]
 [ext_resource type="PackedScene" path="res://scenes/craft_menu.tscn" id="7_craft"]
-[ext_resource type="Script" uid="uid://ccjeygbke682l" path="res://scripts/shoals.gd" id="8_shoals"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -2549,9 +2375,6 @@ script = ExtResource("1_main")
 script = ExtResource("6_clock")
 
 [node name="Ground" type="Node2D" parent="." unique_id=530614623]
-
-[node name="Shoals" type="Node2D" parent="." unique_id=1485892007]
-script = ExtResource("8_shoals")
 
 [node name="Highlight" type="Node2D" parent="." unique_id=1404450633]
 script = ExtResource("2_highlight")
@@ -2572,8 +2395,9 @@ leaves_to = "res://scenes/menu.tscn"
 ## Y ahora qué
 
 La hoguera sigue siendo la única de las cuatro herramientas que no hace nada, y
-ahora hay pescado crudo en la mochila y una casa donde ponerla. Eso ya no es un
-hueco: es una frase a medio terminar.
+ahora hay una casa donde poner algo de comer, y nada que poner. Eso ya no es un
+hueco: es una frase a medio terminar, y la lección siguiente la acaba — el río
+lleva agua desde la lección 5 y la caña sigue sin servir para nada.
 
 - **Cocinar y comer.** Pescado + hoguera = algo que recupera energía sin tener que
   perder un día durmiendo. Es la pieza que convierte el pescado en comida y la

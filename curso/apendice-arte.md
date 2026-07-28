@@ -46,7 +46,7 @@ python3 tools/import_art.py edges                       # sin imagen: ver abajo
 
 `house` es el único que saca **más piezas que paneles**: de las tres del dibujo
 (losas, troncos apilados, paja con su caballete) salen tres texturas, y la del
-tejado se recorta a un lado del caballete en vez de por el medio. La lección 16
+tejado se recorta a un lado del caballete en vez de por el medio. La lección 13
 cuenta por qué, y lo que pasó al intentar sacar el caballete también.
 
 Todos llevan por defecto el tamaño que usa este juego, así que una llamada pelada
@@ -118,7 +118,7 @@ que cuadre con una imagen que no ha visto. Así que se calculan: se copia el vec
 desde las *mismas coordenadas* — eso es lo que hace que encaje — con un límite que
 serpentea, y tres serpenteos distintos por borde para que la frontera no delate su
 periodo cada 32 píxeles. Está contado con los tropiezos en la
-[lección 14](14-orilla-y-linde.md).
+[lección 11](11-orilla-y-linde.md).
 
 **Escala compartida o escala individual, según para qué.** `props` y `character`
 escalan todos los fotogramas por un mismo factor, porque ahí el tamaño relativo
@@ -146,7 +146,7 @@ El patrón que funcionó, tras varios intentos:
   cercanía, cuanto más aire haya entre objetos menos hay que afinar nada.
 
 Los prompts de los primeros lotes están en el historial del proyecto. Los tres de
-las lecciones 11 y 13 van aquí enteros, porque son los que mejor enseñan el patrón.
+las lecciones 8 y 10 van aquí enteros, porque son los que mejor enseñan el patrón.
 
 ### Los recursos del campo (`props.png`)
 

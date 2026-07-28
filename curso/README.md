@@ -14,22 +14,18 @@ interesa cómo se generaron, está el apéndice al final.
 | [0](00-instalacion.md) | Instalar Godot y crear el proyecto | Una ventana que abre |
 | [1](01-ajustes.md) | Ajustes del proyecto y controles | La base para que el pixel art se vea nítido |
 | [2](02-rejilla-y-suelo.md) | La rejilla y el suelo | Un campo de hierba |
-| [3](03-jugador.md) | El jugador y la cámara | Te mueves por el campo |
-| [4](04-animacion.md) | El ciclo de andar | El cavernícola camina |
-| [5](05-casilla-activa.md) | Resaltar la casilla | Un recuadro bajo tus pies |
-| [6](06-plantar.md) | Plantar y hacer crecer | Cultivos que crecen solos |
-| [7](07-el-borde.md) | Río, bosque y colisiones | El juego jugable |
-| [8](08-salir-del-juego.md) | `Esc` y el diálogo de salir | Pausa y confirmación |
-| [9](09-pantallas-y-menu.md) | Créditos y menú | El juego completo |
-| [10](10-fuente-e-interfaz.md) | Fuente de píxeles e interfaz | El juego terminado |
-| [11](11-recursos.md) | Talar, romper y recoger | Recursos y contadores |
-| [12](12-energia-y-tiempo.md) | Energía y el paso del tiempo | Barra de energía y ciclo día/noche |
-| [13](13-animaciones.md) | Las animaciones del cavernícola | Golpear, coger y sembrar |
-| [14](14-orilla-y-linde.md) | La orilla y la linde del bosque | Un borde que no miente |
-| [15](15-herramientas-y-taller.md) | Herramientas, barra rápida y taller | Crafteo, durabilidad y un menú completo |
-| [16](16-casa-cansancio-y-pesca.md) | Cansarse, dormir, construir y pescar | Una casa, un día que acaba y peces en el río |
-| [17](17-bajar-a-la-orilla.md) | Bajar a la orilla | Se pesca con los pies en la arena y solo donde hay peces |
-| [18](18-herramientas-en-las-manos.md) | Las herramientas en las manos | El hacha, el pico y la caña con animación propia |
+| [3](03-jugador-y-andar.md) | El jugador, la cámara y el ciclo de andar | Un cavernícola que camina en tres direcciones |
+| [4](04-casilla-y-plantar.md) | La casilla activa y plantar en ella | Un recuadro bajo tus pies y cultivos que crecen |
+| [5](05-el-borde.md) | Río, bosque y colisiones | El juego jugable |
+| [6](06-salir-del-juego.md) | `Esc` y el diálogo de salir | Pausa y confirmación |
+| [7](07-menu-y-fuente.md) | Menú, créditos y la interfaz de píxeles | El juego terminado, con su fuente y su portada |
+| [8](08-recursos.md) | Talar, romper y recoger | Recursos y contadores |
+| [9](09-energia-y-tiempo.md) | Energía y el paso del tiempo | Barra de energía y ciclo día/noche |
+| [10](10-animaciones.md) | Las animaciones del cavernícola | Golpear, coger y sembrar |
+| [11](11-orilla-y-linde.md) | La orilla y la linde del bosque | Un borde que no miente |
+| [12](12-herramientas-y-taller.md) | Herramientas, barra rápida y taller | Crafteo, durabilidad y un gesto por herramienta |
+| [13](13-cansancio-y-casa.md) | Cansarse, dormir y construir una casa | Un día que acaba y una choza de pie |
+| [14](14-pesca-y-orilla.md) | Peces en el río y bajar a la orilla | Se pesca con los pies en la arena, y solo donde burbujea |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -56,7 +52,7 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los diecinueve puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los quince puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 

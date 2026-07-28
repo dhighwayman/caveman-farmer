@@ -1,4 +1,200 @@
-# 10. Fuente de píxeles e interfaz
+# 7. Menú, créditos y la interfaz de píxeles
+
+El juego arranca de golpe en el campo. Vamos a darle una entrada como es debido:
+unos créditos que se encadenan, y después un menú con la opción de jugar.
+
+Serán tres escenas independientes, y el juego irá saltando de una a otra:
+
+```
+splash.tscn  →  menu.tscn  →  main.tscn
+ créditos        «Jugar»       el juego
+```
+## Cambiar de escena
+
+La pieza nueva es `get_tree().change_scene_to_file("res://...")`. Descarga la
+escena actual entera y carga otra en su lugar. No hay que borrar nada a mano:
+Godot libera lo anterior solo.
+
+Un detalle que muerde: **no la llames desde `_ready()`**. En ese momento el árbol
+todavía está montándose y Godot se queja de que no puede quitar nodos. Si la
+necesitas ahí, espera un fotograma antes con `await get_tree().process_frame`.
+
+## La pantalla de créditos
+
+**Escena → Nueva escena** → **+ Otro nodo** → `Control`. Renómbralo **`Splash`**,
+ponle **Anchors Preset → Full Rect** y guárdalo como `scenes/splash.tscn`.
+
+Añádele tres hijos, todos con **Full Rect**:
+
+| Nodo | Tipo | Propiedades |
+| --- | --- | --- |
+| `Background` | `ColorRect` | Color casi negro |
+| `Credit` | `Label` | Text `Julen Santamaría presenta`, Font Size `14`, alineación horizontal y vertical `Center` |
+| `Title` | `Label` | Text `Caveman Farmer`, Font Size `28`, alineación horizontal y vertical `Center` |
+
+Los dos `Label` van uno encima del otro a propósito: ocupan la pantalla completa y
+el texto va centrado, así que aparecen en el mismo sitio. Nunca se ven a la vez
+porque los haremos aparecer y desaparecer por turnos.
+
+Añade el script como `scripts/splash.gd`:
+
+**`scripts/splash.gd`**
+
+```gdscript
+extends Control
+
+## Opening credits: the author card, then the game title, then the menu.
+
+const MENU := "res://scenes/menu.tscn"
+
+## Seconds each card takes to fade in or out.
+const FADE := 0.6
+## Seconds each card stays fully visible.
+const HOLD := 1.4
+
+@onready var _credit: Label = $Credit
+@onready var _title: Label = $Title
+
+var _leaving := false
+
+
+func _ready() -> void:
+	_credit.modulate.a = 0.0
+	_title.modulate.a = 0.0
+
+	# One tween chained end to end: every step waits for the previous one.
+	var tween := create_tween()
+	for card in [_credit, _title]:
+		tween.tween_property(card, "modulate:a", 1.0, FADE)
+		tween.tween_interval(HOLD)
+		tween.tween_property(card, "modulate:a", 0.0, FADE)
+	tween.tween_callback(_go_to_menu)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Any key or click skips the credits.
+	if (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		_go_to_menu()
+
+
+func _go_to_menu() -> void:
+	# Guarded because the tween and a keypress can both ask to leave.
+	if _leaving:
+		return
+	_leaving = true
+	get_tree().change_scene_to_file(MENU)
+```
+
+**Un `Tween`** anima propiedades con el tiempo. Los pasos que le encadenas se
+ejecutan **en orden, uno tras otro**, así que basta con describir la secuencia:
+aparece, espera, desaparece. No hace falta llevar la cuenta del tiempo a mano.
+
+**`"modulate:a"`** es la parte alfa de la propiedad `modulate`, es decir la
+opacidad. Los dos puntos permiten animar un solo componente.
+
+**El bucle `for card in [_credit, _title]`** encadena la misma secuencia de tres
+pasos para cada cartel. Escribirlo dos veces a mano sería idéntico, pero así si
+mañana añades un tercer cartel basta con meterlo en la lista.
+
+**`tween_callback`** al final llama a una función cuando toda la cadena termina.
+
+**`_leaving`** evita un fallo real: si pulsas una tecla justo cuando el tween
+acaba, `change_scene_to_file` se llamaría dos veces. La bandera hace que la
+segunda no haga nada.
+
+**Poder saltarse la intro** no es un extra: si estás desarrollando, ver 6 segundos
+de créditos en cada F5 desespera.
+
+## El menú
+
+**Escena → Nueva escena** → `Control` → renómbralo **`Menu`** → **Full Rect** →
+guarda como `scenes/menu.tscn`.
+
+```
+Menu  (Control, Full Rect)
+├── Background  (ColorRect, Full Rect)
+├── Center      (CenterContainer, Full Rect)
+│   └── Box       (VBoxContainer)
+│       ├── Title  (Label)
+│       └── Play   (Button)
+└── QuitDialog  (instancia de quit_dialog.tscn)
+```
+
+| Nodo | Propiedad | Valor |
+| --- | --- | --- |
+| `Background` | Color | verde oscuro |
+| `Title` | Text | `Caveman Farmer` |
+| `Title` | Font Size | `28` |
+| `Play` | Text | `Jugar` |
+| `Play` | Font Size | `14` |
+| `Play` | Custom Minimum Size x | `96` |
+| `Box` | Separation | `24` |
+
+Ese `QuitDialog` del final es **la misma escena de la lección anterior**, sin
+tocar una línea. Instánciala aquí igual que hiciste en `main.tscn`. Esto importa
+más de lo que parece: a pantalla completa, un menú sin forma de salir deja al
+jugador atrapado. Y como el diálogo era una escena autocontenida, reutilizarlo es
+un clic.
+
+El script, en `scripts/menu.gd`:
+
+**`scripts/menu.gd`**
+
+```gdscript
+extends Control
+
+## Title screen. One option for now.
+
+const GAME := "res://scenes/main.tscn"
+
+@onready var _play: Button = $Center/Box/Play
+
+
+func _ready() -> void:
+	_play.pressed.connect(_on_play_pressed)
+	# Focus it so the keyboard works without touching the mouse first.
+	_play.grab_focus()
+
+
+func _on_play_pressed() -> void:
+	get_tree().change_scene_to_file(GAME)
+```
+
+**`grab_focus()`** es el detalle que separa un menú que se siente bien de uno que
+no: sin él tendrías que pinchar con el ratón antes de poder usar `Intro`.
+
+## Cambiar la escena de arranque
+
+Falta decirle al proyecto que empiece por los créditos y no por el campo.
+
+**Proyecto → Ajustes del proyecto → Application → Run** y cambia **Main Scene** a
+`res://scenes/splash.tscn`.
+
+En `project.godot` esa línea queda así:
+
+```
+run/main_scene="res://scenes/splash.tscn"
+```
+
+## Poner arte en estas pantallas
+
+Ahora mismo son texto sobre un color plano. Para sustituirlo por ilustraciones:
+
+1. Deja el PNG en `assets/ui/`.
+2. En la escena, añade un `TextureRect` en lugar del `Label` o el `ColorRect`.
+3. Ponle **Full Rect** y, en *Expand Mode*, `Ignore Size`; en *Stretch Mode*,
+   `Keep Aspect Centered`.
+
+Para el título conviene un PNG con fondo transparente, y para el fondo del menú
+uno del tamaño del viewport o mayor.
+
+> **Aviso importante si generas el arte con IA:** los modelos de imagen son muy
+> malos escribiendo texto. Pedir un logotipo que diga «Caveman Farmer» sale
+> torcido o con letras inventadas más veces de las que sale bien. Lo fiable es
+> pedir **solo la ilustración, sin texto**, y poner las letras con un `Label`
+> encima en Godot. Así además puedes cambiar el título sin regenerar nada.
+
+## La fuente de píxeles
 
 La interfaz funciona pero desentona: la fuente que trae Godot es vectorial y
 suave, así que las letras salen difuminadas mientras el resto del juego tiene el
@@ -6,7 +202,6 @@ borde duro. Y las pantallas de título son texto sobre un color plano.
 
 Esta lección arregla las dos cosas: una **fuente de mapa de bits** generada a
 medida, un `Theme` que la aplica a todo el proyecto, y arte de verdad en el menú.
-
 ## Por qué generar la fuente y no descargarla
 
 Hay muchas fuentes de píxeles gratis, y usar una es perfectamente válido. La
@@ -107,7 +302,7 @@ theme/custom="res://assets/ui/theme.tres"
 ```
 
 Todos los `Control` del juego lo heredan, incluidos los del diálogo de salir. Con
-eso puedes borrar los `Font Size` que pusiste a mano en las lecciones 8 y 9: ya
+eso puedes borrar los `Font Size` que pusiste a mano en las lecciones 6 y 7: ya
 no hacen falta salvo cuando quieras un tamaño distinto del nativo.
 
 ## Arte en el menú
@@ -136,9 +331,12 @@ no se lee.
 
 ## Compruébalo
 
-Pulsa **F5**. Los créditos y el menú salen con letras de píxeles nítidas sobre la
-ilustración, y `Esc` dentro del juego abre un diálogo que ya parece parte del
-mismo juego.
+Pulsa **F5**. Salen los créditos, se encadenan solos, y detrás aparece el menú;
+**Jugar** entra al campo y `Esc` vuelve a preguntar si te vas.
+
+Y todo eso con letras de píxeles nítidas sobre la ilustración, no con la fuente
+suave que trae Godot. El diálogo de salir también: ya parece parte del mismo
+juego.
 
 Fíjate en el diálogo: mueve el ratón sobre `Sí` mientras el foco está en `No`.
 Tienen que verse claramente distintos.
@@ -148,33 +346,21 @@ Tienen que verse claramente distintos.
 **`assets/ui/theme.tres`**
 
 ```
-[gd_resource type="Theme" load_steps=6 format=3]
+[gd_resource type="Theme" format=3 uid="uid://cum7itvn5440b"]
 
-[ext_resource type="FontFile" path="res://assets/ui/font.fnt" id="1_font"]
+[ext_resource type="FontFile" uid="uid://ct5qloo1thjp4" path="res://assets/ui/font.fnt" id="1_font"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.09, 0.08, 0.06, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.48, 0.4, 0.29, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(0.18, 0.15, 0.11, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.42, 0.35, 0.25, 1)
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.87, 0.55, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hover"]
 content_margin_left = 6.0
@@ -188,17 +374,29 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.52, 0.43, 0.31, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.87, 0.55, 1)
+bg_color = Color(0.18, 0.15, 0.11, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.35, 0.25, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.09, 0.08, 0.06, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.48, 0.4, 0.29, 1)
 
 [resource]
 default_font = ExtResource("1_font")
@@ -408,6 +606,7 @@ custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "No"
 ```
+
 
 ## Y ahora qué
 

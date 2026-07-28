@@ -1,4 +1,4 @@
-# 12. Energía y el paso del tiempo
+# 9. Energía y el paso del tiempo
 
 Dos conceptos que se apoyan uno en el otro. La **energía** pone precio al trabajo:
 talar un árbol cansa, recoger un leño casi no. Y el **tiempo** hace que ese precio
@@ -96,7 +96,7 @@ func _advance() -> void:
 		day_changed.emit(_day)
 ```
 
-**La tabla `PHASES`** es el equivalente de `KINDS` en la lección 11: los ocho
+**La tabla `PHASES`** es el equivalente de `KINDS` en la lección 8: los ocho
 momentos no son ocho comportamientos, son ocho filas de datos. Nombre, color del
 mundo, y si hay luna en el cielo.
 
@@ -116,7 +116,7 @@ la vuelta al ciclo.
 
 Un reloj prehistórico no tiene agujas. Este es un anillo de ocho piedras con el sol
 o la luna dentro, y se **dibuja**, igual que el recuadro de la casilla activa de la
-lección 5. Dibujarlo en vez de usar una imagen tiene una ventaja concreta: no puede
+lección 4. Dibujarlo en vez de usar una imagen tiene una ventaja concreta: no puede
 desincronizarse de `Clock.PHASES`.
 
 **`scripts/clock_dial.gd`**, para un `Control`:
@@ -251,7 +251,7 @@ La escena del HUD pasa a tener dos paneles: el de la izquierda con los contadore
 HUD                     (CanvasLayer)
 ├── Panel                (PanelContainer, arriba izquierda)
 │   └── Box               (VBoxContainer)
-│       ├── Counters       (HBoxContainer)  los tres de la lección 11
+│       ├── Counters       (HBoxContainer)  los tres de la lección 8
 │       └── Energy         (Control)        energy_bar.gd, alto mínimo 7
 └── Clock                (PanelContainer, arriba derecha)
     └── Box               (HBoxContainer)

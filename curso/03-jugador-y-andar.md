@@ -1,8 +1,11 @@
-# 3. El jugador y la cámara
+# 3. El jugador, la cámara y el ciclo de andar
 
 El jugador vive en su propia escena. En Godot una escena no es «una pantalla»:
 es cualquier grupo de nodos guardado aparte para reutilizarlo. El cavernícola es
 una escena, cada cultivo será otra.
+
+Al acabar la lección se moverá por el campo con la cámara detrás, y andará —
+moviendo las piernas, y mirando hacia donde va.
 
 ## Crear la escena del jugador
 
@@ -37,9 +40,18 @@ Arrastra `assets/player_walk.png` desde *FileSystem* hasta la propiedad
 | Propiedad | Valor |
 | --- | --- |
 | Hframes | `8` |
+| Vframes | `3` |
+| Frame | `8` |
 
-La imagen son ocho fotogramas en fila. `Hframes = 8` le dice a Godot que la
-parta en cuatro y dibuje solo uno; cuál, lo decide la propiedad `Frame`.
+La imagen es una rejilla de ocho fotogramas de ancho por tres de alto: ocho
+poses de un paso, vistas de lado, de frente y de espaldas. `Hframes` y `Vframes`
+le dicen a Godot cómo partirla, y `Frame` cuál de las 24 casillas dibujar,
+contando de izquierda a derecha y luego hacia abajo. El `8` es la primera de la
+segunda fila, que es la de frente: quieto y mirando a cámara es como mejor se
+presenta un personaje.
+
+Las tres filas llegan más adelante en esta misma lección. De momento basta con
+saber que hay más de una.
 
 En *Offset*:
 
@@ -148,14 +160,168 @@ func _ready() -> void:
 `GRID_SIZE / 2` es `Vector2i(8, 8)`: división entera entre dos `Vector2i`, sin
 decimales.
 
+## El ciclo de andar
+
+Ya se mueve, pero se desliza: es un dibujo quieto que cambia de sitio. Con ocho
+fotogramas y cuatro líneas eso se arregla, y de paso se arregla algo más
+gordo — que ande hacia el norte mirándote a la cara.
+
+`player_walk.png` es una rejilla de **8 columnas por 3 filas**: ocho fotogramas
+de un paso, repetidos en tres puntos de vista. La fila 0 es de lado, la 1 de
+frente y la 2 de espaldas. Ya le dijimos al `Sprite2D` que la partiera con
+`Hframes = 8` y `Vframes = 3`; ahora solo hay que ir eligiendo casilla.
+
+Godot tiene nodos dedicados a esto (`AnimatedSprite2D`, `AnimationPlayer`), pero
+para un ciclo de ocho fotogramas son más máquina de la que hace falta. Cambiar
+un número es suficiente, y de paso se ve exactamente qué está pasando.
+
+### El código
+
+Toda la lección cabe en `player.gd`. Añade arriba:
+
+```gdscript
+## Walk cycle frames per second.
+@export var walk_fps := 12.0
+
+## Which row of the walk sheet each way of facing is drawn on.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
+@onready var _sprite: Sprite2D = $Sprite2D
+
+var _walk_time := 0.0
+## Which walk row is showing.
+var _row := FRONT
+```
+
+Y al final de `_physics_process`:
+
+```gdscript
+	# Sideways wins a diagonal. It has to win something, and sideways is the one
+	# of the three that is mirrored rather than drawn.
+	if not is_zero_approx(input.x):
+		_row = SIDE
+		_sprite.flip_h = input.x < 0.0
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_sprite.flip_h = false
+
+	if input == Vector2.ZERO:
+		_walk_time = 0.0
+		_sprite.frame = _row * _sprite.hframes
+	else:
+		_walk_time += delta * walk_fps
+		_sprite.frame = _row * _sprite.hframes + int(_walk_time) % _sprite.hframes
+```
+
+Fíjate en que la firma cambia: donde ponía `_delta` ahora pone `delta`. El guion
+bajo delante es la forma de decirle a Godot «recibo este parámetro pero no lo
+uso»; ahora sí lo usamos.
+
+### Qué hace cada parte
+
+**Tres filas y cuatro direcciones.** De lado se dibuja una vez y se **refleja**
+con `flip_h`, así que izquierda y derecha salen del mismo dibujo. De frente y de
+espaldas no se reflejan, y no es por ahorro: no son simétricas. El cavernícola
+lleva la piel cruzada sobre un hombro, y voltear esas filas se la cambiaría de
+hombro cada dos pasos.
+
+**Diagonal: gana el lado.** Con dos teclas pulsadas hay que elegir una fila, y la
+horizontal es la que se lleva el empate. Tiene que ganar alguna, y esta es
+además la única que decide algo más adelante — hacia dónde mira al dar un
+hachazo.
+
+**La condición `if not is_zero_approx(input.x)`** es importante: solo cambiamos
+la dirección si te estás moviendo *en horizontal*. Sin ella, al soltar las
+teclas `input.x` valdría 0, `0 < 0` sería falso, y el personaje daría un
+respingo mirando a la derecha cada vez que paras.
+
+`is_zero_approx` en vez de `== 0.0` porque son decimales, y comparar decimales
+por igualdad exacta es pedir problemas.
+
+**El acumulador `_walk_time`.** Sumamos `delta * walk_fps` en cada tick. Como
+`delta` son segundos, al cabo de un segundo llevamos sumado `walk_fps`. Así el
+número entero de `_walk_time` avanza 8 veces por segundo, y ese entero es el
+fotograma.
+
+**El `%`** hace que vuelva a empezar: 0, 1, 2, 3, 0, 1, 2, 3... Usamos
+`_sprite.hframes` en vez de escribir `8` para que si algún día cambias la hoja
+de sprites por una de seis fotogramas, esto siga funcionando.
+
+**Y `_row * _sprite.hframes` es el salto de fila.** `frame` cuenta la rejilla
+entera de izquierda a derecha y luego hacia abajo, así que la fila 1 empieza en
+el 8 y la 2 en el 16. Multiplicar la fila por el ancho es toda la aritmética que
+hace falta, y sigue sin haber un `8` escrito en ningún sitio.
+
+**Parado vuelve al primer fotograma de su fila** y reinicia el contador, así el
+ciclo siempre arranca desde la misma pose — y te quedas mirando hacia donde
+ibas, en vez de dar un respingo hacia el sur.
+
 ## Compruébalo
 
-Pulsa **F5**. Apareces en mitad del campo y te mueves con `WASD` o las flechas.
-La cámara te sigue con un poco de retraso.
+Pulsa **F5**. El cavernícola mueve las piernas al andar, se para en seco al
+soltar y mira a la izquierda cuando vas hacia allá.
 
-El cavernícola se desliza sin mover las piernas — eso es la lección siguiente.
+Y ahora lo que no hacía antes: anda hacia **abajo** y te mira de cara; anda
+hacia **arriba** y le ves la espalda. Para en cualquiera de las dos y se queda
+mirando hacia donde iba.
+
+Si te parece que corre demasiado, cambia `walk_fps` en el *Inspector* sin tocar
+el código: para eso pusimos `@export`.
 
 ## Ficheros al terminar
+
+**`scripts/player.gd`**
+
+```gdscript
+extends CharacterBody2D
+
+## Pixels per second.
+@export var speed := 120.0
+## Walk cycle frames per second.
+@export var walk_fps := 12.0
+
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
+@onready var _sprite: Sprite2D = $Sprite2D
+
+var _walk_time := 0.0
+## Which walk row is showing.
+var _row := FRONT
+
+
+func _physics_process(delta: float) -> void:
+	var input := Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
+	).normalized()
+
+	velocity = input * speed
+	move_and_slide()
+
+	# Sideways wins a diagonal. It has to win something, and sideways is the one
+	# of the three that is mirrored rather than drawn.
+	if not is_zero_approx(input.x):
+		_row = SIDE
+		_sprite.flip_h = input.x < 0.0
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_sprite.flip_h = false
+
+	if input == Vector2.ZERO:
+		_walk_time = 0.0
+		_sprite.frame = _row * _sprite.hframes
+	else:
+		_walk_time += delta * walk_fps
+		_sprite.frame = _row * _sprite.hframes + int(_walk_time) % _sprite.hframes
+```
 
 **`scripts/main.gd`**
 
@@ -221,6 +387,8 @@ script = ExtResource("1_player")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_player_tex")
 hframes = 8
+vframes = 3
+frame = 8
 offset = Vector2(0, -18)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

@@ -25,8 +25,11 @@ python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
-`tools`, `props`, `ground`, `house`, `screen`, `emblem`, `icons`, `edges` (the last
-takes no file). Every default is the size this game uses, so a bare run reproduces the
+`tools`, `props`, `ground`, `house`, `screen`, `emblem`, `icons`, `tool_icons`,
+`edges` (the last takes no file). The sheet commands take **several sources as one
+batch** — `character` wants side, front and back — which is what makes them share a
+palette and a cell; `character` also measures its scale per source, because the
+generator does not draw the same character the same size twice. Every default is the size this game uses, so a bare run reproduces the
 committed asset. Never hand-edit anything in `assets/` — regenerate it from
 `art_src/` (which is gitignored: 13 MB the game never loads).
 
@@ -129,11 +132,14 @@ in the same `if`, because they answer the same question. `Harvestable.GONE` and
 tools need no special case.
 
 **Small UI is drawn, not imported.** `highlight.gd`, `energy_bar.gd`,
-`clock_dial.gd`, `tool_slot.gd` and `Toolkit.draw_icon` all draw in `_draw()`.
-This is deliberate: a `_draw` that walks the table cannot fall out of step with
-it the way a hand-made image can. `Toolkit.draw_icon` takes coordinates as
-fractions of its box, so one drawing serves the quick bar and the workshop at
-different sizes.
+`clock_dial.gd` and `tool_slot.gd` all draw in `_draw()`. This is deliberate: a
+`_draw` that walks the table cannot fall out of step with it the way a hand-made
+image can. The tool icons were drawn too and are now imported (`import_art.py
+tool_icons`, a column in `Toolkit.KINDS`) — not a reversal but the same rule
+applied: once the caveman holds the tools in `player_tool.png`, a line-drawn axe
+beside a sprited mallet *is* the thing falling out of step. They are imported at
+22x20, the size `ToolSlot`'s box is in both the quick bar and the workshop, and
+drawn centred, so nothing is ever scaled at runtime.
 
 **Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
 `craft_menu.tscn`, `instructions.tscn` — each with `open()`/`close()`, and
@@ -182,10 +188,15 @@ another is a UI that lies.
 paying twice for the same thing.
 
 **Small world-art is drawn parametrically too**, not just UI: `house.gd` draws the
-hut. Two hard-won rules for top-down structures live in its comments — straw runs
-ridge-to-eaves, so from above the strokes are *vertical*; and the two roof slopes
-need different tones, because the value break at the ridge is what reads as a
-pitch. Texture cannot substitute for that contrast.
+hut, and draws it **standing up** rather than from the zenith, because everything
+else in the game is seen at an angle. The rule that makes it work is that each wall
+rises up the screen from its own ground line, so the back wall climbs out of the
+footprint and the front wall climbs into it. Its comments hold the rest: straw runs
+ridge-to-eaves, the near pitch is stepped into courses because one flat tint is a
+ramp, and the ridge pole is what says two slopes meet there. A textured trapezoid
+means `draw_colored_polygon`, whose **UVs are normalised** — divide by the
+texture's size, from a shared origin, or the tile stretches and the courses do not
+meet.
 
 ## Constraints that bite
 

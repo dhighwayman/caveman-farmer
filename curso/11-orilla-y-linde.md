@@ -1,6 +1,6 @@
-# 14. La orilla y la linde del bosque
+# 11. La orilla y la linde del bosque
 
-El borde de la lección 7 funciona, pero miente en tres sitios. La hierba se
+El borde de la lección 5 funciona, pero miente en tres sitios. La hierba se
 convierte en río de golpe, sin orilla. El bosque empieza siendo una alfombra de
 copas vistas desde arriba, **sin un solo tronco**, como si los árboles no tuvieran
 base. Y los tres materiales se encuentran en líneas rectas de un píxel.
@@ -144,7 +144,7 @@ encuentra nunca. Son decorado, y encima están en terreno que los muros de la le
 7 hacen inalcanzable. Cero código nuevo para que no se puedan talar.
 
 **Dos anillos, no uno.** Con uno solo los troncos salen a distancias regulares y se ve
-la rejilla: parece una valla. Con dos y el Y Sort de la lección 6, los de atrás se
+la rejilla: parece una valla. Con dos y el Y Sort de la lección 4, los de atrás se
 dibujan detrás y la linde gana fondo.
 
 **Desplazamiento de hasta media casilla.** Con ±2 píxeles la fila sigue viéndose
@@ -273,6 +273,7 @@ func _ready() -> void:
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	_build_props()
+	_stand_in_front()
 	_build_treeline()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
@@ -443,6 +444,19 @@ func _limit_camera() -> void:
 	camera.limit_bottom = int(field.end.y + margin.y)
 
 
+## Puts the player last among the entities, which is the tie-break the Y sort uses
+## when two things share a row.
+##
+## It matters because the active tile is the one under your feet: to work a tree you
+## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
+## was added last won, which was the tree - so the whole swing happened behind the
+## trunk. Being last is the one place where "you are in front" is the right answer,
+## and it costs nothing: anything genuinely below you still has the greater `y` and
+## still draws in front.
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
+
+
 func _player_cell() -> Vector2i:
 	return Grid.world_to_cell(_player.position)
 
@@ -462,6 +476,7 @@ func _on_plant_requested() -> void:
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
+	_stand_in_front()
 	_crops[cell] = crop
 
 

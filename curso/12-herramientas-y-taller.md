@@ -1,4 +1,4 @@
-# 15. Herramientas: barra rápida, taller y un menú con salida
+# 12. Herramientas: barra rápida, taller y un menú con salida
 
 Hasta ahora el cavernícola talaba con las manos y el menú solo sabía empezar. En
 esta lección el juego se cierra por arriba y por abajo:
@@ -27,7 +27,7 @@ dentro de `Center/Box/Card/Inner`, justo debajo de `Play`:
 
 Ya está: el `VBoxContainer` los coloca en fila y las flechas navegan entre los
 tres sin que programes nada. Ese es el «el menú está preparado para crecer» con
-el que acabó la lección 9.
+el que acabó la lección 7.
 
 ## La pantalla de instrucciones
 
@@ -297,12 +297,12 @@ Ya has hecho esto dos veces: los seis recursos son una tabla, los ocho momentos
 del día son una tabla. Las cuatro herramientas también, y por el mismo motivo —
 no son cuatro comportamientos, es **uno** con cuatro juegos de números.
 
-| | Cuesta | Aguanta | Abarata |
-| --- | --- | --- | --- |
-| Hoguera | 1 madera + 1 hierba | 20 usos | — |
-| Hacha | 1 madera + 2 piedra | 30 usos | talar árboles |
-| Pico | 1 madera + 2 piedra | 30 usos | romper menas |
-| Caña | 1 madera + 1 hierba | 25 usos | — |
+| | Cuesta | Aguanta | Abarata | Se usa así |
+| --- | --- | --- | --- | --- |
+| Hoguera | 1 madera + 1 hierba | 20 usos | — | — |
+| Hacha | 1 madera + 2 piedra | 30 usos | talar árboles | hachazo |
+| Pico | 1 madera + 2 piedra | 30 usos | romper menas | picotazo |
+| Caña | 1 madera + 1 hierba | 25 usos | — | lanzar el sedal |
 
 Sí, el hacha y el pico cuestan lo mismo, y la hoguera y la caña también. Está
 hecho a propósito: al principio de una partida da igual cuál de las dos hagas
@@ -337,29 +337,31 @@ const ROD := 3
 const DISCOUNT := 0.5
 
 ## Everything the four differ in. `costs` is what making one takes out of your
-## bag, `uses` how many jobs it survives before it breaks, and `helps` which
+## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two whose job
-## is not in the game yet.
+## is not in the game yet — and `acts` how the caveman moves while using it.
+##
+## `acts` is the whole reason a tool is visible at all. The axe still does not know
+## how to chop: it knows that a `TREE` costs half and that it is swung *like this*,
+## and `Player` owns what that looks like. `Player.NONE` is the same "matches
+## nothing" value `helps` uses, for the one tool with no job of its own yet.
 const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 20, "helps": Harvestable.GONE},
+		"uses": 20, "helps": Harvestable.GONE, "acts": Player.NONE,
+		"icon": preload("res://assets/ui/icon_fire.png")},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.TREE},
+		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
+		"icon": preload("res://assets/ui/icon_axe.png")},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
-		"uses": 30, "helps": Harvestable.ORE},
+		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
+		"icon": preload("res://assets/ui/icon_pick.png")},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 25, "helps": Harvestable.GONE},
+		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
+		"icon": preload("res://assets/ui/icon_rod.png")},
 }
 
 ## What to call each resource when a recipe is read out.
 const RESOURCES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba"}
-
-## The tones the four are drawn in.
-const HANDLE := Color(0.55, 0.38, 0.22)
-const HEAD := Color(0.70, 0.70, 0.66)
-const FLAME := Color(0.94, 0.52, 0.18)
-const EMBER := Color(1.00, 0.84, 0.36)
-const CORD := Color(0.86, 0.87, 0.80)
 
 
 ## A recipe as one line of text: "1 madera + 2 piedra".
@@ -384,64 +386,24 @@ static func affordable(carried: Dictionary, kind: int) -> bool:
 
 ## Draws a tool inside `box`, faded by `alpha`.
 ##
-## Drawn rather than a sprite sheet for the same reason the clock dial is: four
-## shapes made of lines and triangles cannot fall out of step with `KINDS` the
-## way four hand-made images could. Every coordinate is a fraction of the box, so
-## the same code draws the icon at whatever size the quick bar and the workshop
-## ask for, and `alpha` is what lets an empty slot show a ghost of the tool it is
+## These four used to be drawn here out of lines and triangles, on the grounds that
+## a shape built from the table cannot fall out of step with it. What changed is
+## that the tools stopped being icons: the caveman now holds them, drawn, in
+## `player_tool.png`, and a line-drawn axe with a blade next to a sprite swinging a
+## blunt stone mallet is exactly the falling out of step that reasoning was meant
+## to prevent. So the picture comes from the same generated art as the sprite, and
+## the table holds it in a column like everything else.
+##
+## Centred rather than stretched, because the icons are imported at the size the
+## slot shows them: 22x20 after padding, the same in the quick bar and in the
+## workshop. `alpha` is what lets an empty slot show a ghost of the tool it is
 ## waiting for.
 static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
 		alpha := 1.0) -> void:
-	match kind:
-		FIRE:
-			_line(canvas, box, Vector2(0.15, 0.86), Vector2(0.85, 0.70),
-				HANDLE, 2.0, alpha)
-			_line(canvas, box, Vector2(0.15, 0.70), Vector2(0.85, 0.86),
-				HANDLE, 2.0, alpha)
-			_poly(canvas, box, [Vector2(0.50, 0.10), Vector2(0.74, 0.44),
-				Vector2(0.50, 0.66), Vector2(0.26, 0.44)], FLAME, alpha)
-			_poly(canvas, box, [Vector2(0.50, 0.28), Vector2(0.63, 0.46),
-				Vector2(0.50, 0.58), Vector2(0.37, 0.46)], EMBER, alpha)
-		AXE:
-			_line(canvas, box, Vector2(0.24, 0.90), Vector2(0.64, 0.26),
-				HANDLE, 2.0, alpha)
-			_poly(canvas, box, [Vector2(0.54, 0.34), Vector2(0.68, 0.08),
-				Vector2(0.94, 0.22), Vector2(0.82, 0.46)], HEAD, alpha)
-		PICK:
-			_line(canvas, box, Vector2(0.30, 0.92), Vector2(0.58, 0.24),
-				HANDLE, 2.0, alpha)
-			# The head as two strokes meeting in the middle rather than a
-			# polygon: a pick is a bar bent over the handle, and bending a line
-			# is one point.
-			_line(canvas, box, Vector2(0.12, 0.36), Vector2(0.56, 0.16),
-				HEAD, 3.0, alpha)
-			_line(canvas, box, Vector2(0.56, 0.16), Vector2(0.94, 0.34),
-				HEAD, 3.0, alpha)
-		ROD:
-			_line(canvas, box, Vector2(0.14, 0.90), Vector2(0.82, 0.16),
-				HANDLE, 2.0, alpha)
-			_line(canvas, box, Vector2(0.82, 0.16), Vector2(0.70, 0.60),
-				CORD, 1.0, alpha)
-			canvas.draw_circle(
-				(box.position + Vector2(0.70, 0.68) * box.size).round(),
-				2.0, Color(CORD, CORD.a * alpha))
-
-
-static func _line(canvas: CanvasItem, box: Rect2, from: Vector2, to: Vector2,
-		colour: Color, width: float, alpha: float) -> void:
-	# Rounded to whole pixels for the same reason the clock's stones are: a line
-	# that lands on half a pixel comes out grey and a pixel wider.
-	canvas.draw_line((box.position + from * box.size).round(),
-		(box.position + to * box.size).round(),
-		Color(colour, colour.a * alpha), width)
-
-
-static func _poly(canvas: CanvasItem, box: Rect2, points: Array,
-		colour: Color, alpha: float) -> void:
-	var scaled := PackedVector2Array()
-	for point in points:
-		scaled.append((box.position + point * box.size).round())
-	canvas.draw_colored_polygon(scaled, Color(colour, colour.a * alpha))
+	var icon: Texture2D = KINDS[kind]["icon"]
+	canvas.draw_texture(icon,
+		(box.position + (box.size - icon.get_size()) * 0.5).round(),
+		Color(1.0, 1.0, 1.0, alpha))
 ```
 
 **`class_name Toolkit extends RefCounted`** es el mismo patrón que `Grid`: una
@@ -465,24 +427,130 @@ tendrías motivo para fabricarla; si fuera obligatoria para talar, no podrías
 empezar a jugar sin ella. A la mitad, las manos siguen sirviendo y el hacha se
 nota.
 
-## Dibujar las herramientas en vez de pintarlas
+## El gesto es de la herramienta, no del árbol
 
-Las cuatro herramientas necesitan un icono. Podríamos generar un `tools.png` como
-se generó todo lo demás, pero mira lo que son: un mango y una cuña, un mango y
-una barra doblada, una caña con un hilo, y dos troncos con una llama. **Cuatro
-formas hechas de líneas y triángulos.**
+Antes de los iconos, la columna que de verdad cambia el juego. Hasta ahora el
+hacha era un **descuento invisible**: un árbol costaba 2 en vez de 4 y el
+cavernícola lo talaba a puñetazos igual que antes. Un descuento no es una
+herramienta.
 
-Cuando algo es eso, dibujarlo con código sale mejor, exactamente por lo mismo que
-el reloj de la lección 12 son ocho `draw_rect` y no una imagen: un dibujo hecho
-en `_draw` **no puede desincronizarse de la tabla**. Añades una fila a
-`Toolkit.KINDS`, añades un `case` a `draw_icon` y ya está; con cuatro PNG habría
-un quinto hueco vacío esperándote.
+Así que hay tres animaciones más — hachazo, picotazo y lanzar el sedal — y quien
+decide cuál toca no es el árbol ni el jugador, es **la herramienta**:
 
-Fíjate en cómo están escritas las coordenadas de `draw_icon`: **todas son
-fracciones de la caja**, de 0 a 1. Eso es lo que permite que el mismo código
-dibuje el icono de 22 píxeles de la barra rápida y el de la fila del taller sin
-un solo número duplicado. Y el `alpha` del final es lo que permite dibujar el
-**fantasma** de una herramienta que todavía no tienes.
+```gdscript
+	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
+		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
+		"icon": preload("res://assets/ui/icon_axe.png")},
+```
+
+Léela entera y sale la frase completa: el hacha cuesta 1 madera y 2 piedra, dura
+30 trabajos, **sirve para los árboles** y **se usa así**. El hacha sigue sin
+saber talar. Sabe que un `TREE` le cuesta la mitad y que el gesto es ese.
+
+La hoguera lleva `Player.NONE`, igual que lleva `Harvestable.GONE` en `helps`: la
+misma pareja de «no encaja con nada» que hace que una herramienta sin oficio no
+necesite ningún caso especial en ningún sitio.
+
+### Dos hojas, no seis filas
+
+El arte nuevo va en un fichero aparte, `player_tool.png`, y no como tres filas
+más de `player_act.png`. La razón no es de diseño sino del generador: devuelve
+lienzos de unos 1024x1024, y ahí caben doce fotogramas con el personaje dibujado
+a 260 píxeles de alto. Con veinticuatro se queda en 130, que es la mitad de
+detalle justo antes de reducirlo a 34 píxeles.
+
+```
+python3 tools/import_art.py tools art_src/acciones_herramienta.png 38
+```
+
+Ese `38` es el único número que hay que afinar, y el importador te da los dos
+datos para hacerlo:
+
+```
+frame cell = 40x42, 4 columns, 3 rows -> offset = (0, -21), 17 colours
+```
+
+**Celda 40x42, no 34x40.** Las dos hojas no coinciden, así que —por tercera vez
+en el curso, y por la misma razón de la lección 10— va en **su propio
+`Sprite2D`**. Añade a `player.tscn` un hermano de `Act` llamado **`ActTool`**:
+
+| Propiedad | Valor |
+| --- | --- |
+| Visible | *desmarcado* |
+| Texture | `assets/player_tool.png` |
+| Hframes | `4` |
+| Vframes | `3` |
+| Offset | `(0, -21)` |
+
+Ese offset sale de la altura de celda de su hoja, y es el motivo de no compartir
+sprite: uno solo tendría que cambiar textura *y* offset en el mismo instante, y
+un píxel de desajuste ahí es un cavernícola que pega un salto al empezar a talar.
+Con un nodo por hoja, los tres offsets dicen lo mismo — `-18` con celda de 36,
+`-20` con 40, `-21` con 42 — y en los tres casos los pies caen en `y = 0`.
+
+### Seis acciones y una tabla más
+
+En `player.gd`, las tres acciones pasan a seis y dejan de ser «la fila número
+tal»:
+
+```gdscript
+const ACTIONS := {
+	SWING: {"tool": false, "row": 0},
+	PICK: {"tool": false, "row": 1},
+	PLANT: {"tool": false, "row": 2},
+	CHOP: {"tool": true, "row": 0},
+	MINE: {"tool": true, "row": 1},
+	CAST: {"tool": true, "row": 2},
+}
+```
+
+Hasta ahora el número de la acción **era** su fila, y por eso no hacía falta
+tabla. Con dos hojas eso se acaba: `CHOP` es 3 y vive en la fila 0 de la otra
+hoja. En cuanto un número deja de valer para dos cosas, se escribe la
+correspondencia — que es el mismo criterio por el que existe `Harvestable.KINDS`.
+
+`IMPACT` sigue valiendo 2 para las seis filas. No es suerte: las seis se
+encargaron describiendo el fotograma 3 como el que llega. En la fila de la caña,
+«llegar» es el momento en que sale el sedal.
+
+## Los iconos, importados y no dibujados
+
+Las cuatro herramientas necesitan un icono en la barra. Un icono de 20x20 es
+justo el tipo de cosa que en este proyecto se dibuja con código —el reloj de la
+lección 9 son ocho `draw_rect`, y un dibujo hecho en `_draw` no puede
+desincronizarse de la tabla que lo genera—, y aquí **no se hace así**. Merece la
+pena entender por qué, porque el motivo es el mismo que justificaba lo otro.
+
+Estas cuatro dejaron de ser iconos. El cavernícola las sostiene, dibujadas, en
+`player_tool.png`. Un hacha de líneas con filo en la barra rápida, al lado de un
+sprite que blande un mazo de piedra romo, **es exactamente la desincronización
+que aquel argumento quería evitar** — solo que entre el icono y el sprite en vez
+de entre el icono y la tabla. Así que la imagen sale del mismo arte generado que
+el sprite:
+
+```
+python3 tools/import_art.py tool_icons art_src/iconos_herramienta.png
+```
+
+Y entra en la tabla como una columna más, al lado de `costs`, `helps` y `acts`.
+Con eso, `draw_icon` pasa de cincuenta líneas de `_line` y `_poly` a esto:
+
+```gdscript
+static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
+		alpha := 1.0) -> void:
+	var icon: Texture2D = KINDS[kind]["icon"]
+	canvas.draw_texture(icon,
+		(box.position + (box.size - icon.get_size()) * 0.5).round(),
+		Color(1.0, 1.0, 1.0, alpha))
+```
+
+**Centrado, no escalado.** Los iconos se importan al tamaño al que se ven: la
+caja de `ToolSlot` mide 22x20 con el margen quitado, y mide lo mismo en la barra
+rápida que en el taller. Un bitmap escalado a un tamaño que no es múltiplo del
+suyo deja píxeles de dos anchuras distintas, que en pixel art se ve a un metro.
+
+Y el `alpha` sobrevive al cambio: es lo que dibuja el **fantasma** de una
+herramienta que todavía no tienes.
 
 ## Una casilla de la barra
 
@@ -799,7 +867,7 @@ ventana recortada sobre otra textura: en *Texture* del `TextureRect` elige
 `TextureRect`, **Expand Mode** `Ignore Size`, **Stretch Mode**
 `Keep Aspect Centered` y **Custom Minimum Size** `(48, 72)` para verlo al doble.
 
-**La barra de energía es la misma de la lección 12**, el mismo script en un nodo
+**La barra de energía es la misma de la lección 9**, el mismo script en un nodo
 nuevo. Cuando escribiste `energy_bar.gd` no sabías que iba a acabar aquí, y no ha
 hecho falta tocarlo: se dibuja del tamaño que le den y le da igual quién le diga
 el nivel.
@@ -956,6 +1024,23 @@ Y ahora la parte que hace que todo esto sea juego y no pantallas. `main.gd` ya
 era quien cobraba la energía de cada acción; ahora también es quien guarda lo que
 has fabricado y lo que llevas en la mano.
 
+Y donde antes había una línea, ahora hay dos:
+
+```gdscript
+	var helping := _helping_tool(prop.kind)
+	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if helping != Toolkit.NONE:
+		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
+		action = Toolkit.KINDS[helping]["acts"]
+```
+
+**El descuento y el gesto se deciden juntos**, y eso no es casualidad: son la
+misma pregunta. `_helping_tool` ya contestaba `NONE` con las manos vacías, con la
+herramienta equivocada o con una rota, así que las tres cosas siguen dando el
+gesto a puño limpio **sin un solo `if` nuevo**. Talar con el pico en la mano se
+ve exactamente como talar sin nada, que es lo que es.
+
 **`scripts/main.gd`**
 
 ```gdscript
@@ -1068,6 +1153,7 @@ func _ready() -> void:
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	_build_props()
+	_stand_in_front()
 	_build_treeline()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
@@ -1259,6 +1345,19 @@ func _limit_camera() -> void:
 	camera.limit_bottom = int(field.end.y + margin.y)
 
 
+## Puts the player last among the entities, which is the tie-break the Y sort uses
+## when two things share a row.
+##
+## It matters because the active tile is the one under your feet: to work a tree you
+## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
+## was added last won, which was the tree - so the whole swing happened behind the
+## trunk. Being last is the one place where "you are in front" is the right answer,
+## and it costs nothing: anything genuinely below you still has the greater `y` and
+## still draws in front.
+func _stand_in_front() -> void:
+	_entities.move_child(_player, -1)
+
+
 func _player_cell() -> Vector2i:
 	return Grid.world_to_cell(_player.position)
 
@@ -1278,6 +1377,7 @@ func _on_plant_requested() -> void:
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
+	_stand_in_front()
 	_crops[cell] = crop
 
 
@@ -1294,9 +1394,11 @@ func _on_gather_requested() -> void:
 	# goes, so one refusal covers both.
 	var helping := _helping_tool(prop.kind)
 	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
 	if helping != Toolkit.NONE:
 		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-	if not _has_energy(cost) or not _player.act(recipe["action"]):
+		action = Toolkit.KINDS[helping]["acts"]
+	if not _has_energy(cost) or not _player.act(action):
 		return
 	_spend(cost)
 	if helping != Toolkit.NONE:
@@ -1407,7 +1509,7 @@ Lo nuevo, de arriba abajo:
 **`_tools` guarda solo lo que has hecho.** Kind → usos que le quedan, y cuando
 llega a cero la entrada **se borra**. Así «¿tengo un hacha?» es
 `_tools.has(AXE)` y no hay que acordarse de comparar con cero en cada sitio. Es
-la misma decisión que tomó `_props` en la lección 11: el diccionario *es* la
+la misma decisión que tomó `_props` en la lección 8: el diccionario *es* la
 respuesta.
 
 **`_held` es lo que llevas en la mano**, o `Toolkit.NONE`. Pulsar la tecla de la
@@ -1435,7 +1537,7 @@ garantiza que no puedan contestar distinto.
 **Abrir el taller está aquí, cerrarlo no.** Y no es un olvido: el taller pausa el
 árbol, y un nodo pausado no recibe entrada, así que en cuanto está abierto
 `main.gd` deja de oír el teclado. La pantalla tiene que saber salir sola. Es la
-misma razón por la que el diálogo de la lección 8 lleva `Process Mode` en
+misma razón por la que el diálogo de la lección 6 lleva `Process Mode` en
 `Always`.
 
 ## Compruébalo
@@ -1453,11 +1555,14 @@ Pulsa **F5**.
    gris cuando tienes 1 madera y 2 piedras. Púlsalo.
 5. Cierra con `I` o **Cerrar**. El hacha está en la casilla `2`, con el borde
    dorado porque la llevas en la mano, y con la barra de durabilidad llena.
-6. Tala un árbol y mira la barra de energía: baja **la mitad** que antes. La de
-   durabilidad del hacha baja un poco con cada golpe.
-7. Pulsa `2`. La sueltas y el borde dorado se apaga; talar vuelve a costar lo de
-   antes. Pulsa `2` otra vez y la recuperas.
-8. Pulsa `Esc`. Ahora pregunta **«¿Volver al menú?»**, y al decir sí apareces en
+6. Tala un árbol y mira dos cosas: la barra de energía baja **la mitad** que
+   antes, y el gesto es otro — baja el hacha de arriba abajo y la clava a la
+   altura de la rodilla, en vez de golpear con los puños.
+7. Con el hacha todavía en la mano, rompe una roca. Vuelve el gesto a puño
+   limpio, porque el hacha no sirve ahí, y eso es exactamente lo que se ve.
+8. Pulsa `2`. La sueltas y el borde dorado se apaga; talar vuelve a costar lo de
+   antes y a hacerse a puñetazos. Pulsa `2` otra vez y la recuperas.
+9. Pulsa `Esc`. Ahora pregunta **«¿Volver al menú?»**, y al decir sí apareces en
    el menú — y el menú **responde**, no se queda pausado.
 
 Si el hacha te dura 30 golpes y desaparece de la barra al gastarse, todo está en
@@ -1952,6 +2057,228 @@ leaves_to = "res://scenes/menu.tscn"
 [node name="CraftMenu" parent="." instance=ExtResource("7_craft")]
 ```
 
+**`scripts/player.gd`**
+
+```gdscript
+class_name Player
+extends CharacterBody2D
+
+signal plant_requested
+signal gather_requested
+## Emitted on the frame the hands land, so what the action does happens when it
+## looks like it should.
+signal action_hit
+
+## Pixels per second.
+@export var speed := 120.0
+## Walk cycle frames per second.
+@export var walk_fps := 12.0
+## Action frames per second. Four frames at 10 makes an action last 0.4 s.
+@export var act_fps := 10.0
+
+## Which row of the walk sheet each way of facing is drawn on. Three rows and four
+## directions, because sideways is drawn once and mirrored — and only sideways: the
+## front and back rows are not symmetrical, and flipping the hide slung over one
+## shoulder would swap it every other step.
+##
+## Note that the side row is not a profile. The caveman was drawn from a high three
+## quarters from the start, facing the camera, and the action sheets are drawn to
+## match, so "sideways" here means turned rather than in silhouette.
+const SIDE := 0
+const FRONT := 1
+const BACK := 2
+
+## The six actions: three bare-handed and three with a tool in his hands.
+const SWING := 0
+const PICK := 1
+const PLANT := 2
+const CHOP := 3
+const MINE := 4
+const CAST := 5
+
+## Which sheet each action is drawn from and which row of it.
+##
+## Two files rather than six rows of one, because the generator's canvas is what
+## caps how tall the character can be drawn: twelve frames of him fit on one, and
+## twenty-four come back at half the detail. They also came back with different
+## cell heights, which is why each sheet is its own sprite with its own offset
+## instead of one sprite swapping textures.
+const ACTIONS := {
+	SWING: {"tool": false, "row": 0},
+	PICK: {"tool": false, "row": 1},
+	PLANT: {"tool": false, "row": 2},
+	CHOP: {"tool": true, "row": 0},
+	MINE: {"tool": true, "row": 1},
+	CAST: {"tool": true, "row": 2},
+}
+
+## Frames per action, and which of them is the one that lands. The same for all
+## six, because all six rows were drawn to that description - for the rod, the
+## frame that lands is the one where the line goes out.
+const ACTION_FRAMES := 4
+const IMPACT := 2
+
+## Not doing anything in particular. Also what a tool with no job of its own puts
+## in `Toolkit.KINDS[…]["acts"]`.
+const NONE := -1
+
+@onready var _walk: Sprite2D = $Walk
+@onready var _act: Sprite2D = $Act
+@onready var _act_tool: Sprite2D = $ActTool
+
+var _walk_time := 0.0
+var _action := NONE
+var _action_time := 0.0
+var _landed := false
+## Which walk row is showing, and the last way he turned. They are kept apart
+## because they answer different questions: the row is where he is going now, and
+## the flip is the last *sideways* he faced - which is what the actions use, since
+## they only exist turned.
+var _row := FRONT
+var _facing_left := false
+## Whichever of the two action sheets the current action is playing on.
+var _sheet: Sprite2D = null
+
+
+func _physics_process(delta: float) -> void:
+	if _action != NONE:
+		# Feet planted while working. An action you can stroll out of halfway
+		# through does not read as effort.
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_animate_action(delta)
+		return
+
+	var input := Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
+	).normalized()
+
+	velocity = input * speed
+	move_and_slide()
+
+	# Sideways wins a diagonal. It has to win something, and it is the only one of
+	# the three that also decides which way he will swing an axe.
+	if not is_zero_approx(input.x):
+		_row = SIDE
+		_face(input.x < 0.0)
+	elif not is_zero_approx(input.y):
+		_row = FRONT if input.y > 0.0 else BACK
+		_face(_facing_left)
+
+	if input == Vector2.ZERO:
+		_walk_time = 0.0
+		_walk.frame = _row * _walk.hframes
+	else:
+		_walk_time += delta * walk_fps
+		_walk.frame = _row * _walk.hframes + int(_walk_time) % _walk.hframes
+
+
+## Starts a one-shot action, or returns false if one is already playing.
+##
+## That refusal does two jobs. Every action that starts runs to the end and
+## emits exactly one `action_hit`, so whoever waits on it is never left hanging;
+## and chopping cannot be sped up by hammering the key, because the animation is
+## what sets the pace.
+func act(action: int) -> bool:
+	if _action != NONE:
+		return false
+	_action = action
+	_action_time = 0.0
+	_landed = false
+	_walk.visible = false
+	_sheet = _act_tool if ACTIONS[action]["tool"] else _act
+	_sheet.visible = true
+	_sheet.frame = ACTIONS[action]["row"] * ACTION_FRAMES
+	return true
+
+
+func _animate_action(delta: float) -> void:
+	_action_time += delta * act_fps
+	var step := int(_action_time)
+
+	if step >= IMPACT and not _landed:
+		_landed = true
+		action_hit.emit()
+
+	if step >= ACTION_FRAMES:
+		_action = NONE
+		_sheet.visible = false
+		_walk.visible = true
+		_walk.frame = 0
+		return
+
+	# Both sheets are four columns by three rows and `frame` counts across then
+	# down, so a row starts at its number times four.
+	_sheet.frame = ACTIONS[_action]["row"] * ACTION_FRAMES + step
+
+
+## Remembers which way he last turned, and points every sprite that way. The walk
+## sheet only obeys it on the side row — mirroring the front or the back would move
+## the hide to the other shoulder — while the action sheets always do, because they
+## are only drawn turned.
+func _face(left: bool) -> void:
+	_facing_left = left
+	_walk.flip_h = left and _row == SIDE
+	_act.flip_h = left
+	_act_tool.flip_h = left
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("plant"):
+		plant_requested.emit()
+	elif event.is_action_pressed("gather"):
+		gather_requested.emit()
+```
+
+**`scenes/player.tscn`**
+
+```
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="Texture2D" path="res://assets/player_walk.png" id="2_player_tex"]
+[ext_resource type="Texture2D" path="res://assets/player_act.png" id="3_player_act"]
+[ext_resource type="Texture2D" path="res://assets/player_tool.png" id="4_player_tool"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 4.0
+
+[node name="Player" type="CharacterBody2D"]
+y_sort_enabled = true
+motion_mode = 1
+script = ExtResource("1_player")
+
+[node name="Walk" type="Sprite2D" parent="."]
+texture = ExtResource("2_player_tex")
+hframes = 8
+vframes = 3
+frame = 8
+offset = Vector2(0, -18)
+
+[node name="Act" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("3_player_act")
+hframes = 4
+vframes = 3
+offset = Vector2(0, -20)
+
+[node name="ActTool" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("4_player_tool")
+hframes = 4
+vframes = 3
+offset = Vector2(0, -21)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_1")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+zoom = Vector2(1, 1)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+```
+
 ## Y ahora qué
 
 La hoguera y la caña se pueden fabricar, se gastan y ocupan su casilla, pero
@@ -1961,7 +2288,7 @@ irán ya existe.
 
 Lo que abren estas dos piezas:
 
-- **Comer y dormir.** `main.gd` lleva desde la lección 12 una línea marcada como
+- **Comer y dormir.** `main.gd` lleva desde la lección 9 una línea marcada como
   temporal: el día que amanece te devuelve toda la energía. Con una hoguera y algo
   que cocinar, esa línea por fin se puede quitar.
 - **Pescar.** La caña, el río del borde y una casilla de agua a la que se pueda

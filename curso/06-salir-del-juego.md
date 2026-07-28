@@ -1,4 +1,4 @@
-# 8. Salir del juego
+# 6. Salir del juego
 
 Ahora mismo la única forma de cerrar el juego es `Cmd+Q`, y a pantalla completa
 eso es incómodo. Vamos a que `Esc` pregunte **«¿Quieres salir?»** con dos
@@ -80,7 +80,7 @@ contenedores hacen la cuenta por ti; si algún día cambias el texto, el panel s
 reajusta.
 
 El tamaño de fuente `12` es sobre un viewport de 960×540, así que en pantalla se
-verá 2 veces mayor. (En la lección 10 este tamaño desaparece: lo pone el tema.)
+verá 2 veces mayor. (En la lección 7 este tamaño desaparece: lo pone el tema.)
 
 ## El script
 
