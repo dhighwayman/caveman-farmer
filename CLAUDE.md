@@ -20,7 +20,7 @@ godot --headless --quit-after 200         # boot the game; clean output == no er
 python3 curso/verificar.py                # rebuild the course lesson by lesson and run Godot at each checkpoint
 python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sprite
 python3 tools/make_font.py                # redraw the pixel font atlas
-python3 tools/make_icons.py               # redraw the hand-authored HUD icons
+python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod)
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 

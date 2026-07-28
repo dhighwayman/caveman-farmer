@@ -94,7 +94,7 @@ scripts/
 tools/
   import_art.py    turns raw art_src/ images into game-ready sprites
   make_font.py     draws the pixel font atlas
-  make_icons.py    draws the HUD icons no generated image gave us
+  make_icons.py    draws the two icons no generated image survived at size
 ```
 
 ## How the grid works

@@ -235,27 +235,37 @@ que convierte el cansancio en un cambio de plan y no en una pausa.
 
 ### El icono del pez
 
-Los otros tres contadores salieron de `import_art.py icons`. Este no, y merece un
-párrafo porque es el mismo tipo de decisión que el resto del arte:
+Los otros tres contadores salieron de `import_art.py icons`. Este no, por lo mismo
+que la caña de la lección 12: un icono pequeño se dibuja antes de lo que se genera
+y se arregla. Así que el pez se une a la caña en el fichero que ya existe.
 
 **`tools/make_icons.py`**
 
 ```python
 #!/usr/bin/env python3
-"""Draws the HUD icons that no generated image gave us, into assets/ui/.
+"""Draws the icons that no generated image gave us, into assets/ui/.
 
-The other three counters came out of `import_art.py icons`, from art_src/. The
-fish is here because asking a model for one 24x24 counter icon, keying out what
-came back and fixing it is more work than placing 200 pixels — the same trade
-`make_font.py` makes for its glyphs.
+The other three counters came out of `import_art.py icons`, and three of the four
+tools out of `import_art.py tool_icons`. The fish and the fishing rod are here
+because asking a model for one small icon, keying out what came back and fixing
+it is more work than placing 200 pixels — the same trade `make_font.py` makes for
+its glyphs.
+
+The rod is here for a sharper reason than the fish, and it is worth knowing before
+you try to generate one: **a hanging cord does not survive being scaled down.** The
+generated rod was a fine drawing at 200 pixels and arrived at 20 as a stick with
+three orphan specks beside it, because that is what a one-pixel thread quantises
+to. Drawn at the size it is used, the cord is a deliberate line of pixels and the
+float is a deliberate pair, so both are still there.
 
 Written as one string per row, one character per pixel. Describing the shape as
 geometry was tried first and abandoned: an ellipse and a wedge at this size come
 out as a blob, because there are not enough pixels for a curve to be a curve.
 Twenty rows you can read is better than a formula you cannot picture.
 
-`import_art.py`'s `outline()` draws the border, which is why the art below is
-22x22 and the file that lands is 24x24 — the outline grows it by one a side.
+`import_art.py`'s `outline()` draws the border, which is why the art below is two
+pixels smaller than the file that lands: the outline grows it by one a side. The
+counters are 24x24 and the tools 20x20, which is the box `ToolSlot` gives them.
 
     python3 tools/make_icons.py            # write the PNGs
     python3 tools/make_icons.py preview    # print them as text instead
@@ -308,13 +318,50 @@ FISH = [
     "......................",
 ]
 
-ICONS = [("icon_fish", FISH)]
+# The four tones the imported tool icons came back with, so the four sit together
+# as one set: the axe and the pick are made of these same browns.
+TOOL_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "w": (107, 67, 37, 255),     # the lit side of the pole
+    "d": (82, 52, 30, 255),      # its shaded side
+    "c": (176, 148, 118, 255),   # the line
+    "f": (132, 116, 100, 255),   # the float
+}
+
+# Two pixels of pole is the least that still reads as a rod and not as a scratch,
+# three at the butt because a rod tapers, and the line hangs clear of it — drawn
+# against the pole it merges into the outline and the rod is a stick again. The
+# float is three wide against the line's one for the same reason: with the outline
+# on, a two-pixel bulge on a one-pixel thread is not a bulge, it is a thicker
+# thread.
+ROD = [
+    "..................",
+    "..................",
+    "...............wd.",
+    "..............wdc.",
+    ".............wd.c.",
+    "............wd..c.",
+    "...........wd...c.",
+    "..........wd....c.",
+    ".........wd.....c.",
+    "........wd......c.",
+    ".......wd.......c.",
+    "......wd.......cff",
+    ".....wd........fff",
+    "....wd............",
+    "...wdd............",
+    "..wdd.............",
+    "..................",
+    "..................",
+]
+
+ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE)]
 
 
-def to_frame(rows):
+def to_frame(rows, palette):
     width = len(rows[0])
     assert all(len(row) == width for row in rows), "rows are not the same length"
-    return [[PALETTE[ch] for ch in row] for row in rows]
+    return [[palette[ch] for ch in row] for row in rows]
 
 
 def preview(rows):
@@ -326,18 +373,20 @@ def preview(rows):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
-        for name, rows in ICONS:
+        for name, rows, _ in ICONS:
             print(name)
             preview(rows)
         return
-    for name, rows in ICONS:
-        ink = ink_of([tone[:3] for key, tone in PALETTE.items() if key != "."])
-        write_png(os.path.join(UI, name + ".png"), outline(to_frame(rows), ink))
+    for name, rows, palette in ICONS:
+        ink = ink_of([tone[:3] for key, tone in palette.items() if key != "."])
+        write_png(os.path.join(UI, name + ".png"),
+                  outline(to_frame(rows, palette), ink))
 
 
 if __name__ == "__main__":
     main()
 ```
+
 
 Pedirle a un modelo un icono de 24x24, quitarle el fondo pintado y arreglar lo que
 vuelva es más trabajo que **colocar doscientos píxeles**. Es exactamente la
@@ -442,20 +491,29 @@ func _draw() -> void:
 
 ```python
 #!/usr/bin/env python3
-"""Draws the HUD icons that no generated image gave us, into assets/ui/.
+"""Draws the icons that no generated image gave us, into assets/ui/.
 
-The other three counters came out of `import_art.py icons`, from art_src/. The
-fish is here because asking a model for one 24x24 counter icon, keying out what
-came back and fixing it is more work than placing 200 pixels — the same trade
-`make_font.py` makes for its glyphs.
+The other three counters came out of `import_art.py icons`, and three of the four
+tools out of `import_art.py tool_icons`. The fish and the fishing rod are here
+because asking a model for one small icon, keying out what came back and fixing
+it is more work than placing 200 pixels — the same trade `make_font.py` makes for
+its glyphs.
+
+The rod is here for a sharper reason than the fish, and it is worth knowing before
+you try to generate one: **a hanging cord does not survive being scaled down.** The
+generated rod was a fine drawing at 200 pixels and arrived at 20 as a stick with
+three orphan specks beside it, because that is what a one-pixel thread quantises
+to. Drawn at the size it is used, the cord is a deliberate line of pixels and the
+float is a deliberate pair, so both are still there.
 
 Written as one string per row, one character per pixel. Describing the shape as
 geometry was tried first and abandoned: an ellipse and a wedge at this size come
 out as a blob, because there are not enough pixels for a curve to be a curve.
 Twenty rows you can read is better than a formula you cannot picture.
 
-`import_art.py`'s `outline()` draws the border, which is why the art below is
-22x22 and the file that lands is 24x24 — the outline grows it by one a side.
+`import_art.py`'s `outline()` draws the border, which is why the art below is two
+pixels smaller than the file that lands: the outline grows it by one a side. The
+counters are 24x24 and the tools 20x20, which is the box `ToolSlot` gives them.
 
     python3 tools/make_icons.py            # write the PNGs
     python3 tools/make_icons.py preview    # print them as text instead
@@ -508,13 +566,50 @@ FISH = [
     "......................",
 ]
 
-ICONS = [("icon_fish", FISH)]
+# The four tones the imported tool icons came back with, so the four sit together
+# as one set: the axe and the pick are made of these same browns.
+TOOL_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "w": (107, 67, 37, 255),     # the lit side of the pole
+    "d": (82, 52, 30, 255),      # its shaded side
+    "c": (176, 148, 118, 255),   # the line
+    "f": (132, 116, 100, 255),   # the float
+}
+
+# Two pixels of pole is the least that still reads as a rod and not as a scratch,
+# three at the butt because a rod tapers, and the line hangs clear of it — drawn
+# against the pole it merges into the outline and the rod is a stick again. The
+# float is three wide against the line's one for the same reason: with the outline
+# on, a two-pixel bulge on a one-pixel thread is not a bulge, it is a thicker
+# thread.
+ROD = [
+    "..................",
+    "..................",
+    "...............wd.",
+    "..............wdc.",
+    ".............wd.c.",
+    "............wd..c.",
+    "...........wd...c.",
+    "..........wd....c.",
+    ".........wd.....c.",
+    "........wd......c.",
+    ".......wd.......c.",
+    "......wd.......cff",
+    ".....wd........fff",
+    "....wd............",
+    "...wdd............",
+    "..wdd.............",
+    "..................",
+    "..................",
+]
+
+ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE)]
 
 
-def to_frame(rows):
+def to_frame(rows, palette):
     width = len(rows[0])
     assert all(len(row) == width for row in rows), "rows are not the same length"
-    return [[PALETTE[ch] for ch in row] for row in rows]
+    return [[palette[ch] for ch in row] for row in rows]
 
 
 def preview(rows):
@@ -526,18 +621,20 @@ def preview(rows):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
-        for name, rows in ICONS:
+        for name, rows, _ in ICONS:
             print(name)
             preview(rows)
         return
-    for name, rows in ICONS:
-        ink = ink_of([tone[:3] for key, tone in PALETTE.items() if key != "."])
-        write_png(os.path.join(UI, name + ".png"), outline(to_frame(rows), ink))
+    for name, rows, palette in ICONS:
+        ink = ink_of([tone[:3] for key, tone in palette.items() if key != "."])
+        write_png(os.path.join(UI, name + ".png"),
+                  outline(to_frame(rows, palette), ink))
 
 
 if __name__ == "__main__":
     main()
 ```
+
 
 **`scripts/hud.gd`**
 

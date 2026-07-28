@@ -680,7 +680,7 @@ def cmd_tools(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
     generated character comes back a different size, this is the number to correct.
     """
     _build_sheet(path, "player_tool.png", base_anchor, frame_h, columns, first, last,
-                 colours=colours)
+                 colours=colours, retouch=thin_the_cord)
 
 
 def cmd_props(path, frame_h=80, columns=6, first=0, last=-1, colours=24):
@@ -695,8 +695,36 @@ def cmd_props(path, frame_h=80, columns=6, first=0, last=-1, colours=24):
                  shapes=True, colours=colours)
 
 
+PALE = 120        # how bright a tone has to be to be the fishing line
+PALE_SPREAD = 45  # and how neutral, so warm skin highlights are not it
+
+
+def thin_the_cord(sheet):
+    """Reduces the fishing line to the thread it is meant to be.
+
+    At this size the generator cannot draw a hanging cord. Asked for one it paints
+    a broad pale blade along the rod, which at 40 pixels reads as a machete rather
+    than as a line - and it does it in some frames of a row and not others, so the
+    tool appears to change shape halfway through the cast, which shows more than a
+    badly drawn arm does.
+
+    It is fixable by colour because the cord is the *only* near-white thing in a
+    sheet of skin, hide and stone: nothing else in these twelve poses is both this
+    bright and this neutral. So keep one pixel per row of it - the rightmost, which
+    is the edge hanging away from the pole - and the blade becomes a thread. The
+    frames the generator drew correctly already have one pixel per row, so they
+    come through untouched.
+    """
+    for y, row in enumerate(sheet):
+        pale = [x for x, px in enumerate(row)
+                if px[3] >= ALPHA_CUT and min(px[:3]) >= PALE
+                and max(px[:3]) - min(px[:3]) <= PALE_SPREAD]
+        for x in pale[:-1]:
+            sheet[y][x] = (0, 0, 0, 0)
+
+
 def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
-                 shapes=False, colours=16, per_source=False):
+                 shapes=False, colours=16, per_source=False, retouch=None):
     # Several sources are read as one batch, in the order given, because the
     # palette and the cell have to be decided across all of the frames at once. A
     # sheet whose rows came from separate runs would have a different-sized
@@ -762,6 +790,8 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
         oy = row * cell_h + (cell_h - len(frame))              # standing on the floor
         blit(sheet, frame, ox, oy)
 
+    if retouch:
+        retouch(sheet)
     write_png(os.path.join(ASSETS, out_name), sheet)
     print("frame cell = %dx%d, %d columns, %d rows -> offset = (0, %d), %d colours"
           % (cell_w, cell_h, columns, sheet_rows, -cell_h // 2,
@@ -1413,16 +1443,18 @@ def cmd_icons(path, size=24, colours=12):
     _write_icons(frames, ICON_NAMES, size, colours)
 
 
-TOOL_NAMES = ["fire", "axe", "pick", "rod"]
+# Three of the four: the rod is drawn by `make_icons.py` instead, because a
+# hanging line does not survive the scaling down - see the note there.
+TOOL_NAMES = ["fire", "axe", "pick"]
 
 
-def cmd_tool_icons(path, size=20, colours=12, first=0, last=3):
-    """Extracts the four quick-bar tool icons from the top row of a sheet.
+def cmd_tool_icons(path, size=20, colours=12, first=0, last=2):
+    """Extracts the quick-bar tool icons from the top row of a sheet.
 
     Same idea as `cmd_icons`, and different in two ways that both come from where
-    the art came back from. Frames rather than shapes, because the four arrived as
-    the first row of a sheet whose other rows are poses, and only the gap-based
-    finder returns those in reading order. And smaller, because these sit inside a
+    the art came back from. Frames rather than shapes, because they arrived as the
+    first row of a sheet whose other rows are poses, and only the gap-based finder
+    returns those in reading order. And smaller, because these sit inside a
     slot rather than beside a number: `ToolSlot`'s box is 22x20 whether it is in
     the quick bar or in the workshop, so one size covers both and nothing is ever
     scaled at runtime.

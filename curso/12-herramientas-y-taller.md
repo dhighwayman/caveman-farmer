@@ -470,6 +470,32 @@ datos para hacerlo:
 frame cell = 40x42, 4 columns, 3 rows -> offset = (0, -21), 17 colours
 ```
 
+#### El sedal que llegó siendo un machete
+
+Antes de mirar la celda, un arreglo que hace el propio importador. La fila de la
+caña volvió con **el mismo problema que el icono, al revés**: en dos de los cuatro
+fotogramas el generador pintó el sedal como una losa pálida ancha pegada al
+mástil, que a 40 píxeles no se lee como un hilo sino como un machete. Y lo hizo en
+unos fotogramas sí y en otros no, así que la herramienta cambiaba de forma a mitad
+del gesto — el fallo que más se nota de todos, más que un brazo mal dibujado.
+
+Se arregla por color, y se puede porque el sedal es **lo único casi blanco** en una
+hoja de piel, cuero y piedra:
+
+```python
+def thin_the_cord(sheet):
+	for y, row in enumerate(sheet):
+		pale = [x for x, px in enumerate(row)
+				if px[3] >= ALPHA_CUT and min(px[:3]) >= PALE
+				and max(px[:3]) - min(px[:3]) <= PALE_SPREAD]
+		for x in pale[:-1]:
+			sheet[y][x] = (0, 0, 0, 0)
+```
+
+Un píxel por fila, el de más a la derecha, que es el borde que cuelga hacia fuera
+del mástil. Los dos fotogramas que el generador dibujó bien ya tienen un píxel por
+fila, así que pasan intactos: la regla no distingue entre arreglar y no tocar.
+
 **Celda 40x42, no 34x40.** Las dos hojas no coinciden, así que —por tercera vez
 en el curso, y por la misma razón de la lección 10— va en **su propio
 `Sprite2D`**. Añade a `player.tscn` un hermano de `Act` llamado **`ActTool`**:
@@ -531,6 +557,128 @@ el sprite:
 ```
 python3 tools/import_art.py tool_icons art_src/iconos_herramienta.png
 ```
+
+**Tres, no cuatro.** La caña no sale de ahí, y la razón merece un párrafo porque
+es una regla general: **un sedal colgando no sobrevive a la reducción.** El dibujo
+generado era estupendo a 200 píxeles y llegó a 20 como un palo con tres motas
+sueltas al lado, que es en lo que se convierte un hilo de un píxel al cuantizar.
+Así que la caña se dibuja a mano en `make_icons.py`, al tamaño al que se usa, y
+ahí el sedal es una línea de píxeles puesta a propósito y el flotador otro par.
+Es un fichero nuevo, hermano de `make_font.py`, y se lee de un vistazo porque el
+dibujo son cadenas de texto — un carácter por píxel:
+
+**`tools/make_icons.py`**
+
+```python
+#!/usr/bin/env python3
+"""Draws the icons that no generated image gave us, into assets/ui/.
+
+Three of the four tools came out of `import_art.py tool_icons`. The fishing rod is
+here because asking a model for one small icon, keying out what came back and
+fixing it is more work than placing 200 pixels — the same trade `make_font.py`
+makes for its glyphs.
+
+And for a reason worth knowing before you try to generate one: **a hanging cord
+does not survive being scaled down.** The
+generated rod was a fine drawing at 200 pixels and arrived at 20 as a stick with
+three orphan specks beside it, because that is what a one-pixel thread quantises
+to. Drawn at the size it is used, the cord is a deliberate line of pixels and the
+float is a deliberate pair, so both are still there.
+
+Written as one string per row, one character per pixel. Describing the shape as
+geometry was tried first and abandoned: an ellipse and a wedge at this size come
+out as a blob, because there are not enough pixels for a curve to be a curve.
+Twenty rows you can read is better than a formula you cannot picture.
+
+`import_art.py`'s `outline()` draws the border, which is why the art below is two
+pixels smaller than the file that lands: the outline grows it by one a side. The
+tools are 20x20, which is the box `ToolSlot` gives them.
+
+    python3 tools/make_icons.py            # write the PNGs
+    python3 tools/make_icons.py preview    # print them as text instead
+
+"""
+
+import os
+import sys
+
+from import_art import ink_of, outline, write_png
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UI = os.path.join(ROOT, "assets", "ui")
+
+# The four tones the imported tool icons came back with, so the four sit together
+# as one set: the axe and the pick are made of these same browns.
+TOOL_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "w": (107, 67, 37, 255),     # the lit side of the pole
+    "d": (82, 52, 30, 255),      # its shaded side
+    "c": (176, 148, 118, 255),   # the line
+    "f": (132, 116, 100, 255),   # the float
+}
+
+# Two pixels of pole is the least that still reads as a rod and not as a scratch,
+# three at the butt because a rod tapers, and the line hangs clear of it — drawn
+# against the pole it merges into the outline and the rod is a stick again. The
+# float is three wide against the line's one for the same reason: with the outline
+# on, a two-pixel bulge on a one-pixel thread is not a bulge, it is a thicker
+# thread.
+ROD = [
+    "..................",
+    "..................",
+    "...............wd.",
+    "..............wdc.",
+    ".............wd.c.",
+    "............wd..c.",
+    "...........wd...c.",
+    "..........wd....c.",
+    ".........wd.....c.",
+    "........wd......c.",
+    ".......wd.......c.",
+    "......wd.......cff",
+    ".....wd........fff",
+    "....wd............",
+    "...wdd............",
+    "..wdd.............",
+    "..................",
+    "..................",
+]
+
+ICONS = [("icon_rod", ROD, TOOL_PALETTE)]
+
+
+def to_frame(rows, palette):
+    width = len(rows[0])
+    assert all(len(row) == width for row in rows), "rows are not the same length"
+    return [[palette[ch] for ch in row] for row in rows]
+
+
+def preview(rows):
+    """Prints the art back with the transparent pixels blanked, so a row that is
+    one character out is visible instead of merely wrong."""
+    for row in rows:
+        print("  " + row.replace(".", " "))
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "preview":
+        for name, rows, _ in ICONS:
+            print(name)
+            preview(rows)
+        return
+    for name, rows, palette in ICONS:
+        ink = ink_of([tone[:3] for key, tone in palette.items() if key != "."])
+        write_png(os.path.join(UI, name + ".png"),
+                  outline(to_frame(rows, palette), ink))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Describir la forma como geometría se probó primero y se abandonó: a este tamaño no
+hay píxeles suficientes para que una curva sea una curva. Dieciocho filas que
+puedes leer son mejores que una fórmula que no puedes imaginarte.
 
 Y entra en la tabla como una columna más, al lado de `costs`, `helps` y `acts`.
 Con eso, `draw_icon` pasa de cincuenta líneas de `_line` y `_poly` a esto:
