@@ -1,7 +1,9 @@
 # Caveman Farmer
 
-A tiny top-down pixel-art starting point in Godot 4: one stage, one character,
-two actions — plant a crop, or work whatever is growing on the tile you stand on.
+A small top-down pixel-art farming game in Godot 4: a 280x280 world of thirteen
+zones — plain, river, sea, forest, quarry, snowline, badland, marsh, bog — with one
+character who works whatever is on the tile he stands on, and who teaches you the
+game by thinking out loud as he meets it.
 
 ## Run it
 
@@ -18,8 +20,9 @@ two actions — plant a crop, or work whatever is growing on the tile you stand 
 | `E` / `F` | Chop, break or pick up whatever is on it |
 | `1` - `4` | Take a tool from the quick bar, or put it away |
 | `E` / `F` | With the rod, cast from the bank where the water ripples |
-| `B` | Build the shelter, one stage per press |
-| `R` | Sleep until dawn |
+| `E` / `F` | With the bonfire, set it down and light it |
+| `B` | Build the shelter one stage, or bridge the water in front of you |
+| `R` | Sleep until dawn, beside a lit fire |
 | `I` / `C` | Open the workshop: character, bag and crafting |
 | `Esc` | Back to the menu, or close whatever is open |
 
@@ -32,7 +35,7 @@ the sun or moon in it, and it tints the whole world as it turns.
 Planting turns the tile to soil and drops a seed that grows through three stages
 (6 seconds each).
 
-The field starts covered in things to work: trees (3 hits), ore (4 hits), berry
+The world is covered in things to work: trees (3 hits), ore (4 hits), berry
 bushes, and loose logs and stones. Trees and ore don't hand you anything
 directly — they leave a log or a stone on their tile, which you then pick up, so
 clearing a tree is two actions rather than one. A picked bush regrows after 25
@@ -40,23 +43,37 @@ seconds, which makes it the only renewable source of herbs. Counters for wood,
 stone and herbs sit in the top-left. A tile with something on it can't be
 planted until you clear it.
 
+Which of them you find where is a **zone**. The plain you wake in has a bit of
+everything and is one of only two places seed takes; the forest across the river
+is a third trees; the quarry is a third stone; the marsh is bushes and ponds. So
+the map is not scenery, it is a reason to walk somewhere. The river is the one real
+wall, crossed at two stony **fords** or on a **bridge** you lay yourself with `B`
+from the bank, priced by the cell.
+
 What you gather goes into four tools: a bonfire, an axe, a pick and a fishing
 rod. They live in a quick bar along the bottom, one key each, and the right tool
 halves what its job takes out of you — an axe on a tree, a pick on ore. Each has
 a durability bar and breaks when it runs out. The workshop (`I`) is where you
 make them, and doubles as the expanded inventory and the character sheet.
 
-It also goes into a **shelter**, put up in three presses of `B` — a stone floor,
-log walls, a thatch roof — each stage priced in the material it is made of. Sleep
-under the finished roof (`R`) and you wake at dawn restored; sleep in the open and
-you wake at 60%. Dawn on its own no longer gives anything back, so the day now has
+It also goes into a **bonfire** and a **shelter**. The fire is the one thing you
+cannot sleep without: carry it out of the quick bar, press `E`, and it burns where
+you put it for three nights. Sleep beside one (`R`) and you wake at 60%; sleep
+beside one under a finished roof and you wake restored. The shelter goes up in
+three presses of `B` — a stone floor, log walls, a thatch roof — each stage priced
+in the material it is made of. Dawn on its own gives nothing back, so the day has
 to be ended rather than merely survived.
 
 Run low enough that the energy bar turns red and you are **tired**: you walk at
 60% and you cannot swing at anything. Picking things up, planting and fishing
 still work — being tired narrows what you can do rather than stopping you. The
-river holds **fish**, marked by spreading ripples, and the rod casts into them
-from the sand, which is the one ring of border you can walk out onto.
+river, the sea and the marsh's ponds hold **fish**, marked by spreading ripples,
+and the rod casts into them from whatever dry land is within two cells.
+
+Nobody tells you any of this on a menu. The caveman **thinks**, in a bubble over
+the screen and once each: the first time he stands under a tree, the first time he
+has felled one with his bare hands, the first time he has an axe in them, the
+first time he cannot keep his eyes open, the first time he sees each zone.
 
 ## Layout
 
@@ -64,7 +81,7 @@ from the sand, which is the one ring of border you can walk out onto.
 art_src/           raw AI-generated art (not imported by Godot)
 assets/            game-ready pixel art (PNG)
 scenes/
-  main.tscn        the stage: ground, tile highlight, entities
+  main.tscn        the stage: ground, walls, tile highlight, entities
   player.tscn      CharacterBody2D + sprite + camera
   crop.tscn        a single planted crop
   prop.tscn        one harvestable: tree, log, ore, stone or bush
@@ -72,18 +89,25 @@ scenes/
   menu.tscn        title screen: play, instructions, quit
   craft_menu.tscn  the workshop: character, bag and crafting bench
   instructions.tscn  the key table, over the menu
+  thought.tscn     the thought bubble, over the world
   quit_dialog.tscn confirmation; quits or goes back to the menu
 scripts/
   grid.gd          grid cell <-> world position maths
-  main.gd          builds the stage, plants, gathers, crafts, pays in energy
-  player.gd        movement, walk cycle and the six action animations
+  world.gd         the thirteen zones, and the geography as a function
+  ground.gd        draws the screenful of ground the camera can see
+  main.gd          owns the state, streams the world, pays in energy
+  player.gd        movement, walk cycle and the eight action animations
   crop.gd          growth stages
   harvestable.gd   the five props: hits, cost, yields, what they turn into
   toolkit.gd       the four tools: cost, durability, job helped, gesture, icons
   tool_slot.gd     one quick-bar slot: key, icon, durability
   tool_row.gd      the four slots in a row; used by the HUD and the workshop
   house.gd         the shelter: three stages, and how a hut is drawn standing up
+  campfire.gd      the fire you sleep beside, drawn as three tongues out of step
+  bridge.gd        planks over the water, priced by the cell
   shoals.gd        the ripples that say where the fish are
+  thought.gd       the tutorial, as a table of things he works out once each
+  bubble.gd        draws the thought bubble around whatever it has to say
   craft_menu.gd    the workshop screen
   instructions.gd  the key table
   clock.gd         eight moments a day; a CanvasModulate that tints the world
@@ -106,16 +130,119 @@ on their cell, which is why the inverse shifts by half a tile before flooring.
 Depth sorting is handled by `y_sort_enabled` on the `Entities` node: whatever is
 lower on screen draws in front.
 
-There is no backdrop image - the world is tiles all the way out. A border of
-impassable tiles rings the farmable field, blocked by four static walls (one
-per side, rather than a collider per tile) and backed by camera limits, so the
-view stops at the border's outer edge and the void beyond is never visible.
-That is what lets `BORDER` stay as narrow as 8 tiles. Its first ring, the sand,
-is the exception: the walls sit one ring out so the bank can be walked on.
+There is no backdrop image - the world is tiles all the way out, ringed by eight
+tiles of deep forest and open sea and backed by camera limits, so the view stops
+before the void and the ring can stay that narrow.
+
+None of those tiles is a node, and neither is most of the world, which is the
+next section.
 
 The project started isometric and was converted; the art was generated as
 isometric diamonds and gets unrotated at import (see below) rather than
 redrawn.
+
+## How the world works
+
+The field was 40x40 and was built cell by cell in `_ready()`: a `Sprite2D` per
+tile, a node per prop. Fifty times the area is 87,616 tiles and some eleven
+thousand props, and that is not a bigger loop, it is a different design — 99% of
+those nodes would never do anything.
+
+So the world stopped being *built* and became something you can **ask**. It has
+two halves and they are both in `world.gd`.
+
+`ZONES` is the table, the fifth in the family: name, ground tile, whether you can
+stand on it, whether seed takes, what fraction of it holds fish, what is scattered
+over it, and what he thinks the first time he stands in it. Two of those columns
+do more than they look. `walk` is what makes something *scenery* rather than a
+resource — the active tile is the one under your feet, so a tree you cannot stand
+in is a tree you cannot fell, and that one column deleted the old `_build_treeline`
+outright: the forest edge is ordinary trees on unwalkable ground. And `finds` has
+exactly the shape the old field's `SCATTER` had, because a zone *is* a scatter.
+"The forest is where the trees are" needed no new machinery, only a row with 24 in
+it where the plain has 4.
+
+The geography is a **function**. `zone_at` works out which zone a cell belongs to
+from about fifteen numbers — where the coast runs, where the river wanders, how far
+it widens at the mouth, where the snowline caps the north — so nothing is generated
+up front, nothing is stored, and nothing has to be saved. It reads top to bottom
+like a description of the place: the sea first, because it is the one thing that
+carries on past the edge of the world; then everything outside; then the river,
+which cuts the land in two before the land is asked what it is.
+
+A river needs to wander without being remembered, which is `_wave`: a hashed value
+every *n* cells, eased between them with the usual `t*t*(3-2t)`. Two hash
+operations per call, no data, and the river at cell 4,000 is the same river every
+time it is asked. The coast, the snowline and the depth of the beach all use it,
+because a beach exactly four cells deep reads as a ruled line.
+
+Everything else follows. `ground.gd` walks the ~600 cells the camera can see and
+draws them, redrawing only when that rectangle changes — so standing still costs
+nothing and walking costs one redraw every 32 pixels. `main.gd` keeps prop nodes
+and colliders for a 50x50 square around you, keyed on the **chunk** rather than
+the cell, because you cross a cell four times a second and there is almost never
+anything to do. Both are free to forget, because asking again gives the same
+answer for ever.
+
+The one thing that has to be remembered is what *you* changed, and that is one
+dictionary: cell -> what is there now, or `GONE`. It needed a `became` signal on
+`Harvestable`, because until then a tree turned into a log without telling anybody
+and walking away and back found it standing again. The clearing you wake up in
+comes out of the same mechanism — `_clear_start` writes `GONE` around the start
+before the world is first asked, which makes the clearing the first thing you ever
+changed rather than a special case in a loop.
+
+### The banks and the boundaries
+
+With a border in rings, knowing which transition tile to use was arithmetic. With
+a river that wanders there are no rings, so the four neighbours are asked whether
+they are water and the answer is a four-bit mask. A mask has sixteen values and the
+strip draws eight (four edges, four corners), so `EDGE_FRAME` lists all sixteen: a
+spit of land with water on three sides borrows the corner that turns its back on
+the open side. Not perfect, and one line of table rather than a pile of cases.
+
+Only the river and the sea get a bank. The marsh's ponds are water you can fish
+too, but the strips are pebbled sand with grass reaching in from the landward
+side — laid round a one-cell pond in a marsh, that draws a little beach with a lawn
+on it. A bank belongs to something with two sides.
+
+The strips themselves are **computed rather than drawn** (`import_art.py edges`,
+the one command with no source image). A transition is directional and, more
+importantly, has to line up pixel-exactly with tiles that already exist, which is
+something a generator cannot do for art it has never seen. So the neighbour's
+pixels are copied from the *same* coordinates, which is what makes the seam
+invisible, with a boundary that wanders instead of running straight — three
+wanderings per edge, picked per cell, because one tile repeated along a border
+shows its period every 32 pixels and reads as a decorative frieze. There are now
+two of these strips rather than one, because the river's water and the sea's are
+two different tiles and the sand has to reach into whichever is actually next to
+it.
+
+Land meeting land gets no strip at all. There are 150 cells of boundary between
+the forest and the quarry, and a strip per pair of zones would be forty sheets
+nobody looks at for long enough. So the boundary is not a line, it is a scatter:
+one cell in three near the edge borrows its neighbour's tile. That is what a wood
+does as it thins out.
+
+### The walls, and the way through them
+
+There used to be four walls around a square field. Water is not a ring any more, so
+the walls are worked out *from* the ground instead of drawn around it — but not one
+body per cell: each row of the live square is swept into **runs** of unwalkable
+cells, and each run is one rectangle. The river comes out as a handful of long
+boxes rather than a thousand little ones.
+
+That makes the river the map's one real wall, which needs two answers or half the
+game is closed. `FORDS` is two stretches of `x` where it runs shallow, one within
+sight of where you wake and one far east for coming back from the quarry — a river
+is a wall with two doors. And `bridge.gd` is a door of your own: priced per cell,
+so the narrows upstream are cheap and the mouth is not, and *where to cross*
+becomes a decision. It is capped at 14 cells of water, which is what keeps the
+fords worth knowing.
+
+`B` already built the house and now does two things, and that is not ambiguous: a
+house was never going to go on the water's edge, and a bridge cannot be laid from
+anywhere else. The bank goes first.
 
 ## How the props work
 
@@ -132,12 +259,11 @@ They carry no collider. The active tile is the one under the player's feet
 Walking through a tree is the price; `y_sort_enabled` at least makes it look
 deliberate.
 
-Placement reuses the flower trick from `_ground_texture` — one hash per cell,
-different multipliers — so the field is the same every run. `SCATTER`'s
-percentages come out of that single number and therefore *add up* rather than
-being independent rolls, which is also why a cell can never hold two things.
-They total ~13%, which on the 40x40 field is a bit over 200 things to clear and
-still leaves room between them to farm.
+Placement reuses the flower trick — one hash per cell, different multipliers — so
+the world is the same every run. A zone's `finds` percentages come out of that
+single number and therefore *add up* rather than being independent rolls, which is
+also why a cell can never hold two things. The plain totals ~15%, enough to clear
+and still leave room to farm; the forest totals ~36%, which is what a forest is.
 
 ## How energy and the day work
 
@@ -221,12 +347,26 @@ to be asked before there is a house to ask it of.
 materials and then discovering you were short of energy would leave the stage
 unbuilt and the wood gone — you would pay twice for the same roof.
 
-Sleeping is allowed anywhere, and that is a decision rather than a concession: if
-only a finished roof would do, running out of energy before owning one would be a
-stuck game — no energy, no felling, no wood, no house. The open air gives 60%,
-enough to carry on and not enough to settle for. In exchange, **dawn no longer
-restores anything**: the line lesson 9 marked as temporary is gone, because hours
-passing is not rest.
+Sleeping needs a **fire**, and the fire is what made the big world walkable. The
+shelter used to be both a roof and the only way to sleep well, which stops working
+when the quarry is four minutes' walk from the house: half a morning would go on
+the journey back. So the two were split. Sleeping needs fire, which is cheap and
+travels in your hand, so you can camp in the bog. Sleeping *well* needs a roof over
+the fire, which is still in one place. The house went from a requirement to an
+improvement, and the map became somewhere you can go.
+
+A fire is one row of `Toolkit.KINDS` doing three things with its existing columns.
+`uses` is 1, because its only "job" is being put down; `acts` is `Player.PLANT`, the
+same crouch that pushes in a seed, because it is the same gesture. And it needs no
+key: with the fire in your hands, `E` plants it — the same trick the rod already
+pulled, where what you are carrying decides what that key means. It burns for three
+nights, which makes it a camp rather than an address.
+
+Sleeping beside one gives 60% and under a roof gives everything, so "wake up whole"
+means the fire lit *inside* the hut, which is the picture that was wanted. Refusing
+does two things, because a dead key and a refusal look identical: the bar flashes
+and he says what is missing. In exchange, **dawn no longer restores anything**: the
+line lesson 9 marked as temporary is gone, because hours passing is not rest.
 
 The floor is not drawn, it is a **tile swap**, the same way planting swaps in
 tilled soil — and `tile_rock.png` had been imported and unused since the border
@@ -270,28 +410,33 @@ one thing that identifies a house.
 
 ## How fishing works
 
-You fish with your feet on the sand. `WALKABLE` is how many rings of border you can
-stand on — one, the bank — and the four walls ring the walkable area rather than the
-field, so the shore is inside them. `Grid.in_bounds` still ends at the field, so
-nothing grows or gets built out there: walkable and *field* are two different
-questions, and keeping them apart is what makes the bank a place you go to do one
-thing.
+You fish with your feet on dry land and the water within two cells. `Grid.in_bounds`
+used to answer three questions at once — where you sow, where you build, where the
+highlight shows — and they are now three: `World.sowable`, `World.walkable` and
+`_water_near`, each reading its own column. Only the plain and the marsh have `sow`
+set. The world is fifty times bigger and the farm is still the farm, which is the
+plain's one privilege and the reason it stays worth coming back to.
 
-Shoals are placed by the same per-cell hash as the flowers, over the two nearest
-rings of river only: from the bank, `SHOAL_REACH` of 2 lands exactly on the far one,
-so a shoal further out would be a promise the shore cannot keep. Fixed rather than
-rolled, so a stretch you learn is good stays good. That hash is shifted onto
-positive coordinates first, unlike the flowers', because unlike the flowers this
-runs outside the field, and a negative coordinate xored and then made positive does
-not spread the same way — the north bank was coming out with a quarter of the south
-bank's fish.
+Shoals are placed by the same per-cell hash as the flowers, at a percentage the
+zone's own row decides: 6% of the river, 5% of the sea, 9% of a marsh pond. Fixed
+rather than rolled, so a stretch you learn is good stays good — and worked out on
+the spot rather than listed, which is what lets the sea be the size it is:
+`_shoal_near` asks the twenty-five cells around you instead of walking a dictionary
+of every fish in the world. Every hash in the game is shifted onto positive
+coordinates before multiplying, because a negative coordinate xored and then made
+positive does not spread the same way; the old north bank came out with a quarter of
+the south bank's fish for exactly that reason, and the world now has genuinely
+negative cells.
 
 Casting where nothing moves is refused before anything is spent, the same way a
 stripped bush is free to poke at: the ripples already said where the fish are, so it
 is a mistake the game can simply decline. There is no longer a worse place to fish,
-only places you cannot. That is also why the rate dropped to `SHOAL_CHANCE` of 4 —
-once the ripples are the whole permission they have to be somewhere rather than
-everywhere, and about half the bank is now dead water.
+only places you cannot — which is why the rates are low enough that walking the bank
+to find a patch is part of fishing.
+
+The answer arrives late on purpose. A cast now runs into a **wait** (see the
+animations below), so the fish or the empty line lands when the rod twitches, three
+seconds after the line goes out, instead of the instant it hits the water.
 
 `shoals.gd` draws spreading rings rather than fish, because this is the one thing
 on screen that has to say "something is alive down there" without ever showing a
@@ -320,13 +465,62 @@ the quit dialog so they see the key first. And opening the workshop lives in
 `main.gd` while closing it lives in the workshop, which is not an oversight -
 the open workshop pauses the tree, and a paused node hears no keyboard.
 
+## How the thoughts work
+
+The keys used to live in a table on the menu, which is where a manual goes and not
+where anybody reads one. `thought.gd` delivers the same knowledge where it is
+useful, and three rules keep it from becoming a tutorial system.
+
+**A hint is a row.** `HINTS` is the whole script. Adding one is a line there plus
+the one place that knows the moment has arrived — and that place always knew
+already: tiredness fires from `_spend`, because the only function energy leaves by
+is the only one that can notice it has run out; the axe fires from the `await` after
+a bare-handed swing felled something; the zones keep their line in `World.ZONES`
+next to everything else about them and hand it to `think` as text. The tutorial has
+no state of its own.
+
+**Once, ever.** `think` remembers what it has said and *returns whether it said
+it*, which is what lets `_notice` try several things in order of importance and stop
+at the first that was news. Walking into the forest with a tree beside you says one
+thing, not two; the tree waits for the next step.
+
+**He thinks, he does not instruct.** Every line is first person. "Pulsa E para
+talar" is a tooltip; "si me pongo justo debajo y pulso E, lo tiro a golpes" is a man
+working something out, and it teaches the same key. Which one of two lines he thinks
+depends on what he owns — the same tree says "I could knock it down" with empty
+hands and "every blow costs half" with an axe — and that is the whole of the
+progression: a table and an `if`.
+
+`bubble.gd` is drawn, like the rest of the small interface, and here the reason is
+the text: the box has to be exactly as wide as the words and as tall as the lines
+they wrap onto, and a panel that measures its own contents cannot be a stretched
+nine-patch without one of the two lying. Two traps. `draw_multiline_string` puts the
+*baseline* of the first line at the `y` you give it, so the ascent has to be added
+or the first line sits above the box. And the control covers the whole screen and
+centres itself inside `_draw`, because a panel that changes size every time it
+speaks would spend its life fighting a container.
+
 ## How the animations work
 
-There are six actions across two 4x3 sheets: `player_act.png` holds the three
-bare-handed ones, `player_tool.png` the same three performed with a tool. Two
-files rather than six rows of one, because the image generator's canvas is what
-caps how tall the character can be drawn — twelve frames of him at 260 px fit on
-one, twenty-four come back at half the detail.
+There are eight actions across three sheets: `player_act.png` holds the three
+bare-handed ones, `player_tool.png` the same three performed with a tool, and
+`player_long.png` the two that are not blows at all. Three files rather than eight
+rows of one, because the image generator's canvas is what caps how tall the
+character can be drawn — twelve frames of him at 260 px fit on one, twenty-four come
+back at half the detail.
+
+The first two sheets are four frames of a blow landing, and four frames at ten a
+second is the right length for one. Sitting down to sleep and waiting for a bite
+are four frames of *time passing*, so `ACTIONS` grew the columns to say so: `fps`,
+`loops`, which frame `lands`, and `then` — what the action runs into when it is
+over. Resting is three loops at 3.5 fps and lands on its last frame, because for
+falling asleep the moment that counts is literally the last one.
+
+`then` is what turns a cast into a cast *and* a wait, and only the end of a chain
+lands: exactly one `action_hit` still comes out of the whole thing, so as far as
+`main.gd` is concerned it is one action. A cast is not the moment anything is
+caught, and saying so in a table column is what fixed the fish appearing before the
+line had settled.
 
 That is also where `Player.ACTIONS` comes from. Everywhere else in this codebase a
 kind's *number* doubles as its frame, but with two sheets a number can no longer
@@ -370,31 +564,6 @@ After the await, `main.gd` looks the prop up again instead of trusting the
 reference from before - a tree that ran out of hits freed itself while the arms
 were in the air.
 
-## How the border works
-
-`RINGS` is the border as a cross-section, one entry per ring outwards from the
-field: bank, three of river, then forest. A table rather than width arithmetic,
-because the border is a shape and this way it reads off in one line.
-
-Two of those rings are transitions, and their tiles are **computed rather than
-drawn** (`import_art.py edges`, the one command with no source image). A
-transition is directional - four sides and four corners per boundary - and more
-importantly it has to line up pixel-exactly with tiles that already exist, which
-is something a generator cannot do for art it has never seen. So the neighbour's
-pixels are copied from the *same* coordinates, which is what makes the seam
-invisible, with a boundary that wanders instead of running straight. Three
-different wanderings per edge, picked per cell, because one tile repeated along a
-border shows its period every 32 pixels and reads as a decorative frieze.
-
-`_ring_sides` returns a bitmask of which sides of its own ring a cell is on - one
-for a straight run, two at a corner - and that indexes the sheet with no
-per-case branching.
-
-The forest's front row is not a tile at all. It is real `prop.tscn` trees
-scattered over the first two forest rings, so the trunks the field looks out at
-are actual trunks. They never go into `_props`, so nothing can work them, which
-takes no code: the dictionary is what makes a prop harvestable.
-
 ## Tweaking the art
 
 Every asset is AI-generated. Drop the raw image in `art_src/` and run
@@ -413,9 +582,11 @@ python3 tools/import_art.py inspect   art_src/foo.png   # what did it find?
 python3 tools/import_art.py character art_src/foo.png
 python3 tools/import_art.py crops     art_src/foo.png
 python3 tools/import_art.py actions   art_src/foo.png   # swing, pick, plant
+python3 tools/import_art.py long      art_src/foo.png   # resting, waiting
 python3 tools/import_art.py props     art_src/foo.png   # tree, log, ore, ...
 python3 tools/import_art.py tiles     art_src/foo.png   # drawn isometric
 python3 tools/import_art.py ground    art_src/foo.png   # flat top-down
+python3 tools/import_art.py terrain   art_src/foo.png   # ...for the other zones
 python3 tools/import_art.py house     art_src/foo.png   # hut floor, wall, thatch
 python3 tools/import_art.py icons     art_src/foo.png   # HUD icons
 python3 tools/import_art.py edges                       # no image; see below

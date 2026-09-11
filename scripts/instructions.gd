@@ -2,16 +2,22 @@ extends CanvasLayer
 
 ## The keys, from the menu. A table rather than a paragraph, and the table is
 ## data, so adding a key is a line here and nothing else.
+##
+## It is no longer where you learn them, though - that is `thought.gd`, which
+## tells you about a key at the moment it would be useful. This is the reference
+## you come back to, which is why it can afford to list the same key three times:
+## `E` means something different with empty hands, with a rod and with a fire.
 
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
-	["WASD / flechas", "Andar por el campo"],
-	["Espacio / Intro", "Plantar en la casilla que pisas"],
+	["WASD / flechas", "Andar por el mundo"],
+	["Espacio / Intro", "Sembrar en la casilla que pisas"],
 	["E / F", "Talar, romper o recoger lo que hay en ella"],
 	["1 - 4", "Coger o dejar una herramienta de la barra"],
-	["E / F", "Con la caña en la orilla, pescar donde burbujea"],
-	["B", "Construir el refugio, una fase cada vez"],
-	["R", "Dormir hasta el amanecer"],
+	["E / F", "Con la caña, pescar donde el agua burbujea"],
+	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
+	["B", "Levantar el refugio, o tender un puente desde la orilla"],
+	["R", "Dormir hasta el amanecer, al lado de una hoguera"],
 	["I / C", "Abrir el taller: personaje, mochila y crafteo"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
 ]

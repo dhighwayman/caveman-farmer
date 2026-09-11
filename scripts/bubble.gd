@@ -1,0 +1,93 @@
+class_name Bubble
+extends Control
+
+## The thought bubble: a panel with a line of thinking in it and three dots
+## trailing down towards whoever is thinking it.
+##
+## Drawn, like the rest of the small interface, and here the reason is the text:
+## the bubble has to be exactly as wide as the words it holds and exactly as tall
+## as the lines they wrap onto, and a panel that measures its own contents cannot
+## be made of a stretched nine-patch without one of the two lying. So the font is
+## asked how big the sentence is and the box is drawn round the answer.
+##
+## The control itself covers the whole screen and does its own centring inside
+## `_draw`, which is why there is no layout here at all - a bubble that changes
+## size every time it speaks would otherwise spend its life fighting a container.
+
+## How wide the words are allowed to run before they wrap, and how far below the
+## top of the screen the box sits. Three hundred is about fifty characters of this
+## font, which is a thought rather than a paragraph.
+const WRAP := 300.0
+const FROM_TOP := 26.0
+
+## The box around the words, and the dots under it.
+const PAD := Vector2(9.0, 7.0)
+const NOTCH := 3.0
+const DOTS := 3
+const DOT_STEP := 7.0
+
+const BACK := Color(0.09, 0.08, 0.06, 0.90)
+const FRAME := Color(0.72, 0.62, 0.44)
+const INK := Color(0.97, 0.94, 0.86)
+
+var _text := ""
+
+
+func show_text(text: String) -> void:
+	_text = text
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _text.is_empty():
+		return
+
+	var font := get_theme_default_font()
+	var font_size := get_theme_default_font_size()
+	var words := font.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT,
+		WRAP, font_size)
+	var box := Rect2(
+		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x), FROM_TOP),
+		(words + PAD * 2.0).ceil())
+
+	_panel(box)
+	# `draw_multiline_string` puts the *baseline* of the first line at `y`, not
+	# its top, so the ascent has to be added or the first line sits above the box.
+	draw_multiline_string(font, box.position + PAD + Vector2(0.0,
+		font.get_ascent(font_size)), _text, HORIZONTAL_ALIGNMENT_LEFT, WRAP,
+		font_size, -1, INK)
+	_dots(box)
+
+
+## The panel: a rectangle with its four corner pixels taken off. Rounding a
+## corner at this scale is not a curve, it is a missing pixel, and drawing three
+## rectangles instead of one is the cheapest way to say so.
+func _panel(box: Rect2) -> void:
+	draw_rect(Rect2(box.position + Vector2(0.0, NOTCH),
+		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), BACK)
+	draw_rect(Rect2(box.position + Vector2(NOTCH, 0.0),
+		Vector2(box.size.x - NOTCH * 2.0, box.size.y)), BACK)
+	# The frame, as four lines rather than an outlined rect, so it follows the
+	# notches instead of squaring them off again.
+	var left := box.position.x
+	var right := box.end.x
+	var top := box.position.y
+	var bottom := box.end.y
+	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), FRAME, 1.0)
+	draw_line(Vector2(left + NOTCH, bottom), Vector2(right - NOTCH, bottom),
+		FRAME, 1.0)
+	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), FRAME, 1.0)
+	draw_line(Vector2(right, top + NOTCH), Vector2(right, bottom - NOTCH),
+		FRAME, 1.0)
+
+
+## The three dots, getting smaller as they go down, so the bubble reads as
+## thinking rather than as speech. They hang from the middle of the box, pointing
+## at the caveman, who is always in the middle of the screen.
+func _dots(box: Rect2) -> void:
+	for i in DOTS:
+		var radius := 3.0 - i * 0.7
+		var at := Vector2(box.get_center().x - 14.0,
+			box.end.y + 4.0 + i * DOT_STEP)
+		draw_circle(at, radius + 1.0, FRAME)
+		draw_circle(at, radius, BACK)

@@ -16,8 +16,10 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py crops <file.png>
   python3 tools/import_art.py actions <file.png>
   python3 tools/import_art.py tools <file.png>      (the same actions, tool in hand)
+  python3 tools/import_art.py long  <file.png>      (resting, and waiting for a bite)
   python3 tools/import_art.py props <file.png>
   python3 tools/import_art.py ground <file.png>
+  python3 tools/import_art.py terrain <file.png>    (the five grounds beyond the plain)
   python3 tools/import_art.py house  <file.png>
   python3 tools/import_art.py screen <file.png>
   python3 tools/import_art.py emblem <file.png>
@@ -683,6 +685,20 @@ def cmd_tools(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
                  colours=colours, retouch=thin_the_cord)
 
 
+def cmd_long(path, frame_h=36, columns=4, first=0, last=-1, colours=16):
+    """Extracts the two slow actions: sitting down to sleep, and waiting to fish.
+
+    A third sheet for the same reason there is a second one - twelve frames of him
+    is what the generator's canvas holds - but also because these two are not
+    swings. Every row in the other two sheets is four frames of a blow landing;
+    these are four frames of time passing, and they are played at a third of the
+    speed and looped. Two rows, so the order is only eight frames and the
+    character comes back consistent.
+    """
+    _build_sheet(path, "player_long.png", base_anchor, frame_h, columns, first,
+                 last, colours=colours, retouch=thin_the_cord)
+
+
 def cmd_props(path, frame_h=80, columns=6, first=0, last=-1, colours=24):
     """Extracts the harvestable props, rooted on the ground like the crops.
 
@@ -801,6 +817,12 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
 TILE_NAMES = ["grass", "grass_flowers", "tilled", "soil_wet", "dirt_cracked", "pond"]
 
 GROUND_NAMES = ["water", "forest", "rock", "sand"]
+
+## The second batch of flat top-down ground, for the zones beyond the plain. A
+## list of its own rather than five more entries in `GROUND_NAMES`, because a
+## generator draws four or five panels well and ten badly: each batch is one
+## order, and the batch is what shares a palette.
+TERRAIN_NAMES = ["leaves", "snow", "bog", "sea", "marsh"]
 
 
 def make_seamless(tile, band_fraction=0.25):
@@ -953,6 +975,15 @@ def cmd_house(path, colours=16):
 
 def cmd_ground(path, size=32, colours=12):
     """Extracts seamless square ground textures from flat top-down art."""
+    _ground_batch(path, GROUND_NAMES, size, colours)
+
+
+def cmd_terrain(path, size=32, colours=12):
+    """The same, for the second batch: leaf litter, snow, bog, sea and marsh."""
+    _ground_batch(path, TERRAIN_NAMES, size, colours)
+
+
+def _ground_batch(path, names, size=32, colours=12):
     width, height, rows = load_keyed(path)
     frames = find_frames(rows, width, height)
     if not frames:
@@ -973,7 +1004,7 @@ def cmd_ground(path, size=32, colours=12):
                 tile[j][i] = sample_solid(rows, sx, sy, sx + step, sy + step) \
                     or (0, 0, 0, 0)
 
-        name = GROUND_NAMES[index] if index < len(GROUND_NAMES) else "ground_%d" % index
+        name = names[index] if index < len(names) else "ground_%d" % index
         tile = make_seamless(tile)
         tile = flatten_shading(tile)
         if name in DAMP:
@@ -1036,7 +1067,7 @@ def sample_solid(rows, sx0, sy0, sx1, sy1):
 
 
 ## Tiles meant to read as uniform ground, so their shading gets flattened.
-FLATTEN = {"grass", "grass_flowers", "soil_wet"}
+FLATTEN = {"grass", "grass_flowers", "soil_wet", "leaves", "snow", "marsh"}
 
 ## Tiles whose base tone must match another's, or the field looks patchy.
 MATCH_BASE = {"grass_flowers": "grass"}
@@ -1047,7 +1078,8 @@ MATCH_BASE = {"grass_flowers": "grass"}
 ## identical - the detail itself has to be quietened. The smaller the tile, the
 ## more this matters: at 16 pixels a treetop is three pixels wide, so `forest`
 ## laid out in bulk reads as a hard checkerboard until it is damped.
-DAMP = {"grass": 0.6, "soil_wet": 0.25, "forest": 0.55, "water": 0.35}
+DAMP = {"grass": 0.6, "soil_wet": 0.25, "forest": 0.55, "water": 0.35,
+        "leaves": 0.5, "snow": 0.45, "bog": 0.3, "sea": 0.4, "marsh": 0.55}
 
 
 def damp_detail(tile, amount):
@@ -1265,6 +1297,20 @@ def cmd_edges(size=32, colours=14):
                 built = reach_in(built, grass, list(edge["grass"]), seed=seed + 500)
             frames.append(built)
     _write_strip("tile_shore.png", frames, colours)
+
+    # The same eight edges again, this time against the open sea. A second strip
+    # rather than tinting the first, because the river's water and the sea's are
+    # two different tiles: the sand has to reach into whichever one is actually
+    # next to it, or the beach shows a river-blue fringe against a navy sea.
+    #
+    # No grass reaches in here. The beach is several cells deep, so the inward
+    # side of a coast tile is sand meeting sand.
+    frames = []
+    for index, edge in enumerate(SHORE_EDGES):
+        for variant in range(VARIANTS):
+            frames.append(reach_in(bank, tile("sea"), list(edge["water"]),
+                                   seed=71 + index * VARIANTS + variant))
+    _write_strip("tile_coast.png", frames, colours)
 
     # The forest can take a deeper fringe than the bank: its treetops are ten
     # pixels across, so a shallow one just nibbles a single row of them.
@@ -1524,12 +1570,16 @@ def main():
         cmd_actions(paths, *extra)
     elif command == "tools":
         cmd_tools(paths, *extra)
+    elif command == "long":
+        cmd_long(paths, *extra)
     elif command == "icons":
         cmd_icons(path, *extra)
     elif command == "tool_icons":
         cmd_tool_icons(path, *extra)
     elif command == "ground":
         cmd_ground(path, *extra)
+    elif command == "terrain":
+        cmd_terrain(path, *extra)
     elif command == "house":
         cmd_house(path, *extra)
     elif command == "screen":

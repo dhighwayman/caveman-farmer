@@ -1,0 +1,410 @@
+class_name World
+extends RefCounted
+
+## The map: thirteen zones over 280 by 280 cells, and not one cell of it a node.
+##
+## The old field was 40x40 and was built in `_ready()`: a `Sprite2D` per tile and
+## a node per prop. Fifty times the area is 78400 tiles and some eleven thousand
+## props, which is not a bigger loop - it is a different design. So the world
+## stopped being *built* and became something you can *ask*:
+##
+## - `ZONES` is the table. What a zone is called, what it is made of, whether you
+##   can stand on it, sow it or fish it, and what grows there. Adding a zone is a
+##   row, exactly like a prop, a tool or a moment of the day.
+## - The geography is a **function**. `zone_at` works the answer out from a
+##   handful of numbers - where the coast is, where the river runs, where the snow
+##   starts - so nothing is generated up front, nothing is stored and nothing has
+##   to be saved. Walking east for ten minutes costs no more memory than standing
+##   still.
+##
+## Everything else follows from that. The ground is drawn from what the camera can
+## see (`ground.gd`), the props and the walls exist only around you (`main.gd`),
+## and both of them are free to forget, because asking again gives the same answer
+## for ever. The one thing that is remembered is what *you* changed, which is a
+## dictionary of the handful of cells you have actually touched.
+
+const GRASS := preload("res://assets/tile_grass.png")
+const GRASS_FLOWERS := preload("res://assets/tile_grass_flowers.png")
+const LEAVES := preload("res://assets/tile_leaves.png")
+const ROCK := preload("res://assets/tile_rock.png")
+const SNOW := preload("res://assets/tile_snow.png")
+const DIRT := preload("res://assets/tile_dirt_cracked.png")
+const MARSH := preload("res://assets/tile_marsh.png")
+const BOG := preload("res://assets/tile_bog.png")
+const SAND := preload("res://assets/tile_sand.png")
+const WATER := preload("res://assets/tile_water.png")
+const SEA := preload("res://assets/tile_sea.png")
+const CANOPY := preload("res://assets/tile_forest.png")
+
+## The three transition strips, each eight edges by three wanderings. Which one a
+## bank uses depends on what is lapping at it: the river and the ponds share one,
+## the open sea has its own because its water is a different tile, and the deep
+## forest gets the canopy fringe. Built by `import_art.py edges` out of the tiles
+## either side of them, which is what makes them line up to the pixel.
+const SHORE := preload("res://assets/tile_shore.png")
+const COAST := preload("res://assets/tile_coast.png")
+const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
+
+## How many frames those strips hold: four straight edges and four corners, each
+## drawn three ways so a long bank does not repeat every 32 pixels.
+const EDGE_FRAMES := 24
+const EDGE_VARIANTS := 3
+
+const LLANADA := 0
+const BOSQUE := 1
+const CANTERA := 2
+const CUMBRES := 3
+const PARAMO := 4
+const MARISMA := 5
+const CIENAGA := 6
+const PLAYA := 7
+const VADO := 8
+const RIO := 9
+const MAR := 10
+const POZA := 11
+const FRONDA := 12
+
+## Everything the zones differ in.
+##
+## `ground` is the tile it is made of. `walk` is whether your feet can be there -
+## which is also what makes something scenery rather than a resource, because the
+## active cell is the one under your feet, so a tree you cannot stand in is a tree
+## you cannot fell. `sow` is whether seed takes, and it is the plain's one real
+## privilege: the world is fifty times bigger but the farm is still the farm.
+## `fish` is the percentage of that zone's cells with a shoal in them, zero for
+## dry land. `finds` is what is scattered there, as percentages of its cells, in
+## exactly the shape the old field's `SCATTER` had - a zone *is* a scatter, which
+## is why "the forest is where the trees are" needed no new machinery.
+##
+## `thought` is what he says to himself the first time he stands in it. Empty for
+## water and for the deep forest, because you never do.
+const ZONES := {
+	LLANADA: {
+		"name": "la llanada", "ground": GRASS, "walk": true, "sow": true,
+		"fish": 0, "finds": {Harvestable.TREE: 4, Harvestable.ORE: 3,
+			Harvestable.BUSH: 4, Harvestable.WOOD: 2, Harvestable.STONE: 2},
+		"thought": "La llanada. Tierra blanda y abierta: aquí se puede sembrar.",
+	},
+	BOSQUE: {
+		"name": "el bosque", "ground": LEAVES, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.TREE: 24, Harvestable.WOOD: 7,
+			Harvestable.BUSH: 5},
+		"thought": "El bosque. Aquí hay más madera que en toda la llanada.",
+	},
+	CANTERA: {
+		"name": "la cantera", "ground": ROCK, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.ORE: 20, Harvestable.STONE: 12},
+		"thought": "La cantera. Piedra a la vista por todas partes.",
+	},
+	CUMBRES: {
+		"name": "las cumbres", "ground": SNOW, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.ORE: 9, Harvestable.STONE: 6},
+		"thought": "Las cumbres. Hace frío, y la roca asoma entre la nieve.",
+	},
+	PARAMO: {
+		"name": "el páramo", "ground": DIRT, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3,
+			Harvestable.BUSH: 1},
+		"thought": "El páramo. Aquí no crece nada, pero la tierra está partida.",
+	},
+	MARISMA: {
+		"name": "la marisma", "ground": MARSH, "walk": true, "sow": true,
+		"fish": 0, "finds": {Harvestable.BUSH: 14, Harvestable.WOOD: 3},
+		"thought": "La marisma. Barro blando, matas por todas partes y pozas.",
+	},
+	CIENAGA: {
+		"name": "la ciénaga", "ground": BOG, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.BUSH: 12},
+		"thought": "La ciénaga. Turba negra y agua quieta. Aquí no me quedo.",
+	},
+	PLAYA: {
+		"name": "la playa", "ground": SAND, "walk": true, "sow": false,
+		"fish": 0, "finds": {Harvestable.STONE: 2},
+		"thought": "Arena. El mar abierto empieza aquí.",
+	},
+	VADO: {
+		"name": "el vado", "ground": SAND, "walk": true, "sow": false,
+		"fish": 0, "finds": {},
+		"thought": "Piedras que asoman. Por aquí se cruza el río sin mojarse.",
+	},
+	RIO: {
+		"name": "el río", "ground": WATER, "walk": false, "sow": false,
+		"fish": 6, "finds": {}, "thought": "",
+	},
+	MAR: {
+		"name": "el mar", "ground": SEA, "walk": false, "sow": false,
+		"fish": 5, "finds": {}, "thought": "",
+	},
+	POZA: {
+		"name": "la poza", "ground": WATER, "walk": false, "sow": false,
+		"fish": 9, "finds": {}, "thought": "",
+	},
+	FRONDA: {
+		"name": "la fronda", "ground": CANOPY, "walk": false, "sow": false,
+		"fish": 0, "finds": {Harvestable.TREE: 55}, "thought": "",
+	},
+}
+
+## The whole world, in cells. Fifty times the old field's 40x40, near enough:
+## 78400 against 1600.
+const SIZE := Vector2i(280, 280)
+
+## How far beyond the world the scenery goes on. Only wide enough to fill the
+## view once the camera stops at its limits, exactly as before - what is out
+## there is deep forest to the north, west and south, and open sea to the east.
+const BORDER := 8
+
+## The geography, as the few numbers the map is actually made of.
+##
+## The coast runs down the east side and wanders by `COAST_SWING`; the beach is
+## the last `BEACH` cells of land before it. The river runs west to east and
+## empties into the sea, wandering by `RIVER_SWING` about `RIVER_Y` and widening
+## from `RIVER_HALF` to `MOUTH_HALF` on the way down. The snowline caps the north,
+## the dry páramo floors the south, and `BOSQUE_X` is where the woods give way to
+## the quarry.
+const COAST_X := 248
+const COAST_SWING := 9
+const BEACH := 4
+const BEACH_SWING := 3
+const RIVER_Y := 118
+const RIVER_SWING := 13
+const RIVER_HALF := 2
+const MOUTH_HALF := 6
+const SNOW_Y := 24
+const SNOW_SWING := 6
+const PARAMO_Y := 238
+const PARAMO_SWING := 9
+const BOSQUE_X := 140
+
+## Where the river is shallow enough to walk. Each entry is a stretch of `x`, and
+## there are two of them: one within sight of where you start, because a river
+## that separates the plain from the forest has to be crossable before you own
+## anything, and one far east for when you are coming back from the quarry.
+##
+## The rest of the river is a wall with two doors in it - until you learn to lay a
+## bridge, which is `bridge.gd`.
+const FORDS := [Vector2i(86, 92), Vector2i(188, 194)]
+
+## The marsh: the delta the river leaves where it meets the sea, and how many of
+## its cells are standing water rather than mud.
+const MARISMA_X := 196
+const MARISMA_DEPTH := 46
+const POZA_CHANCE := 12
+
+## The peat bog, which is simply somewhere rather than something the coast and the
+## river imply. A rectangle, because it is a place on a map.
+const CIENAGA_RECT := Rect2i(8, 30, 52, 36)
+
+## Where you wake up on the first morning: in the plain, a few steps south of the
+## first ford, so the river and the way across it are both the first things you
+## see.
+const START := Vector2i(89, 178)
+
+## Added to a cell before it is hashed. Every scatter in the game is a hash of the
+## coordinates, and a negative times an odd multiplier does not spread the same
+## way a positive one does - the old border came out with a quarter as many shoals
+## on its north bank as on its south for exactly this reason. The world now has
+## cells outside itself, so every hash shifts first.
+const SHIFT := 1024
+
+## Which frame of a transition strip faces which way, for all sixteen ways water
+## can surround a cell. The strips hold four straight edges and four corners, so a
+## spit of land with water on three sides borrows the corner that turns its back
+## on the open side. Index is the mask below; the frame is the group, and the
+## wandering within it is picked per cell.
+const TOP := 1
+const RIGHT := 2
+const BOTTOM := 4
+const LEFT := 8
+const EDGE_FRAME := [
+	0, 0, 1, 5, 2, 0, 6, 5, 3, 4, 1, 4, 7, 7, 6, 4,
+]
+
+## The four neighbours, in mask order, so one loop builds the mask.
+const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+## Roughly what fraction of the plain grows flowers, as a percentage.
+const FLOWER_CHANCE := 12
+
+
+## Which zone a cell belongs to.
+##
+## The one function the whole map comes out of, and it reads top to bottom like a
+## description of the place: the sea first, because it is the one thing that
+## carries on past the edge of the world, then everything outside, then the river,
+## which cuts the land in two before the land is asked what it is.
+static func zone_at(cell: Vector2i) -> int:
+	var coast := COAST_X + roundi(_wave(cell.y, 13, 46) * COAST_SWING)
+	if cell.x >= coast:
+		return MAR
+	if not inside(cell):
+		return FRONDA
+
+	# The river, taken before the beach so that it runs through it and out.
+	var centre := RIVER_Y + roundi(_wave(cell.x, 7, 38) * RIVER_SWING)
+	var half := RIVER_HALF + roundi((MOUTH_HALF - RIVER_HALF)
+		* float(cell.x) / float(coast))
+	if absi(cell.y - centre) <= half:
+		for ford in FORDS:
+			if cell.x >= ford.x and cell.x < ford.y:
+				return VADO
+		return RIO
+
+	if cell.x >= coast - BEACH - roundi(_wave(cell.y, 29, 21) * BEACH_SWING):
+		return PLAYA
+
+	if cell.y < centre:
+		if cell.y < SNOW_Y + roundi(_wave(cell.x, 23, 30) * SNOW_SWING):
+			return CUMBRES
+		if CIENAGA_RECT.has_point(cell):
+			return CIENAGA
+		return BOSQUE if cell.x < BOSQUE_X + roundi(_wave(cell.y, 31, 26) * 8) \
+			else CANTERA
+
+	if cell.x >= MARISMA_X and cell.y < centre + MARISMA_DEPTH:
+		# A pond is a cell of the marsh that happens to be under water, which is
+		# why it is decided here with the rest of the geography rather than being
+		# a column in the table: the marsh has ponds the way the north has snow.
+		# Rolled per pair of cells rather than per cell, so a pond is a pool of
+		# two or four and not a single tile of water in the mud.
+		return POZA if roll(cell / 2, 907) < POZA_CHANCE else MARISMA
+	if cell.y >= PARAMO_Y + roundi(_wave(cell.x, 47, 34) * PARAMO_SWING):
+		return PARAMO
+	return LLANADA
+
+
+## Whether a cell is part of the world proper, as opposed to the scenery around
+## it. Nothing outside is ever reachable, so this is only asked by `zone_at`.
+static func inside(cell: Vector2i) -> bool:
+	return Grid.in_bounds(cell, SIZE)
+
+
+## Whether your feet can be there.
+static func walkable(cell: Vector2i) -> bool:
+	return ZONES[zone_at(cell)]["walk"]
+
+
+## Whether seed takes there. The plain and the marsh, and nowhere else.
+static func sowable(cell: Vector2i) -> bool:
+	return ZONES[zone_at(cell)]["sow"]
+
+
+## Whether there are fish under it, shoal or no shoal.
+static func watery(cell: Vector2i) -> bool:
+	return ZONES[zone_at(cell)]["fish"] > 0
+
+
+## Whether this particular cell of water has a shoal in it.
+##
+## Fixed per cell rather than rolled, so a stretch of bank you learn is a good
+## spot stays a good spot - and worked out on the spot rather than listed, which
+## is what lets the sea be as big as it is.
+static func has_shoal(cell: Vector2i) -> bool:
+	var chance: int = ZONES[zone_at(cell)]["fish"]
+	return chance > 0 and roll(cell, 45589) < chance
+
+
+## Which prop stands on a cell, or `Harvestable.GONE` for bare ground. The same
+## roll for every zone, read against that zone's own scatter, so the forest and
+## the plain differ by a row in the table and nothing else.
+static func prop_at(cell: Vector2i) -> int:
+	var finds: Dictionary = ZONES[zone_at(cell)]["finds"]
+	if finds.is_empty():
+		return Harvestable.GONE
+	var noise := roll(cell, 32452843)
+	var edge := 0
+	for kind in finds:
+		edge += finds[kind]
+		if noise < edge:
+			return kind
+	return Harvestable.GONE
+
+
+## How far off its cell centre a prop is shoved, so a stand of trees does not
+## line up on the grid and read as an orchard. Half a tile at most: any more and
+## a trunk ends up in the cell next door, where nobody would think to stand.
+static func prop_offset(cell: Vector2i) -> Vector2:
+	var noise := roll(cell, 68111)
+	return Vector2(noise % 17 - 8, (noise * 7) % 13 - 6)
+
+
+## The tile a cell is drawn with, as `[texture, frame, frames]`.
+##
+## Three things happen here. A cell with water against it is drawn with the bank
+## tile that faces the right way, which is what gives the river its shore and the
+## sea its beach for free. A cell near another zone borrows its neighbour's tile
+## now and then, so the boundary between the woods and the quarry is a scatter
+## rather than a line - there are a hundred and fifty cells of it and a drawn
+## frontier would need a strip per pair. And the plain grows its flowers.
+static func ground_of(cell: Vector2i) -> Array:
+	var zone := zone_at(cell)
+	if ZONES[zone]["walk"] or zone == FRONDA:
+		var mask := _water_around(cell)
+		if mask != 0:
+			var strip := _bank_strip(cell, zone)
+			return [strip, EDGE_FRAME[mask] * EDGE_VARIANTS
+				+ roll(cell, 15485863) % EDGE_VARIANTS, EDGE_FRAMES]
+		if ZONES[zone]["walk"]:
+			zone = _blurred(cell, zone)
+	if zone == LLANADA and roll(cell, 73856093) < FLOWER_CHANCE:
+		return [GRASS_FLOWERS, 0, 1]
+	return [ZONES[zone]["ground"], 0, 1]
+
+
+## Which bank tile a cell wears: the canopy fringe if it is deep forest, the
+## beach if the sea is what is lapping at it, the river bank otherwise.
+static func _bank_strip(cell: Vector2i, zone: int) -> Texture2D:
+	if zone == FRONDA:
+		return FOREST_EDGE
+	for step: Vector2i in AROUND:
+		if zone_at(cell + step) == MAR:
+			return COAST
+	return SHORE
+
+
+## Which sides of a cell have a bank on them, as a mask.
+##
+## The river and the sea only. The marsh's ponds are water you can fish too, but
+## they are puddles in mud, and the bank strips are pebbled sand with grass
+## reaching in from the inland side - laid round a one-cell pond in the middle of
+## a marsh, that draws a little sandy beach with a lawn on it. A bank belongs to
+## something with two sides.
+static func _water_around(cell: Vector2i) -> int:
+	var mask := 0
+	for i in AROUND.size():
+		var step: Vector2i = AROUND[i]
+		var zone := zone_at(cell + step)
+		if zone == RIO or zone == MAR:
+			mask |= 1 << i
+	return mask
+
+
+## The zone a cell is drawn as, which near a frontier is sometimes the one next
+## door. One cell in three within two of the boundary, which is enough to read as
+## the woods thinning out rather than stopping.
+static func _blurred(cell: Vector2i, zone: int) -> int:
+	if roll(cell, 19349663) >= 34:
+		return zone
+	var step: Vector2i = AROUND[roll(cell, 4256233) % AROUND.size()]
+	var other := zone_at(cell + step * 2)
+	return other if ZONES[other]["walk"] else zone
+
+
+## A cell's own number from 0 to 99, for whichever scatter `salt` stands for.
+## Every "roughly this fraction of the world" in the game comes through here.
+static func roll(cell: Vector2i, salt: int) -> int:
+	return absi(((cell.x + SHIFT) * salt) ^ ((cell.y + SHIFT) * 196613)) % 100
+
+
+## A smooth wander between -1 and 1 along one axis: a hashed value every `period`
+## cells, eased between them. This is what keeps the river and the coast from
+## being straight lines without storing a single point of either.
+static func _wave(along: int, seed: int, period: int) -> float:
+	var step := floori(float(along) / period)
+	var at := float(along - step * period) / period
+	at = at * at * (3.0 - 2.0 * at)
+	return lerpf(_hash(step, seed), _hash(step + 1, seed), at) * 2.0 - 1.0
+
+
+static func _hash(i: int, seed: int) -> float:
+	return float(absi(((i + SHIFT) * 73856093) ^ (seed * 19349663)) % 1024) / 1024.0

@@ -25,10 +25,14 @@ python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
-`tools`, `props`, `ground`, `house`, `screen`, `emblem`, `icons`, `tool_icons`,
-`edges` (the last takes no file). The sheet commands take **several sources as one
-batch** — `character` wants side, front and back — which is what makes them share a
-palette and a cell; `character` also measures its scale per source, because the
+`tools`, `long`, `props`, `ground`, `terrain`, `house`, `screen`, `emblem`,
+`icons`, `tool_icons`, `edges` (the last takes no file). `ground` and `terrain`
+are the same code over two name lists, because a generator draws four or five
+ground panels well and ten badly, and the batch is what shares a palette; `long`
+is the third character sheet, for the two actions that are not blows.
+
+The sheet commands take **several sources as one batch** — `character` wants side,
+front and back — which is what makes them share a palette and a cell; `character` also measures its scale per source, because the
 generator does not draw the same character the same size twice. Every default is the size this game uses, so a bare run reproduces the
 committed asset. Never hand-edit anything in `assets/` — regenerate it from
 `art_src/` (which is gitignored: 13 MB the game never loads).
@@ -100,15 +104,29 @@ reader to add them (see lesson 1's Input Map table for the format).
 
 ## Architecture
 
-**One stage, one script that owns state.** `scripts/main.gd` builds the whole
-world in `_ready()` (ground, border rings, colliders, props, treeline, camera
-limits) and is the **only** place that spends energy, spends materials or mutates
-what you carry. Everything else reports upwards by signal: a prop emits
-`gathered`, the HUD forwards `tool_picked`. Nothing reaches down into another
-node's children.
+**The world is a function, not a structure.** `scripts/world.gd` answers what any
+of the 280x280 cells is — zone, ground tile, what grows there, whether there are
+fish under it — from about fifteen numbers, without being asked first and without
+storing anything. That is what makes the world fifty times the old field's area at
+no cost: `ground.gd` draws the ~600 cells the camera can see, `main.gd` keeps prop
+nodes and colliders for a 50x50 square around the player (keyed on the **chunk**,
+not the cell, because you cross a cell four times a second and there is almost
+never anything to do), and both are free to forget, because asking again gives the
+same answer. `_wave` is how a river wanders without being remembered. Never add a
+loop over the whole world: `_stream`'s live rect and `ground.gd`'s visible rect are
+the only two places allowed to iterate cells, and both are bounded.
 
-**Variants are rows in a table, not branches.** Three tables carry almost all of
-the game's content, and they are the pattern to follow for a fourth:
+**One script owns state.** `scripts/main.gd` is the **only** place that spends
+energy, spends materials, mutates what you carry, or writes down what you changed
+about the map. That last one is `_worked`: cell → what is there now, one entry per
+cell you have actually touched. It exists because `World` can say what *should* be
+standing somewhere but not what you did to it, which is also why `Harvestable`
+emits `became` — without it, walking away from a felled tree and back found it
+standing again. Everything else reports upwards by signal: a prop emits `gathered`,
+the HUD forwards `tool_picked`. Nothing reaches down into another node's children.
+
+**Variants are rows in a table, not branches.** Seven tables carry almost all of
+the game's content, and they are the pattern to follow for an eighth:
 
 | Table | Holds |
 | --- | --- |
@@ -116,20 +134,38 @@ the game's content, and they are the pattern to follow for a fourth:
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the four tools: cost, durability, harvestable helped, gesture |
 | `House.STAGES` | the shelter's three stages: materials, energy |
+| `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, thought |
+| `Player.ACTIONS` | the eight actions: sheet, row, fps, loops, which frame lands, what it runs into |
+| `Thought.HINTS` | the whole tutorial, one line each |
 
 A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
 so there is no lookup to keep in sync. `Player.ACTIONS` is the exception that
-proves it: with the action poses split across two sheets, an action's number can no
-longer say both which action and which row, so that one correspondence is written
-down.
+proves it: with the action poses split across three sheets, an action's number can
+no longer say both which action and which row, so that one correspondence is
+written down — and once that column existed, the two slow actions cost four more
+(`fps`, `loops`, `lands`, `then`) instead of a second animation system. `then` is
+what makes a cast run into a wait while staying one action to everything else,
+because exactly one `action_hit` comes out of a chain and it comes out at the end.
+
+`World.ZONES` is the one to copy when adding somewhere to go. Its `finds` column
+has exactly the shape the old field's `SCATTER` had — a zone *is* a scatter, which
+is why "the forest is where the trees are" needed no new machinery — and its `walk`
+column is what makes something scenery rather than a resource, because the active
+cell is the one under your feet: a tree you cannot stand in is a tree you cannot
+fell. That one column deleted `_build_treeline` outright.
 
 Adding a variant should be one row.
+
 `Toolkit.KINDS[…]["helps"]` points at a `Harvestable` kind and `["acts"]` at a
 `Player` action — the axe does not know how to chop, it knows it halves the price of
 a `TREE` and that it is swung like *that*. The discount and the animation are chosen
 in the same `if`, because they answer the same question. `Harvestable.GONE` and
-`Player.NONE` (both `-1`) are the "matches nothing" values, which is why unfinished
-tools need no special case.
+`Player.NONE` (both `-1`) are the "matches nothing" values, which is why a tool
+that helps with no harvestable needs no special case. The hoguera is the one to
+read for how far those columns stretch: `uses: 1` because its only job is being put
+down, and `acts: Player.PLANT` because setting a fire down is the same crouch as
+pushing in a seed. It also needs no key — with it in your hands, the gather key
+plants it, the same trick the rod already pulled.
 
 **Small UI is drawn, not imported.** `highlight.gd`, `energy_bar.gd`,
 `clock_dial.gd` and `tool_slot.gd` all draw in `_draw()`. This is deliberate: a
@@ -164,14 +200,39 @@ that pushed the player away would be unreachable. Depth is `y_sort_enabled` on
 tie on `y`; a Y sort breaks ties by child order, so `_stand_in_front()` keeps the
 player last. Call it after adding anything to `Entities`.
 
-**Reachability.** The 40x40 field is ringed by 8 rings of border (`RINGS` read as
-a cross-section) blocked by four static walls, backed by camera limits so the void
-is never visible. The walls ring the field grown by `WALKABLE`, so the first ring —
-the sand — is walkable and the rest is not; `Grid.in_bounds` still ends at the
-field, which is what keeps the bank a place to fish from and not somewhere to farm.
-Border tiles are scenery: forest-edge trees are real
-`prop.tscn` instances that never enter `_props`, and the dictionary is what makes
-a prop harvestable.
+**Reachability.** `Grid.in_bounds` used to answer three questions at once; they are
+now three columns. `World.walkable` is where your feet can be, `World.sowable` is
+where seed takes — the plain and the marsh, and nowhere else, because the world got
+fifty times bigger and the farm is still the farm — and a zone's `fish` percentage
+is where you can cast. Water gets colliders rather than the field getting a fence:
+`_stream_walls` sweeps each row of the live square into **runs** of unwalkable
+cells, one rectangle per run, so the river is a handful of long boxes instead of a
+thousand little ones. `main.gd`'s `_walkable` is `World.walkable` plus the one thing
+the ground cannot know about, which is the planks a `Bridge` has laid over it.
+
+The river is the map's one real wall, and it has two kinds of door: `World.FORDS`,
+two stretches where it runs shallow, and a bridge you lay yourself from the bank
+with `B`, priced per cell and capped at `MAX_SPAN` so the fords stay worth knowing.
+
+**Transitions.** Only the river and the sea get a bank, from a 24-frame strip
+indexed by a four-bit mask of which neighbours are water (`World.EDGE_FRAME` lists
+all sixteen values, so a spit with water on three sides borrows the corner that
+turns its back on the open side). Ponds get none: the strips are pebbled sand with
+grass reaching in, which round a one-cell pond in a marsh draws a little beach with
+a lawn on it — a bank belongs to something with two sides. Land meeting land gets
+none either; one cell in three near a boundary borrows its neighbour's tile,
+because a strip per pair of zones would be forty sheets nobody looks at for long
+enough.
+
+**The tutorial is a table, and it lives where the knowledge already was.**
+`thought.gd` holds `HINTS` and `think(id)`, which returns whether the line was
+news — that is what lets `main.gd`'s `_notice` try several in order of importance
+and say only the first, so arriving somewhere with a tree beside you is one thought
+rather than two. Every trigger is a line in a function that already knew: tiredness
+fires from `_spend` (the only way energy leaves is the only thing that can notice it
+has run out), the axe from the `await` after a bare-handed swing felled something, a
+zone's line from `World.ZONES` itself. Do not give the tutorial state of its own,
+and keep every line first person — he works things out, he does not instruct.
 
 **Dictionaries are the answer.** `_props`, `_crops` and `_tools` hold only what
 exists; an exhausted entry is *erased* rather than left at zero, so `has()` is the
@@ -187,8 +248,11 @@ another is a UI that lies.
 *and* energy up front, because charging one and failing the other leaves the player
 paying twice for the same thing.
 
-**Small world-art is drawn parametrically too**, not just UI: `house.gd` draws the
-hut, and draws it **standing up** rather than from the zenith, because everything
+**Small world-art is drawn parametrically too**, not just UI: `campfire.gd` draws
+the fire — a fire is not a shape, it is a movement, and three tongues on periods
+that never come back into step is what a four-frame sprite cannot do without
+showing its loop — `bridge.gd` draws a span that is as long as it needs to be, and
+`house.gd` draws the hut, and draws it **standing up** rather than from the zenith, because everything
 else in the game is seen at an angle. The rule that makes it work is that each wall
 rises up the screen from its own ground line, so the back wall climbs out of the
 footprint and the front wall climbs into it. Its comments hold the rest: straw runs

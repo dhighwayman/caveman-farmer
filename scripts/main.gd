@@ -1,159 +1,115 @@
 extends Node2D
 
-## Builds the single stage and handles planting, gathering, energy, the day, and
-## what you have made and carry.
+## Owns the world's state: what you carry, what you have made, what you have left
+## in you, and everything you have changed about the map.
+##
+## What it no longer does is *build* the map. The field used to be 40x40 and was
+## laid out cell by cell in `_ready()`; the world is now 280x280, which is fifty
+## times the ground and about ninety-six thousand nodes if you keep doing that.
+## So `World` answers what any cell is without being asked first, `ground.gd`
+## draws the few hundred you can see, and this file keeps only two things around
+## you: the props you could walk up to and the walls that stop you walking into
+## water. Everything outside that square is forgotten, because asking again gives
+## the same answer.
+##
+## The rules are unchanged, and still all here: this is the only place that spends
+## energy, spends materials or mutates what you carry. Everything else reports
+## upwards by signal.
 
 const CropScene := preload("res://scenes/crop.tscn")
 const PropScene := preload("res://scenes/prop.tscn")
-const GRASS := preload("res://assets/tile_grass.png")
-const GRASS_FLOWERS := preload("res://assets/tile_grass_flowers.png")
-const TILLED := preload("res://assets/tile_tilled.png")
-const WATER := preload("res://assets/tile_water.png")
-const FOREST := preload("res://assets/tile_forest.png")
-const SHORE := preload("res://assets/tile_shore.png")
-const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
-const HUT_FLOOR := preload("res://assets/tile_hut_floor.png")
 
-## Roughly what fraction of the field grows flowers, as a percentage.
-const FLOWER_CHANCE := 12
+## How much of the world is real at once, in cells to a chunk and chunks each way
+## from the one you are standing in. Fifty by fifty cells, against a view of
+## thirty by seventeen, so nothing is ever created or destroyed within sight.
+##
+## Keyed on the chunk rather than the cell on purpose: rebuilding every time you
+## cross a cell is four times a second, and there is nothing to do most of those
+## times. This way it happens once every ten cells and the work between is none.
+const CHUNK := 10
+const CHUNKS := 2
 
-## Roughly what fraction of the field each prop covers, as a percentage. They
-## come out of one number rather than a roll each, so these add up: about a
-## seventh of the field starts with something standing on it, which leaves
-## enough clear grass between them to actually farm.
-const SCATTER := {
-	Harvestable.TREE: 4,
-	Harvestable.ORE: 3,
-	Harvestable.BUSH: 4,
-	Harvestable.WOOD: 2,
-	Harvestable.STONE: 2,
-}
-
-## Cells around the player's starting spot left clear, so the game does not
-## begin with a tree drawn on top of you.
+## Cells around the very first spot cleared of props, so the game does not begin
+## with a tree drawn on top of you. It is written into `_worked` before anything
+## is streamed in, which makes the clearing the first thing you ever changed about
+## the world rather than a special case in the loop that builds it.
 const CLEARING := 3
 
 ## A day's worth of work. Everything else is priced against this number: with a
 ## tree at 4 a hit, a full day fells about eight of them.
 const MAX_ENERGY := 100
 
-## What pushing a seed into the soil takes out of you.
+## What pushing a seed into the soil takes out of you, and what banking a fire up
+## and getting it lit does.
 const PLANT_ENERGY := 2
+const FIRE_ENERGY := 3
 
 ## Below this fraction of your energy you are tired. It is the energy bar's own
 ## threshold rather than a number of this file's, so the red bar means exactly
 ## "cansado": you drag your feet, and you cannot swing at anything.
 const TIRED_BELOW := EnergyBar.WARN
 
-## What a night in the open leaves you with, against a roof's full hundred. It is
-## generous on purpose - the point is that sleeping rough is worse than a house,
-## not that you can be trapped without one.
+## What a night beside a fire in the open leaves you with, against a roof's full
+## hundred. Generous on purpose - a fire is already the thing you cannot sleep
+## without, so the roof has to be worth having and not worth needing.
 const ROUGH_SLEEP := 0.6
 
 ## What a cast takes out of you, and how often the line comes back with something.
-## One number rather than two, because there is nowhere left to cast that is merely
-## worse: no ripples, no cast.
 const CAST_ENERGY := 2
 const CATCH_CHANCE := 70
 
 ## How near a shoal has to be, in cells, to cast at it. Two, measured from the
-## bank, is exactly the far row of fish - so both rows of river are within reach
-## and nothing beyond them is.
+## bank, is the far row of a narrow river - so both rows are within reach and
+## nothing beyond them is.
 const SHOAL_REACH := 2
 
-## Which of the border's rings hold fish, and roughly what fraction of them does,
-## as a percentage. The two nearest rings only: a shoal you cannot reach from the
-## bank would be a promise the river does not keep.
-##
-## The fraction is low on purpose. Now that the ripples are the whole permission,
-## they have to be somewhere rather than everywhere: at this rate each side of the
-## field gets three or four patches with clear water between them, so walking the
-## bank to find one is part of fishing.
-const SHOAL_RINGS := [2, 3]
-const SHOAL_CHANCE := 4
+## How near a fire has to be to sleep by it. One cell: you lie down beside it, or
+## you do not lie down.
+const FIRE_REACH := 1
 
-## The farmable field.
-const GRID_SIZE := Vector2i(40, 40)
-
-## The border read as a cross-section, one entry per ring outwards from the
-## field: the bank the grass ends on, three of river, then the forest.
-##
-## A table rather than width arithmetic, because the border is a shape and this
-## way you can read the shape off in one line. `BORDER` is how many rings that
-## is, and the world has no backdrop behind it, so this only has to be wide
-## enough to fill the view once the camera stops at its limits.
-const RINGS := [SHORE, WATER, WATER, WATER, FOREST_EDGE, FOREST, FOREST, FOREST]
-const BORDER := 8
-
-## How many of those rings you can stand on. The bank, and only the bank: the walls
-## start one ring out from the field instead of at its edge, which is what lets you
-## walk down to the water rather than fish it from the last row of grass. Nothing
-## grows or gets built out there - `Grid.in_bounds` still ends at the field - so the
-## shore is somewhere you go to do exactly one thing.
-const WALKABLE := 1
-
-## How many frames each ring's texture holds. One is a plain tile; more is a
-## sheet of transitions, and then which frame to use depends on which way the
-## cell faces and on a per-cell roll.
-const RING_FRAMES := [24, 1, 1, 1, 24, 1, 1, 1]
-
-## How many wanderings of the same edge each transition sheet carries. One tile
-## repeated along a border shows its wobble every 32 pixels and starts to read as
-## a frieze; picking between three by cell breaks that up.
-const EDGE_VARIANTS := 3
-
-## Which sides of its ring a border cell sits on.
-const TOP := 1
-const RIGHT := 2
-const BOTTOM := 4
-const LEFT := 8
-
-## Frame per combination of sides, in the order the transition sheets are
-## written: the four straight edges, then the four corners.
-const EDGE_FRAME := {
-	TOP: 0, RIGHT: 1, BOTTOM: 2, LEFT: 3,
-	TOP | LEFT: 4, TOP | RIGHT: 5, BOTTOM | RIGHT: 6, BOTTOM | LEFT: 7,
-}
-
-## The forest rings that get real trees, and roughly what fraction of each does,
-## as a percentage. Two rings rather than one because a single row lines up and
-## reads as a fence; with a second row behind it the Y sort gives the edge some
-## depth. And well under 100, because the gaps are what make it woodland.
-const TREELINE := [5, 6]
-const TREELINE_DENSITY := 55
+## A cell nobody is ever standing in, so that the first comparison against it
+## always differs.
+const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
 @onready var _ground: Node2D = $Ground
 @onready var _entities: Node2D = $Entities
 @onready var _player: Player = $Entities/Player
+@onready var _walls: StaticBody2D = $Walls
 @onready var _highlight: Node2D = $Highlight
 @onready var _hud: CanvasLayer = $HUD
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
+@onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
 
-var _tiles := {}  # Vector2i -> Sprite2D
 var _crops := {}  # Vector2i -> Node2D
-var _props := {}  # Vector2i -> Harvestable
+var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
+## What the world no longer looks like: cell -> the kind that is there now, or
+## `Harvestable.GONE` for nothing. The only record of your work on the map, and it
+## holds one entry per cell you have actually touched rather than one per cell.
+var _worked := {}
 var _carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
 var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
 var _held := Toolkit.NONE
 var _energy := MAX_ENERGY
 var _day := 1
 var _house: House = null
-var _fishing := {}  # Vector2i -> true, for the water cells that hold fish
+var _fires := {}  # Vector2i -> Campfire
+## The cells a bridge has laid a deck over. Water as far as `World` is concerned,
+## and walkable as far as your feet are, which is the whole of what a bridge is.
+var _decks := {}
 var _resting := false
+## Where the streaming last ran, and where the hints last looked. Both start
+## nowhere, so that the first frame counts as arriving somewhere.
+var _chunk := NOWHERE
+var _cell := NOWHERE
 
 
 func _ready() -> void:
-	_build_ground()
-	_build_banks()
-	_player.position = Grid.cell_to_world(GRID_SIZE / 2)
+	_player.position = Grid.cell_to_world(World.START)
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
-	_build_props()
-	_build_treeline()
-	_stand_in_front()
-	_build_shoals()
+	_clear_start()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
 	_clock.day_changed.connect(_on_day_changed)
@@ -166,10 +122,19 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var cell := _player_cell()
-	_highlight.visible = Grid.in_bounds(cell, GRID_SIZE)
+	_highlight.visible = _walkable(cell)
 	_highlight.position = Grid.cell_to_world(cell)
 	if _house:
 		_house.show_inside(_house.covers(cell))
+
+	if cell == _cell:
+		return
+	_cell = cell
+	var chunk := _chunk_of(cell)
+	if chunk != _chunk:
+		_chunk = chunk
+		_stream()
+	_notice(cell)
 
 
 ## Opening the workshop and reaching for a tool live here rather than in the
@@ -197,173 +162,129 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
-func _build_ground() -> void:
-	for y in range(-BORDER, GRID_SIZE.y + BORDER):
-		for x in range(-BORDER, GRID_SIZE.x + BORDER):
-			var cell := Vector2i(x, y)
-			var tile := Sprite2D.new()
-			_dress_ground(tile, cell)
-			tile.position = Grid.cell_to_world(cell)
-			_ground.add_child(tile)
-			_tiles[cell] = tile
+## Clears the props off the spot you wake up on, by writing them out of the world
+## before the world is first asked.
+func _clear_start() -> void:
+	for y in range(-CLEARING, CLEARING + 1):
+		for x in range(-CLEARING, CLEARING + 1):
+			var cell := World.START + Vector2i(x, y)
+			if Vector2(Vector2i(x, y)).length() <= CLEARING:
+				_worked[cell] = Harvestable.GONE
 
 
-## Gives a ground tile its texture, and on the two transition rings also the
-## frame that faces the right way.
-func _dress_ground(tile: Sprite2D, cell: Vector2i) -> void:
-	var outside := _depth_outside_field(cell)
-	if outside <= 0:
-		# Scatter flowers with a hash rather than a pattern, so they land
-		# irregularly instead of in visible diagonal stripes.
-		var noise := absi((cell.x * 73856093) ^ (cell.y * 19349663)) % 100
-		tile.texture = GRASS_FLOWERS if noise < FLOWER_CHANCE else GRASS
-		return
-
-	var ring := mini(outside, RINGS.size()) - 1
-	tile.texture = RINGS[ring]
-	if RING_FRAMES[ring] > 1:
-		tile.hframes = RING_FRAMES[ring]
-		# The sheet is grouped by which way the edge faces, and within each group
-		# by wandering, so the frame is one times the other.
-		var noise := absi((cell.x * 15485863) ^ (cell.y * 32452843)) % EDGE_VARIANTS
-		tile.frame = EDGE_FRAME[_ring_sides(cell, outside)] * EDGE_VARIANTS + noise
-
-
-## Which sides of its own ring a border cell is on. A cell on a straight stretch
-## is on one; a cell at a corner is on two, which is what picks the corner tile.
-func _ring_sides(cell: Vector2i, depth: int) -> int:
-	var sides := 0
-	if cell.y == -depth:
-		sides |= TOP
-	if cell.y == GRID_SIZE.y - 1 + depth:
-		sides |= BOTTOM
-	if cell.x == -depth:
-		sides |= LEFT
-	if cell.x == GRID_SIZE.x - 1 + depth:
-		sides |= RIGHT
-	return sides
-
-
-## How many rings beyond the field's edge a cell sits. Zero or less means
-## inside, and how far inside, which is why callers test for `<= 0` rather
-## than `== 0`.
-func _depth_outside_field(cell: Vector2i) -> int:
-	return maxi(
-		maxi(-cell.x, cell.x - (GRID_SIZE.x - 1)),
-		maxi(-cell.y, cell.y - (GRID_SIZE.y - 1)))
-
-
-## Rect2 covering the walkable field, in world coordinates.
-func _field_rect() -> Rect2:
+func _limit_camera() -> void:
+	# Stop the camera at the scenery's outer edge so the void beyond is never
+	# visible, which is what lets the border stay narrow.
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var margin := World.BORDER * Grid.TILE_SIZE
 	var half := Grid.TILE_SIZE * 0.5
-	return Rect2(Grid.cell_to_world(Vector2i.ZERO) - half, Vector2(GRID_SIZE) * Grid.TILE_SIZE)
+	var field := Rect2(Grid.cell_to_world(Vector2i.ZERO) - half,
+		Vector2(World.SIZE) * Grid.TILE_SIZE)
+	camera.limit_left = int(field.position.x - margin.x)
+	camera.limit_top = int(field.position.y - margin.y)
+	camera.limit_right = int(field.end.x + margin.x)
+	camera.limit_bottom = int(field.end.y + margin.y)
 
 
-func _build_banks() -> void:
-	# Four static walls around the field, rather than a body per border tile. They
-	# ring the walkable area rather than the field, so the bank is inside them.
-	var field := _field_rect().grow(WALKABLE * Grid.TILE_SIZE.x)
-	var thickness := BORDER * Grid.TILE_SIZE.x
-	var banks := StaticBody2D.new()
-	add_child(banks)
-	for rect in [
-		Rect2(field.position.x - thickness, field.position.y, thickness, field.size.y),
-		Rect2(field.end.x, field.position.y, thickness, field.size.y),
-		Rect2(field.position.x - thickness, field.position.y - thickness,
-			field.size.x + thickness * 2.0, thickness),
-		Rect2(field.position.x - thickness, field.end.y,
-			field.size.x + thickness * 2.0, thickness),
-	]:
-		var shape := RectangleShape2D.new()
-		shape.size = rect.size
-		var collider := CollisionShape2D.new()
-		collider.shape = shape
-		collider.position = rect.get_center()
-		banks.add_child(collider)
+func _chunk_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(cell.x) / CHUNK), floori(float(cell.y) / CHUNK))
 
 
-func _build_props() -> void:
-	var start := _player_cell()
-	for y in GRID_SIZE.y:
-		for x in GRID_SIZE.x:
+## Brings the square of world around you into being, and lets the rest go.
+##
+## Three things live in that square: the props you could reach, the walls that
+## make water water, and the ripples that say where the fish are. None of them is
+## saved, because `World` can always say what belongs there and `_worked` says
+## what you did to it.
+func _stream() -> void:
+	var span := (CHUNKS * 2 + 1) * CHUNK
+	var live := Rect2i((_chunk - Vector2i.ONE * CHUNKS) * CHUNK,
+		Vector2i(span, span))
+	_stream_props(live)
+	_stream_walls(live)
+	_stream_shoals(live)
+
+
+func _stream_props(live: Rect2i) -> void:
+	for cell in _props.keys():
+		if not live.has_point(cell):
+			_props[cell].queue_free()
+			_props.erase(cell)
+
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
 			var cell := Vector2i(x, y)
-			if Vector2(cell - start).length() <= CLEARING:
+			if _props.has(cell) or _crops.has(cell) or _fires.has(cell):
 				continue
-			var kind := _prop_kind(cell)
+			if _house and _house.covers(cell):
+				continue
+			var kind: int = _worked.get(cell, World.prop_at(cell))
 			if kind != Harvestable.GONE:
 				_add_prop(cell, kind)
+	_stand_in_front()
 
 
-## The forest's front row: real trees, so the trunks the field looks out at are
-## actual trunks rather than a tile pretending.
+## The walls, as one static body rebuilt from whatever water is nearby.
 ##
-## They are the same scene the field's trees are, but they never go into
-## `_props`, so nothing can work them - which is the whole point, they are
-## scenery on ground the banks make unreachable.
-func _build_treeline() -> void:
-	for y in range(-BORDER, GRID_SIZE.y + BORDER):
-		for x in range(-BORDER, GRID_SIZE.x + BORDER):
-			var cell := Vector2i(x, y)
-			if not TREELINE.has(_depth_outside_field(cell)):
-				continue
-			var noise := absi((cell.x * 68111) ^ (cell.y * 480187)) % 100
-			if noise >= TREELINE_DENSITY:
-				continue
-			var tree := PropScene.instantiate()
-			tree.kind = Harvestable.TREE
-			# Shove each one well off its cell centre. Half a tile is enough to
-			# break the row up; any less and the grid underneath shows through
-			# as evenly spaced trunks.
-			tree.position = Grid.cell_to_world(cell) + Vector2(
-				noise % 17 - 8, (noise * 7) % 13 - 6)
-			_entities.add_child(tree)
+## There used to be four of them, ringing a square field. Water is not a ring any
+## more - it is a river that wanders, a sea with a coast, and ponds in a marsh -
+## so the walls are worked out from the ground instead of drawn round it. Not one
+## body per cell, though: each row of unwalkable cells is merged into runs first,
+## which turns the river into a handful of long rectangles rather than a thousand
+## little ones.
+func _stream_walls(live: Rect2i) -> void:
+	for old in _walls.get_children():
+		_walls.remove_child(old)
+		old.free()
+
+	for y in range(live.position.y, live.end.y):
+		var open := false
+		var run := 0
+		for x in range(live.position.x, live.end.x + 1):
+			# One past the edge always counts as walkable, which is what closes
+			# a run that reaches the far side.
+			var solid := x < live.end.x and not _walkable(Vector2i(x, y))
+			if solid and not open:
+				open = true
+				run = x
+			elif not solid and open:
+				open = false
+				_add_wall(run, x, y)
 
 
-## The fish, scattered through the two nearest rings of river with the same hash
-## trick as the flowers. Fixed per cell rather than rolled, so a stretch of bank
-## you learn is a good spot stays a good spot.
-func _build_shoals() -> void:
+func _add_wall(from_x: int, to_x: int, y: int) -> void:
+	var half := Grid.TILE_SIZE * 0.5
+	var rect := Rect2(Grid.cell_to_world(Vector2i(from_x, y)) - half,
+		Vector2((to_x - from_x) * Grid.TILE_SIZE.x, Grid.TILE_SIZE.y))
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	collider.position = rect.get_center()
+	_walls.add_child(collider)
+
+
+func _stream_shoals(live: Rect2i) -> void:
 	var spots := []
-	for y in range(-BORDER, GRID_SIZE.y + BORDER):
-		for x in range(-BORDER, GRID_SIZE.x + BORDER):
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
 			var cell := Vector2i(x, y)
-			if not SHOAL_RINGS.has(_depth_outside_field(cell)):
-				continue
-			# Shifted onto positive coordinates before hashing, unlike the flowers,
-			# because unlike the flowers this runs *outside* the field: a negative
-			# times an odd multiplier, xored and then made positive, is not the same
-			# spread as a positive one, and the north bank came out with a quarter as
-			# many shoals as the south. Only visible once the ripples decide where
-			# you may fish.
-			var noise := absi(((cell.x + BORDER) * 45589)
-				^ ((cell.y + BORDER) * 196613)) % 100
-			if noise >= SHOAL_CHANCE:
-				continue
-			_fishing[cell] = true
-			spots.append(Grid.cell_to_world(cell))
+			if not _decks.has(cell) and World.has_shoal(cell):
+				spots.append(Grid.cell_to_world(cell))
 	_shoals.show_spots(spots)
-
-
-## Which prop belongs on a cell, or GONE for bare grass.
-func _prop_kind(cell: Vector2i) -> int:
-	# Same trick as the flowers, with different multipliers so the props do not
-	# land on exactly the cells that already grew a flower.
-	var noise := absi((cell.x * 15485863) ^ (cell.y * 32452843)) % 100
-	var edge := 0
-	for kind in SCATTER:
-		edge += SCATTER[kind]
-		if noise < edge:
-			return kind
-	return Harvestable.GONE
 
 
 func _add_prop(cell: Vector2i, kind: int) -> void:
 	var prop := PropScene.instantiate()
 	prop.kind = kind
-	prop.position = Grid.cell_to_world(cell)
+	prop.position = Grid.cell_to_world(cell) + World.prop_offset(cell)
 	prop.gathered.connect(_on_gathered)
-	# Free the cell up again, so you can plant where the tree used to be.
-	prop.emptied.connect(func() -> void: _props.erase(cell))
+	# Both of these write down what the world can no longer tell you: what this
+	# cell has turned into, and that it is empty now.
+	prop.became.connect(func(next: int) -> void: _worked[cell] = next)
+	prop.emptied.connect(func() -> void:
+		_worked[cell] = Harvestable.GONE
+		_props.erase(cell))
 	_entities.add_child(prop)
 	_props[cell] = prop
 
@@ -381,25 +302,103 @@ func _stand_in_front() -> void:
 	_entities.move_child(_player, -1)
 
 
-func _limit_camera() -> void:
-	# Stop the camera at the border's outer edge so the void beyond is never
-	# visible, which is what lets the border stay narrow.
-	var camera: Camera2D = _player.get_node("Camera2D")
-	var margin := BORDER * Grid.TILE_SIZE
-	var field := _field_rect()
-	camera.limit_left = int(field.position.x - margin.x)
-	camera.limit_top = int(field.position.y - margin.y)
-	camera.limit_right = int(field.end.x + margin.x)
-	camera.limit_bottom = int(field.end.y + margin.y)
-
-
 func _player_cell() -> Vector2i:
 	return Grid.world_to_cell(_player.position)
 
 
+## Whether your feet can be somewhere. `World` says what the ground is; this adds
+## the one thing the ground does not know about, which is the planks you have laid
+## over it.
+func _walkable(cell: Vector2i) -> bool:
+	return _decks.has(cell) or World.walkable(cell)
+
+
+# --------------------------------------------------------------------------
+# What he notices
+# --------------------------------------------------------------------------
+
+## Points out whatever is worth pointing out about where you have just walked.
+##
+## Called once per cell you step into, and in order of importance: `think`
+## returns whether the thought was news, so the first thing he has not worked out
+## yet is the only thing he says. Everything he could notice is something this
+## file already knew - which is why the tutorial needed no state of its own.
+func _notice(cell: Vector2i) -> void:
+	var zone := World.zone_at(cell)
+	if _thought.think(StringName("zona_%d" % zone),
+			World.ZONES[zone]["thought"]):
+		return
+	if zone == World.VADO and _thought.think(&"vado"):
+		return
+
+	for step: Vector2i in _around(1):
+		var prop: Harvestable = _props.get(cell + step)
+		if prop and prop.workable() and _notice_prop(prop.kind):
+			return
+
+	if _notice_water(cell):
+		return
+	if World.sowable(cell) and not _props.has(cell) and not _crops.has(cell) \
+			and _thought.think(&"sembrar"):
+		return
+	if Toolkit.can_pay(_carried, House.STAGES[House.FLOOR]["costs"]) \
+			and _thought.think(&"refugio"):
+		return
+
+
+## What to think about a prop within arm's reach: how to work it if he has never
+## worked one, how to work it *better* once he owns the tool for it.
+func _notice_prop(kind: int) -> bool:
+	if kind == Harvestable.TREE:
+		return _thought.think(&"con_hacha") if _tools.has(Toolkit.AXE) \
+			else _thought.think(&"talar")
+	if kind == Harvestable.ORE:
+		return _thought.think(&"con_pico") if _tools.has(Toolkit.PICK) \
+			else _thought.think(&"mena")
+	return _thought.think(&"recoger")
+
+
+func _notice_water(cell: Vector2i) -> bool:
+	var sea := false
+	var fresh := false
+	for step: Vector2i in _around(1):
+		var zone := World.zone_at(cell + step)
+		if zone == World.MAR:
+			sea = true
+		elif zone == World.RIO or zone == World.POZA:
+			fresh = true
+	if not sea and not fresh:
+		return false
+	if _tools.has(Toolkit.ROD) and _thought.think(&"con_cana"):
+		return true
+	if sea and _thought.think(&"mar"):
+		return true
+	if fresh and _thought.think(&"rio"):
+		return true
+	# Only once he knows what a river is for is a bridge worth thinking about.
+	return fresh and _thought.known(&"rio") and _thought.think(&"puente")
+
+
+## The offsets within `reach` cells, the cell itself included. Built rather than
+## listed because the two callers want different reaches.
+func _around(reach: int) -> Array:
+	var steps := []
+	for y in range(-reach, reach + 1):
+		for x in range(-reach, reach + 1):
+			steps.append(Vector2i(x, y))
+	return steps
+
+
+# --------------------------------------------------------------------------
+# Working the land
+# --------------------------------------------------------------------------
+
 func _on_plant_requested() -> void:
 	var cell := _player_cell()
-	if not Grid.in_bounds(cell, GRID_SIZE) or _crops.has(cell) or _props.has(cell):
+	# Seed only takes where the table says it does, which is the plain and the
+	# marsh. The world got fifty times bigger; the farm did not.
+	if not World.sowable(cell) or _crops.has(cell) or _props.has(cell) \
+			or _fires.has(cell):
 		return
 	# The house's floor is a floor. Nothing grows on it.
 	if _house and _house.covers(cell):
@@ -410,7 +409,7 @@ func _on_plant_requested() -> void:
 
 	await _player.action_hit
 
-	_tiles[cell].texture = TILLED
+	_ground.till(cell)
 
 	var crop := CropScene.instantiate()
 	crop.position = Grid.cell_to_world(cell)
@@ -424,10 +423,13 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _props.get(cell)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot. If you are on the bank with the rod out,
-		# that same key is a cast rather than a wasted press - which is why
-		# fishing needed no key of its own.
-		if _held == Toolkit.ROD and _on_the_shore(cell):
+		# Nothing to work underfoot, so what is in your hands decides what that
+		# key means. The rod casts a line and the hoguera goes in the ground -
+		# which is why neither fishing nor lighting a fire needed a key of its
+		# own.
+		if _held == Toolkit.FIRE:
+			_light_fire(cell)
+		elif _held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
 		return
 
@@ -453,6 +455,7 @@ func _on_gather_requested() -> void:
 	_spend(cost)
 	if helping != Toolkit.NONE:
 		_wear(helping)
+	var bare := prop.kind
 
 	# Wait for the hands to actually arrive. `act` refused a second action, so
 	# exactly one `action_hit` is coming and this cannot be left waiting.
@@ -463,6 +466,18 @@ func _on_gather_requested() -> void:
 	var still: Harvestable = _props.get(cell)
 	if still:
 		still.hit()
+
+	# Having done it the hard way is the moment to think about the easy way, and
+	# only then: an axe suggested before the first tree is a manual. The test is
+	# that the thing you were hitting is no longer what it was - a felled tree is
+	# still a prop on that cell, it is a log now, so "is it gone" would never
+	# fire for the one case this is for.
+	var after: Harvestable = _props.get(cell)
+	if helping == Toolkit.NONE and (not after or after.kind != bare):
+		if bare == Harvestable.TREE:
+			_thought.think(&"hacha")
+		elif bare == Harvestable.ORE:
+			_thought.think(&"pico")
 
 
 ## Whether there is enough left for an action. Flashes the bar when there is
@@ -477,37 +492,57 @@ func _has_energy(amount: int) -> bool:
 func _spend(amount: int) -> void:
 	_energy -= amount
 	_hud.show_energy(_energy, MAX_ENERGY)
-	# The one place energy leaves is the one place that can notice you are spent.
+	# The one place energy leaves is the one place that can notice you are spent,
+	# and the first time it does is the one moment "you need a fire" is useful.
 	_player.tired = _tired()
+	if _tired():
+		_thought.think(&"cansado")
 
 
-## Whether you are standing on the bank: the one ring of border you can walk out
-## onto, with your feet on the sand and the water in front of you. Asking the ring
-## rather than listing coordinates means the corners come out right for free.
-func _on_the_shore(cell: Vector2i) -> bool:
-	return _depth_outside_field(cell) == WALKABLE
+## Whether the day has caught up with you.
+func _tired() -> bool:
+	return float(_energy) / MAX_ENERGY <= TIRED_BELOW
 
 
-## Whether any of the river's shoals is within casting distance.
+# --------------------------------------------------------------------------
+# Fishing
+# --------------------------------------------------------------------------
+
+## Whether there is any water at all within casting distance - the test for
+## whether pressing the key with a rod out was even an attempt at fishing.
+func _water_near(cell: Vector2i) -> bool:
+	for step: Vector2i in _around(SHOAL_REACH):
+		if World.watery(cell + step):
+			return true
+	return false
+
+
+## Whether any shoal is within casting distance. Asks the world cell by cell
+## rather than keeping a list, which is what lets the sea be the size it is.
 func _shoal_near(cell: Vector2i) -> bool:
-	for spot in _fishing:
-		if absi(spot.x - cell.x) <= SHOAL_REACH and absi(spot.y - cell.y) <= SHOAL_REACH:
+	for step: Vector2i in _around(SHOAL_REACH):
+		if not _decks.has(cell + step) and World.has_shoal(cell + step):
 			return true
 	return false
 
 
 ## Casts a line, if there is anything down there to cast at. Bare water is refused
 ## before a thing is spent, the same way a stripped bush is free to poke at: the
-## rings already said where the fish are, so this is a mistake the game can simply
-## decline. It still flashes, or a refusal and a dead key would look identical.
+## ripples already said where the fish are, so this is a mistake the game can
+## simply decline. It still flashes, or a refusal and a dead key would look
+## identical.
 ##
-## Unlike everything else that costs energy, a cast that *is* allowed can still come
-## back with nothing - and that miss has to say something too, for the same reason.
+## Unlike everything else that costs energy, a cast that *is* allowed can still
+## come back with nothing - and that miss has to say something too, for the same
+## reason. It says it later than it used to: the cast now runs into the wait for a
+## bite, so the answer arrives when the rod twitches rather than the instant the
+## line hits the water.
 func _cast(cell: Vector2i) -> void:
 	if not _shoal_near(cell):
 		_hud.deny_catch()
 		return
-	if not _has_energy(CAST_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.ROD]["acts"]):
+	if not _has_energy(CAST_ENERGY) \
+			or not _player.act(Toolkit.KINDS[Toolkit.ROD]["acts"]):
 		return
 	_spend(CAST_ENERGY)
 	_wear(Toolkit.ROD)
@@ -520,10 +555,96 @@ func _cast(cell: Vector2i) -> void:
 		_hud.deny_catch()
 
 
+# --------------------------------------------------------------------------
+# Fire, shelter and sleep
+# --------------------------------------------------------------------------
+
+## Puts the fire you are carrying on the ground and lights it.
+func _light_fire(cell: Vector2i) -> void:
+	if not _walkable(cell) or _props.has(cell) or _crops.has(cell) \
+			or _fires.has(cell):
+		_hud.deny_materials()
+		return
+	if not _has_energy(FIRE_ENERGY) \
+			or not _player.act(Toolkit.KINDS[Toolkit.FIRE]["acts"]):
+		return
+	_spend(FIRE_ENERGY)
+	# Spent when the crouch is paid for, like every other tool: what you are
+	# carrying is a hearth's worth of wood, and it stops being yours here.
+	_wear(Toolkit.FIRE)
+
+	await _player.action_hit
+
+	var fire := Campfire.new()
+	fire.cell = cell
+	fire.position = Grid.cell_to_world(cell)
+	fire.died.connect(func() -> void: _fires.erase(cell))
+	_entities.add_child(fire)
+	_stand_in_front()
+	_fires[cell] = fire
+	_thought.think(&"hoguera_puesta")
+
+
+## The fire you could lie down beside, or null.
+func _fire_near(cell: Vector2i) -> Campfire:
+	for step: Vector2i in _around(FIRE_REACH):
+		var fire: Campfire = _fires.get(cell + step)
+		if fire:
+			return fire
+	return null
+
+
+## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
+##
+## This is the one rule the night got: time no longer hands your energy back and
+## neither does lying down on bare ground. A fire has to be burning next to you,
+## it burns one of its nights for the trouble, and a roof over the two of you is
+## what makes the difference between waking up whole and waking up most of the
+## way there.
+func _on_rest_requested() -> void:
+	# The animation and the blink are both awaited, so guard against lying down
+	# twice while they play.
+	if _resting:
+		return
+	var fire := _fire_near(_player_cell())
+	if not fire:
+		_hud.deny_energy()
+		_thought.think(&"sin_hoguera")
+		return
+	if not _player.act(Player.REST):
+		return
+	_resting = true
+
+	var indoors := _house != null and _house.finished() \
+		and _house.covers(_player_cell())
+
+	# He sits down, settles, and falls asleep. Only then does the screen go: the
+	# old cut came a third of a second after the key, which read as a teleport.
+	await _player.action_hit
+	fire.burn()
+	await _hud.blink()
+
+	_clock.skip_to_dawn()
+	_energy = MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP)
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_resting = false
+	if not indoors:
+		_thought.think(&"al_raso")
+
+
 ## Puts up the next stage of the shelter, founding one under your feet if there is
-## not one yet. Three presses of the same key from bare grass to a roof.
+## not one yet - or lays a bridge, if you are standing on a bank with water in
+## front of you. One key, because they are the same intention: make this place
+## somewhere you can be.
 func _on_build_requested() -> void:
 	var cell := _player_cell()
+
+	# The bank goes first. A house on the water's edge was never going to happen,
+	# and a bridge from anywhere else cannot, so there is nothing to be ambiguous
+	# about.
+	if not (_house and _house.covers(cell)) and _lay_bridge(cell):
+		return
 
 	if not _house:
 		if not _room_for_house(cell):
@@ -547,11 +668,39 @@ func _on_build_requested() -> void:
 	_refresh_craft()
 
 
-## Whether a house centred here would fit: inside the field, and on ground with
-## nothing already standing or growing on it.
+## Lays planks over the water in front of you, and says whether that is what the
+## key was for. Whichever of the four sides has water with land beyond it wins;
+## on a bank there is only ever one.
+func _lay_bridge(cell: Vector2i) -> bool:
+	for step: Vector2i in World.AROUND:
+		var span := Bridge.span(cell, step)
+		if span.is_empty():
+			continue
+		if not _pay_for(Bridge.price(span)):
+			# It was a bridge you were asking for, and you could not afford it.
+			# Saying so is the answer; falling through to found a house on the
+			# bank would not be.
+			return true
+		var bridge := Bridge.new()
+		bridge.cells = span
+		bridge.step = step
+		# Under the entities and over the ground, which is exactly where a deck
+		# belongs: you walk on it, and it never hides you.
+		_ground.add_child(bridge)
+		for deck: Vector2i in span:
+			_decks[deck] = true
+		# The walls were built when those cells were still water.
+		_stream()
+		return true
+	return false
+
+
+## Whether a house centred here would fit: on ground you can stand on, with
+## nothing already standing, growing or burning on it.
 func _room_for_house(centre: Vector2i) -> bool:
 	for cell in House.footprint(centre):
-		if not Grid.in_bounds(cell, GRID_SIZE) or _props.has(cell) or _crops.has(cell):
+		if not World.walkable(cell) or _props.has(cell) or _crops.has(cell) \
+				or _fires.has(cell):
 			return false
 	return true
 
@@ -564,8 +713,7 @@ func _found_house(centre: Vector2i) -> void:
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
 	_stand_in_front()
-	for cell in House.footprint(centre):
-		_tiles[cell].texture = HUT_FLOOR
+	_ground.lay_floor(House.footprint(centre))
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking
@@ -585,29 +733,9 @@ func _pay_for(stage: Dictionary) -> bool:
 	return true
 
 
-## Sleeps until dawn. Under a finished roof that is a full night; anywhere else it
-## is a night on the ground, which is worth less but is never worth nothing - the
-## whole point is that you cannot get stuck without a house.
-func _on_rest_requested() -> void:
-	# The blink is awaited, so guard against lying down twice while it plays.
-	if _resting:
-		return
-	_resting = true
-
-	var indoors := _house != null and _house.finished() and _house.covers(_player_cell())
-	await _hud.blink()
-
-	_clock.skip_to_dawn()
-	_energy = MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP)
-	_hud.show_energy(_energy, MAX_ENERGY)
-	_player.tired = _tired()
-	_resting = false
-
-
-## Whether the day has caught up with you.
-func _tired() -> bool:
-	return float(_energy) / MAX_ENERGY <= TIRED_BELOW
-
+# --------------------------------------------------------------------------
+# What you carry and what you have made
+# --------------------------------------------------------------------------
 
 ## The tool in your hands, if it is the one this job wants and has anything left
 ## in it. Anything else - empty hands, the wrong tool, a broken one - is
@@ -624,6 +752,8 @@ func _hold(kind: int) -> void:
 	if not _tools.has(kind):
 		return
 	_held = Toolkit.NONE if _held == kind else kind
+	if _held == Toolkit.FIRE:
+		_thought.think(&"hoguera_mano")
 	_show_tools()
 	_refresh_craft()
 
@@ -656,7 +786,7 @@ func _on_craft_requested(kind: int) -> void:
 	_tools[kind] = Toolkit.KINDS[kind]["uses"]
 	# Straight into empty hands, so the first thing you make is ready to use.
 	if _held == Toolkit.NONE:
-		_held = kind
+		_hold(kind)
 
 	_show_tools()
 	_refresh_craft()

@@ -10,6 +10,12 @@ extends Node2D
 
 ## Emitted when a hit hands something over.
 signal gathered(resource: StringName, amount: int)
+## Emitted when it turns into something else - a tree into a log, a stripped bush
+## back into a bush. The world is a function of the cell, so it can say what
+## *should* be standing here but not what you have already done to it: this is how
+## `main.gd` gets to write that down, and it is why walking away from a felled
+## tree and coming back does not find it standing again.
+signal became(kind: int)
 ## Emitted when there is nothing left and the node is about to go away.
 signal emptied
 
@@ -96,6 +102,7 @@ func _become(next: int) -> void:
 
 	kind = next
 	_take_shape()
+	became.emit(kind)
 
 	# A stripped bush is the one kind that turns back into another one on its
 	# own, without anybody hitting it.

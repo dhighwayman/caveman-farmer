@@ -1,8 +1,10 @@
 # Curso: Caveman Farmer desde cero
 
-Construye este juego paso a paso, desde instalar Godot hasta tener un campo
-salvaje que hay que despejar, rodeado de río y bosque. No hace falta saber Godot
-ni GDScript.
+Construye este juego paso a paso, desde instalar Godot hasta tener un mundo de
+280 por 280 casillas repartido en trece zonas — llanada, río, mar, bosque,
+cantera, cumbres, páramo, marisma, ciénaga — por el que un cavernícola anda, tala,
+pesca, cruza puentes y duerme junto al fuego, y que te va enseñando a jugar él
+solo. No hace falta saber Godot ni GDScript.
 
 El arte ya está hecho: en la lección 0 copias los PNG y te olvidas. Si te
 interesa cómo se generaron, está el apéndice al final.
@@ -26,6 +28,9 @@ interesa cómo se generaron, está el apéndice al final.
 | [12](12-herramientas-y-taller.md) | Herramientas, barra rápida y taller | Crafteo, durabilidad y un gesto por herramienta |
 | [13](13-cansancio-y-casa.md) | Cansarse, dormir y construir una casa | Un día que acaba y una choza de pie |
 | [14](14-pesca-y-orilla.md) | Peces en el río y bajar a la orilla | Se pesca con los pies en la arena, y solo donde burbujea |
+| [15](15-el-mundo-grande.md) | Un mundo cincuenta veces mayor | Trece zonas, un río con vados y un puente que tiendes tú |
+| [16](16-pensamientos.md) | Un cavernícola que piensa | Un tutorial que va dentro del personaje |
+| [17](17-hoguera-y-descanso.md) | La hoguera, el descanso y la espera | Dormir cuesta fuego, y dos animaciones que duran |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -52,9 +57,15 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los quince puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los dieciocho puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
+
+Una lección intermedia puede repartir una versión de un fichero que el juego
+terminado ya no tiene — `main.gd` aparece en nueve lecciones —, y eso está bien:
+lo único que se exige de una versión intermedia es que arranque limpia. Lo que
+tiene que coincidir con el repositorio es **la última aparición** de cada
+fichero.
 
 ## Convenios
 

@@ -4,7 +4,9 @@ extends CharacterBody2D
 signal plant_requested
 signal gather_requested
 ## Emitted on the frame the hands land, so what the action does happens when it
-## looks like it should.
+## looks like it should. For an action that runs into another one - a cast into
+## the wait that follows it - this fires at the end of the last, which is what
+## makes the fish arrive after the waiting rather than before it.
 signal action_hit
 
 ## Pixels per second.
@@ -13,8 +15,6 @@ signal action_hit
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
-## Action frames per second. Four frames at 10 makes an action last 0.4 s.
-@export var act_fps := 10.0
 
 ## Which row of the walk sheet each way of facing is drawn on. Three rows and four
 ## directions, because sideways is drawn once and mirrored — and only sideways: the
@@ -28,38 +28,66 @@ const SIDE := 0
 const FRONT := 1
 const BACK := 2
 
-## The six actions: three bare-handed and three with a tool in his hands.
+## The eight actions: three bare-handed, three with a tool in his hands, and two
+## that are not blows at all.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
 const CHOP := 3
 const MINE := 4
 const CAST := 5
+const REST := 6
+const WAIT := 7
 
-## Which sheet each action is drawn from and which row of it.
-##
-## Two files rather than six rows of one, because the generator's canvas is what
-## caps how tall the character can be drawn: twelve frames of him fit on one, and
-## twenty-four come back at half the detail. They also came back with different
-## cell heights, which is why each sheet is its own sprite with its own offset
-## instead of one sprite swapping textures.
-const ACTIONS := {
-	SWING: {"tool": false, "row": 0},
-	PICK: {"tool": false, "row": 1},
-	PLANT: {"tool": false, "row": 2},
-	CHOP: {"tool": true, "row": 0},
-	MINE: {"tool": true, "row": 1},
-	CAST: {"tool": true, "row": 2},
-}
+## Which of the three sheets a row is drawn on.
+const BARE := 0
+const TOOL := 1
+const LONG := 2
 
-## Frames per action, and which of them is the one that lands. The same for all
-## six, because all six rows were drawn to that description - for the rod, the
-## frame that lands is the one where the line goes out.
+## Frames per row of every sheet, and how many frames into a row the hands land.
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
-## Not doing anything in particular. Also what a tool with no job of its own puts
-## in `Toolkit.KINDS[…]["acts"]`.
+## Everything an action differs in.
+##
+## `sheet` and `row` are where it is drawn; `fps` how fast it plays, `loops` how
+## many times the row repeats, `lands` which frame of the last loop is the one
+## that counts, and `then` what it runs into when it is over.
+##
+## Three sheets rather than one because the generator's canvas is what caps how
+## tall the character can be drawn: twelve frames of him fit on a sheet and
+## twenty-four come back at half the detail. They also came back with different
+## cell heights, which is why each is its own sprite with its own offset.
+##
+## The last three columns are what the two slow actions needed. Every row of the
+## first two sheets is four frames of a blow landing, and four frames at ten a
+## second is the right length for a blow. Resting and waiting for a bite are four
+## frames of *time passing*: played at a third of the speed, repeated, and landing
+## at the end rather than in the middle. `then` is what turns a cast into a cast
+## followed by a wait - one action as far as everything else is concerned, because
+## exactly one `action_hit` still comes out of it.
+const ACTIONS := {
+	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1,
+		"lands": IMPACT, "then": -1},
+	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1,
+		"lands": IMPACT, "then": -1},
+	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1,
+		"lands": IMPACT, "then": -1},
+	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1,
+		"lands": IMPACT, "then": -1},
+	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1,
+		"lands": IMPACT, "then": -1},
+	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1,
+		"lands": ACTION_FRAMES, "then": WAIT},
+	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 3,
+		"lands": ACTION_FRAMES, "then": -1},
+	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3,
+		"lands": ACTION_FRAMES, "then": -1},
+}
+
+## Not doing anything in particular. Also what a tool with no gesture of its own
+## puts in `Toolkit.KINDS[…]["acts"]`, and what `ACTIONS[…]["then"]` holds for an
+## action that runs into nothing.
 const NONE := -1
 
 ## Set from `main.gd` when the energy bar goes red. All it does here is slow you
@@ -67,8 +95,7 @@ const NONE := -1
 var tired := false
 
 @onready var _walk: Sprite2D = $Walk
-@onready var _act: Sprite2D = $Act
-@onready var _act_tool: Sprite2D = $ActTool
+@onready var _sheets: Array[Sprite2D] = [$Act, $ActTool, $ActLong]
 
 var _walk_time := 0.0
 var _action := NONE
@@ -80,7 +107,7 @@ var _landed := false
 ## they only exist turned.
 var _row := FRONT
 var _facing_left := false
-## Whichever of the two action sheets the current action is playing on.
+## Whichever of the three action sheets the current action is playing on.
 var _sheet: Sprite2D = null
 
 
@@ -123,41 +150,67 @@ func _physics_process(delta: float) -> void:
 
 ## Starts a one-shot action, or returns false if one is already playing.
 ##
-## That refusal does two jobs. Every action that starts runs to the end and
-## emits exactly one `action_hit`, so whoever waits on it is never left hanging;
-## and chopping cannot be sped up by hammering the key, because the animation is
-## what sets the pace.
+## That refusal does two jobs. Every action that starts runs to the end and emits
+## exactly one `action_hit` - counting whatever it runs into as part of itself -
+## so whoever waits on it is never left hanging; and chopping cannot be sped up by
+## hammering the key, because the animation is what sets the pace.
 func act(action: int) -> bool:
 	if _action != NONE:
 		return false
+	_begin(action)
+	return true
+
+
+## How long an action will take, in seconds, chain and all. `main.gd` asks so that
+## the screen can start fading at the moment he actually falls asleep instead of
+## at the moment he sits down.
+static func length_of(action: int) -> float:
+	var total := 0.0
+	while action != NONE:
+		var step: Dictionary = ACTIONS[action]
+		total += ACTION_FRAMES * step["loops"] / step["fps"]
+		action = step["then"]
+	return total
+
+
+func _begin(action: int) -> void:
 	_action = action
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
-	_sheet = _act_tool if ACTIONS[action]["tool"] else _act
+	for sheet in _sheets:
+		sheet.visible = false
+	_sheet = _sheets[ACTIONS[action]["sheet"]]
 	_sheet.visible = true
 	_sheet.frame = ACTIONS[action]["row"] * ACTION_FRAMES
-	return true
 
 
 func _animate_action(delta: float) -> void:
-	_action_time += delta * act_fps
-	var step := int(_action_time)
+	var step: Dictionary = ACTIONS[_action]
+	_action_time += delta * step["fps"]
+	var frame := int(_action_time)
+	var total: int = ACTION_FRAMES * step["loops"]
 
-	if step >= IMPACT and not _landed:
+	# The frame that counts, measured from the start of the last loop. Only the
+	# end of a chain lands: a cast is not the moment anything is caught.
+	if step["then"] == NONE and not _landed \
+			and frame >= total - ACTION_FRAMES + int(step["lands"]):
 		_landed = true
 		action_hit.emit()
 
-	if step >= ACTION_FRAMES:
+	if frame >= total:
+		if step["then"] != NONE:
+			_begin(step["then"])
+			return
 		_action = NONE
 		_sheet.visible = false
 		_walk.visible = true
 		_walk.frame = 0
 		return
 
-	# Both sheets are four columns by three rows and `frame` counts across then
-	# down, so a row starts at its number times four.
-	_sheet.frame = ACTIONS[_action]["row"] * ACTION_FRAMES + step
+	# Every sheet is four columns wide and `frame` counts across then down, so a
+	# row starts at its number times four - and a loop is the frame modulo four.
+	_sheet.frame = int(step["row"]) * ACTION_FRAMES + frame % ACTION_FRAMES
 
 
 ## Remembers which way he last turned, and points every sprite that way. The walk
@@ -167,8 +220,8 @@ func _animate_action(delta: float) -> void:
 func _face(left: bool) -> void:
 	_facing_left = left
 	_walk.flip_h = left and _row == SIDE
-	_act.flip_h = left
-	_act_tool.flip_h = left
+	for sheet in _sheets:
+		sheet.flip_h = left
 
 
 func _unhandled_input(event: InputEvent) -> void:

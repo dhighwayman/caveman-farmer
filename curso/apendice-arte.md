@@ -36,9 +36,11 @@ python3 tools/import_art.py inspect   art_src/foo.png   # ¿qué ha encontrado?
 python3 tools/import_art.py character art_src/foo.png
 python3 tools/import_art.py crops     art_src/foo.png
 python3 tools/import_art.py actions   art_src/foo.png   # golpear, coger, sembrar
+python3 tools/import_art.py long      art_src/foo.png   # descansar, esperar
 python3 tools/import_art.py props     art_src/foo.png   # árboles, menas, arbustos
 python3 tools/import_art.py tiles     art_src/foo.png   # arte isométrico
 python3 tools/import_art.py ground    art_src/foo.png   # arte cenital plano
+python3 tools/import_art.py terrain   art_src/foo.png   # ...el de las otras zonas
 python3 tools/import_art.py house     art_src/foo.png   # suelo, pared y paja
 python3 tools/import_art.py icons     art_src/foo.png   # iconos del HUD
 python3 tools/import_art.py edges                       # sin imagen: ver abajo
@@ -378,6 +380,134 @@ el personaje llegó del mismo tamaño. Se comprueba en un segundo comparando su 
 de pie con la de `player_walk.png`; si sale más alto o más bajo, se corrige con el
 argumento y ya.
 
+### Los cinco suelos de las zonas (`terrain`)
+
+La lección 15 necesita cinco texturas de suelo que no existían. Van en un lote
+aparte de las cuatro primeras (`ground`) y no en un `GROUND_NAMES` de nueve, por
+una razón práctica: el generador dibuja bien cuatro o cinco paneles y mal diez, y
+**el lote es lo que comparte paleta**. Dos encargos cortos salen mejor que uno
+largo.
+
+Adjunta como referencia los tiles que ya tienes: `tile_grass.png`,
+`tile_rock.png`, `tile_water.png` y `tile_sand.png`.
+
+> Top-down pixel art ground textures for a 2D farming game, seen from directly
+> above, completely flat, with no perspective and no 3D side walls. Same style,
+> palette family and lighting as the attached reference tiles.
+>
+> Draw exactly five separate square panels in one horizontal row, left to right,
+> in this order:
+> 1. FOREST FLOOR: dry fallen leaves, moss patches and a few twigs over dark brown
+>    earth. Muted browns, ochres and desaturated greens.
+> 2. MOUNTAIN SNOW: trodden snow with bare grey rock breaking through it and cold
+>    blue-grey shadows in the hollows.
+> 3. PEAT BOG: near-black wet mud, small pools of stagnant greenish water, and
+>    tufts of dead yellow grass.
+> 4. DEEP OPEN SEA: dark blue water with small gentle waves, clearly darker and
+>    more saturated than a shallow river.
+> 5. TIDAL MARSH: flat grey-green silt, wet and featureless, with a few thin
+>    streaks of standing water and sparse reed stubble.
+>
+> Every panel is exactly square and all five are the same size: if a panel is 300
+> pixels wide it is exactly 300 pixels tall.
+>
+> Each panel must be a seamless repeating texture: the detail is spread evenly over
+> the whole square, nothing is centred or framed, the left edge continues into the
+> right edge and the top into the bottom. No corner-to-corner gradient, no
+> vignette, no shading that makes the middle brighter than the edges - a gradient
+> repeats in every tile and draws a visible grid across the whole field. Flat, even
+> lighting. No outline or border drawn around a panel.
+>
+> Background: pure solid black (#000000) everywhere, with a black gap of at least
+> 80 pixels between neighbouring panels.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame, no grid lines. Nothing in
+> the image except the five squares on black.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Lo que hay que insistir aquí, y está puesto tres veces de tres maneras distintas,
+es **que no haya degradado**. Un sombreado de esquina a esquina en un tile que se
+repite dibuja una rejilla sobre toda una zona, y como las zonas ahora son enormes,
+se ve mucho más que en el campo de 40 por 40. El `flatten_shading` del script
+arregla parte, pero no lo que el propio dibujo traiga de fábrica.
+
+Y después de importarlos hay que volver a calcular las franjas de transición, que
+ahora son dos, porque el agua del río y la del mar son tiles distintos:
+
+```
+python3 tools/import_art.py terrain art_src/terrain.png
+python3 tools/import_art.py edges
+```
+
+### Las dos acciones largas (`player_long.png`)
+
+Sentarse a dormir y esperar a que pique. Van en una **tercera** hoja por lo mismo
+que la segunda: doce fotogramas del personaje son lo que cabe en el lienzo del
+generador, así que dos filas son un encargo corto y el personaje vuelve coherente.
+
+Adjunta `player_act.png` **y** `player_tool.png` como referencia, para que salga
+del mismo tamaño y con la misma caña.
+
+> Pixel art sprite sheet of the SAME caveman character as in the attached reference
+> sheets, in the same style, palette, proportions, lighting and size. Same high
+> three-quarter side view, facing right.
+>
+> Draw 8 frames in 2 rows of 4, left to right, top to bottom.
+>
+> Row 1 - REST, sitting down on the ground to sleep. He is bare-handed:
+>   1. standing, knees beginning to bend, arms lowering
+>   2. crouching, one hand reaching down to the ground beside him
+>   3. sitting on the ground, knees drawn up, forearms resting on them, head still
+>      up
+>   4. asleep sitting: head fallen forward onto his chest, shoulders slumped, eyes
+>      closed
+>
+> Row 2 - WAITING WITH THE ROD, standing still while the line is in the water. He
+> holds the same primitive fishing rod as in the reference: a long bent wooden stick
+> with a pale cord hanging from its tip.
+>   1. standing, rod held out low in both hands in front of him, cord hanging down
+>   2. the same pose, the rod tip dipped very slightly lower
+>   3. the same pose, the rod tip back up, shoulders a little higher as he breathes
+>      in
+>   4. the same pose, the rod tip dipped again
+>
+> Row 2 is a loop: frame 4 must lead back into frame 1, and the four frames differ
+> only by a few pixels of rod tip and shoulders. His feet never move.
+>
+> In every frame of both rows his feet stay in the same place on the ground, and
+> within each row the bottom of his feet sits on one common horizontal line. He is
+> the same scale as the reference: if he is 250 pixels tall standing there, he is
+> 250 pixels tall standing in the first frame of row 1.
+>
+> Background: pure solid black (#000000) everywhere, including between the frames.
+> Leave a black gap of at least 60 pixels between neighbouring frames, both
+> horizontally and vertically. No shadows, no ground plane, no horizon, no fire, no
+> water, no fish - only the character.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame borders, no grid lines.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Dos cosas de este prompt que no estaban en los otros dos.
+
+**Decir que la fila 2 es un bucle, y de cuánto.** «Los cuatro fotogramas se
+diferencian en unos pocos píxeles de la punta de la caña» es lo que evita cuatro
+poses distintas donde hacía falta una respiración. Pedir «una animación de esperar»
+devuelve un hombre haciendo cuatro cosas.
+
+**Prohibir el decorado explícitamente.** Al pedir «sentarse a dormir» y «esperar a
+que pique», el generador quiere dibujar una hoguera y un río, porque es lo que
+acompaña a esas dos frases. Y no valen: el fuego lo dibuja `campfire.gd` y el agua
+es una casilla del mundo.
+
+La hoguera y el puente, por cierto, no tienen prompt. Se dibujan con `_draw()`,
+como la choza y los círculos de los peces.
+
 ### Y después
 
 ```
@@ -386,6 +516,9 @@ python3 tools/import_art.py props   art_src/props.png
 python3 tools/import_art.py icons   art_src/icons.png
 python3 tools/import_art.py actions art_src/acciones.png
 python3 tools/import_art.py tools   art_src/acciones_tool.png
+python3 tools/import_art.py long    art_src/largas.png
+python3 tools/import_art.py terrain art_src/terrain.png
+python3 tools/import_art.py edges
 ```
 
 `inspect` usa la detección por huecos, la de las hojas en rejilla, así que en una

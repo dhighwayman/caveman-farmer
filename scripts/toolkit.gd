@@ -24,16 +24,22 @@ const DISCOUNT := 0.5
 
 ## Everything the four differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
-## harvestable it halves the energy of — `Harvestable.GONE` for the two whose job
-## is not in the game yet — and `acts` how the caveman moves while using it.
+## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
+## with no harvestable at all — and `acts` how the caveman moves while using it.
+##
+## The hoguera is the odd one and says something about the shape: it survives one
+## "job", because its job is being put down. Carrying it and pressing the gather
+## key plants it in the ground and it is gone from your hands, which is the same
+## trick the rod pulled - what is in your hands decides what that key means - and
+## it is why lighting a fire needed no key of its own either.
 ##
 ## `acts` is the whole reason a tool is visible at all. The axe still does not know
 ## how to chop: it knows that a `TREE` costs half and that it is swung *like this*,
 ## and `Player` owns what that looks like. `Player.NONE` is the same "matches
 ## nothing" value `helps` uses, for the one tool with no job of its own yet.
 const KINDS := {
-	FIRE: {"name": "Hoguera", "costs": {&"wood": 1, &"herb": 1},
-		"uses": 20, "helps": Harvestable.GONE, "acts": Player.NONE,
+	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
+		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png")},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,

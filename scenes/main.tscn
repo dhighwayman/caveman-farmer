@@ -8,6 +8,8 @@
 [ext_resource type="Script" uid="uid://bg6t0pes637td" path="res://scripts/clock.gd" id="6_clock"]
 [ext_resource type="PackedScene" path="res://scenes/craft_menu.tscn" id="7_craft"]
 [ext_resource type="Script" uid="uid://ccjeygbke682l" path="res://scripts/shoals.gd" id="8_shoals"]
+[ext_resource type="Script" path="res://scripts/ground.gd" id="9_ground"]
+[ext_resource type="PackedScene" path="res://scenes/thought.tscn" id="10_thought"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -16,12 +18,15 @@ script = ExtResource("1_main")
 script = ExtResource("6_clock")
 
 [node name="Ground" type="Node2D" parent="." unique_id=530614623]
+script = ExtResource("9_ground")
 
 [node name="Shoals" type="Node2D" parent="." unique_id=1485892007]
 script = ExtResource("8_shoals")
 
 [node name="Highlight" type="Node2D" parent="." unique_id=1404450633]
 script = ExtResource("2_highlight")
+
+[node name="Walls" type="StaticBody2D" parent="."]
 
 [node name="Entities" type="Node2D" parent="." unique_id=1318997843]
 y_sort_enabled = true
@@ -34,3 +39,5 @@ y_sort_enabled = true
 leaves_to = "res://scenes/menu.tscn"
 
 [node name="CraftMenu" parent="." unique_id=2044189491 instance=ExtResource("7_craft")]
+
+[node name="Thought" parent="." instance=ExtResource("10_thought")]

@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/player_walk.png" id="2_player_tex"]
 [ext_resource type="Texture2D" path="res://assets/player_act.png" id="3_player_act"]
 [ext_resource type="Texture2D" path="res://assets/player_tool.png" id="4_player_tool"]
+[ext_resource type="Texture2D" path="res://assets/player_long.png" id="5_player_long"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 4.0
@@ -32,6 +33,13 @@ visible = false
 texture = ExtResource("4_player_tool")
 hframes = 4
 vframes = 3
+offset = Vector2(0, -21)
+
+[node name="ActLong" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("5_player_long")
+hframes = 4
+vframes = 2
 offset = Vector2(0, -21)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
