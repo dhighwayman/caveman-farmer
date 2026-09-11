@@ -40,7 +40,7 @@ visible = false
 texture = ExtResource("5_player_long")
 hframes = 4
 vframes = 2
-offset = Vector2(0, -21)
+offset = Vector2(0, -20)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_1")

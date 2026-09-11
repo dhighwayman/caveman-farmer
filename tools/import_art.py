@@ -1079,7 +1079,7 @@ MATCH_BASE = {"grass_flowers": "grass"}
 ## more this matters: at 16 pixels a treetop is three pixels wide, so `forest`
 ## laid out in bulk reads as a hard checkerboard until it is damped.
 DAMP = {"grass": 0.6, "soil_wet": 0.25, "forest": 0.55, "water": 0.35,
-        "leaves": 0.5, "snow": 0.45, "bog": 0.3, "sea": 0.4, "marsh": 0.55}
+        "leaves": 0.22, "snow": 0.85, "bog": 0.38, "sea": 0.4, "marsh": 0.28}
 
 
 def damp_detail(tile, amount):

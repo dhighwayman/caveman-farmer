@@ -516,11 +516,12 @@ llamado `ActLong` y ponlo **justo después** de `ActTool`:
 | `Texture` | `assets/player_long.png` |
 | `Hframes` | 4 |
 | `Vframes` | **2** |
-| `Offset` | `(0, -21)` |
+| `Offset` | `(0, -20)` |
 | `Visible` | desmarcado |
 
 Dos filas y no tres, porque son dos acciones. El `offset` es la mitad de la altura
-de celda que imprime el importador, como en las otras dos hojas.
+de celda que imprime el importador — aquí la celda salió de 34x40, así que -20 — y
+por eso cada hoja tiene el suyo en vez de compartir uno.
 
 Y en el script, las tres hojas dejan de ser dos variables sueltas y pasan a ser un
 array, para que `sheet` sea un índice:
@@ -574,7 +575,7 @@ visible = false
 texture = ExtResource("5_player_long")
 hframes = 4
 vframes = 2
-offset = Vector2(0, -21)
+offset = Vector2(0, -20)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_1")
@@ -2200,7 +2201,7 @@ visible = false
 texture = ExtResource("5_player_long")
 hframes = 4
 vframes = 2
-offset = Vector2(0, -21)
+offset = Vector2(0, -20)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_1")
