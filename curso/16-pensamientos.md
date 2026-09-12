@@ -131,6 +131,7 @@ const HINTS := {
 	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
 	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
 	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
+	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",
 	&"hacha": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I.",
 	&"con_hacha": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad.",
 	&"mena": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo.",
@@ -151,6 +152,26 @@ const LINGER := 2.6
 const PER_LETTER := 0.045
 const FADE := 0.3
 
+## The beat. For a third of a second the world runs at a sixth of its speed while
+## the bubble arrives, and then it does not.
+##
+## Fading a panel in at the top of the screen is easy to walk straight past, and
+## a hint you walked past is a hint that did not happen. Something *stopping* is
+## not: the eye goes to it before you have decided to look. Short enough that it
+## reads as a beat rather than as the game hanging, and not a full stop, because
+## freezing solid looks like a crash and stopping short of it looks deliberate.
+##
+## `Engine.time_scale` rather than `get_tree().paused`, and that is the whole
+## reason this is safe: the tree's pause has an owner - the workshop takes it and
+## the workshop gives it back - and a second thing pausing and unpausing
+## underneath it would hand the workshop a running game. Nothing else in the
+## codebase touches the time scale, so there is nobody to disagree with.
+const BEAT := 0.32
+const BEAT_SCALE := 0.15
+
+## How long the bubble takes to float up into place.
+const POP := 0.26
+
 @onready var _bubble: Bubble = $Bubble
 
 var _said := {}
@@ -160,6 +181,12 @@ var _busy := false
 
 func _ready() -> void:
 	_bubble.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	# A thought still inside its beat when the scene changes would leave the whole
+	# engine running at a sixth speed, on the menu and for ever.
+	Engine.time_scale = 1.0
 
 
 ## Thinks something, unless it has already been thought. Returns whether it was
@@ -194,14 +221,39 @@ func _speak() -> void:
 	_busy = true
 	var words: String = _queue.pop_front()
 	_bubble.show_text(words)
+	_bubble.pop = 0.0
 
+	_hold_the_world()
 	var up := create_tween()
+	# Real seconds, not game seconds: the bubble has to arrive *during* the beat
+	# rather than be slowed down by it, which would leave it still sliding into
+	# place once the world was moving again.
+	up.set_ignore_time_scale(true)
 	up.tween_property(_bubble, "modulate:a", 1.0, FADE)
-	await get_tree().create_timer(LINGER + words.length() * PER_LETTER).timeout
+	up.parallel().tween_property(_bubble, "pop", 1.0, POP) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	await _real(LINGER + words.length() * PER_LETTER).timeout
 	var down := create_tween()
+	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+func _hold_the_world() -> void:
+	Engine.time_scale = BEAT_SCALE
+	# Two thoughts are always a whole `LINGER` apart, so this can never be undone
+	# early by the next one.
+	await _real(BEAT).timeout
+	Engine.time_scale = 1.0
+
+
+## A timer in real seconds that keeps counting through a pause. Reading takes as
+## long as it takes whatever the world is doing, and the beat has to end even if
+## the workshop was opened during it.
+func _real(seconds: float) -> SceneTreeTimer:
+	return get_tree().create_timer(seconds, true, false, true)
 ```
 
 ## La escena
@@ -253,7 +305,20 @@ son un módulo nuevo: son una línea en el sitio donde estaba el conocimiento.
 | --- | --- | --- |
 | Las zonas, el vado, los árboles, el agua | `_notice`, al cambiar de casilla | Dónde estás |
 | «con un hacha sería la mitad» | `_on_gather_requested`, tras el golpe | Que lo has hecho a mano |
+| «abre el taller con la I» | `_on_gathered`, al entrar algo en la mochila | Lo que acabas de coger |
 | «podría levantar un refugio» | `_notice` | Lo que llevas encima |
+
+El del taller es el que enseña a craftear, y sale en el momento exacto en que
+sirve de algo: no al empezar, sino **la primera vez que llevas encima para hacer
+algo**. Y va en `_on_gathered` porque esa es la única función del juego por la que
+entra material en la mochila, así que es la única que puede darse cuenta:
+
+```gdscript
+	for kind in Toolkit.KINDS:
+		if Toolkit.affordable(_carried, kind):
+			_thought.think(&"taller")
+			return
+```
 
 `_notice(cell)` se llama **una vez por casilla que pisas**, no cada fotograma, y
 está escrita en orden de importancia:
@@ -315,6 +380,60 @@ el «tutorial progresivo»: una tabla y un `if`.
 Hasta que no sabes para qué sirve un río, un puente no es una idea que se te
 ocurra.
 
+## Que se note que ha pasado algo
+
+Falta lo más importante y es lo que menos código lleva. Una pista que aparece
+fundiéndose en una esquina de arriba es una pista por la que se pasa de largo, y
+una pista por la que pasas de largo no ha ocurrido.
+
+Dos cosas lo arreglan, y ninguna es hacerla más grande.
+
+**El respiro.** Durante un tercio de segundo el mundo va a un sexto de su
+velocidad mientras la burbuja llega, y luego no. Algo que *se para* no se pasa por
+alto: el ojo va antes de que decidas mirar. Corto, para que se lea como un compás
+y no como que el juego se ha colgado, y sin llegar a parar del todo, porque
+congelarse parece un error y quedarse a punto parece a propósito.
+
+Lo importante es **cómo** se para:
+
+```gdscript
+const BEAT := 0.32
+const BEAT_SCALE := 0.15
+```
+
+`Engine.time_scale` y **no** `get_tree().paused`. La pausa del árbol tiene dueño —
+el taller la coge y el taller la devuelve — y una segunda cosa pausando y
+despausando por debajo le devolvería al taller un juego en marcha. Nadie más en
+todo el proyecto toca la escala de tiempo, así que no hay con quién discutir.
+
+Eso obliga a dos detalles. Los tweens de la burbuja van con
+`set_ignore_time_scale(true)`, o la entrada se ralentizaría con el mundo y seguiría
+deslizándose cuando todo volviera a moverse. Y los temporizadores se piden así:
+
+```gdscript
+func _real(seconds: float) -> SceneTreeTimer:
+	return get_tree().create_timer(seconds, true, false, true)
+```
+
+Segundos de verdad, y que sigan contando aunque el árbol esté pausado: leer tarda
+lo que tarda haga lo que haga el mundo, y el respiro tiene que acabarse aunque
+hayas abierto el taller justo en ese momento. Por lo mismo, `_exit_tree` devuelve
+la escala a 1: un pensamiento a medio respiro cuando cambias de escena dejaría el
+motor entero a un sexto de velocidad, en el menú y para siempre.
+
+**La llegada.** La burbuja ya no aparece, *llega*. Un número de 0 a 1 (`pop`) y
+todo sale de él: la caja sube los últimos píxeles desde el lado del cavernícola,
+los tres puntos entran uno detrás de otro empezando por el de abajo, y el marco
+destella pálido y se apaga.
+
+Nada de eso escala. Ni un `scale` en todo el fichero, porque una fuente de píxeles
+interpolada a tamaños fraccionarios se convierte en puré — es justo por lo que el
+proyecto está en escalado entero desde la lección 1. El desplazamiento va redondeado
+a píxel entero y lo demás es color.
+
+Y los puntos entran **de abajo arriba**, el más lejano primero, porque ese es el
+orden que se lee como un pensamiento viajando y no como un panel que se enciende.
+
 ## Compruébalo
 
 Pulsa F5 y no toques nada durante un segundo: aparece **«La llanada. Tierra
@@ -329,6 +448,11 @@ blanda y abierta: aquí se puede sembrar.»** con sus tres puntos apuntándote.
 6. Llega al bosque, a la cantera, a las cumbres: cada zona se presenta una sola
    vez, y nunca dos frases encima de la otra.
 7. Vuelve sobre tus pasos: no repite nada. Ese es el trabajo de `_said`.
+8. Fíjate en el momento de la llegada: el mundo se queda casi quieto un instante,
+   la caja sube un par de píxeles y los tres puntos aparecen en orden. Si andas
+   mientras pasa, notas el frenazo.
+9. Recoge madera y piedra hasta tener para un hacha: en cuanto llegas, te dice que
+   abras el taller con la I.
 
 Si ves un cuadrado vacío dentro de la burbuja, has metido un glifo que la fuente
 no tiene.
@@ -353,6 +477,14 @@ extends Control
 ## The control itself covers the whole screen and does its own centring inside
 ## `_draw`, which is why there is no layout here at all - a bubble that changes
 ## size every time it speaks would otherwise spend its life fighting a container.
+##
+## It arrives rather than appearing. `pop` runs from 0 to 1 while it does, and
+## everything about the arrival is read off that one number: the box floats up
+## the last few pixels from the caveman's side of the screen, the three dots come
+## in one after the other from the bottom, and the frame flares pale and settles.
+## Nothing here scales - the pop is whole pixels and colour only, because a pixel
+## font tweened through fractional scales goes to mush, and the whole game is set
+## to integer scaling to stop exactly that.
 
 ## How wide the words are allowed to run before they wrap, and how far below the
 ## top of the screen the box sits. Three hundred is about fifty characters of this
@@ -370,7 +502,20 @@ const BACK := Color(0.09, 0.08, 0.06, 0.90)
 const FRAME := Color(0.72, 0.62, 0.44)
 const INK := Color(0.97, 0.94, 0.86)
 
+## What the frame flares to on the way in, and how far below its place the box
+## starts. Five pixels is enough to read as movement and few enough that the
+## words never leave the box behind.
+const FLARE := Color(1.00, 0.93, 0.70)
+const RISE := 5.0
+
 var _text := ""
+
+## How far into its arrival the bubble is: 0 the instant it is given something to
+## say, 1 once it has settled. `thought.gd` tweens it.
+var pop := 1.0:
+	set(value):
+		pop = value
+		queue_redraw()
 
 
 func show_text(text: String) -> void:
@@ -386,8 +531,11 @@ func _draw() -> void:
 	var font_size := get_theme_default_font_size()
 	var words := font.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT,
 		WRAP, font_size)
+	# Whole pixels, always: the offset is rounded before it reaches the box, so a
+	# bubble on its way in never lands the text on a half pixel.
 	var box := Rect2(
-		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x), FROM_TOP),
+		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x),
+			FROM_TOP + roundf((1.0 - pop) * RISE)),
 		(words + PAD * 2.0).ceil())
 
 	_panel(box)
@@ -403,6 +551,7 @@ func _draw() -> void:
 ## corner at this scale is not a curve, it is a missing pixel, and drawing three
 ## rectangles instead of one is the cheapest way to say so.
 func _panel(box: Rect2) -> void:
+	var frame := FRAME.lerp(FLARE, 1.0 - pop)
 	draw_rect(Rect2(box.position + Vector2(0.0, NOTCH),
 		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), BACK)
 	draw_rect(Rect2(box.position + Vector2(NOTCH, 0.0),
@@ -413,23 +562,30 @@ func _panel(box: Rect2) -> void:
 	var right := box.end.x
 	var top := box.position.y
 	var bottom := box.end.y
-	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), FRAME, 1.0)
+	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), frame, 1.0)
 	draw_line(Vector2(left + NOTCH, bottom), Vector2(right - NOTCH, bottom),
-		FRAME, 1.0)
-	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), FRAME, 1.0)
+		frame, 1.0)
+	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), frame, 1.0)
 	draw_line(Vector2(right, top + NOTCH), Vector2(right, bottom - NOTCH),
-		FRAME, 1.0)
+		frame, 1.0)
 
 
 ## The three dots, getting smaller as they go down, so the bubble reads as
 ## thinking rather than as speech. They hang from the middle of the box, pointing
 ## at the caveman, who is always in the middle of the screen.
+##
+## On the way in they arrive from him upwards, the furthest one first, which is
+## the order that reads as a thought travelling rather than as a panel switching
+## on. `DOTS + 1` steps rather than `DOTS`, so the last dot lands before the pop
+## is over instead of exactly on it.
 func _dots(box: Rect2) -> void:
 	for i in DOTS:
+		if pop * (DOTS + 1) < DOTS - i:
+			continue
 		var radius := 3.0 - i * 0.7
 		var at := Vector2(box.get_center().x - 14.0,
 			box.end.y + 4.0 + i * DOT_STEP)
-		draw_circle(at, radius + 1.0, FRAME)
+		draw_circle(at, radius + 1.0, FRAME.lerp(FLARE, 1.0 - pop))
 		draw_circle(at, radius, BACK)
 ```
 
@@ -467,6 +623,7 @@ const HINTS := {
 	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
 	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
 	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
+	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",
 	&"hacha": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I.",
 	&"con_hacha": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad.",
 	&"mena": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo.",
@@ -487,6 +644,26 @@ const LINGER := 2.6
 const PER_LETTER := 0.045
 const FADE := 0.3
 
+## The beat. For a third of a second the world runs at a sixth of its speed while
+## the bubble arrives, and then it does not.
+##
+## Fading a panel in at the top of the screen is easy to walk straight past, and
+## a hint you walked past is a hint that did not happen. Something *stopping* is
+## not: the eye goes to it before you have decided to look. Short enough that it
+## reads as a beat rather than as the game hanging, and not a full stop, because
+## freezing solid looks like a crash and stopping short of it looks deliberate.
+##
+## `Engine.time_scale` rather than `get_tree().paused`, and that is the whole
+## reason this is safe: the tree's pause has an owner - the workshop takes it and
+## the workshop gives it back - and a second thing pausing and unpausing
+## underneath it would hand the workshop a running game. Nothing else in the
+## codebase touches the time scale, so there is nobody to disagree with.
+const BEAT := 0.32
+const BEAT_SCALE := 0.15
+
+## How long the bubble takes to float up into place.
+const POP := 0.26
+
 @onready var _bubble: Bubble = $Bubble
 
 var _said := {}
@@ -496,6 +673,12 @@ var _busy := false
 
 func _ready() -> void:
 	_bubble.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	# A thought still inside its beat when the scene changes would leave the whole
+	# engine running at a sixth speed, on the menu and for ever.
+	Engine.time_scale = 1.0
 
 
 ## Thinks something, unless it has already been thought. Returns whether it was
@@ -530,14 +713,39 @@ func _speak() -> void:
 	_busy = true
 	var words: String = _queue.pop_front()
 	_bubble.show_text(words)
+	_bubble.pop = 0.0
 
+	_hold_the_world()
 	var up := create_tween()
+	# Real seconds, not game seconds: the bubble has to arrive *during* the beat
+	# rather than be slowed down by it, which would leave it still sliding into
+	# place once the world was moving again.
+	up.set_ignore_time_scale(true)
 	up.tween_property(_bubble, "modulate:a", 1.0, FADE)
-	await get_tree().create_timer(LINGER + words.length() * PER_LETTER).timeout
+	up.parallel().tween_property(_bubble, "pop", 1.0, POP) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	await _real(LINGER + words.length() * PER_LETTER).timeout
 	var down := create_tween()
+	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+func _hold_the_world() -> void:
+	Engine.time_scale = BEAT_SCALE
+	# Two thoughts are always a whole `LINGER` apart, so this can never be undone
+	# early by the next one.
+	await _real(BEAT).timeout
+	Engine.time_scale = 1.0
+
+
+## A timer in real seconds that keeps counting through a pause. Reading takes as
+## long as it takes whatever the world is doing, and the beat has to end even if
+## the workshop was opened during it.
+func _real(seconds: float) -> SceneTreeTimer:
+	return get_tree().create_timer(seconds, true, false, true)
 ```
 
 **`scripts/main.gd`**
@@ -1282,6 +1490,12 @@ func _on_day_changed(day: int) -> void:
 func _on_gathered(resource: StringName, amount: int) -> void:
 	_carried[resource] += amount
 	_hud.show_amount(resource, _carried[resource])
+	# The moment the bag is worth opening is the moment something in it is worth
+	# making, and this is the one function that watches the bag fill up.
+	for kind in Toolkit.KINDS:
+		if Toolkit.affordable(_carried, kind):
+			_thought.think(&"taller")
+			return
 ```
 
 **`scenes/main.tscn`**

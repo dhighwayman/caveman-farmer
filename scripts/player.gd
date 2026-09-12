@@ -16,6 +16,14 @@ signal action_hit
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
 
+## How fast he breathes standing still, in radians a second.
+##
+## The walk sheet has no idle frame and the character used to freeze solid the
+## instant you let go of the key, which is the stiffest thing on the screen - more
+## than the cycle itself, because a still image reads as a bug and a plain cycle
+## only reads as plain. One pixel up and down is enough to fix it and costs no art.
+@export var breath := 2.1
+
 ## Which row of the walk sheet each way of facing is drawn on. Three rows and four
 ## directions, because sideways is drawn once and mirrored — and only sideways: the
 ## front and back rows are not symmetrical, and flipping the hide slung over one
@@ -48,11 +56,22 @@ const LONG := 2
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
+## No hold: the action ends on the last frame of its last loop.
+const NO_HOLD := 0
+
 ## Everything an action differs in.
 ##
 ## `sheet` and `row` are where it is drawn; `fps` how fast it plays, `loops` how
-## many times the row repeats, `lands` which frame of the last loop is the one
-## that counts, and `then` what it runs into when it is over.
+## many times the row repeats, `holds` how long the last frame stays up after
+## that, `lands` which frame of the last loop is the one that counts, and `then`
+## what it runs into when it is over.
+##
+## `loops` and `holds` are the difference between a row that is a cycle and a row
+## that is a story, and getting them the wrong way round shows immediately. The
+## wait for a bite is four frames of him breathing, drawn to lead back into the
+## first, so it repeats. Sitting down to sleep is four frames of *going* to sleep:
+## repeating it stands him back up and sits him down again, three times. It plays
+## once and then holds the last frame, which is a man asleep.
 ##
 ## Three sheets rather than one because the generator's canvas is what caps how
 ## tall the character can be drawn: twelve frames of him fit on a sheet and
@@ -67,21 +86,21 @@ const IMPACT := 2
 ## followed by a wait - one action as far as everything else is concerned, because
 ## exactly one `action_hit` still comes out of it.
 const ACTIONS := {
-	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1,
+	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1,
+	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1,
+	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1,
+	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1,
+	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1,
+	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": WAIT},
-	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 3,
+	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 1, "holds": 6,
 		"lands": ACTION_FRAMES, "then": -1},
-	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3,
+	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": -1},
 }
 
@@ -98,6 +117,7 @@ var tired := false
 @onready var _sheets: Array[Sprite2D] = [$Act, $ActTool, $ActLong]
 
 var _walk_time := 0.0
+var _breath_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
@@ -141,7 +161,14 @@ func _physics_process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_walk.frame = _row * _walk.hframes
+		_breath_time += delta
+		# A whole pixel or none. At this scale half a pixel is not a smaller
+		# movement, it is a blurred sprite - which is the same reason the game is
+		# set to integer scaling in the first place.
+		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
+		_breath_time = 0.0
+		_walk.position.y = 0.0
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
@@ -168,13 +195,15 @@ static func length_of(action: int) -> float:
 	var total := 0.0
 	while action != NONE:
 		var step: Dictionary = ACTIONS[action]
-		total += ACTION_FRAMES * step["loops"] / step["fps"]
+		total += (ACTION_FRAMES * step["loops"] + step["holds"]) / step["fps"]
 		action = step["then"]
 	return total
 
 
 func _begin(action: int) -> void:
 	_action = action
+	_breath_time = 0.0
+	_walk.position.y = 0.0
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
@@ -189,12 +218,15 @@ func _animate_action(delta: float) -> void:
 	var step: Dictionary = ACTIONS[_action]
 	_action_time += delta * step["fps"]
 	var frame := int(_action_time)
-	var total: int = ACTION_FRAMES * step["loops"]
+	var playing: int = ACTION_FRAMES * step["loops"]
+	var total: int = playing + int(step["holds"])
 
-	# The frame that counts, measured from the start of the last loop. Only the
-	# end of a chain lands: a cast is not the moment anything is caught.
+	# The frame that counts, measured from the start of the last loop - so it is
+	# the moment the row ends and the hold begins, not the end of the hold. He
+	# falls asleep and *then* the night passes. Only the end of a chain lands: a
+	# cast is not the moment anything is caught.
 	if step["then"] == NONE and not _landed \
-			and frame >= total - ACTION_FRAMES + int(step["lands"]):
+			and frame >= playing - ACTION_FRAMES + int(step["lands"]):
 		_landed = true
 		action_hit.emit()
 
@@ -210,7 +242,10 @@ func _animate_action(delta: float) -> void:
 
 	# Every sheet is four columns wide and `frame` counts across then down, so a
 	# row starts at its number times four - and a loop is the frame modulo four.
-	_sheet.frame = int(step["row"]) * ACTION_FRAMES + frame % ACTION_FRAMES
+	# Clamped first, or the hold would wrap round to the start of the row and he
+	# would stand back up to sleep.
+	_sheet.frame = int(step["row"]) * ACTION_FRAMES \
+		+ mini(frame, playing - 1) % ACTION_FRAMES
 
 
 ## Remembers which way he last turned, and points every sprite that way. The walk

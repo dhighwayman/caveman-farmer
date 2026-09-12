@@ -29,6 +29,7 @@ const HINTS := {
 	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
 	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
 	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
+	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",
 	&"hacha": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I.",
 	&"con_hacha": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad.",
 	&"mena": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo.",
@@ -54,6 +55,26 @@ const LINGER := 2.6
 const PER_LETTER := 0.045
 const FADE := 0.3
 
+## The beat. For a third of a second the world runs at a sixth of its speed while
+## the bubble arrives, and then it does not.
+##
+## Fading a panel in at the top of the screen is easy to walk straight past, and
+## a hint you walked past is a hint that did not happen. Something *stopping* is
+## not: the eye goes to it before you have decided to look. Short enough that it
+## reads as a beat rather than as the game hanging, and not a full stop, because
+## freezing solid looks like a crash and stopping short of it looks deliberate.
+##
+## `Engine.time_scale` rather than `get_tree().paused`, and that is the whole
+## reason this is safe: the tree's pause has an owner - the workshop takes it and
+## the workshop gives it back - and a second thing pausing and unpausing
+## underneath it would hand the workshop a running game. Nothing else in the
+## codebase touches the time scale, so there is nobody to disagree with.
+const BEAT := 0.32
+const BEAT_SCALE := 0.15
+
+## How long the bubble takes to float up into place.
+const POP := 0.26
+
 @onready var _bubble: Bubble = $Bubble
 
 var _said := {}
@@ -63,6 +84,12 @@ var _busy := false
 
 func _ready() -> void:
 	_bubble.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	# A thought still inside its beat when the scene changes would leave the whole
+	# engine running at a sixth speed, on the menu and for ever.
+	Engine.time_scale = 1.0
 
 
 ## Thinks something, unless it has already been thought. Returns whether it was
@@ -97,11 +124,36 @@ func _speak() -> void:
 	_busy = true
 	var words: String = _queue.pop_front()
 	_bubble.show_text(words)
+	_bubble.pop = 0.0
 
+	_hold_the_world()
 	var up := create_tween()
+	# Real seconds, not game seconds: the bubble has to arrive *during* the beat
+	# rather than be slowed down by it, which would leave it still sliding into
+	# place once the world was moving again.
+	up.set_ignore_time_scale(true)
 	up.tween_property(_bubble, "modulate:a", 1.0, FADE)
-	await get_tree().create_timer(LINGER + words.length() * PER_LETTER).timeout
+	up.parallel().tween_property(_bubble, "pop", 1.0, POP) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	await _real(LINGER + words.length() * PER_LETTER).timeout
 	var down := create_tween()
+	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+func _hold_the_world() -> void:
+	Engine.time_scale = BEAT_SCALE
+	# Two thoughts are always a whole `LINGER` apart, so this can never be undone
+	# early by the next one.
+	await _real(BEAT).timeout
+	Engine.time_scale = 1.0
+
+
+## A timer in real seconds that keeps counting through a pause. Reading takes as
+## long as it takes whatever the world is doing, and the beat has to end even if
+## the workshop was opened during it.
+func _real(seconds: float) -> SceneTreeTimer:
+	return get_tree().create_timer(seconds, true, false, true)

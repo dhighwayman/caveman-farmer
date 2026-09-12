@@ -810,3 +810,9 @@ func _on_day_changed(day: int) -> void:
 func _on_gathered(resource: StringName, amount: int) -> void:
 	_carried[resource] += amount
 	_hud.show_amount(resource, _carried[resource])
+	# The moment the bag is worth opening is the moment something in it is worth
+	# making, and this is the one function that watches the bag fill up.
+	for kind in Toolkit.KINDS:
+		if Toolkit.affordable(_carried, kind):
+			_thought.think(&"taller")
+			return

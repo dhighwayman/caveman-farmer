@@ -78,6 +78,32 @@ como ardiendo *dentro* del corro y no encima.
 Un detalle de motor: `process_mode = Node.PROCESS_MODE_ALWAYS`. El taller pausa el
 árbol, y un fuego congelado detrás de un menú parece un error.
 
+### Tres cosas que hubo que desaprender
+
+La primera hoguera parecía un broche prendido en la hierba, y las tres razones
+sirven para cualquier cosa que dibujes en este juego.
+
+**Un disco de alfa constante tiene borde.** El resplandor era un `draw_circle` con
+un 13% de opacidad, y sobre hierba plana se le veía el canto: un círculo amarillo
+recortado. Ahora son seis círculos concéntricos cuya opacidad cae al cuadrado
+hacia fuera, y así no hay ningún borde que ver. A esa opacidad el bandeado no se
+nota y cuesta lo mismo.
+
+**Seis piedras iguales en una elipse perfecta son un collar.** Un hombre no coloca
+piedras cada 72 grados ni las elige todas del mismo tamaño. Son una tabla corta de
+piedras deliberadamente desiguales, cada una con una línea clara arriba y una
+oscura abajo — que es todo lo que hace falta para redondear un rectángulo de cuatro
+píxeles.
+
+**Y las de detrás iban dibujadas encima del fuego.** Esta es la que más se notaba
+sin saber por qué. El corro se parte por la mitad: las piedras cuya `y` queda por
+encima del centro se dibujan **antes** que las llamas y el resto **después**. Eso
+es lo único que convierte un adorno en un hogar con algo ardiendo dentro.
+
+Y una cuarta, de las llamas: una lengua que acaba en punta es un pincho, y tres
+pinchos son una corona. Dejando dos píxeles de ancho arriba se redondea, que a este
+tamaño es todo lo que «redondeado» puede significar.
+
 Y una cosa que es regla de juego y no de dibujo: la hoguera aguanta **tres
 noches**. Una hoguera eterna es una dirección postal; tres noches es un campamento
 — suficiente para desescombrar una esquina del mapa y volver, no suficiente para
@@ -98,6 +124,16 @@ extends Node2D
 ## are drawn as shapes, and they are what say where the fire *is* when the flames
 ## are low.
 ##
+## Three things had to be unlearned to stop it looking like a brooch. The glow was
+## one flat disc, and a circle of constant alpha on flat grass has a visible rim;
+## it is now rings that fall off quadratically, which has no edge to see. The
+## stones sat on a perfect ellipse at one size, which reads as a necklace rather
+## than as stones - they are a short table of deliberately uneven ones now. And
+## every stone was drawn last, so the ones *behind* the fire covered the flames:
+## the ring is split, the back half goes down before the fire and the front half
+## after, which is the only thing here that makes it a hearth with something
+## burning in it.
+##
 ## It is a node in `Entities` like the hut and the props, so the Y sort puts you
 ## behind it when you are north of it, and it holds one number: how many more
 ## nights it will burn.
@@ -110,29 +146,51 @@ signal died
 ## enough to forget you ever built one.
 const NIGHTS := 3
 
-## The hearth, in pixels out from the cell centre.
-const STONES := 7
-const RING := 11.0
-const STONE_SIZE := Vector2(5.0, 4.0)
+## The hearth: where each stone sits on the ring, and how big it is. A table of
+## uneven ones rather than a loop round a circle, because five stones a man pushed
+## into place are not at 72 degree intervals and are not the same size. Angles are
+## clockwise from the right, and the ring is squashed vertically because the whole
+## game is seen from a high three quarters.
+const RING := Vector2(12.0, 5.5)
+const STONES := [
+	{"at": 0.12, "size": Vector2(6.0, 5.0)},
+	{"at": 0.30, "size": Vector2(5.0, 4.0)},
+	{"at": 0.46, "size": Vector2(6.0, 4.0)},
+	{"at": 0.62, "size": Vector2(4.0, 4.0)},
+	{"at": 0.78, "size": Vector2(5.0, 5.0)},
+	{"at": 0.94, "size": Vector2(4.0, 3.0)},
+]
 
 ## The flames: how many tongues, how tall the tallest gets, how much of that is
 ## the flicker, and how fast each one breathes.
 const TONGUES := 3
-const FLAME_H := 17.0
-const FLICKER := 5.0
+const FLAME_H := 15.0
+const FLICKER := 4.0
 const BEAT := [3.1, 4.3, 5.7]
 
-const STONE := Color(0.62, 0.60, 0.58)
-const STONE_DARK := Color(0.34, 0.33, 0.32)
-const LOG := Color(0.36, 0.24, 0.15)
-const LOG_LIT := Color(0.58, 0.36, 0.18)
-const EMBER := Color(1.00, 0.52, 0.16)
-const FLAME := Color(1.00, 0.76, 0.26)
-const FLAME_CORE := Color(1.00, 0.95, 0.70)
-const GLOW := Color(1.00, 0.63, 0.25, 0.13)
+## How wide a tongue is at the bottom and at the top. A tongue that narrows to a
+## point is a spike, and three spikes are a crown; leaving two pixels up there
+## rounds it off, which at this size is all "rounded" can mean.
+const TONGUE_BASE := 4.5
+const TONGUE_TIP := 1.0
 
-## How far the glow reaches, and how much it breathes with the flames.
-const GLOW_REACH := 26.0
+const STONE := Color(0.64, 0.62, 0.59)
+const STONE_LIT := Color(0.82, 0.74, 0.62)
+const STONE_DARK := Color(0.33, 0.31, 0.30)
+const LOG := Color(0.36, 0.24, 0.15)
+const LOG_LIT := Color(0.60, 0.38, 0.19)
+const EMBER := Color(1.00, 0.45, 0.12)
+const FLAME_OUTER := Color(0.94, 0.44, 0.11)
+const FLAME := Color(1.00, 0.74, 0.22)
+const FLAME_CORE := Color(1.00, 0.96, 0.76)
+
+## The light it throws: how far it reaches, how strong it is at the middle, and in
+## how many rings it fades out. Six is enough that the banding is invisible at
+## this alpha and few enough to be free.
+const GLOW_REACH := 30.0
+const GLOW := Color(1.00, 0.60, 0.22)
+const GLOW_ALPHA := 0.15
+const GLOW_RINGS := 6
 
 ## Which cell it stands on. Set it before adding the node to the tree.
 var cell := Vector2i.ZERO
@@ -166,51 +224,76 @@ func burn() -> void:
 		queue_free()
 
 
+## Back to front, which is the whole of why it reads as a hearth: the light, the
+## stones behind it, what is burning, and then the stones in front of it.
 func _draw() -> void:
-	# The light it throws, under everything else so the flames sit in it.
-	var breath := 1.0 + sin(_time * 2.7) * 0.06
-	draw_circle(Vector2.ZERO, GLOW_REACH * breath, GLOW)
+	var breath := 1.0 + sin(_time * 2.7) * 0.05
+	_glow(breath)
+	_ring(true)
 
-	# The two logs, crossed, drawn before the stones so the ring holds them in.
-	draw_rect(Rect2(Vector2(-9.0, -2.0), Vector2(18.0, 3.0)), LOG)
-	draw_rect(Rect2(Vector2(-3.0, -6.0), Vector2(5.0, 10.0)), LOG)
-	draw_rect(Rect2(Vector2(-9.0, -2.0), Vector2(18.0, 1.0)), LOG_LIT)
+	# The two logs, crossed. Wider than the flames are, so they still say what is
+	# burning when the fire is at the bottom of its breath.
+	draw_rect(Rect2(Vector2(-10.0, -2.0), Vector2(20.0, 4.0)), LOG)
+	draw_rect(Rect2(Vector2(-10.0, -2.0), Vector2(20.0, 1.0)), LOG_LIT)
+	draw_rect(Rect2(Vector2(-3.0, -7.0), Vector2(5.0, 11.0)), LOG)
 
-	# The embers under the flames. They are what stays bright when a tongue is at
-	# the bottom of its breath, so the fire never goes dark between beats.
-	draw_rect(Rect2(Vector2(-5.0, -3.0), Vector2(10.0, 3.0)), EMBER)
+	# The embers, which are what stays bright between two beats of the flames.
+	draw_rect(Rect2(Vector2(-6.0, -3.0), Vector2(12.0, 3.0)), EMBER)
 
 	for i in TONGUES:
-		_draw_tongue(i)
+		_tongue(i, breath)
 
-	# The hearth stones, last: they overlap the base of the flames, which is what
-	# makes the fire read as burning *inside* the ring rather than on top of it.
-	for i in STONES:
-		var angle := TAU * i / STONES
-		var at := Vector2(cos(angle) * RING, sin(angle) * RING * 0.55 + 2.0)
-		draw_rect(Rect2(at - STONE_SIZE * 0.5, STONE_SIZE), STONE)
-		draw_rect(Rect2(at + Vector2(-STONE_SIZE.x * 0.5, STONE_SIZE.y * 0.5 - 1.0),
-			Vector2(STONE_SIZE.x, 1.0)), STONE_DARK)
+	_ring(false)
 
 
-## One tongue of flame: a triangle whose tip breathes, leaning the way the last
-## one did not. Two of them would pulse together; three on prime-ish periods do
-## not come back into step for long enough that it never reads as a loop.
-func _draw_tongue(i: int) -> void:
-	var lean := (float(i) / (TONGUES - 1) - 0.5) * 9.0
-	var tall: float = FLAME_H - absf(lean) * 0.5 + sin(_time * BEAT[i] + i) * FLICKER
-	var base := Vector2(lean, -1.0)
-	var wide := 4.0 - absf(lean) * 0.15
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(-wide, 0.0),
-		base + Vector2(wide, 0.0),
-		base + Vector2(lean * 0.4, -tall)]), FLAME)
-	# A pale core, half as tall, so the flame has a hot middle instead of one
-	# flat gold.
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(-wide * 0.45, 0.0),
-		base + Vector2(wide * 0.45, 0.0),
-		base + Vector2(lean * 0.2, -tall * 0.5)]), FLAME_CORE)
+## The light, as rings that fade out quadratically. One disc of constant alpha has
+## a rim you can see on flat ground, which is exactly what a fire does not have.
+func _glow(breath: float) -> void:
+	for i in GLOW_RINGS:
+		var at := float(GLOW_RINGS - i) / GLOW_RINGS
+		draw_circle(Vector2(0.0, -2.0), GLOW_REACH * at * breath,
+			Color(GLOW, GLOW_ALPHA * (1.0 - at) * (1.0 - at)))
+
+
+## Half the hearth: the stones above the middle line before the fire is drawn, the
+## ones below it after.
+func _ring(behind: bool) -> void:
+	for stone in STONES:
+		var angle: float = stone["at"] * TAU
+		var at := Vector2(cos(angle) * RING.x, sin(angle) * RING.y + 1.0)
+		if (at.y < 0.5) != behind:
+			continue
+		var size: Vector2 = stone["size"]
+		var box := Rect2(at - size * 0.5, size)
+		draw_rect(box, STONE)
+		# Lit along the top from the fire beside it and dark underneath, which is
+		# what rounds a four-pixel rectangle into a stone.
+		draw_rect(Rect2(box.position, Vector2(size.x, 1.0)), STONE_LIT)
+		draw_rect(Rect2(Vector2(box.position.x, box.end.y - 1.0),
+			Vector2(size.x, 1.0)), STONE_DARK)
+
+
+## One tongue of flame: a narrow trapezoid whose tip breathes, leaning the way the
+## last one did not, with a darker one behind it and a pale core inside. Two of
+## them would pulse together; three on periods that do not divide into each other
+## take long enough to come back into step that it never reads as a loop.
+func _tongue(i: int, breath: float) -> void:
+	var lean := (float(i) / (TONGUES - 1) - 0.5) * 8.0
+	var tall: float = (FLAME_H - absf(lean) * 0.4
+		+ sin(_time * BEAT[i] + i) * FLICKER) * breath
+	var base := Vector2(lean, -2.0)
+
+	for shape in [[TONGUE_BASE + 1.0, tall, FLAME_OUTER],
+			[TONGUE_BASE, tall - 2.0, FLAME],
+			[TONGUE_BASE * 0.4, tall * 0.45, FLAME_CORE]]:
+		var wide: float = shape[0]
+		var high: float = shape[1]
+		var tip := maxf(TONGUE_TIP, wide * 0.2)
+		draw_colored_polygon(PackedVector2Array([
+			base + Vector2(-wide, 0.0),
+			base + Vector2(wide, 0.0),
+			base + Vector2(lean * 0.35 + tip, -high),
+			base + Vector2(lean * 0.35 - tip, -high)]), shape[2])
 ```
 
 ## Las acciones que no son golpes
@@ -224,23 +307,44 @@ faltaban cuatro para poder hacer algo que no fuera pegar.
 | `row` | Qué fila de ella |
 | `fps` | A qué velocidad se reproduce |
 | `loops` | Cuántas veces se repite la fila |
+| `holds` | Cuánto se queda quieto el último fotograma después |
 | `lands` | Qué fotograma es el que cuenta |
 | `then` | En qué acción desemboca al acabar |
 
-Las seis acciones de antes llevan `fps` 10, `loops` 1, `lands` 2 y `then` ninguna,
-que es lo que ya hacían. Las dos nuevas usan las cuatro:
+Las seis acciones de antes llevan `fps` 10, `loops` 1, `holds` ninguno, `lands` 2
+y `then` ninguna, que es lo que ya hacían. Las dos nuevas usan el resto:
 
 ```gdscript
-	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 3,
+	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 1, "holds": 6,
 		"lands": ACTION_FRAMES, "then": -1},
-	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3,
+	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": -1},
 ```
 
-A tres fotogramas y medio por segundo, repetida tres veces, la fila de sentarse
-dura tres segundos y medio. Y `lands` valiendo `ACTION_FRAMES` significa «el
-golpe llega al final», que para dormirse es literal: el momento que cuenta es el
-último fotograma, cuando la cabeza se cae hacia delante.
+### Una fila que es un ciclo y una fila que es una historia
+
+`loops` y `holds` son la misma idea de «que dure más» por dos caminos distintos, y
+equivocarse de columna se ve a la primera. Aquí se hizo mal primero, así que vale
+la pena contarlo:
+
+La primera versión puso `loops: 3` a las dos filas. La de pescar quedó bien,
+porque **es un ciclo**: sus cuatro fotogramas están dibujados para que el cuarto
+lleve al primero, que es literalmente lo que pedía el prompt. La de dormir quedó
+ridícula, porque **es una historia**: de pie, en cuclillas, sentado, dormido. Al
+repetirla, el cavernícola se levantaba y se volvía a sentar tres veces seguidas.
+
+Una fila así no se repite: se reproduce una vez y **se queda** en el último
+fotograma, que es un hombre dormido. Eso es `holds`, y hay que acordarse de pinzar
+el índice o la espera daría la vuelta al principio de la fila:
+
+```gdscript
+	_sheet.frame = int(step["row"]) * ACTION_FRAMES \
+		+ mini(frame, playing - 1) % ACTION_FRAMES
+```
+
+Y `lands` valiendo `ACTION_FRAMES` significa «esto llega al final», que para
+dormirse es literal: el momento que cuenta es cuando acaba la fila y empieza la
+espera — se duerme, y **entonces** pasa la noche.
 
 ### La cadena
 
@@ -291,6 +395,14 @@ signal action_hit
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
 
+## How fast he breathes standing still, in radians a second.
+##
+## The walk sheet has no idle frame and the character used to freeze solid the
+## instant you let go of the key, which is the stiffest thing on the screen - more
+## than the cycle itself, because a still image reads as a bug and a plain cycle
+## only reads as plain. One pixel up and down is enough to fix it and costs no art.
+@export var breath := 2.1
+
 ## Which row of the walk sheet each way of facing is drawn on. Three rows and four
 ## directions, because sideways is drawn once and mirrored — and only sideways: the
 ## front and back rows are not symmetrical, and flipping the hide slung over one
@@ -323,11 +435,22 @@ const LONG := 2
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
+## No hold: the action ends on the last frame of its last loop.
+const NO_HOLD := 0
+
 ## Everything an action differs in.
 ##
 ## `sheet` and `row` are where it is drawn; `fps` how fast it plays, `loops` how
-## many times the row repeats, `lands` which frame of the last loop is the one
-## that counts, and `then` what it runs into when it is over.
+## many times the row repeats, `holds` how long the last frame stays up after
+## that, `lands` which frame of the last loop is the one that counts, and `then`
+## what it runs into when it is over.
+##
+## `loops` and `holds` are the difference between a row that is a cycle and a row
+## that is a story, and getting them the wrong way round shows immediately. The
+## wait for a bite is four frames of him breathing, drawn to lead back into the
+## first, so it repeats. Sitting down to sleep is four frames of *going* to sleep:
+## repeating it stands him back up and sits him down again, three times. It plays
+## once and then holds the last frame, which is a man asleep.
 ##
 ## Three sheets rather than one because the generator's canvas is what caps how
 ## tall the character can be drawn: twelve frames of him fit on a sheet and
@@ -342,21 +465,21 @@ const IMPACT := 2
 ## followed by a wait - one action as far as everything else is concerned, because
 ## exactly one `action_hit` still comes out of it.
 const ACTIONS := {
-	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1,
+	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1,
+	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1,
+	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1,
+	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1,
+	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1,
+	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": WAIT},
-	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 3,
+	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 1, "holds": 6,
 		"lands": ACTION_FRAMES, "then": -1},
-	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3,
+	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": -1},
 }
 
@@ -373,6 +496,7 @@ var tired := false
 @onready var _sheets: Array[Sprite2D] = [$Act, $ActTool, $ActLong]
 
 var _walk_time := 0.0
+var _breath_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
@@ -416,7 +540,14 @@ func _physics_process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_walk.frame = _row * _walk.hframes
+		_breath_time += delta
+		# A whole pixel or none. At this scale half a pixel is not a smaller
+		# movement, it is a blurred sprite - which is the same reason the game is
+		# set to integer scaling in the first place.
+		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
+		_breath_time = 0.0
+		_walk.position.y = 0.0
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
@@ -443,13 +574,15 @@ static func length_of(action: int) -> float:
 	var total := 0.0
 	while action != NONE:
 		var step: Dictionary = ACTIONS[action]
-		total += ACTION_FRAMES * step["loops"] / step["fps"]
+		total += (ACTION_FRAMES * step["loops"] + step["holds"]) / step["fps"]
 		action = step["then"]
 	return total
 
 
 func _begin(action: int) -> void:
 	_action = action
+	_breath_time = 0.0
+	_walk.position.y = 0.0
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
@@ -464,12 +597,15 @@ func _animate_action(delta: float) -> void:
 	var step: Dictionary = ACTIONS[_action]
 	_action_time += delta * step["fps"]
 	var frame := int(_action_time)
-	var total: int = ACTION_FRAMES * step["loops"]
+	var playing: int = ACTION_FRAMES * step["loops"]
+	var total: int = playing + int(step["holds"])
 
-	# The frame that counts, measured from the start of the last loop. Only the
-	# end of a chain lands: a cast is not the moment anything is caught.
+	# The frame that counts, measured from the start of the last loop - so it is
+	# the moment the row ends and the hold begins, not the end of the hold. He
+	# falls asleep and *then* the night passes. Only the end of a chain lands: a
+	# cast is not the moment anything is caught.
 	if step["then"] == NONE and not _landed \
-			and frame >= total - ACTION_FRAMES + int(step["lands"]):
+			and frame >= playing - ACTION_FRAMES + int(step["lands"]):
 		_landed = true
 		action_hit.emit()
 
@@ -485,7 +621,10 @@ func _animate_action(delta: float) -> void:
 
 	# Every sheet is four columns wide and `frame` counts across then down, so a
 	# row starts at its number times four - and a loop is the frame modulo four.
-	_sheet.frame = int(step["row"]) * ACTION_FRAMES + frame % ACTION_FRAMES
+	# Clamped first, or the hold would wrap round to the start of the row and he
+	# would stand back up to sleep.
+	_sheet.frame = int(step["row"]) * ACTION_FRAMES \
+		+ mini(frame, playing - 1) % ACTION_FRAMES
 
 
 ## Remembers which way he last turned, and points every sprite that way. The walk
@@ -505,6 +644,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("gather"):
 		gather_requested.emit()
 ```
+
+### Respirar quieto
+
+Mientras estamos en `player.gd`, lo más rígido de la pantalla no era ninguna de
+las animaciones: era que al soltar la tecla el cavernícola **se queda congelado**.
+La hoja de andar no tiene fotograma de reposo y no hace falta que lo tenga.
+
+```gdscript
+		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
+```
+
+Un píxel arriba y abajo, y sale gratis. Un fotograma fijo se lee como un fallo; un
+ciclo de andar corriente solo se lee como corriente.
+
+Lo importante es el `roundf`: **un píxel entero o ninguno**. A esta escala medio
+píxel no es un movimiento más pequeño, es un sprite borroso — que es exactamente la
+razón por la que el proyecto está en escalado entero desde la lección 1.
 
 ### La tercera hoja
 
@@ -672,12 +828,14 @@ Pulsa F5.
 4. Pulsa `E` en suelo despejado: se agacha, y al levantarse hay un fuego
    encendido, con sus piedras y sus tres llamas moviéndose cada una a su ritmo.
    La ranura `1` se queda vacía.
-5. Pulsa `R` a su lado: se sienta, se acurruca, se duerme, **y entonces** se va la
-   pantalla. Amaneces con el 60%.
+5. Pulsa `R` a su lado: se sienta, se acurruca, se duerme **una vez** — no tres —
+   y se queda dormido un momento antes de que se vaya la pantalla. Amaneces con el
+   60%.
 6. Repítelo tres noches: a la tercera la hoguera se apaga y desaparece.
 7. Levanta la casa, pon una hoguera dentro y duerme: amaneces al 100%.
 8. Con la caña en la orilla, pulsa `E` donde burbujea: lanza, se queda quieto con
    el sedal en el agua un rato, y el pez aparece al final.
+9. Suelta las teclas y míralo parado: respira.
 
 ## Ficheros al terminar
 
@@ -696,6 +854,16 @@ extends Node2D
 ## are drawn as shapes, and they are what say where the fire *is* when the flames
 ## are low.
 ##
+## Three things had to be unlearned to stop it looking like a brooch. The glow was
+## one flat disc, and a circle of constant alpha on flat grass has a visible rim;
+## it is now rings that fall off quadratically, which has no edge to see. The
+## stones sat on a perfect ellipse at one size, which reads as a necklace rather
+## than as stones - they are a short table of deliberately uneven ones now. And
+## every stone was drawn last, so the ones *behind* the fire covered the flames:
+## the ring is split, the back half goes down before the fire and the front half
+## after, which is the only thing here that makes it a hearth with something
+## burning in it.
+##
 ## It is a node in `Entities` like the hut and the props, so the Y sort puts you
 ## behind it when you are north of it, and it holds one number: how many more
 ## nights it will burn.
@@ -708,29 +876,51 @@ signal died
 ## enough to forget you ever built one.
 const NIGHTS := 3
 
-## The hearth, in pixels out from the cell centre.
-const STONES := 7
-const RING := 11.0
-const STONE_SIZE := Vector2(5.0, 4.0)
+## The hearth: where each stone sits on the ring, and how big it is. A table of
+## uneven ones rather than a loop round a circle, because five stones a man pushed
+## into place are not at 72 degree intervals and are not the same size. Angles are
+## clockwise from the right, and the ring is squashed vertically because the whole
+## game is seen from a high three quarters.
+const RING := Vector2(12.0, 5.5)
+const STONES := [
+	{"at": 0.12, "size": Vector2(6.0, 5.0)},
+	{"at": 0.30, "size": Vector2(5.0, 4.0)},
+	{"at": 0.46, "size": Vector2(6.0, 4.0)},
+	{"at": 0.62, "size": Vector2(4.0, 4.0)},
+	{"at": 0.78, "size": Vector2(5.0, 5.0)},
+	{"at": 0.94, "size": Vector2(4.0, 3.0)},
+]
 
 ## The flames: how many tongues, how tall the tallest gets, how much of that is
 ## the flicker, and how fast each one breathes.
 const TONGUES := 3
-const FLAME_H := 17.0
-const FLICKER := 5.0
+const FLAME_H := 15.0
+const FLICKER := 4.0
 const BEAT := [3.1, 4.3, 5.7]
 
-const STONE := Color(0.62, 0.60, 0.58)
-const STONE_DARK := Color(0.34, 0.33, 0.32)
-const LOG := Color(0.36, 0.24, 0.15)
-const LOG_LIT := Color(0.58, 0.36, 0.18)
-const EMBER := Color(1.00, 0.52, 0.16)
-const FLAME := Color(1.00, 0.76, 0.26)
-const FLAME_CORE := Color(1.00, 0.95, 0.70)
-const GLOW := Color(1.00, 0.63, 0.25, 0.13)
+## How wide a tongue is at the bottom and at the top. A tongue that narrows to a
+## point is a spike, and three spikes are a crown; leaving two pixels up there
+## rounds it off, which at this size is all "rounded" can mean.
+const TONGUE_BASE := 4.5
+const TONGUE_TIP := 1.0
 
-## How far the glow reaches, and how much it breathes with the flames.
-const GLOW_REACH := 26.0
+const STONE := Color(0.64, 0.62, 0.59)
+const STONE_LIT := Color(0.82, 0.74, 0.62)
+const STONE_DARK := Color(0.33, 0.31, 0.30)
+const LOG := Color(0.36, 0.24, 0.15)
+const LOG_LIT := Color(0.60, 0.38, 0.19)
+const EMBER := Color(1.00, 0.45, 0.12)
+const FLAME_OUTER := Color(0.94, 0.44, 0.11)
+const FLAME := Color(1.00, 0.74, 0.22)
+const FLAME_CORE := Color(1.00, 0.96, 0.76)
+
+## The light it throws: how far it reaches, how strong it is at the middle, and in
+## how many rings it fades out. Six is enough that the banding is invisible at
+## this alpha and few enough to be free.
+const GLOW_REACH := 30.0
+const GLOW := Color(1.00, 0.60, 0.22)
+const GLOW_ALPHA := 0.15
+const GLOW_RINGS := 6
 
 ## Which cell it stands on. Set it before adding the node to the tree.
 var cell := Vector2i.ZERO
@@ -764,51 +954,76 @@ func burn() -> void:
 		queue_free()
 
 
+## Back to front, which is the whole of why it reads as a hearth: the light, the
+## stones behind it, what is burning, and then the stones in front of it.
 func _draw() -> void:
-	# The light it throws, under everything else so the flames sit in it.
-	var breath := 1.0 + sin(_time * 2.7) * 0.06
-	draw_circle(Vector2.ZERO, GLOW_REACH * breath, GLOW)
+	var breath := 1.0 + sin(_time * 2.7) * 0.05
+	_glow(breath)
+	_ring(true)
 
-	# The two logs, crossed, drawn before the stones so the ring holds them in.
-	draw_rect(Rect2(Vector2(-9.0, -2.0), Vector2(18.0, 3.0)), LOG)
-	draw_rect(Rect2(Vector2(-3.0, -6.0), Vector2(5.0, 10.0)), LOG)
-	draw_rect(Rect2(Vector2(-9.0, -2.0), Vector2(18.0, 1.0)), LOG_LIT)
+	# The two logs, crossed. Wider than the flames are, so they still say what is
+	# burning when the fire is at the bottom of its breath.
+	draw_rect(Rect2(Vector2(-10.0, -2.0), Vector2(20.0, 4.0)), LOG)
+	draw_rect(Rect2(Vector2(-10.0, -2.0), Vector2(20.0, 1.0)), LOG_LIT)
+	draw_rect(Rect2(Vector2(-3.0, -7.0), Vector2(5.0, 11.0)), LOG)
 
-	# The embers under the flames. They are what stays bright when a tongue is at
-	# the bottom of its breath, so the fire never goes dark between beats.
-	draw_rect(Rect2(Vector2(-5.0, -3.0), Vector2(10.0, 3.0)), EMBER)
+	# The embers, which are what stays bright between two beats of the flames.
+	draw_rect(Rect2(Vector2(-6.0, -3.0), Vector2(12.0, 3.0)), EMBER)
 
 	for i in TONGUES:
-		_draw_tongue(i)
+		_tongue(i, breath)
 
-	# The hearth stones, last: they overlap the base of the flames, which is what
-	# makes the fire read as burning *inside* the ring rather than on top of it.
-	for i in STONES:
-		var angle := TAU * i / STONES
-		var at := Vector2(cos(angle) * RING, sin(angle) * RING * 0.55 + 2.0)
-		draw_rect(Rect2(at - STONE_SIZE * 0.5, STONE_SIZE), STONE)
-		draw_rect(Rect2(at + Vector2(-STONE_SIZE.x * 0.5, STONE_SIZE.y * 0.5 - 1.0),
-			Vector2(STONE_SIZE.x, 1.0)), STONE_DARK)
+	_ring(false)
 
 
-## One tongue of flame: a triangle whose tip breathes, leaning the way the last
-## one did not. Two of them would pulse together; three on prime-ish periods do
-## not come back into step for long enough that it never reads as a loop.
-func _draw_tongue(i: int) -> void:
-	var lean := (float(i) / (TONGUES - 1) - 0.5) * 9.0
-	var tall: float = FLAME_H - absf(lean) * 0.5 + sin(_time * BEAT[i] + i) * FLICKER
-	var base := Vector2(lean, -1.0)
-	var wide := 4.0 - absf(lean) * 0.15
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(-wide, 0.0),
-		base + Vector2(wide, 0.0),
-		base + Vector2(lean * 0.4, -tall)]), FLAME)
-	# A pale core, half as tall, so the flame has a hot middle instead of one
-	# flat gold.
-	draw_colored_polygon(PackedVector2Array([
-		base + Vector2(-wide * 0.45, 0.0),
-		base + Vector2(wide * 0.45, 0.0),
-		base + Vector2(lean * 0.2, -tall * 0.5)]), FLAME_CORE)
+## The light, as rings that fade out quadratically. One disc of constant alpha has
+## a rim you can see on flat ground, which is exactly what a fire does not have.
+func _glow(breath: float) -> void:
+	for i in GLOW_RINGS:
+		var at := float(GLOW_RINGS - i) / GLOW_RINGS
+		draw_circle(Vector2(0.0, -2.0), GLOW_REACH * at * breath,
+			Color(GLOW, GLOW_ALPHA * (1.0 - at) * (1.0 - at)))
+
+
+## Half the hearth: the stones above the middle line before the fire is drawn, the
+## ones below it after.
+func _ring(behind: bool) -> void:
+	for stone in STONES:
+		var angle: float = stone["at"] * TAU
+		var at := Vector2(cos(angle) * RING.x, sin(angle) * RING.y + 1.0)
+		if (at.y < 0.5) != behind:
+			continue
+		var size: Vector2 = stone["size"]
+		var box := Rect2(at - size * 0.5, size)
+		draw_rect(box, STONE)
+		# Lit along the top from the fire beside it and dark underneath, which is
+		# what rounds a four-pixel rectangle into a stone.
+		draw_rect(Rect2(box.position, Vector2(size.x, 1.0)), STONE_LIT)
+		draw_rect(Rect2(Vector2(box.position.x, box.end.y - 1.0),
+			Vector2(size.x, 1.0)), STONE_DARK)
+
+
+## One tongue of flame: a narrow trapezoid whose tip breathes, leaning the way the
+## last one did not, with a darker one behind it and a pale core inside. Two of
+## them would pulse together; three on periods that do not divide into each other
+## take long enough to come back into step that it never reads as a loop.
+func _tongue(i: int, breath: float) -> void:
+	var lean := (float(i) / (TONGUES - 1) - 0.5) * 8.0
+	var tall: float = (FLAME_H - absf(lean) * 0.4
+		+ sin(_time * BEAT[i] + i) * FLICKER) * breath
+	var base := Vector2(lean, -2.0)
+
+	for shape in [[TONGUE_BASE + 1.0, tall, FLAME_OUTER],
+			[TONGUE_BASE, tall - 2.0, FLAME],
+			[TONGUE_BASE * 0.4, tall * 0.45, FLAME_CORE]]:
+		var wide: float = shape[0]
+		var high: float = shape[1]
+		var tip := maxf(TONGUE_TIP, wide * 0.2)
+		draw_colored_polygon(PackedVector2Array([
+			base + Vector2(-wide, 0.0),
+			base + Vector2(wide, 0.0),
+			base + Vector2(lean * 0.35 + tip, -high),
+			base + Vector2(lean * 0.35 - tip, -high)]), shape[2])
 ```
 
 **`scripts/toolkit.gd`**
@@ -942,6 +1157,14 @@ signal action_hit
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
 
+## How fast he breathes standing still, in radians a second.
+##
+## The walk sheet has no idle frame and the character used to freeze solid the
+## instant you let go of the key, which is the stiffest thing on the screen - more
+## than the cycle itself, because a still image reads as a bug and a plain cycle
+## only reads as plain. One pixel up and down is enough to fix it and costs no art.
+@export var breath := 2.1
+
 ## Which row of the walk sheet each way of facing is drawn on. Three rows and four
 ## directions, because sideways is drawn once and mirrored — and only sideways: the
 ## front and back rows are not symmetrical, and flipping the hide slung over one
@@ -974,11 +1197,22 @@ const LONG := 2
 const ACTION_FRAMES := 4
 const IMPACT := 2
 
+## No hold: the action ends on the last frame of its last loop.
+const NO_HOLD := 0
+
 ## Everything an action differs in.
 ##
 ## `sheet` and `row` are where it is drawn; `fps` how fast it plays, `loops` how
-## many times the row repeats, `lands` which frame of the last loop is the one
-## that counts, and `then` what it runs into when it is over.
+## many times the row repeats, `holds` how long the last frame stays up after
+## that, `lands` which frame of the last loop is the one that counts, and `then`
+## what it runs into when it is over.
+##
+## `loops` and `holds` are the difference between a row that is a cycle and a row
+## that is a story, and getting them the wrong way round shows immediately. The
+## wait for a bite is four frames of him breathing, drawn to lead back into the
+## first, so it repeats. Sitting down to sleep is four frames of *going* to sleep:
+## repeating it stands him back up and sits him down again, three times. It plays
+## once and then holds the last frame, which is a man asleep.
 ##
 ## Three sheets rather than one because the generator's canvas is what caps how
 ## tall the character can be drawn: twelve frames of him fit on a sheet and
@@ -993,21 +1227,21 @@ const IMPACT := 2
 ## followed by a wait - one action as far as everything else is concerned, because
 ## exactly one `action_hit` still comes out of it.
 const ACTIONS := {
-	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1,
+	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1,
+	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1,
+	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1,
+	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1,
+	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": IMPACT, "then": -1},
-	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1,
+	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": WAIT},
-	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 3,
+	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 1, "holds": 6,
 		"lands": ACTION_FRAMES, "then": -1},
-	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3,
+	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3, "holds": NO_HOLD,
 		"lands": ACTION_FRAMES, "then": -1},
 }
 
@@ -1024,6 +1258,7 @@ var tired := false
 @onready var _sheets: Array[Sprite2D] = [$Act, $ActTool, $ActLong]
 
 var _walk_time := 0.0
+var _breath_time := 0.0
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
@@ -1067,7 +1302,14 @@ func _physics_process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_walk.frame = _row * _walk.hframes
+		_breath_time += delta
+		# A whole pixel or none. At this scale half a pixel is not a smaller
+		# movement, it is a blurred sprite - which is the same reason the game is
+		# set to integer scaling in the first place.
+		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
+		_breath_time = 0.0
+		_walk.position.y = 0.0
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
@@ -1094,13 +1336,15 @@ static func length_of(action: int) -> float:
 	var total := 0.0
 	while action != NONE:
 		var step: Dictionary = ACTIONS[action]
-		total += ACTION_FRAMES * step["loops"] / step["fps"]
+		total += (ACTION_FRAMES * step["loops"] + step["holds"]) / step["fps"]
 		action = step["then"]
 	return total
 
 
 func _begin(action: int) -> void:
 	_action = action
+	_breath_time = 0.0
+	_walk.position.y = 0.0
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
@@ -1115,12 +1359,15 @@ func _animate_action(delta: float) -> void:
 	var step: Dictionary = ACTIONS[_action]
 	_action_time += delta * step["fps"]
 	var frame := int(_action_time)
-	var total: int = ACTION_FRAMES * step["loops"]
+	var playing: int = ACTION_FRAMES * step["loops"]
+	var total: int = playing + int(step["holds"])
 
-	# The frame that counts, measured from the start of the last loop. Only the
-	# end of a chain lands: a cast is not the moment anything is caught.
+	# The frame that counts, measured from the start of the last loop - so it is
+	# the moment the row ends and the hold begins, not the end of the hold. He
+	# falls asleep and *then* the night passes. Only the end of a chain lands: a
+	# cast is not the moment anything is caught.
 	if step["then"] == NONE and not _landed \
-			and frame >= total - ACTION_FRAMES + int(step["lands"]):
+			and frame >= playing - ACTION_FRAMES + int(step["lands"]):
 		_landed = true
 		action_hit.emit()
 
@@ -1136,7 +1383,10 @@ func _animate_action(delta: float) -> void:
 
 	# Every sheet is four columns wide and `frame` counts across then down, so a
 	# row starts at its number times four - and a loop is the frame modulo four.
-	_sheet.frame = int(step["row"]) * ACTION_FRAMES + frame % ACTION_FRAMES
+	# Clamped first, or the hold would wrap round to the start of the row and he
+	# would stand back up to sleep.
+	_sheet.frame = int(step["row"]) * ACTION_FRAMES \
+		+ mini(frame, playing - 1) % ACTION_FRAMES
 
 
 ## Remembers which way he last turned, and points every sprite that way. The walk
@@ -1191,6 +1441,7 @@ const HINTS := {
 	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
 	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
 	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
+	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",
 	&"hacha": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I.",
 	&"con_hacha": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad.",
 	&"mena": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo.",
@@ -1216,6 +1467,26 @@ const LINGER := 2.6
 const PER_LETTER := 0.045
 const FADE := 0.3
 
+## The beat. For a third of a second the world runs at a sixth of its speed while
+## the bubble arrives, and then it does not.
+##
+## Fading a panel in at the top of the screen is easy to walk straight past, and
+## a hint you walked past is a hint that did not happen. Something *stopping* is
+## not: the eye goes to it before you have decided to look. Short enough that it
+## reads as a beat rather than as the game hanging, and not a full stop, because
+## freezing solid looks like a crash and stopping short of it looks deliberate.
+##
+## `Engine.time_scale` rather than `get_tree().paused`, and that is the whole
+## reason this is safe: the tree's pause has an owner - the workshop takes it and
+## the workshop gives it back - and a second thing pausing and unpausing
+## underneath it would hand the workshop a running game. Nothing else in the
+## codebase touches the time scale, so there is nobody to disagree with.
+const BEAT := 0.32
+const BEAT_SCALE := 0.15
+
+## How long the bubble takes to float up into place.
+const POP := 0.26
+
 @onready var _bubble: Bubble = $Bubble
 
 var _said := {}
@@ -1225,6 +1496,12 @@ var _busy := false
 
 func _ready() -> void:
 	_bubble.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	# A thought still inside its beat when the scene changes would leave the whole
+	# engine running at a sixth speed, on the menu and for ever.
+	Engine.time_scale = 1.0
 
 
 ## Thinks something, unless it has already been thought. Returns whether it was
@@ -1259,14 +1536,39 @@ func _speak() -> void:
 	_busy = true
 	var words: String = _queue.pop_front()
 	_bubble.show_text(words)
+	_bubble.pop = 0.0
 
+	_hold_the_world()
 	var up := create_tween()
+	# Real seconds, not game seconds: the bubble has to arrive *during* the beat
+	# rather than be slowed down by it, which would leave it still sliding into
+	# place once the world was moving again.
+	up.set_ignore_time_scale(true)
 	up.tween_property(_bubble, "modulate:a", 1.0, FADE)
-	await get_tree().create_timer(LINGER + words.length() * PER_LETTER).timeout
+	up.parallel().tween_property(_bubble, "pop", 1.0, POP) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	await _real(LINGER + words.length() * PER_LETTER).timeout
 	var down := create_tween()
+	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+func _hold_the_world() -> void:
+	Engine.time_scale = BEAT_SCALE
+	# Two thoughts are always a whole `LINGER` apart, so this can never be undone
+	# early by the next one.
+	await _real(BEAT).timeout
+	Engine.time_scale = 1.0
+
+
+## A timer in real seconds that keeps counting through a pause. Reading takes as
+## long as it takes whatever the world is doing, and the beat has to end even if
+## the workshop was opened during it.
+func _real(seconds: float) -> SceneTreeTimer:
+	return get_tree().create_timer(seconds, true, false, true)
 ```
 
 **`scripts/instructions.gd`**
@@ -2154,6 +2456,12 @@ func _on_day_changed(day: int) -> void:
 func _on_gathered(resource: StringName, amount: int) -> void:
 	_carried[resource] += amount
 	_hud.show_amount(resource, _carried[resource])
+	# The moment the bag is worth opening is the moment something in it is worth
+	# making, and this is the one function that watches the bag fill up.
+	for kind in Toolkit.KINDS:
+		if Toolkit.affordable(_carried, kind):
+			_thought.think(&"taller")
+			return
 ```
 
 **`scenes/player.tscn`**

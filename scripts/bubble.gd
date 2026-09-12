@@ -13,6 +13,14 @@ extends Control
 ## The control itself covers the whole screen and does its own centring inside
 ## `_draw`, which is why there is no layout here at all - a bubble that changes
 ## size every time it speaks would otherwise spend its life fighting a container.
+##
+## It arrives rather than appearing. `pop` runs from 0 to 1 while it does, and
+## everything about the arrival is read off that one number: the box floats up
+## the last few pixels from the caveman's side of the screen, the three dots come
+## in one after the other from the bottom, and the frame flares pale and settles.
+## Nothing here scales - the pop is whole pixels and colour only, because a pixel
+## font tweened through fractional scales goes to mush, and the whole game is set
+## to integer scaling to stop exactly that.
 
 ## How wide the words are allowed to run before they wrap, and how far below the
 ## top of the screen the box sits. Three hundred is about fifty characters of this
@@ -30,7 +38,20 @@ const BACK := Color(0.09, 0.08, 0.06, 0.90)
 const FRAME := Color(0.72, 0.62, 0.44)
 const INK := Color(0.97, 0.94, 0.86)
 
+## What the frame flares to on the way in, and how far below its place the box
+## starts. Five pixels is enough to read as movement and few enough that the
+## words never leave the box behind.
+const FLARE := Color(1.00, 0.93, 0.70)
+const RISE := 5.0
+
 var _text := ""
+
+## How far into its arrival the bubble is: 0 the instant it is given something to
+## say, 1 once it has settled. `thought.gd` tweens it.
+var pop := 1.0:
+	set(value):
+		pop = value
+		queue_redraw()
 
 
 func show_text(text: String) -> void:
@@ -46,8 +67,11 @@ func _draw() -> void:
 	var font_size := get_theme_default_font_size()
 	var words := font.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT,
 		WRAP, font_size)
+	# Whole pixels, always: the offset is rounded before it reaches the box, so a
+	# bubble on its way in never lands the text on a half pixel.
 	var box := Rect2(
-		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x), FROM_TOP),
+		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x),
+			FROM_TOP + roundf((1.0 - pop) * RISE)),
 		(words + PAD * 2.0).ceil())
 
 	_panel(box)
@@ -63,6 +87,7 @@ func _draw() -> void:
 ## corner at this scale is not a curve, it is a missing pixel, and drawing three
 ## rectangles instead of one is the cheapest way to say so.
 func _panel(box: Rect2) -> void:
+	var frame := FRAME.lerp(FLARE, 1.0 - pop)
 	draw_rect(Rect2(box.position + Vector2(0.0, NOTCH),
 		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), BACK)
 	draw_rect(Rect2(box.position + Vector2(NOTCH, 0.0),
@@ -73,21 +98,28 @@ func _panel(box: Rect2) -> void:
 	var right := box.end.x
 	var top := box.position.y
 	var bottom := box.end.y
-	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), FRAME, 1.0)
+	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), frame, 1.0)
 	draw_line(Vector2(left + NOTCH, bottom), Vector2(right - NOTCH, bottom),
-		FRAME, 1.0)
-	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), FRAME, 1.0)
+		frame, 1.0)
+	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), frame, 1.0)
 	draw_line(Vector2(right, top + NOTCH), Vector2(right, bottom - NOTCH),
-		FRAME, 1.0)
+		frame, 1.0)
 
 
 ## The three dots, getting smaller as they go down, so the bubble reads as
 ## thinking rather than as speech. They hang from the middle of the box, pointing
 ## at the caveman, who is always in the middle of the screen.
+##
+## On the way in they arrive from him upwards, the furthest one first, which is
+## the order that reads as a thought travelling rather than as a panel switching
+## on. `DOTS + 1` steps rather than `DOTS`, so the last dot lands before the pop
+## is over instead of exactly on it.
 func _dots(box: Rect2) -> void:
 	for i in DOTS:
+		if pop * (DOTS + 1) < DOTS - i:
+			continue
 		var radius := 3.0 - i * 0.7
 		var at := Vector2(box.get_center().x - 14.0,
 			box.end.y + 4.0 + i * DOT_STEP)
-		draw_circle(at, radius + 1.0, FRAME)
+		draw_circle(at, radius + 1.0, FRAME.lerp(FLARE, 1.0 - pop))
 		draw_circle(at, radius, BACK)
