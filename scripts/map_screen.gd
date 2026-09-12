@@ -1,0 +1,50 @@
+extends CanvasLayer
+
+## The map screen: `M` opens it, `M` or `Esc` closes it.
+##
+## The fourth overlay, and it follows the same four rules the other three learned
+## the hard way. It is a self-contained `CanvasLayer` that knows how to show and
+## hide itself, so whoever opens it only has to say which. It pauses the tree
+## while it is up, because reading a map is not something to do while the day
+## turns - and therefore it has to close *itself*, since a paused node hears no
+## keyboard, which is why `process_mode` is `ALWAYS` here and the opening lives in
+## `main.gd` while the closing lives here. It consumes the key, because Godot
+## hands `_unhandled_input` out bottom-up and an unconsumed `Esc` would carry on
+## to the quit dialog. And it hands the keyboard back on the way out.
+##
+## It holds no state of its own at all: `main.gd` passes what is on the map when
+## it opens it, because everything on the map belongs to `main.gd`.
+
+@onready var _chart: Chart = $Chart
+
+var _was_focused: Control = null
+
+
+func _ready() -> void:
+	visible = false
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if not (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
+		return
+	close()
+	get_viewport().set_input_as_handled()
+
+
+func open(you: Vector2i, house: Array, fires: Array, decks: Array) -> void:
+	_was_focused = get_viewport().gui_get_focus_owner()
+	_chart.show_world(you, house, fires, decks)
+	visible = true
+	get_tree().paused = true
+
+
+func close() -> void:
+	visible = false
+	# Stop the blink from ticking behind a screen nobody is looking at.
+	_chart.rest()
+	get_tree().paused = false
+	if _was_focused:
+		_was_focused.grab_focus()

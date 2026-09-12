@@ -516,19 +516,19 @@ const ZONES := {
 	},
 	RIO: {
 		"name": "el río", "ground": WATER, "walk": false, "sow": false,
-		"fish": 6, "finds": {}, "thought": "",
+		"fish": 6, "finds": {}, "chart": Color(0.29, 0.49, 0.63), "thought": "",
 	},
 	MAR: {
 		"name": "el mar", "ground": SEA, "walk": false, "sow": false,
-		"fish": 5, "finds": {}, "thought": "",
+		"fish": 5, "finds": {}, "chart": Color(0.12, 0.27, 0.45), "thought": "",
 	},
 	POZA: {
 		"name": "la poza", "ground": WATER, "walk": false, "sow": false,
-		"fish": 9, "finds": {}, "thought": "",
+		"fish": 9, "finds": {}, "chart": Color(0.31, 0.46, 0.56), "thought": "",
 	},
 	FRONDA: {
 		"name": "la fronda", "ground": CANOPY, "walk": false, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 55}, "thought": "",
+		"fish": 0, "finds": {Harvestable.TREE: 55}, "chart": Color(0.12, 0.22, 0.14), "thought": "",
 	},
 }
 

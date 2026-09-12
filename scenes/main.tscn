@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://ccjeygbke682l" path="res://scripts/shoals.gd" id="8_shoals"]
 [ext_resource type="Script" path="res://scripts/ground.gd" id="9_ground"]
 [ext_resource type="PackedScene" path="res://scenes/thought.tscn" id="10_thought"]
+[ext_resource type="PackedScene" path="res://scenes/map_screen.tscn" id="11_map"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -39,5 +40,7 @@ y_sort_enabled = true
 leaves_to = "res://scenes/menu.tscn"
 
 [node name="CraftMenu" parent="." unique_id=2044189491 instance=ExtResource("7_craft")]
+
+[node name="MapScreen" parent="." instance=ExtResource("11_map")]
 
 [node name="Thought" parent="." instance=ExtResource("10_thought")]

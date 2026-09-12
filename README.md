@@ -23,6 +23,7 @@ game by thinking out loud as he meets it.
 | `E` / `F` | With the bonfire, set it down and light it |
 | `B` | Build the shelter one stage, or bridge the water in front of you |
 | `R` | Sleep until dawn, beside a lit fire |
+| `M` | Look at the map of the world and where you are |
 | `I` / `C` | Open the workshop: character, bag and crafting |
 | `Esc` | Back to the menu, or close whatever is open |
 
@@ -90,6 +91,7 @@ scenes/
   craft_menu.tscn  the workshop: character, bag and crafting bench
   instructions.tscn  the key table, over the menu
   thought.tscn     the thought bubble, over the world
+  map_screen.tscn  the world, small, with you on it
   quit_dialog.tscn confirmation; quits or goes back to the menu
 scripts/
   grid.gd          grid cell <-> world position maths
@@ -108,6 +110,8 @@ scripts/
   shoals.gd        the ripples that say where the fish are
   thought.gd       the tutorial, as a table of things he works out once each
   bubble.gd        draws the thought bubble around whatever it has to say
+  map_screen.gd    the map overlay: opens, pauses, closes itself
+  chart.gd         draws the world small, by asking World more coarsely
   craft_menu.gd    the workshop screen
   instructions.gd  the key table
   clock.gd         eight moments a day; a CanvasModulate that tints the world
@@ -464,6 +468,34 @@ Godot delivers `_unhandled_input` bottom-up: the overlays are instanced *after*
 the quit dialog so they see the key first. And opening the workshop lives in
 `main.gd` while closing it lives in the workshop, which is not an oversight -
 the open workshop pauses the tree, and a paused node hears no keyboard.
+
+## How the map works
+
+Press `M`. It is the shortest feature in the game and that is the point: the world
+is a *function*, so a map of it is that same function asked every other cell. There
+is nothing to generate, nothing to keep in step with the terrain, and no second
+description of the world that could disagree with the first — move the river and
+the map moves. The colour comes from a `chart` column in `World.ZONES`, next to
+everything else about a zone, because a zone you add should be on the map by having
+been added.
+
+The sampling is 19,600 calls to `zone_at`, about 130 ms. That is far too much for a
+frame and nothing at all for a lifetime: it goes into an `ImageTexture` the first
+time the map is opened and is never done again, since geography cannot change.
+`chart.gd` keeps nothing else either — the house, the fires and the bridges are
+handed to it by `main.gd` when it opens, because they are `main.gd`'s.
+
+You are a blinking cross rather than a dot: a dot the size of the house *is* the
+house, and a cross is the one shape on the map that nothing in the world draws.
+
+And the map earned its keep the first time it was opened. The bog had been a
+`Rect2i` for three lessons and nobody had noticed, because on the ground the
+boundary dither hides a straight edge and there are trees in the way. Seen from
+above at one pixel per two cells it was the only thing in the world that looked
+drawn by a machine. It is an ellipse with a wobbling edge now — two `_wave` calls
+rather than an angle, because an `atan2` per cell is a real cost when something
+asks for nineteen thousand of them. A new view of the same thing is a cheap way to
+find bugs.
 
 ## How the thoughts work
 

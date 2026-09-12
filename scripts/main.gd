@@ -79,6 +79,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _hud: CanvasLayer = $HUD
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
+@onready var _map: CanvasLayer = $MapScreen
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
 
@@ -153,6 +154,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("rest"):
 		_on_rest_requested()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("map"):
+		# Everything the map shows belongs to this file, so it is handed over
+		# rather than looked up: the screen keeps nothing between openings.
+		_map.open(_player_cell(),
+			House.footprint(_house.origin) if _house else [],
+			_fires.keys(), _decks.keys())
 		get_viewport().set_input_as_handled()
 		return
 	for kind in Toolkit.KINDS:
@@ -329,6 +338,10 @@ func _notice(cell: Vector2i) -> void:
 			World.ZONES[zone]["thought"]):
 		return
 	if zone == World.VADO and _thought.think(&"vado"):
+		return
+	# The second zone you ever stand in is the moment the world stops being one
+	# field, and the moment a map is worth having.
+	if zone != World.zone_at(World.START) and _thought.think(&"mapa"):
 		return
 
 	for step: Vector2i in _around(1):

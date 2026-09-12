@@ -31,6 +31,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [15](15-el-mundo-grande.md) | Un mundo cincuenta veces mayor | Trece zonas, un río con vados y un puente que tiendes tú |
 | [16](16-pensamientos.md) | Un cavernícola que piensa | Un tutorial que va dentro del personaje |
 | [17](17-hoguera-y-descanso.md) | La hoguera, el descanso y la espera | Dormir cuesta fuego, y dos animaciones que duran |
+| [18](18-el-mapa.md) | Un mapa del mundo | `M`, y lo que el mapa destapó de la geografía |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -57,12 +58,12 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los dieciocho puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los diecinueve puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 
 Una lección intermedia puede repartir una versión de un fichero que el juego
-terminado ya no tiene — `main.gd` aparece en nueve lecciones —, y eso está bien:
+terminado ya no tiene — `main.gd` aparece en diez lecciones —, y eso está bien:
 lo único que se exige de una versión intermedia es que arranque limpia. Lo que
 tiene que coincidir con el repositorio es **la última aparición** de cada
 fichero.

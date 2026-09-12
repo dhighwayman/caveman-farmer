@@ -43,6 +43,7 @@ const HINTS := {
 	&"mar": "El mar abierto. Aquí abajo los peces tienen que ser mucho más grandes que en el río.",
 	&"rio": "El río. Debajo se mueve algo, pero con las manos no saco nada. Una caña: 1 madera y 1 hierba.",
 	&"con_cana": "Con la caña. Desde la arena, donde el agua burbujea, pulso E y echo el sedal.",
+	&"mapa": "Esto es mucho más grande de lo que pensaba. Con la M puedo hacerme una idea de por dónde ando.",
 	&"vado": "Piedras que asoman. Por aquí se cruza el río sin nadar.",
 	&"puente": "Si junto madera puedo tender un puente desde la orilla con la B, y cruzar por donde me convenga.",
 	&"refugio": "Con piedra y madera de sobra, aquí mismo podría levantar un refugio con la B.",

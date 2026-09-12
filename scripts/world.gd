@@ -76,6 +76,11 @@ const FRONDA := 12
 ## exactly the shape the old field's `SCATTER` had - a zone *is* a scatter, which
 ## is why "the forest is where the trees are" needed no new machinery.
 ##
+## `chart` is the one pixel it gets on the map, and it is a column rather than a
+## palette somewhere in `chart.gd` for the reason every other column is here: a
+## zone you add is a row, and a zone that exists but has no colour on the map is a
+## hole in it.
+##
 ## `thought` is what he says to himself the first time he stands in it. Empty for
 ## water and for the deep forest, because you never do.
 const ZONES := {
@@ -83,65 +88,74 @@ const ZONES := {
 		"name": "la llanada", "ground": GRASS, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.TREE: 4, Harvestable.ORE: 3,
 			Harvestable.BUSH: 4, Harvestable.WOOD: 2, Harvestable.STONE: 2},
+		"chart": Color(0.47, 0.63, 0.31),
 		"thought": "La llanada. Tierra blanda y abierta: aquí se puede sembrar.",
 	},
 	BOSQUE: {
 		"name": "el bosque", "ground": LEAVES, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 24, Harvestable.WOOD: 7,
 			Harvestable.BUSH: 5},
+		"chart": Color(0.21, 0.38, 0.21),
 		"thought": "El bosque. Aquí hay más madera que en toda la llanada.",
 	},
 	CANTERA: {
 		"name": "la cantera", "ground": ROCK, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 20, Harvestable.STONE: 12},
+		"chart": Color(0.56, 0.54, 0.50),
 		"thought": "La cantera. Piedra a la vista por todas partes.",
 	},
 	CUMBRES: {
 		"name": "las cumbres", "ground": SNOW, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 9, Harvestable.STONE: 6},
+		"chart": Color(0.89, 0.91, 0.95),
 		"thought": "Las cumbres. Hace frío, y la roca asoma entre la nieve.",
 	},
 	PARAMO: {
 		"name": "el páramo", "ground": DIRT, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3,
 			Harvestable.BUSH: 1},
+		"chart": Color(0.60, 0.46, 0.31),
 		"thought": "El páramo. Aquí no crece nada, pero la tierra está partida.",
 	},
 	MARISMA: {
 		"name": "la marisma", "ground": MARSH, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.BUSH: 14, Harvestable.WOOD: 3},
+		"chart": Color(0.44, 0.50, 0.38),
 		"thought": "La marisma. Barro blando, matas por todas partes y pozas.",
 	},
 	CIENAGA: {
 		"name": "la ciénaga", "ground": BOG, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.BUSH: 12},
+		"chart": Color(0.24, 0.26, 0.20),
 		"thought": "La ciénaga. Turba negra y agua quieta. Aquí no me quedo.",
 	},
 	PLAYA: {
 		"name": "la playa", "ground": SAND, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.STONE: 2},
+		"chart": Color(0.83, 0.75, 0.53),
 		"thought": "Arena. El mar abierto empieza aquí.",
 	},
 	VADO: {
 		"name": "el vado", "ground": SAND, "walk": true, "sow": false,
 		"fish": 0, "finds": {},
+		"chart": Color(0.71, 0.66, 0.51),
 		"thought": "Piedras que asoman. Por aquí se cruza el río sin mojarse.",
 	},
 	RIO: {
 		"name": "el río", "ground": WATER, "walk": false, "sow": false,
-		"fish": 6, "finds": {}, "thought": "",
+		"fish": 6, "finds": {}, "chart": Color(0.29, 0.49, 0.63), "thought": "",
 	},
 	MAR: {
 		"name": "el mar", "ground": SEA, "walk": false, "sow": false,
-		"fish": 5, "finds": {}, "thought": "",
+		"fish": 5, "finds": {}, "chart": Color(0.12, 0.27, 0.45), "thought": "",
 	},
 	POZA: {
 		"name": "la poza", "ground": WATER, "walk": false, "sow": false,
-		"fish": 9, "finds": {}, "thought": "",
+		"fish": 9, "finds": {}, "chart": Color(0.31, 0.46, 0.56), "thought": "",
 	},
 	FRONDA: {
 		"name": "la fronda", "ground": CANOPY, "walk": false, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 55}, "thought": "",
+		"fish": 0, "finds": {Harvestable.TREE: 55}, "chart": Color(0.12, 0.22, 0.14), "thought": "",
 	},
 }
 
@@ -192,8 +206,16 @@ const MARISMA_DEPTH := 46
 const POZA_CHANCE := 12
 
 ## The peat bog, which is simply somewhere rather than something the coast and the
-## river imply. A rectangle, because it is a place on a map.
-const CIENAGA_RECT := Rect2i(8, 30, 52, 36)
+## river imply - so unlike everything else here it is a shape rather than a rule.
+##
+## An ellipse with a wobbling edge and not a rectangle, and that is a lesson the
+## map taught rather than the ground. On the ground the boundary dither hides a
+## straight edge well enough that nobody notices; seen from above at one pixel per
+## two cells, a perfect box is the one thing in the whole world that looks drawn
+## by a machine.
+const CIENAGA_AT := Vector2i(34, 48)
+const CIENAGA_SIZE := Vector2(26.0, 18.0)
+const CIENAGA_WOBBLE := 0.22
 
 ## Where you wake up on the first morning: in the plain, a few steps south of the
 ## first ford, so the river and the way across it are both the first things you
@@ -256,7 +278,7 @@ static func zone_at(cell: Vector2i) -> int:
 	if cell.y < centre:
 		if cell.y < SNOW_Y + roundi(_wave(cell.x, 23, 30) * SNOW_SWING):
 			return CUMBRES
-		if CIENAGA_RECT.has_point(cell):
+		if _in_cienaga(cell):
 			return CIENAGA
 		return BOSQUE if cell.x < BOSQUE_X + roundi(_wave(cell.y, 31, 26) * 8) \
 			else CANTERA
@@ -271,6 +293,16 @@ static func zone_at(cell: Vector2i) -> int:
 	if cell.y >= PARAMO_Y + roundi(_wave(cell.x, 47, 34) * PARAMO_SWING):
 		return PARAMO
 	return LLANADA
+
+
+## Whether a cell is inside the bog. Two waves rather than an angle, because an
+## `atan2` per cell is a real cost on a map that asks nineteen thousand of them and
+## the wobble does not care where it comes from.
+static func _in_cienaga(cell: Vector2i) -> bool:
+	var away := Vector2(cell - CIENAGA_AT) / CIENAGA_SIZE
+	var edge := 1.0 + (_wave(cell.x, 59, 13) + _wave(cell.y, 83, 11)) \
+		* CIENAGA_WOBBLE
+	return away.length_squared() < edge * edge
 
 
 ## Whether a cell is part of the world proper, as opposed to the scenery around

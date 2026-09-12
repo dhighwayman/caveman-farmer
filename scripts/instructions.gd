@@ -18,6 +18,7 @@ const KEYS := [
 	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
 	["B", "Levantar el refugio, o tender un puente desde la orilla"],
 	["R", "Dormir hasta el amanecer, al lado de una hoguera"],
+	["M", "Mirar el mapa del mundo y dónde estás"],
 	["I / C", "Abrir el taller: personaje, mochila y crafteo"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
 ]
