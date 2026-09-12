@@ -442,6 +442,64 @@ python3 tools/import_art.py terrain art_src/terrain.png
 python3 tools/import_art.py edges
 ```
 
+### Los cuatro cultivos (`crop.png`)
+
+Doce dibujos: cuatro cultivos en tres etapas cada uno. El comando ya existía desde
+la lección 4 y no hay que tocarlo — `crops` agrupa por huecos y respeta el orden de
+lectura, así que doce fotogramas con `columns = 3` salen como cuatro filas de tres.
+
+Adjunta `crop.png` y `props.png` de referencia.
+
+> Top-down pixel art game sprites of growing crops, viewed from a high
+> three-quarter angle, in the same style, palette and lighting as the attached
+> reference images.
+>
+> Draw exactly 12 plants in 4 rows of 3, left to right, top to bottom. Each row is
+> one crop at three stages of growth: a sprout, a half-grown plant, and a ripe
+> plant ready to harvest. Within a row the plant clearly gets taller and fuller
+> from left to right, and only the ripe one shows what it produces.
+>
+> Row 1 - EINKORN WHEAT: 1. two thin green shoots; 2. a taller tuft of green
+> blades; 3. upright golden stalks with a full ripe ear of grain at the top.
+> Row 2 - BARLEY: 1. two thin green shoots; 2. a taller tuft, slightly bluer green
+> than the wheat; 3. pale straw-coloured stalks with a drooping ear and long
+> bristly whiskers hanging from it.
+> Row 3 - LENTILS: 1. a tiny pair of round leaves; 2. a low bushy plant with many
+> small round leaves; 3. the same bush, yellowing, hung with small flat brown pods.
+> Row 4 - PEAS: 1. a tiny shoot with one curling tendril; 2. a leafy plant with
+> several curling tendrils; 3. the same plant, deep green, hung with three or four
+> fat green pods.
+>
+> The four crops must be clearly different from each other at a glance by
+> silhouette and colour: golden and upright, pale and drooping, low and brown,
+> leafy and green.
+>
+> All 12 plants are rooted on an invisible ground line at the bottom of their own
+> frame: the base of every stem sits on that line, and the plant grows upwards from
+> it. No pot, no soil mound, no tile, no ground plane, no shadow.
+>
+> Relative sizes matter: if a ripe wheat stalk is 300 pixels tall, a sprout is
+> about 90 pixels tall. Do not scale them all to the same height.
+>
+> Background: pure solid black (#000000) everywhere, including between the frames.
+> Leave a black gap of at least 60 pixels between neighbouring plants, both
+> horizontally and vertically, so that no two frames touch.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame borders, no grid lines.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Lo que hay que vigilar al recibirlo es **la fila de brotes**. Pedir «un brote» tres
+veces devuelve tres plantas pequeñas iguales; lo que hace que las cuatro filas se
+distingan desde la primera etapa es haber descrito el brote de cada una por
+separado — dos briznas, dos briznas más azuladas, dos hojas redondas, un zarcillo.
+A treinta píxeles solo sobrevive una de esas diferencias, pero una basta.
+
+La azada **no** lleva prompt: su icono va dibujado a mano en `make_icons.py`, como
+la caña y el pez. La lección 19 cuenta por qué no se regeneró el lote entero.
+
 ### Las dos acciones largas (`player_long.png`)
 
 Sentarse a dormir y esperar a que pique. Van en una **tercera** hoja por lo mismo
@@ -516,6 +574,7 @@ python3 tools/import_art.py props   art_src/props.png
 python3 tools/import_art.py icons   art_src/icons.png
 python3 tools/import_art.py actions art_src/acciones.png
 python3 tools/import_art.py tools   art_src/acciones_tool.png
+python3 tools/import_art.py crops   art_src/crops.png
 python3 tools/import_art.py long    art_src/largas.png
 python3 tools/import_art.py terrain art_src/terrain.png
 python3 tools/import_art.py edges
