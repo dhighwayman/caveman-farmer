@@ -9,4 +9,5 @@ script = ExtResource("1_crop")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_crop_tex")
 hframes = 3
+vframes = 4
 offset = Vector2(0, -17)

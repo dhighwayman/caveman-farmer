@@ -3,8 +3,8 @@
 Construye este juego paso a paso, desde instalar Godot hasta tener un mundo de
 280 por 280 casillas repartido en trece zonas — llanada, río, mar, bosque,
 cantera, cumbres, páramo, marisma, ciénaga — por el que un cavernícola anda, tala,
-pesca, cruza puentes y duerme junto al fuego, y que te va enseñando a jugar él
-solo. No hace falta saber Godot ni GDScript.
+pesca, siembra, cruza puentes y duerme junto al fuego, y que te va enseñando a
+jugar él solo. No hace falta saber Godot ni GDScript.
 
 El arte ya está hecho: en la lección 0 copias los PNG y te olvidas. Si te
 interesa cómo se generaron, está el apéndice al final.
@@ -32,6 +32,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [16](16-pensamientos.md) | Un cavernícola que piensa | Un tutorial que va dentro del personaje |
 | [17](17-hoguera-y-descanso.md) | La hoguera, el descanso y la espera | Dormir cuesta fuego, y dos animaciones que duran |
 | [18](18-el-mapa.md) | Un mapa del mundo | `M`, y lo que el mapa destapó de la geografía |
+| [19](19-azada-y-semillas.md) | La azada, las semillas y cuatro cultivos | Un campo que devuelve más de lo que metiste |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -58,12 +59,12 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los diecinueve puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los veinte puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 
 Una lección intermedia puede repartir una versión de un fichero que el juego
-terminado ya no tiene — `main.gd` aparece en diez lecciones —, y eso está bien:
+terminado ya no tiene — `main.gd` aparece en once lecciones —, y eso está bien:
 lo único que se exige de una versión intermedia es que arranque limpia. Lo que
 tiene que coincidir con el repositorio es **la última aparición** de cada
 fichero.

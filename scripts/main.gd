@@ -39,10 +39,18 @@ const CLEARING := 3
 ## tree at 4 a hit, a full day fells about eight of them.
 const MAX_ENERGY := 100
 
-## What pushing a seed into the soil takes out of you, and what banking a fire up
-## and getting it lit does.
+## What pushing a seed into the soil takes out of you, what pulling a ripe plant
+## up does, and what banking a fire up and getting it lit does.
 const PLANT_ENERGY := 2
+const HARVEST_ENERGY := 1
 const FIRE_ENERGY := 3
+
+## How often stripping a bush turns up a seed as well as the herbs, as a
+## percentage. This is where every seed in the game comes from to begin with:
+## before you have a field you have bushes, and half of them are carrying
+## something worth putting in the ground. After that a harvest pays you back in
+## its own grain and the bushes stop mattering.
+const SEED_CHANCE := 50
 
 ## Below this fraction of your energy you are tired. It is the energy bar's own
 ## threshold rather than a number of this file's, so the red bar means exactly
@@ -91,6 +99,12 @@ var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
 var _worked := {}
 var _carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
 var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
+## Crop kind -> grains of it in the bag, and which of them the hoe is set to put
+## in the ground. Two dictionaries rather than four more entries in `_carried`,
+## because the grain *is* the seed: sowing spends one of these and harvesting
+## hands several back, so there is only ever one number per crop.
+var _seeds := {}
+var _sowing := Crop.NONE
 var _held := Toolkit.NONE
 var _energy := MAX_ENERGY
 var _day := 1
@@ -118,7 +132,9 @@ func _ready() -> void:
 	_hud.tool_picked.connect(_hold)
 	_craft.tool_picked.connect(_hold)
 	_craft.craft_requested.connect(_on_craft_requested)
+	_craft.seed_picked.connect(_sow_with)
 	_show_tools()
+	_show_seeds()
 
 
 func _process(_delta: float) -> void:
@@ -406,6 +422,8 @@ func _around(reach: int) -> Array:
 # Working the land
 # --------------------------------------------------------------------------
 
+## Breaks the ground and puts a seed in it. Three things have to be true, and each
+## of them is refused somewhere that can say why.
 func _on_plant_requested() -> void:
 	var cell := _player_cell()
 	# Seed only takes where the table says it does, which is the plain and the
@@ -416,15 +434,30 @@ func _on_plant_requested() -> void:
 	# The house's floor is a floor. Nothing grows on it.
 	if _house and _house.covers(cell):
 		return
+	# Bare hands do not break ground. The hoe has to be *in them*, like the rod
+	# for a cast, because a tool you own but have not reached for is a tool you
+	# are not using - and it wears, so a field costs more than the seed.
+	if _held != Toolkit.HOE:
+		_hud.deny_tool()
+		_thought.think(&"azada")
+		return
+	if _seeds.get(_sowing, 0) <= 0:
+		_hud.deny_seed()
+		_thought.think(&"semillas")
+		return
 	if not _has_energy(PLANT_ENERGY) or not _player.act(Player.PLANT):
 		return
 	_spend(PLANT_ENERGY)
+	_wear(Toolkit.HOE)
+	var sown := _sowing
+	_take_seed(sown)
 
 	await _player.action_hit
 
 	_ground.till(cell)
 
 	var crop := CropScene.instantiate()
+	crop.kind = sown
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
 	_stand_in_front()
@@ -433,6 +466,13 @@ func _on_plant_requested() -> void:
 
 func _on_gather_requested() -> void:
 	var cell := _player_cell()
+	# A ripe plant comes first: it is standing on a cell nothing else can be on,
+	# so there is nothing to be ambiguous about.
+	var crop: Crop = _crops.get(cell)
+	if crop and crop.ripe():
+		_harvest(cell, crop)
+		return
+
 	var prop: Harvestable = _props.get(cell)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
@@ -491,6 +531,67 @@ func _on_gather_requested() -> void:
 			_thought.think(&"hacha")
 		elif bare == Harvestable.ORE:
 			_thought.think(&"pico")
+
+
+## Pulls a ripe plant up. It hands back several grains of itself, which is where
+## every seed after the first comes from, and it leaves the soil tilled - a field
+## you cleared once stays a field.
+func _harvest(cell: Vector2i, crop: Crop) -> void:
+	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
+		return
+	_spend(HARVEST_ENERGY)
+
+	await _player.action_hit
+
+	# Looked up again rather than trusted, like the props: an await is long enough
+	# for the world to have moved on.
+	var still: Crop = _crops.get(cell)
+	if not still:
+		return
+	_crops.erase(cell)
+	_give_seed(still.kind, still.harvest())
+	still.queue_free()
+	_thought.think(&"cosecha")
+
+
+## Takes one grain out of the bag, and forgets the crop entirely when that was the
+## last one - `_seeds` holds only what you have, like every other dictionary here.
+func _take_seed(kind: int) -> void:
+	_seeds[kind] -= 1
+	if _seeds[kind] <= 0:
+		_seeds.erase(kind)
+		_sowing = _first_seed()
+	_show_seeds()
+
+
+func _give_seed(kind: int, amount: int) -> void:
+	_seeds[kind] = _seeds.get(kind, 0) + amount
+	# The first seed you ever see is the one the hoe is set to, so that finding
+	# one and sowing it is two actions rather than three.
+	if _sowing == Crop.NONE:
+		_sowing = kind
+	_show_seeds()
+
+
+## Whichever crop you still have grain of, in table order, or `Crop.NONE`.
+func _first_seed() -> int:
+	for kind in Crop.KINDS:
+		if _seeds.has(kind):
+			return kind
+	return Crop.NONE
+
+
+## Sets the hoe to a crop, if there is any of it left to sow.
+func _sow_with(kind: int) -> void:
+	if not _seeds.has(kind):
+		return
+	_sowing = kind
+	_show_seeds()
+	_refresh_craft()
+
+
+func _show_seeds() -> void:
+	_hud.show_seeds(_seeds, _sowing)
 
 
 ## Whether there is enough left for an action. Flashes the bar when there is
@@ -810,7 +911,8 @@ func _show_tools() -> void:
 
 
 func _refresh_craft() -> void:
-	_craft.show_state(_carried, _tools, _held, _energy, MAX_ENERGY, _day, _house)
+	_craft.show_state(_carried, _tools, _held, _energy, MAX_ENERGY, _day, _house,
+		_seeds, _sowing)
 
 
 ## Dawn no longer hands your energy back - sleeping does, and where you sleep is
@@ -823,6 +925,12 @@ func _on_day_changed(day: int) -> void:
 func _on_gathered(resource: StringName, amount: int) -> void:
 	_carried[resource] += amount
 	_hud.show_amount(resource, _carried[resource])
+	# Half the bushes are carrying a seed as well as their herbs, and which seed
+	# is a roll rather than a rule: the four crops arrive in the order the field
+	# happens to hand them to you.
+	if resource == &"herb" and randi() % 100 < SEED_CHANCE:
+		_give_seed(randi() % Crop.KINDS.size(), 1)
+		_thought.think(&"semilla_hallada")
 	# The moment the bag is worth opening is the moment something in it is worth
 	# making, and this is the one function that watches the bag fill up.
 	for kind in Toolkit.KINDS:

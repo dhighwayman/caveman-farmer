@@ -207,7 +207,7 @@ theme_override_constants/separation = 10
 [node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "1-4 coge una herramienta. Craftear una que ya llevas la deja nueva."
+text = "1-5 coge una herramienta. Para sembrar hace falta la azada en la mano."
 vertical_alignment = 1
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]

@@ -27,6 +27,10 @@ extends CanvasLayer
 ## Every thought the game has, in roughly the order you meet them.
 const HINTS := {
 	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
+	&"azada": "La tierra está dura. Con las manos no hago un surco: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller.",
+	&"semillas": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos.",
+	&"semilla_hallada": "Entre las hojas había grano. Esto sí se puede sembrar: en el taller elijo cuál de los que llevo.",
+	&"cosecha": "De un grano han salido varios. Si sigo así, esto no se acaba nunca.",
 	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
 	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
 	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",

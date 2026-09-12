@@ -117,11 +117,17 @@ Añádele un hijo `Sprite2D` y en el *Inspector*:
 | --- | --- |
 | Texture | `assets/crop.png` |
 | Hframes | `3` |
+| Vframes | `4` |
 | Offset | `(0, -17)` |
 
 Lo mismo que con el jugador: tres fotogramas en fila, y el `offset` de media
 altura para que **la base del tallo** caiga en la posición del nodo. Así la
 planta brota del centro de la casilla en vez de flotar.
+
+Las cuatro filas son cuatro cultivos distintos, y hasta la lección 19 solo se usa
+la primera. Se declaran ya porque `crop.png` viene con las cuatro: poniendo
+`Vframes = 1`, Godot repartiría la hoja entera en tres fotogramas altísimos y la
+planta saldría cuatro veces más alta de lo que debe.
 
 Nota que aquí no hay `CharacterBody2D` ni colisión: una planta no se mueve ni
 choca con nada, un `Node2D` con su dibujo basta.
@@ -277,6 +283,7 @@ script = ExtResource("1_crop")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_crop_tex")
 hframes = 3
+vframes = 4
 offset = Vector2(0, -17)
 ```
 

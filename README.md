@@ -16,9 +16,9 @@ game by thinking out loud as he meets it.
 | Key | Action |
 | --- | --- |
 | `WASD` / arrows | Walk |
-| `Space` / `Enter` | Plant on the highlighted tile |
-| `E` / `F` | Chop, break or pick up whatever is on it |
-| `1` - `4` | Take a tool from the quick bar, or put it away |
+| `Space` / `Enter` | Sow the highlighted tile, with the hoe in hand and seed in the bag |
+| `E` / `F` | Chop, break, pick up or harvest whatever is on it |
+| `1` - `5` | Take a tool from the quick bar, or put it away |
 | `E` / `F` | With the rod, cast from the bank where the water ripples |
 | `E` / `F` | With the bonfire, set it down and light it |
 | `B` | Build the shelter one stage, or bridge the water in front of you |
@@ -33,8 +33,19 @@ cannot be sped up by mashing the key. Working costs energy, shown as a bar under
 the counters; the day is eight two-minute moments, shown as a ring of stones with
 the sun or moon in it, and it tints the whole world as it turns.
 
-Planting turns the tile to soil and drops a seed that grows through three stages
-(6 seconds each).
+Sowing turns the tile to soil and drops a seed that grows through three stages.
+It takes a **hoe in your hands** and a **grain in your bag**: bare hands do not
+break ground, and there is nothing to put in the furrow until you find some.
+
+Seeds come from two places. Stripping a bush turns one up half the time — which is
+where the first one always comes from, since before you have a field you have
+bushes — and pulling up a ripe plant hands back three to five grains for the one
+that went in. That multiplication is the whole reason to clear ground.
+
+There are four crops, and the grain *is* the seed: wheat, barley, lentils and peas,
+the four founder crops of the actual Neolithic, which between them offer the one
+decision a seed has to offer. Barley is ready in half the time lentils take and
+pays 40% less. Which one the hoe is set to is chosen in the workshop.
 
 The world is covered in things to work: trees (3 hits), ore (4 hits), berry
 bushes, and loose logs and stones. Trees and ore don't hand you anything
@@ -51,8 +62,8 @@ the map is not scenery, it is a reason to walk somewhere. The river is the one r
 wall, crossed at two stony **fords** or on a **bridge** you lay yourself with `B`
 from the bank, priced by the cell.
 
-What you gather goes into four tools: a bonfire, an axe, a pick and a fishing
-rod. They live in a quick bar along the bottom, one key each, and the right tool
+What you gather goes into five tools: a bonfire, an axe, a pick, a fishing rod and
+a hoe. They live in a quick bar along the bottom, one key each, and the right tool
 halves what its job takes out of you — an axe on a tree, a pick on ore. Each has
 a durability bar and breaks when it runs out. The workshop (`I`) is where you
 make them, and doubles as the expanded inventory and the character sheet.
@@ -99,7 +110,7 @@ scripts/
   ground.gd        draws the screenful of ground the camera can see
   main.gd          owns the state, streams the world, pays in energy
   player.gd        movement, walk cycle and the eight action animations
-  crop.gd          growth stages
+  crop.gd          the four crops: how fast they grow and what they give back
   harvestable.gd   the five props: hits, cost, yields, what they turn into
   toolkit.gd       the four tools: cost, durability, job helped, gesture, icons
   tool_slot.gd     one quick-bar slot: key, icon, durability

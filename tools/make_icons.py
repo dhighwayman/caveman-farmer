@@ -80,8 +80,10 @@ TOOL_PALETTE = {
     ".": (0, 0, 0, 0),
     "w": (107, 67, 37, 255),     # the lit side of the pole
     "d": (82, 52, 30, 255),      # its shaded side
-    "c": (176, 148, 118, 255),   # the line
+    "c": (176, 148, 118, 255),   # the line, and the lashing on the hoe
     "f": (132, 116, 100, 255),   # the float
+    "s": (150, 146, 140, 255),   # the lit face of a stone blade
+    "k": (96, 94, 92, 255),      # its shaded face
 }
 
 # Two pixels of pole is the least that still reads as a rod and not as a scratch,
@@ -111,7 +113,39 @@ ROD = [
     "..................",
 ]
 
-ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE)]
+# The hoe is here rather than in a generated batch for the same reason the rod is,
+# and then one more: it arrived late. Regenerating `tool_icons` to add a fourth
+# would have redrawn the axe, the pick and the fire along with it, because the
+# batch is what shares a palette - three icons you are happy with are not worth
+# risking on a fourth. Drawn against `TOOL_PALETTE` it sits with them anyway.
+#
+# It is read as a diagonal handle with a stone blade lashed across its foot. The
+# blade is *wider than it is deep*, which is the one thing that stops it reading
+# as a pick: a pick is a spike and a hoe is an edge, and at twenty pixels that
+# difference is about four of them.
+HOE = [
+    "..................",
+    "..............ww..",
+    ".............wwd..",
+    "............wwd...",
+    "...........wwd....",
+    "..........wwd.....",
+    ".........wwd......",
+    "........wwd.......",
+    ".......wwd........",
+    "......cwwd........",
+    ".....ccwdc........",
+    "....sscwd.........",
+    "...ssssk..........",
+    "..sssskk..........",
+    "..sssskk..........",
+    "...ssskk..........",
+    "....skk...........",
+    "..................",
+]
+
+ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE),
+         ("icon_hoe", HOE, TOOL_PALETTE)]
 
 
 def to_frame(rows, palette):

@@ -23,6 +23,7 @@ const SHORT := Color(2.0, 0.6, 0.5)
 	&"herb": $Panel/Box/Counters/Herb/Count,
 	&"fish": $Panel/Box/Counters/Fish/Count,
 }
+@onready var _seed: Label = $Panel/Box/Seed
 @onready var _energy: EnergyBar = $Panel/Box/Energy
 @onready var _dial: Control = $Clock/Box/Dial
 @onready var _day: Label = $Clock/Box/Text/Day
@@ -59,6 +60,32 @@ func deny_materials() -> void:
 ## The line came back empty. Nothing changed, so the flash *is* the news.
 func deny_catch() -> void:
 	_flash(_counts[&"fish"], MISS)
+
+
+## What the hoe is set to sow, and how much of it is left.
+##
+## A line of text rather than an icon and a number like the four materials, and
+## that is not laziness: the four crops are told apart on the ground by silhouette
+## and colour, but shrunk into a 24 pixel box they are four green smudges. The
+## word is the smaller thing to read.
+func show_seeds(seeds: Dictionary, sowing: int) -> void:
+	if sowing == Crop.NONE:
+		_seed.text = "Sin semillas"
+		return
+	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
+
+
+## No hoe in your hands. The quick bar is what was wrong, so the quick bar is what
+## flashes - the same rule the material counters follow, which is that a refusal
+## has to point at the thing that was missing.
+func deny_tool() -> void:
+	var tween := create_tween()
+	tween.tween_property(_hotbar, "modulate", Color.WHITE, 0.35) \
+		.from(Color(2.0, 0.6, 0.5))
+
+
+func deny_seed() -> void:
+	_flash(_seed, SHORT)
 
 
 func show_phase(phase: int) -> void:

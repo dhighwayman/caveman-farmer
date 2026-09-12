@@ -11,9 +11,9 @@ extends CanvasLayer
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["Espacio / Intro", "Sembrar en la casilla que pisas"],
-	["E / F", "Talar, romper o recoger lo que hay en ella"],
-	["1 - 4", "Coger o dejar una herramienta de la barra"],
+	["Espacio / Intro", "Sembrar, con la azada en la mano y semilla en la mochila"],
+	["E / F", "Talar, romper, recoger o cosechar lo que pisas"],
+	["1 - 5", "Coger o dejar una herramienta de la barra"],
 	["E / F", "Con la caña, pescar donde el agua burbujea"],
 	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
 	["B", "Levantar el refugio, o tender un puente desde la orilla"],

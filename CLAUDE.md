@@ -125,14 +125,15 @@ emits `became` — without it, walking away from a felled tree and back found it
 standing again. Everything else reports upwards by signal: a prop emits `gathered`,
 the HUD forwards `tool_picked`. Nothing reaches down into another node's children.
 
-**Variants are rows in a table, not branches.** Seven tables carry almost all of
-the game's content, and they are the pattern to follow for an eighth:
+**Variants are rows in a table, not branches.** Eight tables carry almost all of
+the game's content, and they are the pattern to follow for a ninth:
 
 | Table | Holds |
 | --- | --- |
 | `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the four tools: cost, durability, harvestable helped, gesture |
+| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
+| `Crop.KINDS` | the four crops: how fast they grow, how much they give back |
 | `House.STAGES` | the shelter's three stages: materials, energy |
 | `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, thought |
 | `Player.ACTIONS` | the eight actions: sheet, row, fps, loops, which frame lands, what it runs into |
@@ -234,7 +235,7 @@ has run out), the axe from the `await` after a bare-handed swing felled somethin
 zone's line from `World.ZONES` itself. Do not give the tutorial state of its own,
 and keep every line first person — he works things out, he does not instruct.
 
-**Dictionaries are the answer.** `_props`, `_crops` and `_tools` hold only what
+**Dictionaries are the answer.** `_props`, `_crops`, `_tools` and `_seeds` hold only what
 exists; an exhausted entry is *erased* rather than left at zero, so `has()` is the
 question and there is no "or is it zero" to remember at each call site.
 

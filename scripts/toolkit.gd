@@ -1,13 +1,14 @@
 class_name Toolkit
 extends RefCounted
 
-## The four things you can make, what they cost and how they are drawn.
+## The five things you can make, what they cost and how they are drawn.
 ##
 ## Same shape as `Harvestable.KINDS`: the tools differ only in what they take out
 ## of the bag, how many jobs they survive and which job they make cheaper, so one
-## table covers all four and there is nothing to keep in sync. A kind's number is
-## also its place in the quick bar, which is what makes `1`-`4` work without a
-## lookup table of its own.
+## table covers all five and there is nothing to keep in sync. A kind's number is
+## also its place in the quick bar, which is what makes `1`-`5` work without a
+## lookup table of its own - a fifth tool is a row here and one more line in the
+## input map, and nothing else anywhere.
 
 ## No tool: an empty pair of hands.
 const NONE := -1
@@ -16,6 +17,7 @@ const FIRE := 0
 const AXE := 1
 const PICK := 2
 const ROD := 3
+const HOE := 4
 
 ## What the right tool takes off the price of a job. Half, because energy is the
 ## only real currency in the game: halving it is reason enough to carry an axe,
@@ -50,6 +52,9 @@ const KINDS := {
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png")},
+	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
+		"uses": 40, "helps": Harvestable.GONE, "acts": Player.PLANT,
+		"icon": preload("res://assets/ui/icon_hoe.png")},
 }
 
 ## What to call each resource when a recipe is read out.

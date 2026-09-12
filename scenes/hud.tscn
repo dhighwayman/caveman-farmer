@@ -82,6 +82,10 @@ layout_mode = 2
 text = "0"
 vertical_alignment = 1
 
+[node name="Seed" type="Label" parent="Panel/Box"]
+layout_mode = 2
+text = "Sin semillas"
+
 [node name="Energy" type="Control" parent="Panel/Box"]
 custom_minimum_size = Vector2(0, 7)
 layout_mode = 2
