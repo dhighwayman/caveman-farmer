@@ -13,6 +13,7 @@ const GAME := "res://scenes/main.tscn"
 @onready var _quit: Button = $Center/Box/Card/Inner/Quit
 @onready var _instructions: CanvasLayer = $Instructions
 @onready var _quit_dialog: CanvasLayer = $QuitDialog
+@onready var _jukebox: Jukebox = $Jukebox
 
 
 func _ready() -> void:
@@ -23,7 +24,11 @@ func _ready() -> void:
 	_quit.pressed.connect(_quit_dialog.open)
 	# Focus it so the keyboard works without touching the mouse first.
 	_play.grab_focus()
+	_jukebox.play(&"menu")
 
 
 func _on_play_pressed() -> void:
+	# Nothing fades: changing the scene frees this jukebox with everything else in
+	# it, and the field's own comes up under its own crossfade from silence. A
+	# fade-out here would only delay the cut by two seconds and then cut anyway.
 	get_tree().change_scene_to_file(GAME)

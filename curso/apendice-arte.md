@@ -596,6 +596,65 @@ Si ahí no dice 6, sube o baja el `gap` de `find_shapes`: más alto junta objeto
 deberían ir sueltos, más bajo desmonta uno en trozos. Y el `offset` que imprime es
 el que va en el `Sprite2D` de `scenes/prop.tscn`.
 
+## La música
+
+El arte pasa por `import_art.py` porque un PNG generado no es un sprite. Un mp3
+generado **sí** es música, así que con el audio no hay tubería: Godot importa
+`.mp3` y `.ogg` tal cual y los ficheros van directos a `assets/audio/`.
+
+Las cinco piezas se hicieron con dos servicios distintos, porque son dos problemas
+distintos. El tema del menú tiene que ser una **pieza**, con principio y final, y
+para eso va bien [Suno](https://suno.com) con *Instrumental* activado. Las cuatro
+camas de ambiente tienen que **repetirse sin que te des cuenta**, y para eso va
+mejor [Stable Audio](https://stableaudio.com), que está entrenado en bucles y te
+deja fijar la duración.
+
+Lo que hay que pedir en las cuatro camas, y es lo que más se nota si falta:
+
+- **Sin fundido de entrada ni de salida.** El fundido lo hace el juego al cambiar
+  de zona; uno grabado dentro del fichero hace que el bucle respire raro cada vez
+  que da la vuelta.
+- **Sin gancho melódico y sin subida.** Una cama tiene que poder sonar cuatro
+  minutos sin que la reconozcas. Todo lo que se te quede es algo que vas a odiar
+  al tercer día de juego.
+- **Instrumentación de la época**: tambores de marco, flauta de hueso, sonajas,
+  percusión de manos, bordón grave. Nada de cuerdas, piano ni sintetizadores.
+
+Los cinco prompts, tal cual se usaron:
+
+```
+MENÚ - Suno, Instrumental ON:
+Slow prehistoric ceremonial theme. Deep frame drums on a steady heartbeat pulse, a
+low breathy bone flute carrying a simple five-note melody, a distant male drone
+hum, stone rattles. Sparse, patient, awed. No modern instruments, no strings, no
+piano, no synth pads. Raw and ancient.
+
+LLANURA - Stable Audio, loopable:
+Warm pastoral ambient loop. Soft wooden flute phrases with long gaps between them,
+gentle hand drum, light wind, birdsong far away. Open, unhurried, hopeful. No
+melody hook, no build, no drop, constant energy throughout. Seamless loop, no fade
+in or out.
+
+BOSQUE - Stable Audio, loopable:
+Dark close ambient loop. Low log drum heartbeat, dry wood knocks, a low drone,
+muffled rustling. Enclosed, watchful, a little uneasy. Very sparse, no melody, no
+build. Seamless loop, no fade in or out.
+
+PIEDRA - Stable Audio, loopable:
+Cold sparse ambient loop. Struck stone tones with long decay, a thin high drone,
+distant wind over rock, occasional low rumble. Empty, vast, hard. Almost no rhythm,
+no melody. Seamless loop, no fade in or out.
+
+AGUA - Stable Audio, loopable:
+Open airy ambient loop. Soft water movement, a high breathy bone whistle held long,
+light shell rattles, wide slow drone. Calm, spacious, salt air. No rhythm, no
+melody hook. Seamless loop, no fade in or out.
+```
+
+Pedí 75 segundos por cama y llegaron de dos a cuatro minutos. Mejor: cuanto más
+larga es una cama, menos se nota que se repite, y el coste es un fichero de cinco
+megas en vez de dos.
+
 ## Si prefieres no generar nada
 
 Hay bibliotecas de arte libre con tilesets cenitales listos:

@@ -92,6 +92,7 @@ first time he cannot keep his eyes open, the first time he sees each zone.
 ```
 art_src/           raw AI-generated art (not imported by Godot)
 assets/            game-ready pixel art (PNG)
+assets/audio/      the five music beds (MP3, imported as they are)
 scenes/
   main.tscn        the stage: ground, walls, tile highlight, entities
   player.tscn      CharacterBody2D + sprite + camera
@@ -123,6 +124,7 @@ scripts/
   bubble.gd        draws the thought bubble around whatever it has to say
   map_screen.gd    the map overlay: opens, pauses, closes itself
   chart.gd         draws the world small, by asking World more coarsely
+  jukebox.gd       five music beds for thirteen zones, and the crossfade
   craft_menu.gd    the workshop screen
   instructions.gd  the key table
   clock.gd         eight moments a day; a CanvasModulate that tints the world
@@ -479,6 +481,36 @@ Godot delivers `_unhandled_input` bottom-up: the overlays are instanced *after*
 the quit dialog so they see the key first. And opening the workshop lives in
 `main.gd` while closing it lives in the workshop, which is not an oversight -
 the open workshop pauses the tree, and a paused node hears no keyboard.
+
+## How the music works
+
+Five beds for thirteen zones, because thirteen pieces would be a record rather than
+a game — and because you would never hear them: it is ten seconds from the quarry
+to the snowline. The zones group by what they *sound* like, which is coarser than
+what they are, and the quarry, the snowline and the badland are all the same kind
+of empty. Which group a zone belongs to is a `music` column in `World.ZONES`, so a
+zone you add arrives with a bed by being a row — the fourth time that has happened,
+after the ground tile, the scatter and the map colour.
+
+The whole machinery is that there are **two** players rather than one. A boundary
+here is a two-cell dither, so a single player swapping streams would snap the music
+back and forth as you walked along the edge of the wood. With two, the outgoing one
+fades while the incoming one rises over 2.2 seconds — long on purpose, because at
+half a second you hear the machinery and at two you hear the place.
+
+`main.gd` asks for a bed on every step without checking whether it changed: `play`
+already ignores being asked for what is playing, and one of the two has to do that
+check, so it may as well be the one that knows. The players are `PROCESS_MODE_ALWAYS`
+(a pause that also kills the music sounds like a crash) and the outgoing one is
+genuinely stopped at the end of its fade, since a player sitting at -40 dB is still
+decoding an mp3 for nobody.
+
+There are two jukeboxes, in the menu and in the field, rather than one autoload:
+the two scenes want different music and neither outlives the other, so an autoload
+would exist to share something that is never shared.
+
+Music is the one asset that does not go through `import_art.py`. A generated PNG is
+not a sprite; a generated MP3 is music.
 
 ## How the map works
 

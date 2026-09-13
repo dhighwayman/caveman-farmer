@@ -73,8 +73,11 @@ def main():
                     ignore=shutil.ignore_patterns("*.import"))
     shutil.copy(os.path.join(REPO, "project.godot"), BUILD)
 
+    # Any two digits, rather than a range that has to be widened every ten
+    # lessons - which is exactly what happened at lesson 20: it was written, it
+    # passed nothing, and the summary still said everything was clean.
     lessons = sorted(f for f in os.listdir(COURSE)
-                     if re.match(r'^(0[0-9]|1[0-9])-', f))
+                     if re.match(r'^[0-9][0-9]-', f))
     ok = True
     for name in lessons:
         files = lesson_files(os.path.join(COURSE, name))

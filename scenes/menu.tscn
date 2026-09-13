@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/menu_bg.png" id="3_bg"]
 [ext_resource type="Texture2D" path="res://assets/ui/emblem.png" id="4_emblem"]
 [ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="5_help"]
+[ext_resource type="Script" path="res://scripts/jukebox.gd" id="6_jukebox"]
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -74,3 +75,6 @@ text = "Salir"
 [node name="QuitDialog" parent="." instance=ExtResource("2_quit")]
 
 [node name="Instructions" parent="." instance=ExtResource("5_help")]
+
+[node name="Jukebox" type="Node" parent="."]
+script = ExtResource("6_jukebox")

@@ -95,7 +95,8 @@ does not need updating just because a later one changed the same file. So:
   retyping them, then round-trip them through the same regex to prove they match.
 - Do not put `**`some inline code`**` immediately before a fenced block; the
   extractor will treat it as a file path and write a junk file.
-- Lesson numbering drives everything (`^(0[0-9]|1[0-9])-`); the index lives in
+- Lesson numbering drives everything (`^[0-9][0-9]-`, so a lesson that is not
+  two digits is silently not run); the index lives in
   `curso/README.md`.
 
 `project.godot` is copied from the repo at the start of the build, so input-map

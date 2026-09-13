@@ -90,6 +90,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _map: CanvasLayer = $MapScreen
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
+@onready var _jukebox: Jukebox = $Jukebox
 
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
@@ -122,6 +123,7 @@ var _cell := NOWHERE
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
+	_jukebox.play(World.ZONES[World.zone_at(World.START)]["music"])
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	_clear_start()
@@ -147,6 +149,10 @@ func _process(_delta: float) -> void:
 	if cell == _cell:
 		return
 	_cell = cell
+	# Asked on every step rather than remembered, because the jukebox already
+	# ignores being asked for what it is playing - and one of the two has to do
+	# that check, so it may as well be the one that knows.
+	_jukebox.play(World.ZONES[World.zone_at(cell)]["music"])
 	var chunk := _chunk_of(cell)
 	if chunk != _chunk:
 		_chunk = chunk
