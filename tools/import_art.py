@@ -22,6 +22,7 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py terrain <file.png>    (the five grounds beyond the plain)
   python3 tools/import_art.py house  <file.png>
   python3 tools/import_art.py screen <file.png>
+  python3 tools/import_art.py map   <file.png>      (the painted world map)
   python3 tools/import_art.py emblem <file.png>
   python3 tools/import_art.py icons <file.png>
   python3 tools/import_art.py tool_icons <file.png>   (the four quick-bar tools)
@@ -1414,6 +1415,22 @@ def cmd_tiles(path, size=32, colours=12):
 
 def cmd_screen(path, out_w=480, out_h=270):
     """Fits opaque full-screen art to the viewport, cropping to its aspect."""
+    _fit_opaque(path, "menu_bg.png", out_w, out_h)
+
+
+def cmd_map(path, out_w=420, out_h=420):
+    """The same, for the painted world map, which is square and not a screen.
+
+    420 is `Chart.STEP` times `Chart.ZOOM` times the world, which is to say the
+    size the map is drawn at: imported at exactly that, it is never scaled at
+    runtime. That matters more here than anywhere else in the project - this is
+    the one piece of art in the game that is *not* pixel art, and a painting
+    resampled a second time at draw time goes soft in a way a tile does not.
+    """
+    _fit_opaque(path, "map.png", out_w, out_h)
+
+
+def _fit_opaque(path, out_name, out_w, out_h):
     width, height, rows = decode_png(path)
     target = out_w / float(out_h)
     if width / float(height) > target:      # source is wider: trim the sides
@@ -1429,7 +1446,7 @@ def cmd_screen(path, out_w=480, out_h=270):
             sx, sy = x0 + i * step_x, y0 + j * step_y
             out[j][i] = sample_solid(rows, sx, sy, sx + step_x, sy + step_y) or (0, 0, 0, 255)
     os.makedirs(os.path.join(ASSETS, "ui"), exist_ok=True)
-    write_png(os.path.join(ASSETS, "ui", "menu_bg.png"), out)
+    write_png(os.path.join(ASSETS, "ui", out_name), out)
 
 
 def clear_enclosed_white(rows, threshold=235):
@@ -1584,6 +1601,8 @@ def main():
         cmd_house(path, *extra)
     elif command == "screen":
         cmd_screen(path, *extra)
+    elif command == "map":
+        cmd_map(path, *extra)
     elif command == "emblem":
         cmd_emblem(path, *extra)
     else:

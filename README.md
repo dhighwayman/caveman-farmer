@@ -123,7 +123,7 @@ scripts/
   thought.gd       the tutorial, as a table of things he works out once each
   bubble.gd        draws the thought bubble around whatever it has to say
   map_screen.gd    the map overlay: opens, pauses, closes itself
-  chart.gd         draws the world small, by asking World more coarsely
+  chart.gd         draws the painted map, and puts your things on it
   jukebox.gd       five music beds for thirteen zones, and the crossfade
   key_pad.gd       the on-screen buttons, which press keys rather than call code
   craft_menu.gd    the workshop screen
@@ -536,17 +536,31 @@ not a sprite; a generated MP3 is music.
 
 ## How the map works
 
-Press `M`. It is the shortest feature in the game and that is the point: the world
-is a *function*, so a map of it is that same function asked every other cell. There
-is nothing to generate, nothing to keep in step with the terrain, and no second
-description of the world that could disagree with the first — move the river and
-the map moves. The colour comes from a `chart` column in `World.ZONES`, next to
-everything else about a zone, because a zone you add should be on the map by having
-been added.
+Press `M`. It began as the world sampled every other cell and coloured from a
+`chart` column in `World.ZONES` — free, always right, and flat blocks of colour
+with stepped edges. It is a painting now, and that is the one trade in this project
+where something was genuinely given up.
 
-The sampling is 19,600 calls to `zone_at`, about 130 ms. That is far too much for a
-frame and nothing at all for a lifetime: it goes into an `ImageTexture` the first
-time the map is opened and is never done again, since geography cannot change.
+**Lost:** the map *was* the world function asked more coarsely, so moving the river
+moved the map. A painting is a second description of the world, and change the
+geography now and nothing will tell you the map is of a place that no longer exists.
+What makes that bearable is that the painting was commissioned by *attaching* the
+sampled map rather than describing it in words, so redrawing it is a repeatable job:
+regenerate the reference, hand it back with the same prompt.
+
+**Kept, and it is the part that mattered:** nothing drawn on top of the map is in
+the painting. You, the house, the fires and the bridges are placed from world
+coordinates, so they land correctly however the map is drawn. That is also why the
+painting had to fill its square edge to edge with no frame of its own — twenty
+pixels of decorative border would have shifted every cell inwards and put the cross
+in the wrong place, with nothing failing and no error to see.
+
+Putting the painting in found a four-lesson-old bug immediately: the "you are here"
+cross was drawn as a dark outline with a bright fill inset one pixel a side, and the
+arms are two pixels thick, so the fill was two minus two — the cross had been solid
+black all along. On flat blocks of colour nobody looks twice; on a painted forest it
+vanishes. It outlines *outwards* and fills after now, which cannot eat itself.
+
 `chart.gd` keeps nothing else either — the house, the fires and the bridges are
 handed to it by `main.gd` when it opens, because they are `main.gd`'s.
 

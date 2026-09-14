@@ -1,40 +1,61 @@
 class_name Chart
 extends Control
 
-## The world, drawn small: one pixel for every few cells, with you on it.
+## The world, small enough to see all of, with you on it.
 ##
-## This is where the whole design pays for itself. The world is a *function*, so
-## a map of it is that same function asked more coarsely - `World.zone_at` every
-## `STEP` cells and `World.ZONES[…]["chart"]` for the colour. There is nothing to
-## generate, nothing to keep in step with the terrain, and no second description
-## of the map that could disagree with the first one. Add a zone and it is on the
-## map, because it is a row and the row has a colour in it.
+## It used to *sample* the world: `World.zone_at` every `STEP` cells and the
+## zone's `chart` colour, which was free, always correct, and honestly rather
+## ugly - flat blocks of colour with stepped edges. It is a painting now, and that
+## is a trade worth stating plainly rather than quietly:
 ##
-## The sampling happens once, into an `Image`, and never again: the geography
-## cannot change, so a map that rebuilt itself every time you opened it would be
-## doing 19600 hashes to arrive at the same picture.
+## **What was lost.** The map was the same function the ground is, asked more
+## coarsely, so moving the river moved the map. A painting is a second description
+## of the world, and a second description can disagree with the first: change the
+## geography and this is now a picture of a place that no longer exists. The
+## appendix keeps the recipe for regenerating the reference the painting was made
+## from, which turns redrawing it into a repeatable job rather than a guess.
+##
+## **What was kept, and it is the part that mattered.** Nothing on top of the map
+## is in the painting. You, the house, the fires and the bridges are placed from
+## world coordinates, so they stay exactly right however the map is drawn - which
+## is also why the painting had to fill its square edge to edge, with no frame and
+## no margin of its own. A decorative border would have shifted every cell inwards
+## and put the cross in the wrong place.
 
-## How many cells go into one pixel of the map, and how many screen pixels that
-## pixel is drawn as. Two and three: 280 cells become 140 pixels become a 420
-## pixel square, which on a 960x540 screen is as big as a map can be and still
-## leave room for its frame and a line of text under it.
+## The painting, and the two numbers that place things on it.
 ##
-## `ZOOM` is a whole number and has to stay one. The sampled map is pixel art like
-## everything else, and three times is three times; at 3.1 the river would be two
-## pixels wide in some places and three in others, which is the one thing that
-## makes a map look broken rather than coarse.
+## `STEP` and `ZOOM` no longer decide what the map looks like - they decide where
+## a cell lands on it. Two and three means a cell is 1.5 pixels of map, so the
+## whole 280 cell world is the 420 pixel square the painting was imported at. The
+## painting is drawn at exactly its own size and never scaled: it is the one piece
+## of art in this game that is not pixel art, and resampling a painting at draw
+## time is how it goes soft.
+const MAP := preload("res://assets/ui/map.png")
 const STEP := 2
 const ZOOM := 3
 
-## What you have put on the map yourself, drawn over the terrain. Three pixels
-## square, which is the smallest a thing can be and still be found.
-const MARK := 3.0
+## What you have put on the map yourself, drawn over the terrain, and how far its
+## dark outline sticks out past it.
+##
+## Everything drawn on top of the map got bigger and got an outline when the map
+## became a painting. A three pixel brown square was perfectly findable on flat
+## blocks of colour and disappears completely into painted grass - it is the same
+## brown. The outline is what makes a mark a mark rather than a speck of terrain,
+## whatever it happens to be sitting on.
+const MARK := 4.0
+const EDGE := 1.0
+
+## The cross, in half-arms: six long, one and a half thick. The thickness has to
+## be more than one, and that is not a taste: drawn a single pixel thick, the
+## outline eats it from both sides and the whole marker comes out black.
+const ARM := Vector2(6.0, 1.5)
 
 const BACK := Color(0.09, 0.08, 0.06, 0.94)
 const FRAME := Color(0.72, 0.62, 0.44)
 const INK := Color(0.97, 0.94, 0.86)
 const FADED := Color(0.97, 0.94, 0.86, 0.55)
 const YOU := Color(1.00, 0.87, 0.55)
+const OUTLINE := Color(0.07, 0.06, 0.05)
 const HOUSE := Color(0.85, 0.55, 0.30)
 const FIRE := Color(1.00, 0.52, 0.16)
 const BRIDGE := Color(0.62, 0.45, 0.27)
@@ -49,7 +70,6 @@ const FOOTER := 26.0
 ## screen doing anything.
 const BLINK := 3.4
 
-var _world: ImageTexture
 var _you := Vector2i.ZERO
 var _house_at := []
 var _fires := []
@@ -68,8 +88,6 @@ func show_world(you: Vector2i, house: Array, fires: Array, decks: Array) -> void
 	_house_at = house
 	_fires = fires
 	_decks = decks
-	if not _world:
-		_world = ImageTexture.create_from_image(_survey())
 	set_process(true)
 	queue_redraw()
 
@@ -83,27 +101,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Walks the whole world once, at one pixel per `STEP` cells. Nineteen thousand
-## hashes, which is a lot to do every frame and nothing at all to do once.
-func _survey() -> Image:
-	var size := World.SIZE / STEP
-	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
-	for y in size.y:
-		for x in size.x:
-			var zone := World.zone_at(Vector2i(x, y) * STEP)
-			image.set_pixel(x, y, World.ZONES[zone]["chart"])
-	return image
-
-
 func _draw() -> void:
-	var span := Vector2(World.SIZE / STEP) * ZOOM
+	var span := MAP.get_size()
 	var panel := Rect2(((size - span) * 0.5).round()
 		- Vector2(PAD, PAD), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER))
 	draw_rect(panel, BACK)
 	draw_rect(panel, FRAME, false, 1.0)
 
 	var at := panel.position + Vector2(PAD, PAD)
-	draw_texture_rect(_world, Rect2(at, span), false)
+	draw_texture(MAP, at)
 
 	for deck: Vector2i in _decks:
 		_mark(at, deck, BRIDGE)
@@ -124,17 +130,24 @@ func _draw() -> void:
 
 
 func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
-	draw_rect(Rect2(at + Vector2(cell / STEP) * ZOOM
-		- Vector2(MARK, MARK) * 0.5, Vector2(MARK, MARK)), tone)
+	var box := Rect2(at + Vector2(cell / STEP) * ZOOM
+		- Vector2(MARK, MARK) * 0.5, Vector2(MARK, MARK))
+	draw_rect(box.grow(EDGE), OUTLINE)
+	draw_rect(box, tone)
 
 
 ## You, as a blinking cross rather than a dot. A dot the size of the house is the
 ## house; a cross is the one shape on the map that nothing in the world draws.
+##
+## Both arms are outlined first and filled second, rather than filled inside an
+## outline. Growing the dark rectangle outwards cannot eat the bright one however
+## thin the arm is; insetting the bright one inside the dark one can, and did.
 func _mark_you(at: Vector2) -> void:
 	if sin(_time * BLINK) < -0.4:
 		return
 	var middle := at + Vector2(_you / STEP) * ZOOM
-	for arm in [Vector2(5.0, 1.0), Vector2(1.0, 5.0)]:
-		draw_rect(Rect2(middle - arm, arm * 2.0), Color(0.09, 0.08, 0.06))
-		draw_rect(Rect2(middle - arm + Vector2.ONE,
-			arm * 2.0 - Vector2.ONE * 2.0), YOU)
+	for arm in [ARM, Vector2(ARM.y, ARM.x)]:
+		var box := Rect2(middle - arm, arm * 2.0)
+		draw_rect(box.grow(EDGE), OUTLINE)
+	for arm in [ARM, Vector2(ARM.y, ARM.x)]:
+		draw_rect(Rect2(middle - arm, arm * 2.0), YOU)
