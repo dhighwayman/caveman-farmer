@@ -566,6 +566,50 @@ es una casilla del mundo.
 La hoguera y el puente, por cierto, no tienen prompt. Se dibujan con `_draw()`,
 como la choza y los círculos de los peces.
 
+### Los iconos de los botones (`button_icons`)
+
+Seis objetos, uno por botón de pantalla, dibujados juntos para que compartan
+paleta y se lean como un juego.
+
+> Six pixel art user interface icons in one horizontal row, in the same style,
+> palette and lighting as the attached reference images. Carved-stone-age tone:
+> everything is wood, stone, bone, hide or fire.
+>
+> Left to right, in this order:
+> 1. WORKSHOP: a flat stone slab work surface seen at a slight angle, with a stone
+>    axe head and a coil of cord lying on it
+> 2. MAP: a piece of tanned hide, slightly curled at one corner, with a winding
+>    river and three simple hills scratched on it in dark lines
+> 3. BUILD: a small hut frame of three lashed wooden poles with a bundle of thatch
+>    leaning against it
+> 4. SLEEP: a crescent moon over a rolled-up sleeping hide
+> 5. ACT: a clenched fist gripping a stone axe, raised
+> 6. SOW: an open hand tipping four seeds down into a small furrow of soil
+>
+> All six are the same visual weight: each one fills about the same amount of its
+> square, with no icon much larger or busier than the others. Each is a single
+> clear silhouette that reads at a glance when shrunk to 24 pixels - one object,
+> not a scene, with a strong outline and no fine detail smaller than two pixels.
+>
+> Each icon sits in its own square. Background: pure solid black (#000000)
+> everywhere, including between the icons. Leave a black gap of at least 80 pixels
+> between neighbouring icons so that none of them touch.
+>
+> No checkerboard, no transparency pattern, no colour swatches, no legend, no
+> labels, no text, no numbers, no watermark, no frame, no border, no grid lines.
+>
+> Crisp pixel art with hard edges and a limited palette. No soft airbrushed
+> gradients, no glow, no blur.
+
+Las dos frases que hacen el trabajo aquí son **«one object, not a scene»** y **«no
+fine detail smaller than two pixels»**. A 24 píxeles, un icono que es una escenita
+es una mancha marrón, y cualquier detalle de un píxel se lo come la cuantización.
+
+Y una que no se cumplió, otra vez: pese a prohibir el texto seis veces, llegó con
+el nombre de cada icono escrito debajo **en inglés**. No pasa nada — se recorta la
+banda de abajo de la fuente antes de importar, que es dos líneas, y el detector se
+queda con los seis de arriba.
+
 ### Y después
 
 ```

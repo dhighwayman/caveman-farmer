@@ -153,7 +153,7 @@ offset_bottom = -4.0
 grow_horizontal = 0
 grow_vertical = 0
 
-[node name="Keys" type="HBoxContainer" parent="Do"]
+[node name="Keys" type="BoxContainer" parent="Do"]
 layout_mode = 2
 script = ExtResource("9_pad")
 pad = &"do"
@@ -168,7 +168,7 @@ offset_right = 4.0
 offset_bottom = -4.0
 grow_vertical = 0
 
-[node name="Keys" type="HBoxContainer" parent="Open"]
+[node name="Keys" type="BoxContainer" parent="Open"]
 layout_mode = 2
 script = ExtResource("9_pad")
 pad = &"open"

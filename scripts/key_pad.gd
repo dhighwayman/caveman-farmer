@@ -1,5 +1,5 @@
 class_name KeyPad
-extends HBoxContainer
+extends BoxContainer
 
 ## The on-screen buttons: the two things you do, and the screens you open.
 ##
@@ -33,27 +33,44 @@ extends HBoxContainer
 ## the word is what you press with a mouse and the key is how you learn to stop.
 const PADS := {
 	&"do": [
-		{"label": "Actuar", "key": "E", "action": &"gather"},
-		{"label": "Sembrar", "key": "Espacio", "action": &"plant"},
+		{"label": "Actuar", "key": "E", "action": &"gather",
+			"icon": preload("res://assets/ui/icon_act.png")},
+		{"label": "Sembrar", "key": "Espacio", "action": &"plant",
+			"icon": preload("res://assets/ui/icon_sow.png")},
 	],
 	&"open": [
-		{"label": "Taller", "key": "I", "action": &"craft"},
-		{"label": "Mapa", "key": "M", "action": &"map"},
-		{"label": "Construir", "key": "B", "action": &"build"},
-		{"label": "Dormir", "key": "R", "action": &"rest"},
+		{"label": "Taller", "key": "I", "action": &"craft",
+			"icon": preload("res://assets/ui/icon_workshop.png")},
+		{"label": "Mapa", "key": "M", "action": &"map",
+			"icon": preload("res://assets/ui/icon_map.png")},
+		{"label": "Construir", "key": "B", "action": &"build",
+			"icon": preload("res://assets/ui/icon_build.png")},
+		{"label": "Dormir", "key": "R", "action": &"rest",
+			"icon": preload("res://assets/ui/icon_sleep.png")},
 	],
 }
 
-## How wide the two kinds of button are. The two you press all day are bigger than
-## the four you press now and then, which is the only hierarchy this needs.
-const WIDE := {&"do": 74.0, &"open": 62.0}
-const TALL := {&"do": 30.0, &"open": 20.0}
+## How big a button of each kind is. Both are 30 tall, because both carry a 24
+## pixel icon: the picture is what you aim at with a mouse and the word is what
+## tells you which one it is.
+const WIDE := {&"do": 104.0, &"open": 104.0}
+const TALL := {&"do": 30.0, &"open": 30.0}
+
+## Which of the two runs down the screen instead of across it.
+##
+## Once the buttons carried pictures they got wide enough that four of them across
+## the bottom left reached into the quick bar, which is centred there. Stacking the
+## four is not a workaround for that - it is the better shape anyway: the two you
+## press all day stay under your right hand, and the four you open things with are
+## a column you scan rather than a row you read.
+const DOWN := &"open"
 
 ## Which group this row holds. Set it in the scene.
 @export var pad := &"do"
 
 
 func _ready() -> void:
+	vertical = pad == DOWN
 	add_theme_constant_override("separation", 4)
 	for key in PADS[pad]:
 		add_child(_build(key))
@@ -62,6 +79,10 @@ func _ready() -> void:
 func _build(key: Dictionary) -> Button:
 	var button := Button.new()
 	button.text = "%s  %s" % [key["label"], key["key"]]
+	button.icon = key["icon"]
+	# Never scaled: the icons were imported at 24 and the button is built around
+	# them, which is the same deal the quick-bar slots get.
+	button.expand_icon = false
 	button.custom_minimum_size = Vector2(WIDE[pad], TALL[pad])
 	# Never takes the keyboard. A button with focus would swallow the very key it
 	# stands for: press `E` once with the mouse and every `E` after that would be

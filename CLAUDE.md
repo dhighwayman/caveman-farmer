@@ -27,7 +27,7 @@ python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
 `tools`, `long`, `props`, `ground`, `terrain`, `house`, `screen`, `emblem`,
-`icons`, `tool_icons`, `edges` (the last takes no file). `ground` and `terrain`
+`icons`, `tool_icons`, `button_icons`, `edges` (the last takes no file). `ground` and `terrain`
 are the same code over two name lists, because a generator draws four or five
 ground panels well and ten badly, and the batch is what shares a palette; `long`
 is the third character sheet, for the two actions that are not blows.
