@@ -840,36 +840,77 @@ extends CanvasLayer
 ##   para talar" is a tooltip; "si me pongo debajo y pulso E puedo tirarlo" is a
 ##   man working something out, and it teaches the same key.
 ##
+## And one that was learned by getting it wrong. **Two of these are not the same
+## kind of thing**, and for a long while they were delivered as if they were.
+##
+## Saying what a place is called is ambience: you can miss it, and missing it
+## costs nothing. Telling you which key fells a tree is the game explaining
+## itself, and a player who walks past that is a player who does not know how to
+## play. Both used to drift in at the top of the screen and fade out after three
+## seconds whether you had read them or not.
+##
+## So the table has a `press` column. A row with one is a **lesson**: the world
+## stops, a card comes up in the middle of the screen with the key drawn on it,
+## and it stays until you press that key - which is the point, because there is no
+## button to click past, so the only way out of being told what `E` does is to do
+## it. A row without one is a **thought**, and drifts by as before. The zones'
+## lines always drift: they come in through `text` and have no key at all.
+##
 ## The zones are not in this table: their line lives in `World.ZONES` next to
 ## everything else about them, and arrives here through `think` as text.
 
 ## Every thought the game has, in roughly the order you meet them.
 const HINTS := {
-	&"sembrar": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla.",
-	&"azada": "La tierra está dura. Con las manos no hago un surco: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller.",
-	&"semillas": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos.",
-	&"semilla_hallada": "Entre las hojas había grano. Esto sí se puede sembrar: en el taller elijo cuál de los que llevo.",
-	&"cosecha": "De un grano han salido varios. Si sigo así, esto no se acaba nunca.",
-	&"talar": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes.",
-	&"recoger": "Eso está en el suelo. Con E lo recojo, y apenas cansa.",
-	&"taller": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo.",
-	&"hacha": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I.",
-	&"con_hacha": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad.",
-	&"mena": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo.",
-	&"pico": "La piedra no se rompe con las manos. Un pico: 1 madera y 2 piedra en el taller.",
-	&"con_pico": "Con el pico, la mena cede a la mitad de esfuerzo. E encima de ella.",
-	&"cansado": "No me tengo en pie. Tengo que dormir, y para dormir hace falta una hoguera: 3 madera y 1 hierba en el taller.",
-	&"hoguera_mano": "La hoguera en la mano. Con E la dejo encendida donde esté.",
-	&"hoguera_puesta": "Ya arde. Pulsando R a su lado duermo hasta el amanecer. Le quedan tres noches.",
-	&"sin_hoguera": "Aquí no pego ojo. Me hace falta una hoguera encendida al lado.",
-	&"al_raso": "Dormir al raso es dormir a medias. Con un techo sobre el fuego amanecería entero.",
-	&"mar": "El mar abierto. Aquí abajo los peces tienen que ser mucho más grandes que en el río.",
-	&"rio": "El río. Debajo se mueve algo, pero con las manos no saco nada. Una caña: 1 madera y 1 hierba.",
-	&"con_cana": "Con la caña. Desde la arena, donde el agua burbujea, pulso E y echo el sedal.",
-	&"mapa": "Esto es mucho más grande de lo que pensaba. Con la M puedo hacerme una idea de por dónde ando.",
-	&"vado": "Piedras que asoman. Por aquí se cruza el río sin nadar.",
-	&"puente": "Si junto madera puedo tender un puente desde la orilla con la B, y cruzar por donde me convenga.",
-	&"refugio": "Con piedra y madera de sobra, aquí mismo podría levantar un refugio con la B.",
+	&"sembrar": {"press": &"plant", "key": "Espacio",
+		"text": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla."},
+	&"azada": {"press": &"craft", "key": "I",
+		"text": "La tierra está dura. Con las manos no hago un surco: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller."},
+	&"semillas": {"press": &"gather", "key": "E",
+		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
+	&"semilla_hallada": {"press": &"craft", "key": "I",
+		"text": "Entre las hojas había grano. Esto sí se puede sembrar: en el taller elijo cuál de los que llevo."},
+	&"cosecha": {"press": &"", "key": "",
+		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
+	&"talar": {"press": &"gather", "key": "E",
+		"text": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes."},
+	&"recoger": {"press": &"gather", "key": "E",
+		"text": "Eso está en el suelo. Con E lo recojo, y apenas cansa."},
+	&"taller": {"press": &"craft", "key": "I",
+		"text": "Ya llevo encima para hacer algo con ello. Con la I abro el taller y veo qué me sale de lo que traigo."},
+	&"hacha": {"press": &"craft", "key": "I",
+		"text": "A puñetazos, un árbol se lleva media mañana. Con un hacha de piedra costaría la mitad: 1 madera y 2 piedra en el taller, que se abre con la I."},
+	&"con_hacha": {"press": &"gather", "key": "E",
+		"text": "Con el hacha en la mano. Me pongo en el árbol, pulso E, y cada golpe cuesta la mitad."},
+	&"mena": {"press": &"gather", "key": "E",
+		"text": "Una mena. Se puede romper a pedradas con E, pero deja el día hecho polvo."},
+	&"pico": {"press": &"craft", "key": "I",
+		"text": "La piedra no se rompe con las manos. Un pico: 1 madera y 2 piedra en el taller."},
+	&"con_pico": {"press": &"gather", "key": "E",
+		"text": "Con el pico, la mena cede a la mitad de esfuerzo. E encima de ella."},
+	&"cansado": {"press": &"craft", "key": "I",
+		"text": "No me tengo en pie. Tengo que dormir, y para dormir hace falta una hoguera: 3 madera y 1 hierba en el taller."},
+	&"hoguera_mano": {"press": &"gather", "key": "E",
+		"text": "La hoguera en la mano. Con E la dejo encendida donde esté."},
+	&"hoguera_puesta": {"press": &"rest", "key": "R",
+		"text": "Ya arde. Pulsando R a su lado duermo hasta el amanecer. Le quedan tres noches."},
+	&"sin_hoguera": {"press": &"craft", "key": "I",
+		"text": "Aquí no pego ojo. Me hace falta una hoguera encendida al lado."},
+	&"al_raso": {"press": &"build", "key": "B",
+		"text": "Dormir al raso es dormir a medias. Con un techo sobre el fuego amanecería entero."},
+	&"mar": {"press": &"", "key": "",
+		"text": "El mar abierto. Aquí abajo los peces tienen que ser mucho más grandes que en el río."},
+	&"rio": {"press": &"craft", "key": "I",
+		"text": "El río. Debajo se mueve algo, pero con las manos no saco nada. Una caña: 1 madera y 1 hierba."},
+	&"con_cana": {"press": &"gather", "key": "E",
+		"text": "Con la caña. Desde la arena, donde el agua burbujea, pulso E y echo el sedal."},
+	&"mapa": {"press": &"map", "key": "M",
+		"text": "Esto es mucho más grande de lo que pensaba. Con la M puedo hacerme una idea de por dónde ando."},
+	&"vado": {"press": &"", "key": "",
+		"text": "Piedras que asoman. Por aquí se cruza el río sin nadar."},
+	&"puente": {"press": &"build", "key": "B",
+		"text": "Si junto madera puedo tender un puente desde la orilla con la B, y cruzar por donde me convenga."},
+	&"refugio": {"press": &"build", "key": "B",
+		"text": "Con piedra y madera de sobra, aquí mismo podría levantar un refugio con la B."},
 }
 
 ## How long a thought stays up: a little to read the words, and a little more per
@@ -906,13 +947,22 @@ const POP := 0.26
 ## ask of two seconds of slow motion.
 var _sound: Sound = null
 
+@onready var _lesson: Lesson = $Lesson
+
 var _said := {}
-var _queue: Array[String] = []
+var _queue: Array[Dictionary] = []
 var _busy := false
+## Whether *this* is what paused the tree. The workshop and the map pause it too,
+## and handing one of them back a running game would be worse than any hint.
+var _paused_it := false
 
 
 func _ready() -> void:
 	_bubble.modulate.a = 0.0
+	_lesson.visible = false
+	# A lesson stops the tree, and a stopped node hears no keyboard - the same
+	# rule every overlay in this game learned the hard way.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _exit_tree() -> void:
@@ -934,11 +984,18 @@ func use_sound(sound: Sound) -> void:
 func think(id: StringName, text := "") -> bool:
 	if _said.has(id):
 		return false
-	var words: String = text if not text.is_empty() else HINTS.get(id, "")
+	var hint: Dictionary = HINTS.get(id, {})
+	var words: String = text if not text.is_empty() else hint.get("text", "")
 	if words.is_empty():
 		return false
 	_said[id] = true
-	_queue.append(words)
+	# A line passed in is a zone's, and a zone is a place rather than a rule, so
+	# it never stops the game however it was declared.
+	_queue.append({
+		"text": words,
+		"press": &"" if not text.is_empty() else hint.get("press", &""),
+		"key": "" if not text.is_empty() else hint.get("key", ""),
+	})
 	if not _busy:
 		_speak()
 	return true
@@ -950,12 +1007,36 @@ func known(id: StringName) -> bool:
 	return _said.has(id)
 
 
+## What is on the card right now, or empty. Also the flag that says a lesson is
+## up: `_unhandled_input` has nothing else to test.
+var _waiting_for := &""
+
+
+## The key that gets you out of a lesson, and nothing else. `ui_cancel` is not
+## accepted on purpose - being able to dismiss it without learning the key is
+## exactly the hole this was built to close.
+func _unhandled_input(event: InputEvent) -> void:
+	if _waiting_for.is_empty() or not event.is_action_pressed(_waiting_for):
+		return
+	get_viewport().set_input_as_handled()
+	_waiting_for = &""
+	_lesson.visible = false
+	if _paused_it:
+		_paused_it = false
+		get_tree().paused = false
+	_speak()
+
+
 func _speak() -> void:
 	if _queue.is_empty():
 		_busy = false
 		return
 	_busy = true
-	var words: String = _queue.pop_front()
+	var next: Dictionary = _queue.pop_front()
+	if not String(next["press"]).is_empty():
+		_teach(next)
+		return
+	var words: String = next["text"]
 	_bubble.show_text(words)
 	_bubble.pop = 0.0
 
@@ -977,6 +1058,22 @@ func _speak() -> void:
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+## Puts a lesson up and stops everything until the key is pressed.
+##
+## Note what it does *not* do: no beat, no slow motion, no fade. Those exist to
+## make something you might miss harder to miss, and this one cannot be missed -
+## the game is not going anywhere until you press the key.
+func _teach(hint: Dictionary) -> void:
+	if _sound:
+		_sound.play(&"pensar")
+	_lesson.show_lesson(hint["text"], hint["key"])
+	_lesson.visible = true
+	_waiting_for = hint["press"]
+	if not get_tree().paused:
+		_paused_it = true
+		get_tree().paused = true
 
 
 func _hold_the_world() -> void:

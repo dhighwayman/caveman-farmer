@@ -37,6 +37,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [21](21-botones.md) | Botones en pantalla | Un botón que pulsa la tecla, y nada más |
 | [22](22-el-mapa-pintado.md) | El mapa, pintado | Lo que se gana, lo que se pierde y lo que se conserva |
 | [23](23-los-efectos.md) | Los efectos de sonido | Quince ruidos, y la herramienta que los arregla |
+| [24](24-lecciones-y-sangrado.md) | Lo que no se puede perder, y un sangrado | Una pista que te para, y celdas que no se pisan |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -63,7 +64,7 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los veinticuatro puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los veinticinco puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 

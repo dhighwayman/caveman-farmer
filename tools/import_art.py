@@ -791,11 +791,19 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
     scaled = [outline(frame, ink_of(palette)) for frame in scaled]
 
     anchors = [anchor_of(f) for f in scaled]
-    # Cell must fit the widest frame on both sides of its anchor. Keep the
-    # dimensions even so the sprite offset stays on whole pixels.
-    left = max(anchors)
-    right = max(len(f[0]) - a for f, a in zip(scaled, anchors))
-    cell_w = int(left + right) + 2 + int(left + right) % 2
+    # Cell must fit the widest frame on both sides of its anchor, and the anchor
+    # goes in the *middle* of the cell - so what has to fit on each side is the
+    # worst case of either side, not one of each.
+    #
+    # `left + right` was the bug: with an asymmetric pose it is smaller than
+    # `2 * max(left, right)`, and the frames that stick out the far side get
+    # blitted straight over the neighbouring cell. It showed as a sliver of the
+    # next frame appearing at the edge of this one - worst on the row where he
+    # holds a fishing rod out to one side, which is the most lopsided thing the
+    # character ever does. Keep the dimensions even so the sprite offset stays on
+    # whole pixels.
+    reach = max(max(anchors), max(len(f[0]) - a for f, a in zip(scaled, anchors)))
+    cell_w = int(reach) * 2 + 2
     cell_h = max(len(f) for f in scaled) + 1
     cell_h += cell_h % 2
 

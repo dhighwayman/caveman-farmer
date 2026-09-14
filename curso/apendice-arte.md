@@ -573,12 +573,18 @@ python3 tools/import_art.py inspect art_src/props.png   # ¿cuántos ve?
 python3 tools/import_art.py props   art_src/props.png
 python3 tools/import_art.py icons   art_src/icons.png
 python3 tools/import_art.py actions art_src/acciones.png
-python3 tools/import_art.py tools   art_src/acciones_tool.png
+python3 tools/import_art.py tools   art_src/acciones_tool.png 38
 python3 tools/import_art.py crops   art_src/crops.png
 python3 tools/import_art.py long    art_src/largas.png
 python3 tools/import_art.py terrain art_src/terrain.png
 python3 tools/import_art.py edges
 ```
+
+Anota los argumentos que usaste, y no de adorno: cuando la lección 24 arregló el
+ancho de celda hubo que volver a importar las tres hojas del personaje, y el `38`
+de `tools` se había perdido. Recuperarlo costó probar cinco valores contra el PNG
+ya commiteado hasta que uno salió idéntico. **El comando con el que se generó un
+asset es parte del asset.**
 
 `inspect` usa la detección por huecos, la de las hojas en rejilla, así que en una
 fila de objetos sueltos puede dar de menos: con la imagen de este juego dice 5,
