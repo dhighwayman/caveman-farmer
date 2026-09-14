@@ -20,7 +20,8 @@ godot --headless --quit-after 200         # boot the game; clean output == no er
 python3 curso/verificar.py                # rebuild the course lesson by lesson and run Godot at each checkpoint
 python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sprite
 python3 tools/make_font.py                # redraw the pixel font atlas
-python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod)
+python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
+python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod, hoe)
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 ```
 
@@ -126,8 +127,8 @@ emits `became` — without it, walking away from a felled tree and back found it
 standing again. Everything else reports upwards by signal: a prop emits `gathered`,
 the HUD forwards `tool_picked`. Nothing reaches down into another node's children.
 
-**Variants are rows in a table, not branches.** Eight tables carry almost all of
-the game's content, and they are the pattern to follow for a ninth:
+**Variants are rows in a table, not branches.** Nine tables carry almost all of
+the game's content, and they are the pattern to follow for a tenth:
 
 | Table | Holds |
 | --- | --- |
@@ -139,6 +140,7 @@ the game's content, and they are the pattern to follow for a ninth:
 | `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, thought |
 | `Player.ACTIONS` | the eight actions: sheet, row, fps, loops, which frame lands, what it runs into |
 | `Thought.HINTS` | the whole tutorial, one line each |
+| `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
 so there is no lookup to keep in sync. `Player.ACTIONS` is the exception that

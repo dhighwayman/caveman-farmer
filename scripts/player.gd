@@ -8,6 +8,10 @@ signal gather_requested
 ## the wait that follows it - this fires at the end of the last, which is what
 ## makes the fish arrive after the waiting rather than before it.
 signal action_hit
+## Emitted when a foot lands. The player knows *when* a step happens and nothing
+## at all about what it happens on, so the noise is chosen by `main.gd`, which
+## knows which zone you are in.
+signal stepped
 
 ## Pixels per second.
 @export var speed := 120.0
@@ -15,6 +19,10 @@ signal action_hit
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
+
+## Which frames of the eight-frame cycle a foot lands on. Two of eight, half a
+## cycle apart, because he has two feet.
+const FOOTFALLS := [0, 4]
 
 ## How fast he breathes standing still, in radians a second.
 ##
@@ -118,6 +126,7 @@ var tired := false
 
 var _walk_time := 0.0
 var _breath_time := 0.0
+var _last_step := -1
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
@@ -160,6 +169,7 @@ func _physics_process(delta: float) -> void:
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
+		_last_step = -1
 		_walk.frame = _row * _walk.hframes
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
@@ -172,7 +182,13 @@ func _physics_process(delta: float) -> void:
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
-		_walk.frame = _row * _walk.hframes + int(_walk_time) % _walk.hframes
+		var step := int(_walk_time) % _walk.hframes
+		_walk.frame = _row * _walk.hframes + step
+		# Only on the frame it *changes* to a footfall, or a slow tired walk would
+		# fire the same step several frames running.
+		if step != _last_step and step in FOOTFALLS:
+			stepped.emit()
+		_last_step = step
 
 
 ## Starts a one-shot action, or returns false if one is already playing.

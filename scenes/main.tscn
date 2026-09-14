@@ -12,12 +12,16 @@
 [ext_resource type="PackedScene" path="res://scenes/thought.tscn" id="10_thought"]
 [ext_resource type="PackedScene" path="res://scenes/map_screen.tscn" id="11_map"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="12_jukebox"]
+[ext_resource type="Script" path="res://scripts/sound.gd" id="13_sound"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
 
 [node name="Jukebox" type="Node" parent="."]
 script = ExtResource("12_jukebox")
+
+[node name="Sound" type="Node" parent="."]
+script = ExtResource("13_sound")
 
 [node name="Clock" type="CanvasModulate" parent="." unique_id=1399128379]
 script = ExtResource("6_clock")

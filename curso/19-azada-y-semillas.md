@@ -901,6 +901,11 @@ const POP := 0.26
 
 @onready var _bubble: Bubble = $Bubble
 
+## Handed over by `main.gd`, like the HUD's. A thought arriving is the one moment
+## in the game that stops the world, and stopping the world silently is a lot to
+## ask of two seconds of slow motion.
+var _sound: Sound = null
+
 var _said := {}
 var _queue: Array[String] = []
 var _busy := false
@@ -922,6 +927,10 @@ func _exit_tree() -> void:
 ##
 ## `text` is for thoughts whose words belong somewhere else - the zones keep
 ## theirs in `World.ZONES` - and an empty one means look the id up in `HINTS`.
+func use_sound(sound: Sound) -> void:
+	_sound = sound
+
+
 func think(id: StringName, text := "") -> bool:
 	if _said.has(id):
 		return false
@@ -950,6 +959,8 @@ func _speak() -> void:
 	_bubble.show_text(words)
 	_bubble.pop = 0.0
 
+	if _sound:
+		_sound.play(&"pensar")
 	_hold_the_world()
 	var up := create_tween()
 	# Real seconds, not game seconds: the bubble has to arrive *during* the beat

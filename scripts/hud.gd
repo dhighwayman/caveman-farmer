@@ -31,9 +31,20 @@ const SHORT := Color(2.0, 0.6, 0.5)
 @onready var _hotbar: ToolRow = $Hotbar/Slots
 @onready var _fade: ColorRect = $Fade
 
+## Handed over by `main.gd` rather than looked up. The HUD is a sibling of the
+## sound player, and a node that goes hunting through its parent for a cousin is
+## the coupling this codebase spends its time avoiding - but every refusal in the
+## game already passes through the four `deny_` functions below, so this is the
+## one place the refusal noise belongs.
+var _sound: Sound = null
+
 
 func _ready() -> void:
 	_hotbar.tool_picked.connect(tool_picked.emit)
+
+
+func use_sound(sound: Sound) -> void:
+	_sound = sound
 
 
 func show_amount(resource: StringName, amount: int) -> void:
@@ -46,6 +57,8 @@ func show_energy(amount: int, most: int) -> void:
 
 
 func deny_energy() -> void:
+	if _sound:
+		_sound.play(&"negar")
 	_energy.deny()
 
 
@@ -53,12 +66,16 @@ func deny_energy() -> void:
 ## the energy bar, because those are the numbers that were short - a refusal that
 ## points at the wrong thing is worse than a silent one.
 func deny_materials() -> void:
+	if _sound:
+		_sound.play(&"negar")
 	for resource in _counts:
 		_flash(_counts[resource], SHORT)
 
 
 ## The line came back empty. Nothing changed, so the flash *is* the news.
 func deny_catch() -> void:
+	if _sound:
+		_sound.play(&"negar")
 	_flash(_counts[&"fish"], MISS)
 
 
@@ -79,12 +96,16 @@ func show_seeds(seeds: Dictionary, sowing: int) -> void:
 ## flashes - the same rule the material counters follow, which is that a refusal
 ## has to point at the thing that was missing.
 func deny_tool() -> void:
+	if _sound:
+		_sound.play(&"negar")
 	var tween := create_tween()
 	tween.tween_property(_hotbar, "modulate", Color.WHITE, 0.35) \
 		.from(Color(2.0, 0.6, 0.5))
 
 
 func deny_seed() -> void:
+	if _sound:
+		_sound.play(&"negar")
 	_flash(_seed, SHORT)
 
 

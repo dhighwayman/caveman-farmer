@@ -35,6 +35,18 @@ const CHUNKS := 2
 ## the world rather than a special case in the loop that builds it.
 const CLEARING := 3
 
+## Which noise each gesture makes. A table rather than an `if` on the tool,
+## because the sound belongs to the *gesture*: chopping with an axe and hitting a
+## trunk with your fists are the same job and two different noises, and it is
+## `Player.ACTIONS` that already tells the two apart.
+const ACTION_SOUNDS := {
+	Player.SWING: &"golpe",
+	Player.CHOP: &"talar",
+	Player.MINE: &"picar",
+	Player.PICK: &"recoger",
+	Player.PLANT: &"sembrar",
+}
+
 ## A day's worth of work. Everything else is priced against this number: with a
 ## tree at 4 a hit, a full day fells about eight of them.
 const MAX_ENERGY := 100
@@ -91,6 +103,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
 @onready var _jukebox: Jukebox = $Jukebox
+@onready var _sound: Sound = $Sound
 
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
@@ -126,6 +139,10 @@ func _ready() -> void:
 	_jukebox.play(World.ZONES[World.zone_at(World.START)]["music"])
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
+	# He knows when a foot lands; this knows what it lands on.
+	_player.stepped.connect(_on_stepped)
+	_hud.use_sound(_sound)
+	_thought.use_sound(_sound)
 	_clear_start()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
@@ -215,6 +232,10 @@ func _limit_camera() -> void:
 	camera.limit_top = int(field.position.y - margin.y)
 	camera.limit_right = int(field.end.x + margin.x)
 	camera.limit_bottom = int(field.end.y + margin.y)
+
+
+func _on_stepped() -> void:
+	_sound.play(World.ZONES[World.zone_at(_player_cell())]["step"])
 
 
 func _chunk_of(cell: Vector2i) -> Vector2i:
@@ -460,6 +481,7 @@ func _on_plant_requested() -> void:
 
 	await _player.action_hit
 
+	_sound.play(&"sembrar")
 	_ground.till(cell)
 
 	var crop := CropScene.instantiate()
@@ -525,6 +547,10 @@ func _on_gather_requested() -> void:
 	var still: Harvestable = _props.get(cell)
 	if still:
 		still.hit()
+	# Whatever the swing was, the noise it makes is the gesture's rather than the
+	# tool's - the axe and the bare fists both hit a tree, and they hit it
+	# differently.
+	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
 
 	# Having done it the hard way is the moment to think about the easy way, and
 	# only then: an axe suggested before the first tree is a manual. The test is
@@ -555,6 +581,7 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 	if not still:
 		return
 	_crops.erase(cell)
+	_sound.play(&"recoger")
 	_give_seed(still.kind, still.harvest())
 	still.queue_free()
 	_thought.think(&"cosecha")
@@ -666,10 +693,12 @@ func _cast(cell: Vector2i) -> void:
 		return
 	_spend(CAST_ENERGY)
 	_wear(Toolkit.ROD)
+	_sound.play(&"lanzar")
 
 	await _player.action_hit
 
 	if randi() % 100 < CATCH_CHANCE:
+		_sound.play(&"pica")
 		_on_gathered(&"fish", 1)
 	else:
 		_hud.deny_catch()
@@ -695,6 +724,7 @@ func _light_fire(cell: Vector2i) -> void:
 
 	await _player.action_hit
 
+	_sound.play(&"hoguera")
 	var fire := Campfire.new()
 	fire.cell = cell
 	fire.position = Grid.cell_to_world(cell)
@@ -850,6 +880,7 @@ func _pay_for(stage: Dictionary) -> bool:
 		_carried[resource] -= costs[resource]
 		_hud.show_amount(resource, _carried[resource])
 	_spend(stage["energy"])
+	_sound.play(&"construir")
 	return true
 
 
@@ -903,6 +934,7 @@ func _on_craft_requested(kind: int) -> void:
 	# Making one you already carry leaves it as good as new instead of handing
 	# you a second: two axes of different wear in the same pair of hands is not a
 	# decision worth having.
+	_sound.play(&"craftear")
 	_tools[kind] = Toolkit.KINDS[kind]["uses"]
 	# Straight into empty hands, so the first thing you make is ready to use.
 	if _held == Toolkit.NONE:
