@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
+[ext_resource type="Script" path="res://scripts/key_pad.gd" id="9_pad"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="2_wood"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="3_stone"]
@@ -138,6 +139,39 @@ grow_vertical = 0
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("7_row")
+
+[node name="Do" type="PanelContainer" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -4.0
+offset_top = -4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Keys" type="HBoxContainer" parent="Do"]
+layout_mode = 2
+script = ExtResource("9_pad")
+pad = &"do"
+
+[node name="Open" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -4.0
+offset_right = 4.0
+offset_bottom = -4.0
+grow_vertical = 0
+
+[node name="Keys" type="HBoxContainer" parent="Open"]
+layout_mode = 2
+script = ExtResource("9_pad")
+pad = &"open"
 
 [node name="Fade" type="ColorRect" parent="."]
 anchors_preset = 15

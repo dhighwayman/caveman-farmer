@@ -125,6 +125,7 @@ scripts/
   map_screen.gd    the map overlay: opens, pauses, closes itself
   chart.gd         draws the world small, by asking World more coarsely
   jukebox.gd       five music beds for thirteen zones, and the crossfade
+  key_pad.gd       the on-screen buttons, which press keys rather than call code
   craft_menu.gd    the workshop screen
   instructions.gd  the key table
   clock.gd         eight moments a day; a CanvasModulate that tints the world
@@ -481,6 +482,27 @@ Godot delivers `_unhandled_input` bottom-up: the overlays are instanced *after*
 the quit dialog so they see the key first. And opening the workshop lives in
 `main.gd` while closing it lives in the workshop, which is not an oversight -
 the open workshop pauses the tree, and a paused node hears no keyboard.
+
+## How the on-screen buttons work
+
+Six buttons: the two things you do all day and the four that open something. A
+button does not call `main.gd` and does not emit a signal anybody wires up. **It
+presses the key**, by pushing a synthesised `InputEventAction` through
+`Input.parse_input_event`, which is the same pipeline the keyboard arrives on.
+
+That is the whole point, and it falls out of the fact that `E` does not mean one
+thing: bare-handed it fells, with the rod it casts, with the fire it sets it down,
+on a ripe plant it harvests, and `B` builds a house or lays a bridge depending on
+where you stand. Those rules live in `main.gd`, and a button calling
+`_on_gather_requested` would have to either repeat them or skip them. Pressing the
+key means nothing in the game knows buttons exist.
+
+Two traps, both of which cost time. `Input.action_press()` is the neighbouring
+function that does *not* work: it sets the action's polled state — which is what
+walking reads — but dispatches no event, so nothing in `_unhandled_input` hears it.
+And every button needs `focus_mode = FOCUS_NONE`, or the first mouse click gives it
+the keyboard focus and every `E` after that activates the focused button instead of
+swinging.
 
 ## How the music works
 
