@@ -15,11 +15,16 @@ extends Control
 ## doing 19600 hashes to arrive at the same picture.
 
 ## How many cells go into one pixel of the map, and how many screen pixels that
-## pixel is drawn as. Two and two: 280 cells become 140 pixels become a 280 pixel
-## square on a 960x540 screen, which leaves room for a frame and a line of text
-## and still shows the river as a river rather than as a smudge.
+## pixel is drawn as. Two and three: 280 cells become 140 pixels become a 420
+## pixel square, which on a 960x540 screen is as big as a map can be and still
+## leave room for its frame and a line of text under it.
+##
+## `ZOOM` is a whole number and has to stay one. The sampled map is pixel art like
+## everything else, and three times is three times; at 3.1 the river would be two
+## pixels wide in some places and three in others, which is the one thing that
+## makes a map look broken rather than coarse.
 const STEP := 2
-const ZOOM := 2
+const ZOOM := 3
 
 ## What you have put on the map yourself, drawn over the terrain. Three pixels
 ## square, which is the smallest a thing can be and still be found.
