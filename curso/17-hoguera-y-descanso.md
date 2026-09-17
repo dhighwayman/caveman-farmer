@@ -395,6 +395,7 @@ signal action_hit
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
 
+
 ## How fast he breathes standing still, in radians a second.
 ##
 ## The walk sheet has no idle frame and the character used to freeze solid the
@@ -1161,6 +1162,7 @@ signal action_hit
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
 @export var walk_fps := 12.0
+
 
 ## How fast he breathes standing still, in radians a second.
 ##

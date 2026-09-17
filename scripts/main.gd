@@ -128,6 +128,8 @@ var _fires := {}  # Vector2i -> Campfire
 ## and walkable as far as your feet are, which is the whole of what a bridge is.
 var _decks := {}
 var _resting := false
+## What is currently lit up, so it can be put back when you step off it.
+var _lit: Node2D = null
 ## Where the streaming last ran, and where the hints last looked. Both start
 ## nowhere, so that the first frame counts as arriving somewhere.
 var _chunk := NOWHERE
@@ -158,8 +160,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var cell := _player_cell()
-	_highlight.visible = _walkable(cell)
 	_highlight.position = Grid.cell_to_world(cell)
+	_aim(cell)
+	if not _walkable(cell):
+		_highlight.visible = false
 	if _house:
 		_house.show_inside(_house.covers(cell))
 
@@ -232,6 +236,36 @@ func _limit_camera() -> void:
 	camera.limit_top = int(field.position.y - margin.y)
 	camera.limit_right = int(field.end.x + margin.x)
 	camera.limit_bottom = int(field.end.y + margin.y)
+
+
+## Lights up whatever the action key would act on, and shows the cell box only
+## when the cell itself is what you are about to change.
+##
+## The order is the same order `_on_gather_requested` resolves in, and that is not
+## a coincidence: if the two disagreed, the highlight would be lying about what the
+## key does.
+##
+## `_lit` is remembered because something that was brightened has to be put back,
+## and the thing that brightened it is the only one who knows.
+func _aim(cell: Vector2i) -> void:
+	var aim: Node2D = null
+	var crop: Crop = _crops.get(cell)
+	var prop: Harvestable = _props.get(cell)
+	if crop and crop.ripe():
+		aim = crop
+	elif prop and prop.workable():
+		aim = prop
+
+	if aim == _lit:
+		return
+	if _lit and is_instance_valid(_lit):
+		_lit.highlight(false)
+	_lit = aim
+	if _lit:
+		_lit.highlight(true)
+	# The box is for the one case where the cell is the target: bare ground you
+	# are about to sow.
+	_highlight.visible = _lit == null
 
 
 func _on_stepped() -> void:

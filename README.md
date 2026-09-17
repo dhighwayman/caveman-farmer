@@ -788,24 +788,44 @@ Transition sheets are 24 frames each (8 orientations x 3 wanderings).
 
 Current sizes: tiles 32x32, player 24x36 (8 walk frames, `hframes = 8`) plus a
 34x40 action sheet (`hframes = 4`, `vframes = 3`),
-crop sheet 102x34 (3 growth stages, `hframes = 3`), prop sheet 336x84 (tree, log,
-ore, stone, bush, picked bush, `hframes = 6`), HUD icons 24x24. The field is
-40x40 tiles, so the 960x540 viewport shows 30x17 of them at once.
+crop sheet 102x136 (four crops of three growth stages, `hframes = 3`,
+`vframes = 4`), prop sheet 336x84 (tree, log, ore, stone, bush, picked bush,
+`hframes = 6`), HUD icons 24x24, button icons 24x24, quick-bar icons 20x20. The
+world is 280x280 tiles, of which the 960x540 viewport shows about 30x17 at once.
 
 Those last two numbers are one decision, not two. Detail is viewport pixels per
 tile, and framing is viewport size divided by tile size, so raising both together
-adds definition without changing what fits on screen. The window override is
-1920x1080 because `scale_mode = integer` rounds the factor down: 960 goes into
-1920 exactly twice, where a 1440-wide window would fall back to 1x and spend half
-the screen on black bars.
+adds definition without changing what fits on screen.
 
-Imported tiles: `grass`, `grass_flowers`, `tilled`, `water`, `forest` are in
-use. `soil_wet`, `dirt_cracked`, `pond`, `rock` and `sand` are imported and
-spare. `main.gd` scatters `grass_flowers` across the field with a hash, swaps
-in `tilled` on planting, and rings the field with `water` then `forest`.
+`scale_mode = integer` keeps the pixels square by only ever scaling by a whole
+number, and that has a consequence worth doing the division for. The window
+override is 1920x1080 because 960 goes into 1920 exactly twice; on a laptop at,
+say, 1512x982 the largest whole factor that fits is **1**, so the game would draw
+at 960x540 in the middle of the screen with 65% of it black. `aspect = expand`
+is what fixes that: instead of staying 960x540 and centring, the viewport *grows*
+to cover the window, and the space that was black fills with world. A 1728x1117
+window comes out as a 960x621 viewport with no bars at all.
 
-`forest` and `water` are damped like `grass` is, or an undamped tile repeated
-across the border reads as a hard checkerboard rather than as woodland.
+Nothing in the interface had to change for that, which was luck earned rather
+than luck: every panel is anchored to a corner, the bubble, the lesson card and
+the map centre themselves on `size` inside their own `_draw`, and `ground.gd`
+works out what the camera can see every frame rather than assuming 30x17. None of
+that was done with window sizes in mind — it fell out of drawing the interface
+instead of laying it out, and out of the ground having to be dynamic for a
+280x280 world to be possible at all. A HUD positioned by hand in 960x540
+coordinates would have needed redoing.
+
+Every imported tile is now in use: the eleven grounds are the thirteen zones'
+`ground` column, minus the two that share one. `soil_wet` is the one leftover,
+kept because `tile_marsh` replaced it and the course's earlier lessons still
+reference it.
+
+The ground tiles are damped (`DAMP` in the importer), or one tile repeated across
+a whole zone reads as a hard checkerboard rather than as woodland. That table was
+calibrated blind and then corrected against the real art: leaf litter and marsh
+silt were damped so hard they became flat colour, and the snow's four big rocks
+repeated visibly every 32 pixels until it went to 0.85. **The only way to see
+either is to tile the texture 3x3** - at a single 32x32 tile both look fine.
 
 **Everything is quantised, and the sprites are outlined.** This is the step that
 decides whether the result looks drawn or merely shrunk, and it is easy to miss

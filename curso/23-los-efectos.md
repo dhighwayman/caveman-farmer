@@ -1348,6 +1348,7 @@ signal stepped
 ## cycle apart, because he has two feet.
 const FOOTFALLS := [0, 4]
 
+
 ## How fast he breathes standing still, in radians a second.
 ##
 ## The walk sheet has no idle frame and the character used to freeze solid the

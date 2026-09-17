@@ -481,6 +481,7 @@ invocation reproduces the committed asset.
   python3 tools/import_art.py emblem <file.png>
   python3 tools/import_art.py icons <file.png>
   python3 tools/import_art.py tool_icons <file.png>   (the four quick-bar tools)
+  python3 tools/import_art.py button_icons <file.png> (the six on-screen buttons)
   python3 tools/import_art.py edges          (no file: built from the ground tiles)
 """
 
@@ -1965,6 +1966,28 @@ def cmd_icons(path, size=24, colours=12):
 # hanging line does not survive the scaling down - see the note there.
 TOOL_NAMES = ["fire", "axe", "pick"]
 
+## The six on-screen buttons, in the order the sheet draws them. Bigger than the
+## quick-bar icons and smaller than the counters': a button icon sits beside a
+## word rather than inside a slot, so it is sized to the line of text next to it.
+BUTTON_NAMES = ["workshop", "map", "build", "sleep", "act", "sow"]
+
+
+def cmd_button_icons(path, size=24, colours=14, first=0, last=5):
+    """Extracts the six icons that go on the on-screen buttons.
+
+    Same shape as `tool_icons`, and worth its own command for the same reason
+    `terrain` is not `ground`: a different batch, a different size, a different
+    set of names. The batch is what shares a palette, and these six are drawn
+    together so they look like one set.
+    """
+    width, height, rows = load_keyed(path)
+    frames = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+    frames = frames[first:last + 1]
+    if len(frames) != len(BUTTON_NAMES):
+        raise SystemExit("found %d icons, need %d"
+                         % (len(frames), len(BUTTON_NAMES)))
+    _write_icons(frames, BUTTON_NAMES, size, colours)
+
 
 def cmd_tool_icons(path, size=20, colours=12, first=0, last=2):
     """Extracts the quick-bar tool icons from the top row of a sheet.
@@ -2048,6 +2071,8 @@ def main():
         cmd_icons(path, *extra)
     elif command == "tool_icons":
         cmd_tool_icons(path, *extra)
+    elif command == "button_icons":
+        cmd_button_icons(path, *extra)
     elif command == "ground":
         cmd_ground(path, *extra)
     elif command == "terrain":

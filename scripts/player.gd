@@ -24,6 +24,18 @@ signal stepped
 ## cycle apart, because he has two feet.
 const FOOTFALLS := [0, 4]
 
+## Which frame of each row he stands on when he is not going anywhere, in the
+## order `SIDE`, `FRONT`, `BACK`.
+##
+## Frame zero is the *contact* pose - one leg forward, heel down - so standing on
+## it left him frozen halfway through a stride, which is the stiffest a character
+## can look. The right frame is the *pass*, where the legs come together, and it
+## is not in the same place in all three rows: the three directions were drawn
+## from the same description and the generator put the pass where it liked. Found
+## by measuring how far apart the feet are in the bottom rows of every frame, not
+## by eye.
+const STANDING := [2, 0, 2]
+
 ## How fast he breathes standing still, in radians a second.
 ##
 ## The walk sheet has no idle frame and the character used to freeze solid the
@@ -170,7 +182,7 @@ func _physics_process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_last_step = -1
-		_walk.frame = _row * _walk.hframes
+		_walk.frame = _row * _walk.hframes + STANDING[_row]
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
 		# movement, it is a blurred sprite - which is the same reason the game is
