@@ -1015,7 +1015,16 @@ var _waiting_for := &""
 ## The key that gets you out of a lesson, and nothing else. `ui_cancel` is not
 ## accepted on purpose - being able to dismiss it without learning the key is
 ## exactly the hole this was built to close.
-func _unhandled_input(event: InputEvent) -> void:
+##
+## `_input` and not `_unhandled_input`, which is the one place in this game that
+## does not follow the overlay rules, and deliberately. A card holds the whole
+## game still until its key is pressed, so a key that never arrives is not a
+## missed hint, it is a frozen game - and `_unhandled_input` only ever sees what
+## nothing else wanted. `Espacio` is `ui_accept`: any focused `Button` anywhere in
+## the tree eats it to activate itself, and a lesson whose key is `Espacio` would
+## then be undismissable. Listening first, and consuming only while a card is
+## actually up, cannot be shadowed by anything.
+func _input(event: InputEvent) -> void:
 	if _waiting_for.is_empty() or not event.is_action_pressed(_waiting_for):
 		return
 	get_viewport().set_input_as_handled()
@@ -1071,6 +1080,10 @@ func _teach(hint: Dictionary) -> void:
 	_lesson.show_lesson(hint["text"], hint["key"])
 	_lesson.visible = true
 	_waiting_for = hint["press"]
+	# Nothing else may hold the keyboard while the card is up. Belt and braces
+	# next to listening in `_input`, and right on its own terms: the card is
+	# modal, so a button left focused behind it is a button that should not be.
+	get_viewport().gui_release_focus()
 	if not get_tree().paused:
 		_paused_it = true
 		get_tree().paused = true
