@@ -32,26 +32,52 @@ const GONE := -1
 ## Everything the five differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
-## it leaves behind, and `after` how long that takes to happen on its own.
+## it leaves behind, `after` how long that takes to happen on its own, and `solid`
+## whether you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
 ## loop - tree, then log - read as work followed by reward. And the six
 ## situations need only two animations: you swing at what is standing and stoop
 ## for what is lying about.
+##
+## **A felled tree pays twice**, and that is where most of the wood in the game
+## comes from: the last blow hands over three, and the log it leaves is worth two
+## more. Putting the bulk of it on the *tree* rather than on the log is what keeps
+## a stray log lying in the grass worth picking up without making it the best
+## source of timber in the world - which is what raising the log's own yield would
+## have done, since the tree and the log are the same kind.
+##
+## `solid` is only true for the two things that take several blows, and that is
+## not arbitrary either: those are the two that are **drawn standing up**. You can
+## see that a tree occupies space, so being stopped by it is what you expect;
+## being stopped by a stone lying flat on the ground is not.
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": WOOD, "after": 0.0},
+		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
+		"solid": true},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": STONE, "after": 0.0},
+		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
+		"solid": true},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0},
+		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
+		"solid": false},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
-		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0},
+		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
+		"solid": false},
 }
+
+
+## Whether a kind blocks the way. A free function because `main.gd` asks it about
+## cells it has no node for - `_worked` remembers a kind, not a `Harvestable` -
+## and `GONE` has to answer "no" without a row of its own.
+static func blocks(kind: int) -> bool:
+	return KINDS.get(kind, {}).get("solid", false)
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.

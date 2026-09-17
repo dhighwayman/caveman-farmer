@@ -280,6 +280,20 @@ func _animate_action(delta: float) -> void:
 ## sheet only obeys it on the side row — mirroring the front or the back would move
 ## the hide to the other shoulder — while the action sheets always do, because they
 ## are only drawn turned.
+## Which way he is looking, as a step to the next cell.
+##
+## This is what a solid tree made necessary. The active cell used to be the one
+## under his feet, full stop, and that worked because you could stand in
+## everything; you cannot stand in a tree any more, so the thing he is about to
+## work is the cell he is **facing**. Two pieces of state already said where that
+## is - the row he is drawn on and whether he is mirrored - so there is nothing
+## new to keep in step.
+func facing_step() -> Vector2i:
+	if _row == SIDE:
+		return Vector2i.LEFT if _facing_left else Vector2i.RIGHT
+	return Vector2i.DOWN if _row == FRONT else Vector2i.UP
+
+
 func _face(left: bool) -> void:
 	_facing_left = left
 	_walk.flip_h = left and _row == SIDE

@@ -249,6 +249,11 @@ const TOP := 1
 const RIGHT := 2
 const BOTTOM := 4
 const LEFT := 8
+## The four orthogonal steps. `AROUND` is the eight, and the two are not
+## interchangeable: a mask of which sides have a bank wants all eight, and a
+## distance to a frontier wants only the four that are actually one cell away.
+const SIDES := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+
 const EDGE_FRAME := [
 	0, 0, 1, 5, 2, 0, 6, 5, 3, 4, 1, 4, 7, 7, 6, 4,
 ]
@@ -422,15 +427,84 @@ static func _water_around(cell: Vector2i) -> int:
 	return mask
 
 
-## The zone a cell is drawn as, which near a frontier is sometimes the one next
-## door. One cell in three within two of the boundary, which is enough to read as
-## the woods thinning out rather than stopping.
+## How far a frontier reaches, and how likely a cell is to wear the neighbouring
+## zone's ground at each distance from it. `BLEND[0]` is a cell with a different
+## zone right beside it.
+##
+## The falloff is the whole point, and it is what this did not have. The first
+## version borrowed the neighbour's tile with a flat one-in-three chance anywhere
+## within two cells, and a constant probability does not read as a gradient - it
+## reads as a two-cell band of speckle with a hard edge on both sides, which is
+## two hard edges where there was one. Dropping 72, 45, 24, 10, 3 gives the eye
+## something it recognises: one ground giving way to another.
+##
+## Three cells and not five, which is the other half of a lesson learned by
+## looking at it: an isolated cell four steps from the frontier does not read as a
+## gradient, it reads as a mistake.
+const BLEND := [78, 44, 20]
+
+## How different two zones have to look before they stop interleaving at all.
+##
+## This is the bit that had to be measured rather than guessed, and the number it
+## scales by was already in the table: `chart`, the colour a zone gets on the map.
+## Two grounds that look alike can trade whole cells and read as one giving way to
+## the other; two that do not, cannot. A lone cell of beach sand dropped into the
+## middle of green grass is not a fringe, it is a bright orange square, and it
+## looks exactly like a bug.
+##
+## Measured across the frontiers this world actually has: bog against leaves is
+## 0.12 apart and marsh against grass 0.15, which want to mix freely; grass
+## against sand is 0.44 and snow against leaves is **1.14**, which want a clean
+## line and will get a proper edge of their own rather than a dither.
+const BLEND_FAR := 0.50
+
+## The zone a cell is drawn as, which near a frontier is often the one next door.
+##
+## Note that it borrows from the **nearest** differing zone rather than from a
+## random direction. That is what aims the gradient: a cell on the plain two steps
+## from the wood goes green-dark, not snowy, however close the mountains happen to
+## be on the other side.
 static func _blurred(cell: Vector2i, zone: int) -> int:
-	if roll(cell, 19349663) >= 34:
+	for distance in BLEND.size():
+		var near := _neighbouring_zone(cell, zone, distance + 1)
+		if near == zone:
+			continue
+		# Found the frontier's distance. Whether this particular cell takes the
+		# neighbour's ground is a roll at that distance, scaled by how alike the
+		# two look - and the roll is the same every time, so a patch you learn
+		# stays where it is.
+		var chance: float = BLEND[distance] * _kinship(zone, near)
+		if roll(cell, 19349663) < chance:
+			return near
 		return zone
-	var step: Vector2i = AROUND[roll(cell, 4256233) % AROUND.size()]
-	var other := zone_at(cell + step * 2)
-	return other if ZONES[other]["walk"] else zone
+	return zone
+
+
+## How freely two zones may trade cells, from 1.0 for two that look the same down
+## to 0.0 for two that do not.
+static func _kinship(a: int, b: int) -> float:
+	var one: Color = ZONES[a]["chart"]
+	var two: Color = ZONES[b]["chart"]
+	var apart := Vector3(one.r - two.r, one.g - two.g, one.b - two.b).length()
+	return clampf(1.0 - apart / BLEND_FAR, 0.0, 1.0)
+
+
+## The nearest zone that is not this one, looked for at exactly `reach` cells out
+## in the four directions, or this one if there is none.
+##
+## Four directions and not eight: a diagonal at reach two is 2.8 cells away, so
+## mixing them into one ring would make the falloff lumpy. And they are gathered
+## rather than taken first-come, because a corner where three zones meet should
+## not always resolve the same way.
+static func _neighbouring_zone(cell: Vector2i, zone: int, reach: int) -> int:
+	var found: Array[int] = []
+	for step: Vector2i in SIDES:
+		var other := zone_at(cell + step * reach)
+		if other != zone and ZONES[other]["walk"] and not found.has(other):
+			found.append(other)
+	if found.is_empty():
+		return zone
+	return found[roll(cell, 4256233) % found.size()]
 
 
 ## A cell's own number from 0 to 99, for whichever scatter `salt` stands for.

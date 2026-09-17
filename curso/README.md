@@ -40,6 +40,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [24](24-lecciones-y-sangrado.md) | Lo que no se puede perder, y un sangrado | Una pista que te para, y celdas que no se pisan |
 | [25](25-quieto-y-apuntar.md) | Quedarse quieto, apuntar a la cosa y llenar la pantalla | Tres detalles que solo se ven al final |
 | [26](26-labrar-y-avisos.md) | Labrar, semillas en la barra y avisos que no paran el juego | Un principio que no agobia |
+| [27](27-arboles-solidos.md) | Árboles que estorban, y la casilla que miras | Un bosque que es un bosque |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
@@ -66,7 +67,7 @@ control.
 python3 curso/verificar.py
 ```
 
-Si editas una lección y rompes algo, esto lo detecta. Los veintisiete puntos de
+Si editas una lección y rompes algo, esto lo detecta. Los veintiocho puntos de
 control arrancan limpios, y los ficheros que produce la última lección son
 idénticos byte a byte a los del juego terminado que tienes al lado.
 

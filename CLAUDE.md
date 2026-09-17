@@ -132,7 +132,7 @@ the game's content, and they are the pattern to follow for a tenth:
 
 | Table | Holds |
 | --- | --- |
-| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes |
+| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes, whether it blocks |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
 | `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
@@ -209,9 +209,16 @@ than queued, because a queue delivers the same wall a few seconds later.
   focus is on a hidden button.
 
 **Grid.** 32x32 tiles, axis-aligned, cell `(0,0)` centred on the world origin, so
-`world_to_cell` shifts by half a tile before flooring. The active tile is **the
-one under the player's feet**, which is why props carry no collider — anything
-that pushed the player away would be unreachable. Depth is `y_sort_enabled` on
+`world_to_cell` shifts by half a tile before flooring. The active tile is the one
+under the player's feet **and then the one he faces**, in that order — `_target`.
+It used to be only the first, and props carried no collider because of it; the two
+things drawn standing up (`solid` in `Harvestable.KINDS`) now block the way, so
+`facing_step` is what reaches them. Underfoot still wins where it applies, which is
+what keeps tool actions — tilling, casting, banking a fire — on the cell you are
+standing on. Three things fall out of that and all three bit: turning on the spot
+counts as arriving somewhere (pressed against a tree your cell never changes
+again), felling has to rebuild the walls (`became`), and `_walkable` must make the
+same exclusions `_stream_props` does or there is an invisible tree in your hut. Depth is `y_sort_enabled` on
 `Entities`, and because working something means standing *in* it, the two sprites
 tie on `y`; a Y sort breaks ties by child order, so `_stand_in_front()` keeps the
 player last. Call it after adding anything to `Entities`.
