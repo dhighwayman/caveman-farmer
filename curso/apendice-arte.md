@@ -566,6 +566,104 @@ es una casilla del mundo.
 La hoguera y el puente, por cierto, no tienen prompt. Se dibujan con `_draw()`,
 como la choza y los círculos de los peces.
 
+### El ciclo de andar (`player_walk.png`)
+
+Tres encargos, uno por dirección, que se importan **juntos** porque el lote es lo
+que comparte paleta:
+
+```
+python3 tools/import_art.py character art_src/andar_lado.png \
+    art_src/andar_frente.png art_src/andar_espalda.png
+```
+
+Este salió bien al tercer intento, y los dos fallos enseñan más que el acierto.
+
+**Intento 1: «de lado» no era de lado.** La hoja original se pidió sin decir nada
+de la vista, y el generador dibujó las tres mirando a cámara — con lo que andar a
+la derecha y andar hacia abajo se veían **iguales**. El arreglo es insistir en lo
+que significa un perfil, y describirlo por lo que *no* se ve:
+
+> He is seen from the SIDE, walking to the right. This is a profile: his shoulders
+> are in line with each other, one arm is in front of his body and the other is
+> hidden behind it, and you can see only ONE eye and ONE ear. His nose and beard
+> are in silhouette. He is NOT facing the viewer.
+
+**Intento 2: tres personajes distintos.** Se pidieron las tres por separado
+adjuntando la hoja vieja, así que cada una se ancló por su cuenta: salieron con
+proporciones de 0,29, 0,49 y 0,62 de ancho entre alto. Escaladas todas a la misma
+altura, de lado era un palo y de espaldas un barril.
+
+La medida es la que hay que fijar, y hay que fijarla **con un número**:
+
+> Measured across his widest point including his arms, he is 0.6 times as wide as
+> he is tall. If he is 400 pixels from the sole of his foot to the top of his hair,
+> he is about 240 pixels wide across the shoulders and arms.
+
+Se comprueba en dos segundos antes de importar nada, midiendo las cajas que
+devuelve `find_frames`. Si la proporción no está entre 0,50 y 0,72, la hoja no
+sirve y no hay arreglo de código: un barril y un palo no pueden parecer el mismo
+hombre.
+
+**Intento 3, el que funcionó: menos realismo, no más.** El segundo intento vino
+mejor dibujado que lo que había —músculos sombreados, pelo hebra a hebra, dedos— y
+**se leía peor**. A 34 píxeles de alto el realismo no cabe: un torso con músculos
+son tres píxeles de sombra que la cuantización se come, y una cara con proporciones
+reales son dos píxeles de ojo.
+
+Lo que sobrevive a ese tamaño es la silueta y las manchas grandes. Así que el
+encargo bueno pide exagerar:
+
+> This is a CARTOON CHARACTER, not a realistic human. Exaggerate him:
+> - His head, including his hair, is about one third of his total height. It is
+>   deliberately too big for his body.
+> - His hair and beard are one solid rounded mass with a clear outline, not
+>   individual strands.
+> - His shoulders are wide and his legs are short and thick.
+> - His hands and feet are simple rounded shapes, not drawn finger by finger.
+> - His nose is big and his brow is heavy. Two dark dots and a line are enough for
+>   his face.
+>
+> Draw him with flat areas of colour and hard edges: about four tones for skin and
+> four for the hide, each a clear shape with a visible boundary. No muscle
+> definition, no soft shading inside a limb, no rendering of individual fibres or
+> hairs. **Detail here means clearer shapes, not more of them.**
+
+Esa última frase es el encargo entero, y sirve para cualquier sprite de este
+juego.
+
+Hay un efecto secundario que no se ve venir: el tercer intento vino con la figura
+a unos **210 píxeles** en la fuente, contra los 500 del segundo. Menos píxeles de
+origen para la misma altura final significa **menos reescalado**, y por tanto más
+detalle que llega vivo. Una fuente enorme no es mejor fuente.
+
+Y el ciclo, que es igual en las tres:
+
+> Draw 8 frames in ONE horizontal row, left to right: a complete walk cycle.
+> 1. contact: right leg forward heel down, left leg back toe down, arms opposite
+> 2. down: weight over the front leg, body at its lowest, knees bent
+> 3. pass: legs together, the back leg swinging through, body rising
+> 4. up: body at its highest, pushing off the back toe
+> 5. contact again, mirrored
+> 6. down, mirrored
+> 7. pass, mirrored
+> 8. up, mirrored
+>
+> Frame 8 leads back into frame 1. His head bobs down in frames 2 and 6 and up in
+> 4 and 8, by a small amount.
+>
+> In every frame his body stays centred on the same vertical line, and the bottom
+> of the lower foot sits on one common horizontal line across the whole row.
+>
+> Leave at least 80 pixels of empty black above and below the row, and draw
+> nothing else anywhere on the canvas: no second row, no extra legs, no labels, no
+> text.
+
+Ese último párrafo se ganó a pulso: dos de las tandas trajeron **contenido de más
+que no cabía en el lienzo** — una segunda fila de piernas debajo del ciclo, y los
+nombres de los iconos escritos en inglés. Se arregla recortando la banda sobrante
+de la fuente antes de importar, que son dos líneas, pero sale limpio de origen si
+lo pides.
+
 ### Los iconos de los botones (`button_icons`)
 
 Seis objetos, uno por botón de pantalla, dibujados juntos para que compartan
