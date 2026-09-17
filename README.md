@@ -838,14 +838,35 @@ Those last two numbers are one decision, not two. Detail is viewport pixels per
 tile, and framing is viewport size divided by tile size, so raising both together
 adds definition without changing what fits on screen.
 
-`scale_mode = integer` keeps the pixels square by only ever scaling by a whole
-number, and that has a consequence worth doing the division for. The window
-override is 1920x1080 because 960 goes into 1920 exactly twice; on a laptop at,
-say, 1512x982 the largest whole factor that fits is **1**, so the game would draw
-at 960x540 in the middle of the screen with 65% of it black. `aspect = expand`
-is what fixes that: instead of staying 960x540 and centring, the viewport *grows*
-to cover the window, and the space that was black fills with world. A 1728x1117
-window comes out as a 960x621 viewport with no bars at all.
+Filling the screen took **two** settings, and they answer different questions:
+`aspect` decides how big the logical viewport is, `scale_mode` decides what it is
+multiplied by to fill the window. Getting only one of them right leaves black
+either way, which is how this was got wrong twice.
+
+`aspect = expand` is the first: instead of staying 960x540 and centring, the
+viewport *grows* to the window's proportions — a 3600x2260 window comes out as a
+960x602 viewport rather than 960x540 in a frame of black.
+
+`scale_mode = fractional` is the second, and it replaced `integer`, which keeps
+pixels square by only ever scaling by a whole number. 3600 / 960 is **3.75**, so
+integer floored it to 3 and drew the game at 2880x1806 in the middle of a
+3600x2260 window: 360 pixels of black down each side, 227 top and bottom, 36% of
+the screen. `expand` had fixed the viewport's size and could do nothing about the
+factor.
+
+Two things worth keeping from that. `fractional` costs nothing where `integer` was
+already working — a whole factor is whole under both, so a 1920x1080 monitor at 2x
+is pixel-for-pixel unchanged — and with the texture filter on **nearest** there is
+no blur at 3.75 either, just some strokes four device pixels wide and some three,
+which at 300 dpi is invisible.
+
+And the way to diagnose it is to **measure the output, not the settings**.
+`content_scale_size` says 960x540, `content_scale_factor` says 1.0, `root.size`
+says the window: all three are true and none of them answers the question. The
+number that does is `root.get_texture().get_image().get_size()` — the size of the
+texture Godot actually drew — against `DisplayServer.window_get_size()`. The first
+attempt at this divided the settings by each other, concluded there were no bars,
+and shipped with a third of the screen black.
 
 Nothing in the interface had to change for that, which was luck earned rather
 than luck: every panel is anchored to a corner, the bubble, the lesson card and

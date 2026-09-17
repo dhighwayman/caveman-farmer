@@ -59,8 +59,13 @@ tamaño de la pantalla, se ve igual y se porta mucho mejor.
 escala por el mayor número entero que quepa y centra el resultado. En un monitor
 1920×1080 el factor es 2 exacto y llena la pantalla; en una pantalla que no sea
 16:9 sobrará por algún lado. Esa banda es justo el precio de que los píxeles
-salgan todos del mismo tamaño. Podrías llenarla poniendo `scale_mode` en
-`fractional`, pero entonces pierdes la nitidez que estamos cuidando.
+salgan todos del mismo tamaño.
+
+Con el tiempo resultó que ese precio era mucho más alto de lo que parece aquí —en
+un portátil llega al 36% de la pantalla— y que no había que pagarlo. En la
+lección 25 se arregla, se explica por qué hicieron falta **dos** ajustes y no uno,
+y se cuenta cómo se mide. Por ahora, deja `integer` y acepta las bandas: el
+razonamiento de esta lección hay que entenderlo antes de saber qué tiene de malo.
 
 Los `Window Width/Height Override` se ignoran en pantalla completa, pero déjalos
 puestos: si vuelves a `Windowed` recuperas los 1920×1080 sin acordarte de nada.

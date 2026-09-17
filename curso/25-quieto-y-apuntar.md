@@ -309,41 +309,106 @@ func _nudge() -> void:
 
 ## El negro de los bordes
 
-Esta es de configuración y se diagnostica con una división.
+Esta tiene dos ajustes, y el orden en que la cuento es el orden en que me equivoqué,
+porque el error es más instructivo que el arreglo.
 
 ```
 window/size/viewport_width=960
 window/stretch/scale_mode="integer"
+window/stretch/aspect="keep"
 ```
 
-Escalado **entero** significa que el juego solo se amplía por números enteros, que
-es lo que mantiene los píxeles cuadrados. Ahora divide:
+Dos cosas distintas, y confundirlas es lo que me costó dos intentos:
 
-| Pantalla | Factor que cabe | En negro |
-| --- | --- | --- |
-| Monitor 1920x1080 | 2 exacto | 0% |
-| Portátil 1512x982 | 1 | **65%** |
-| Portátil 1728x1117 | 1 | **73%** |
+- **`aspect`** decide de qué **tamaño** es el viewport lógico.
+- **`scale_mode`** decide por qué **factor** se multiplica para llenar la ventana.
 
-En un monitor de 1080 el factor 2 encaja al píxel y no sobra nada. En un portátil
-no cabe el 2, así que se usa el 1 y el juego se dibuja a 960x540 en medio de la
-pantalla, rodeado de negro por todas partes. No es un fallo: es la aritmética de
-la decisión de la lección 1.
+### Primer intento: el tamaño
 
-El arreglo es una línea:
+Con `aspect="keep"`, el viewport se queda clavado en 960x540 y se centra. En una
+pantalla de otra proporción, lo que sobra a los lados es negro. El arreglo de eso
+es una línea:
 
 ```
 window/stretch/aspect="expand"
 ```
 
-Con `expand`, en vez de quedarse en 960x540 y centrarse, **el viewport crece**
-hasta cubrir la ventana. El hueco que antes era negro se rellena con mundo:
+Con `expand`, **el viewport crece** hasta la proporción de la ventana. En un panel
+de 1800x1169 lógicos pasa de 960x540 a 960x602, y el hueco que sobraba se rellena
+con mundo en vez de con negro.
+
+Y ahí canté victoria, porque hice la cuenta y me salió que no quedaban barras. La
+cuenta estaba bien. Lo que estaba mal es que era una cuenta.
+
+### Seguía habiendo negro
 
 ```
-ventana 1728x1117 -> viewport 960x621, 34x24 casillas, 0 pixeles de barra
+window     3600 x 2260
+viewport      960 x 602
 ```
 
-### Por qué esto no rompe la interfaz
+3600 / 960 = **3.75**. Y `scale_mode="integer"` significa que el juego solo se
+amplía por números **enteros** — que es lo que mantiene los píxeles cuadrados —,
+así que 3.75 se redondea hacia abajo a **3**. El juego se dibuja a 2880x1806 en
+medio de una ventana de 3600x2260:
+
+| | |
+| --- | --- |
+| Textura que Godot dibuja | 2880 x 1806 |
+| Ventana | 3600 x 2260 |
+| Borde negro por lado | 360 y 227 píxeles |
+| En negro | **36.1%** |
+
+`expand` arregló el tamaño del viewport y no podía hacer nada con el factor. Son
+los dos ajustes, y hacían falta los dos.
+
+### Cómo se mide esto, que es la lección de verdad
+
+Todo lo de arriba sale de **un** número, y no es ninguno de los que imprimen los
+ajustes:
+
+```gdscript
+	var shot := root.get_texture().get_image().get_size()
+```
+
+El tamaño de la textura que Godot **de verdad ha dibujado**. `content_scale_size`
+dice 960x540, `content_scale_factor` dice 1.0 y `root.size` dice el tamaño de la
+ventana: los tres son ciertos y ninguno contesta la pregunta. Yo estuve dividiendo
+esos tres entre sí y deduciendo que no había barras, mientras la captura de
+pantalla que tenía delante medía 2880x1806 y me lo estaba diciendo.
+
+Cuando algo se ve mal y los ajustes dicen que está bien, **mide la salida, no la
+entrada**.
+
+### El arreglo
+
+```
+window/stretch/scale_mode="fractional"
+```
+
+0% de negro. Y lo que cuesta es menos de lo que parece: a 3.75, unos trazos miden
+cuatro píxeles de pantalla y otros tres, así que la rejilla de píxeles deja de ser
+perfectamente regular. Con el filtro en **nearest** no hay ningún desenfoque —los
+bordes siguen duros—, y a 300 dpi la irregularidad no se ve.
+
+Lo importante es que **no cuesta nada donde `integer` ya funcionaba**: en un
+monitor de 1920x1080 el factor es 2 exacto, y un factor entero es entero con los
+dos ajustes. `fractional` solo cambia algo justo donde `integer` estaba dejando un
+tercio de la pantalla en negro.
+
+Y de paso desaparecen estas dos líneas de la lección 1:
+
+```
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+```
+
+Eran una comodidad para desarrollar —una ventana a 2x—, y 1920x1080 es más grande
+que muchos paneles de portátil. Una ventana mayor que la pantalla en la que se
+abre es una ventana que el sistema tiene que encajar. No era la causa del negro
+(lo comprobé, y no lo era), pero es una trampa esperando a alguien.
+
+### Por qué esto no rompió la interfaz
 
 Aquí está lo bonito, y es gratis: **no hubo que tocar ni un nodo de la interfaz**.
 
@@ -359,7 +424,8 @@ coordenadas de 960x540 habría necesitado rehacerlo entero.
 
 Lo que **sí** cambia es que el área de mundo visible depende de la pantalla: en un
 portátil alto se ve un poco más de campo. Para este juego da igual. Si prefirieras
-que todo el mundo viera exactamente lo mismo, quita esa línea y acepta las barras.
+que todo el mundo viera exactamente lo mismo, deja `aspect="keep"` y acepta las
+barras — pero entonces son barras que has elegido, no barras que te han salido.
 
 ## Compruébalo
 
@@ -374,8 +440,10 @@ Pulsa F5.
    *es* lo que vas a cambiar.
 5. Espera a que madure algo que hayas sembrado: se enciende la planta, no la
    casilla.
-6. Pantalla completa: sin barras negras. Si las ves, es que `aspect` no está en
-   `expand`.
+6. Pantalla completa: sin barras negras. Si las ves, comprueba **los dos**
+   ajustes: `aspect` en `expand` y `scale_mode` en `fractional`. Y no te fíes de
+   los ajustes, mide `root.get_texture().get_image().get_size()` contra
+   `DisplayServer.window_get_size()`.
 
 ## Ficheros al terminar
 
@@ -620,12 +688,37 @@ const STAGES := 3
 ## Fast and thin against slow and fat, which is the only decision a seed has to
 ## offer: barley is round in a day and a half, lentils take twice that and pay
 ## nearly double. `name` is what the workshop calls it.
+##
+## `tint` is the colour of its grain in the quick bar, and it is a column here for
+## the same reason `chart` is a column in `World.ZONES`: a crop you add is a row,
+## and a crop with no colour is a slot you cannot tell from the one beside it.
+## Four grains drawn in four colours rather than four tiny pictures, because at 22
+## pixels the four plants are four green smudges - which is the same finding that
+## put a word in the HUD instead of an icon.
 const KINDS := {
-	TRIGO: {"name": "Trigo", "grows": 6.0, "gives": 3},
-	CEBADA: {"name": "Cebada", "grows": 4.5, "gives": 3},
-	LENTEJA: {"name": "Lentejas", "grows": 9.0, "gives": 5},
-	GUISANTE: {"name": "Guisantes", "grows": 7.5, "gives": 4},
+	TRIGO: {"name": "Trigo", "grows": 6.0, "gives": 3,
+		"tint": Color(0.90, 0.74, 0.34)},
+	CEBADA: {"name": "Cebada", "grows": 4.5, "gives": 3,
+		"tint": Color(0.82, 0.80, 0.56)},
+	LENTEJA: {"name": "Lentejas", "grows": 9.0, "gives": 5,
+		"tint": Color(0.76, 0.45, 0.28)},
+	GUISANTE: {"name": "Guisantes", "grows": 7.5, "gives": 4,
+		"tint": Color(0.54, 0.70, 0.36)},
 }
+
+## How many grains a slot draws, and where each sits in the box as a fraction of
+## it. Three rather than one, because one grain reads as a bug and a little heap
+## reads as a handful of seed - and they are placed by hand rather than on a line,
+## for the same reason the campfire's stones are.
+const GRAINS := [
+	{"at": Vector2(0.32, 0.36), "size": 1.00},
+	{"at": Vector2(0.64, 0.46), "size": 0.92},
+	{"at": Vector2(0.44, 0.68), "size": 1.06},
+]
+
+## How big one grain is, in pixels, and how much darker its crease is.
+const GRAIN := Vector2(5.0, 7.0)
+const CREASE := 0.62
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
@@ -701,6 +794,34 @@ func harvest() -> int:
 
 func _show() -> void:
 	_sprite.frame = kind * STAGES + _stage
+
+
+## Draws a little heap of one crop's grain into `box`, for whoever is drawing a
+## slot. The mirror of `Toolkit.draw_icon`, and here rather than in the slot for
+## the same reason: what a crop looks like is the crop's business.
+##
+## `faint` is how solid to draw it, so a slot for a crop you have no grain of can
+## still show what belongs there.
+static func draw_seeds(canvas: CanvasItem, crop: int, box: Rect2,
+		faint := 1.0) -> void:
+	var tint: Color = KINDS[crop]["tint"]
+	tint.a *= faint
+	var dark := Color(tint.r * CREASE, tint.g * CREASE, tint.b * CREASE, tint.a)
+	for grain: Dictionary in GRAINS:
+		var span: Vector2 = GRAIN * grain["size"]
+		# Rounded, because a grain drawn on a half pixel is a grain with a soft
+		# edge, and nothing else on this screen has one.
+		var at: Vector2 = (box.position + box.size * grain["at"] - span * 0.5).round()
+		# An oval built out of three courses rather than a polygon: at five pixels
+		# across, a circle and a rounded rectangle are the same shape, and this one
+		# lands on whole pixels by construction.
+		canvas.draw_rect(Rect2(at + Vector2(1.0, 0.0),
+			Vector2(span.x - 2.0, span.y)), tint)
+		canvas.draw_rect(Rect2(at + Vector2(0.0, 1.0),
+			Vector2(span.x, span.y - 2.0)), tint)
+		# The crease down the middle, which is what makes it a seed and not a bead.
+		canvas.draw_rect(Rect2(at + Vector2(roundf(span.x * 0.5) - 1.0, 2.0),
+			Vector2(1.0, span.y - 4.0)), dark)
 ```
 
 **`scripts/player.gd`**
@@ -1058,9 +1179,17 @@ const ACTION_SOUNDS := {
 ## tree at 4 a hit, a full day fells about eight of them.
 const MAX_ENERGY := 100
 
-## What pushing a seed into the soil takes out of you, what pulling a ripe plant
-## up does, and what banking a fire up and getting it lit does.
-const PLANT_ENERGY := 2
+## What breaking the ground takes out of you, what dropping a seed into the open
+## furrow does, what pulling a ripe plant up does, and what banking a fire up and
+## getting it lit does.
+##
+## Tilling and sowing used to be one action costing one price, and splitting them
+## put nearly all of that price on the tilling - which is where it belongs. The
+## work in a field is the digging; the seed is a flick of the wrist. And the
+## furrow survives the harvest, so a field costs the three once and the one every
+## time after that.
+const TILL_ENERGY := 3
+const PLANT_ENERGY := 1
 const HARVEST_ENERGY := 1
 const FIRE_ENERGY := 3
 
@@ -1102,7 +1231,6 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _entities: Node2D = $Entities
 @onready var _player: Player = $Entities/Player
 @onready var _walls: StaticBody2D = $Walls
-@onready var _highlight: Node2D = $Highlight
 @onready var _hud: CanvasLayer = $HUD
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
@@ -1126,6 +1254,14 @@ var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
 ## hands several back, so there is only ever one number per crop.
 var _seeds := {}
 var _sowing := Crop.NONE
+## The cells you have broken the ground on. A seed only takes in one of these, and
+## a harvest leaves the cell in it - the furrow outlasts what grew in it, which is
+## what makes a field a field rather than a thing you dig again every morning.
+##
+## Only the rule lives here. What tilled soil *looks* like is `ground.gd`'s own
+## record, because the ground is drawn from the camera out and this dictionary is
+## read by the player's feet.
+var _tilled := {}
 var _held := Toolkit.NONE
 var _energy := MAX_ENERGY
 var _day := 1
@@ -1141,11 +1277,14 @@ var _lit: Node2D = null
 ## nowhere, so that the first frame counts as arriving somewhere.
 var _chunk := NOWHERE
 var _cell := NOWHERE
+## Which zone you are in, and which ones you have ever been in. `-1` is no zone at
+## all, so waking up counts as arriving in the plain.
+var _zone := -1
+var _seen := {}
 
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
-	_jukebox.play(World.ZONES[World.zone_at(World.START)]["music"])
 	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -1158,6 +1297,7 @@ func _ready() -> void:
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
+	_hud.seed_picked.connect(_sow_with)
 	_craft.tool_picked.connect(_hold)
 	_craft.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
@@ -1167,20 +1307,17 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var cell := _player_cell()
-	_highlight.position = Grid.cell_to_world(cell)
 	_aim(cell)
-	if not _walkable(cell):
-		_highlight.visible = false
 	if _house:
 		_house.show_inside(_house.covers(cell))
 
 	if cell == _cell:
 		return
 	_cell = cell
-	# Asked on every step rather than remembered, because the jukebox already
-	# ignores being asked for what it is playing - and one of the two has to do
-	# that check, so it may as well be the one that knows.
-	_jukebox.play(World.ZONES[World.zone_at(cell)]["music"])
+	var zone := World.zone_at(cell)
+	if zone != _zone:
+		_zone = zone
+		_arrive(zone)
 	var chunk := _chunk_of(cell)
 	if chunk != _chunk:
 		_chunk = chunk
@@ -1214,9 +1351,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_fires.keys(), _decks.keys())
 		get_viewport().set_input_as_handled()
 		return
+	# Nine slots and nine keys, out of two tables. A kind's number is still its
+	# key; the crops are simply shifted past the tools, which is what `SEED_KEY`
+	# says and what the slots draw.
 	for kind in Toolkit.KINDS:
 		if event.is_action_pressed("slot_%d" % (kind + 1)):
 			_hold(kind)
+			get_viewport().set_input_as_handled()
+			return
+	for crop in Crop.KINDS:
+		if event.is_action_pressed("slot_%d" % (crop + ToolSlot.SEED_KEY)):
+			_sow_with(crop)
 			get_viewport().set_input_as_handled()
 			return
 
@@ -1245,8 +1390,8 @@ func _limit_camera() -> void:
 	camera.limit_bottom = int(field.end.y + margin.y)
 
 
-## Lights up whatever the action key would act on, and shows the cell box only
-## when the cell itself is what you are about to change.
+## Lights up whatever the action key would act on, and nothing at all when the
+## answer is nothing.
 ##
 ## The order is the same order `_on_gather_requested` resolves in, and that is not
 ## a coincidence: if the two disagreed, the highlight would be lying about what the
@@ -1254,6 +1399,13 @@ func _limit_camera() -> void:
 ##
 ## `_lit` is remembered because something that was brightened has to be put back,
 ## and the thing that brightened it is the only one who knows.
+##
+## There used to be a box round the cell under your feet as well, kept for the one
+## case where the cell *was* the target: bare ground about to be sown. It is gone.
+## The box was on screen the whole time you were walking, which made it furniture
+## rather than information - and what it said, you already knew, because it was
+## drawn around your own feet. Silence when there is nothing to act on is the
+## louder signal.
 func _aim(cell: Vector2i) -> void:
 	var aim: Node2D = null
 	var crop: Crop = _crops.get(cell)
@@ -1270,9 +1422,6 @@ func _aim(cell: Vector2i) -> void:
 	_lit = aim
 	if _lit:
 		_lit.highlight(true)
-	# The box is for the one case where the cell is the target: bare ground you
-	# are about to sow.
-	_highlight.visible = _lit == null
 
 
 func _on_stepped() -> void:
@@ -1410,37 +1559,78 @@ func _walkable(cell: Vector2i) -> bool:
 # What he notices
 # --------------------------------------------------------------------------
 
+## Says where you have just got to, and starts the music of the place.
+##
+## The name goes up every time you cross a boundary and the line under it only
+## the first time, which is the difference between a caption and a lecture: after
+## one visit you know what the forest is for.
+func _arrive(zone: int) -> void:
+	# Asked rather than remembered, because the jukebox already ignores being
+	# asked for what it is playing.
+	_jukebox.play(World.ZONES[zone]["music"])
+	var line := ""
+	if not _seen.has(zone):
+		_seen[zone] = true
+		line = World.ZONES[zone]["note"]
+	var place: String = World.ZONES[zone]["name"]
+	# The table's names are lowercase because `chart.gd` uses them in the middle
+	# of a sentence. Here one starts one.
+	_hud.show_place(place.substr(0, 1).to_upper() + place.substr(1), line)
+	# The second zone you ever stand in is the moment the world stops being one
+	# field, and the moment a map is worth having.
+	if _seen.size() > 1:
+		_thought.think(&"mapa")
+
+
 ## Points out whatever is worth pointing out about where you have just walked.
 ##
 ## Called once per cell you step into, and in order of importance: `think`
 ## returns whether the thought was news, so the first thing he has not worked out
 ## yet is the only thing he says. Everything he could notice is something this
 ## file already knew - which is why the tutorial needed no state of its own.
+##
+## Every trigger here asks the same question, and it is worth saying out loud
+## because the opening minutes depend on it: **can he act on this right now?**
+## Not "is it nearby", not "does it exist". A lesson stops the game, so a lesson
+## about something you are walking past is an interruption, and three of them in
+## the first minute is how a tutorial becomes the thing you are trying to get
+## through. So the prop hint looks at the cell **under his feet** rather than at
+## the nine around them - which is also simply more correct, since the cell under
+## his feet is the only one `E` can reach - and the field hints wait until there
+## is grain in the bag to put in the ground.
 func _notice(cell: Vector2i) -> void:
-	var zone := World.zone_at(cell)
-	if _thought.think(StringName("zona_%d" % zone),
-			World.ZONES[zone]["thought"]):
+	var prop: Harvestable = _props.get(cell)
+	if prop and prop.workable() and _notice_prop(prop.kind):
 		return
-	if zone == World.VADO and _thought.think(&"vado"):
-		return
-	# The second zone you ever stand in is the moment the world stops being one
-	# field, and the moment a map is worth having.
-	if zone != World.zone_at(World.START) and _thought.think(&"mapa"):
-		return
-
-	for step: Vector2i in _around(1):
-		var prop: Harvestable = _props.get(cell + step)
-		if prop and prop.workable() and _notice_prop(prop.kind):
-			return
-
 	if _notice_water(cell):
 		return
-	if World.sowable(cell) and not _props.has(cell) and not _crops.has(cell) \
-			and _thought.think(&"sembrar"):
+	if _notice_field(cell):
 		return
-	if Toolkit.can_pay(_carried, House.STAGES[House.FLOOR]["costs"]) \
+	# And a roof only once the workshop is an idea he has had. Being able to
+	# afford a floor comes early, and "you could build a hut" said before he has
+	# made his first tool is a menu he has no reason to open.
+	if _thought.known(&"taller") \
+			and Toolkit.can_pay(_carried, House.STAGES[House.FLOOR]["costs"]) \
 			and _thought.think(&"refugio"):
 		return
+
+
+## What to think about the ground he is standing on, in the order the work
+## happens: break it, then sow it.
+##
+## The gate is the grain, and it is the whole of the pacing fix. "This can be
+## tilled" used to fire the moment he set foot in the plain - which is the first
+## few seconds of the game, before there is a seed in the world, about a job he
+## cannot begin and would have to be told about again later. Now the bushes hand
+## over a seed first, and the seed is what makes the ground worth mentioning.
+func _notice_field(cell: Vector2i) -> bool:
+	if _seeds.is_empty() or not _sowable(cell):
+		return false
+	if _tilled.has(cell):
+		return _thought.think(&"sembrar")
+	if not _tools.has(Toolkit.HOE):
+		return _thought.think(&"azada")
+	return _thought.think(&"labrar")
 
 
 ## What to think about a prop within arm's reach: how to work it if he has never
@@ -1490,25 +1680,71 @@ func _around(reach: int) -> Array:
 # Working the land
 # --------------------------------------------------------------------------
 
-## Breaks the ground and puts a seed in it. Three things have to be true, and each
-## of them is refused somewhere that can say why.
-func _on_plant_requested() -> void:
-	var cell := _player_cell()
-	# Seed only takes where the table says it does, which is the plain and the
-	# marsh. The world got fifty times bigger; the farm did not.
+## Whether a seed could ever take in this cell, leaving aside whether the ground
+## has been broken and whether you have a seed.
+##
+## Seed only takes where the table says it does, which is the plain and the marsh:
+## the world got fifty times bigger and the farm did not. The rest is things
+## standing in the way, the house's floor included - a floor is a floor, and
+## nothing grows on it.
+func _sowable(cell: Vector2i) -> bool:
 	if not World.sowable(cell) or _crops.has(cell) or _props.has(cell) \
 			or _fires.has(cell):
+		return false
+	return not (_house and _house.covers(cell))
+
+
+## Breaks the ground open, which is the half of farming that is work.
+##
+## Reached through `E` with the hoe in your hands rather than through a key of its
+## own, and that is the same rule the rod and the campfire already follow: with
+## nothing to work underfoot, **what you are holding decides what `E` means**. So
+## the hoe needed no new key, no new gesture and no new line in the instructions
+## beyond its own.
+##
+## This used to be the first half of sowing, and the two were one action. They are
+## separate now because they are separate jobs: you break a field once and sow it
+## every season, and an action that did both charged you for the digging every
+## time you put a seed in ground you had already dug.
+func _till(cell: Vector2i) -> void:
+	if _tilled.has(cell) or not _sowable(cell):
 		return
-	# The house's floor is a floor. Nothing grows on it.
-	if _house and _house.covers(cell):
+	if not _has_energy(TILL_ENERGY) or not _player.act(Player.PLANT):
 		return
-	# Bare hands do not break ground. The hoe has to be *in them*, like the rod
-	# for a cast, because a tool you own but have not reached for is a tool you
-	# are not using - and it wears, so a field costs more than the seed.
-	if _held != Toolkit.HOE:
+	_spend(TILL_ENERGY)
+	# The hoe wears the moment the swing is paid for rather than when it lands,
+	# the same instant the energy goes, so one refusal covers both.
+	_wear(Toolkit.HOE)
+
+	await _player.action_hit
+
+	_sound.play(&"sembrar")
+	_ground.till(cell)
+	_tilled[cell] = true
+	# The furrow is open and empty, which is the first moment the seed key means
+	# anything at all.
+	_thought.think(&"sembrar")
+
+
+## Drops a seed into an open furrow. Everything it needs has somewhere to say so.
+func _on_plant_requested() -> void:
+	var cell := _player_cell()
+	if not _sowable(cell):
+		return
+	# Unbroken ground. The quick bar is what flashes either way, because the quick
+	# bar is where the answer is: the hoe you have not made, or the hoe you have
+	# not picked up.
+	if not _tilled.has(cell):
 		_hud.deny_tool()
-		_thought.think(&"azada")
+		if not _tools.has(Toolkit.HOE):
+			_thought.think(&"azada")
+		else:
+			_thought.think(&"labrar")
 		return
+	# And the seed has to be in a slot you have chosen, which is what the four
+	# boxes at the end of the quick bar are for. It used to be a setting in the
+	# workshop and a line of text in a corner, and a choice you make while working
+	# does not belong three keys deep in a menu.
 	if _seeds.get(_sowing, 0) <= 0:
 		_hud.deny_seed()
 		_thought.think(&"semillas")
@@ -1516,14 +1752,12 @@ func _on_plant_requested() -> void:
 	if not _has_energy(PLANT_ENERGY) or not _player.act(Player.PLANT):
 		return
 	_spend(PLANT_ENERGY)
-	_wear(Toolkit.HOE)
 	var sown := _sowing
 	_take_seed(sown)
 
 	await _player.action_hit
 
 	_sound.play(&"sembrar")
-	_ground.till(cell)
 
 	var crop := CropScene.instantiate()
 	crop.kind = sown
@@ -1553,6 +1787,8 @@ func _on_gather_requested() -> void:
 			_light_fire(cell)
 		elif _held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _held == Toolkit.HOE:
+			_till(cell)
 		return
 
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
@@ -1607,8 +1843,8 @@ func _on_gather_requested() -> void:
 
 
 ## Pulls a ripe plant up. It hands back several grains of itself, which is where
-## every seed after the first comes from, and it leaves the soil tilled - a field
-## you cleared once stays a field.
+## every seed after the first comes from, and it leaves the cell in `_tilled` -
+## a field you broke once stays broken, so the next seed goes straight in.
 func _harvest(cell: Vector2i, crop: Crop) -> void:
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return
@@ -1655,9 +1891,14 @@ func _first_seed() -> int:
 	return Crop.NONE
 
 
-## Sets the hoe to a crop, if there is any of it left to sow.
+## Chooses which crop the next seed comes from.
+##
+## Refuses out loud rather than silently, because a key that does nothing is
+## indistinguishable from a key that is not bound: pressing `7` with no barley in
+## the bag has to say *no barley* and not *no such key*.
 func _sow_with(kind: int) -> void:
 	if not _seeds.has(kind):
+		_hud.deny_seed()
 		return
 	_sowing = kind
 	_show_seeds()

@@ -283,9 +283,15 @@ meet.
 - **The pixel font has 103 glyphs.** ASCII minus `@ $ ^ { } | ~ \`` plus
   `¡¿ÁÉÍÑÓÚÜáéíñóúü`. No `·`, no `«»`, no dashes beyond `-`. A missing glyph
   renders as an empty box. Check any new UI string against `assets/ui/font.fnt`.
-- Viewport is 960x540 with `scale_mode = integer` and a 1920x1080 window
-  override; the override is 2x exactly because a fractional factor would waste
-  half the screen on bars. Detail and framing are one decision, not two.
+- Viewport is 960x540, with `aspect = expand` and `scale_mode = fractional`.
+  Those are **two** settings answering different questions — how big the logical
+  viewport is, and what it is multiplied by — and getting one right leaves black
+  borders anyway: `integer` floored a 3.75 factor to 3 and put 36% of a laptop
+  screen in black while every setting read correct. Diagnose this by measuring
+  `root.get_texture().get_image().get_size()` against
+  `DisplayServer.window_get_size()`, never by dividing the settings. There is no
+  window size override: 1920x1080 is bigger than many laptop panels.
+  Detail and framing are one decision, not two.
 - User-facing text is **Spanish**; code, comments and `README.md` are **English**.
 - Comments explain *why*, at the density of the surrounding files — load-bearing
   decisions get a sentence, obvious code gets nothing.
