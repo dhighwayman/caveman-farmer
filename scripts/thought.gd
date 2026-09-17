@@ -21,35 +21,44 @@ extends CanvasLayer
 ##   para talar" is a tooltip; "si me pongo debajo y pulso E puedo tirarlo" is a
 ##   man working something out, and it teaches the same key.
 ##
-## And one that was learned by getting it wrong. **Two of these are not the same
-## kind of thing**, and for a long while they were delivered as if they were.
+## And one that was learned by getting it wrong. **Not all of these are the same
+## kind of thing**, and for a long while they were all delivered as if they were.
 ##
-## Saying what a place is called is ambience: you can miss it, and missing it
-## costs nothing. Telling you which key fells a tree is the game explaining
-## itself, and a player who walks past that is a player who does not know how to
-## play. Both used to drift in at the top of the screen and fade out after three
-## seconds whether you had read them or not.
+## Telling you which key fells a tree is the game explaining itself, and a player
+## who walks past that is a player who does not know how to play. Remarking that
+## one grain came back as several is a man talking to himself. Saying that you
+## have walked into the forest is a caption. All three used to drift in at the top
+## of the screen and fade out after three seconds whether you had read them or not
+## — which is too much ceremony for the caption and not nearly enough for the rule.
 ##
-## So the table has a `press` column. A row with one is a **lesson**: the world
-## stops, a card comes up in the middle of the screen with the key drawn on it,
-## and it stays until you press that key - which is the point, because there is no
-## button to click past, so the only way out of being told what `E` does is to do
-## it. A row without one is a **thought**, and drifts by as before. The zones'
-## lines always drift: they come in through `text` and have no key at all.
+## So there are three deliveries now, and the table's `press` column picks between
+## the two that live here:
 ##
-## The zones are not in this table: their line lives in `World.ZONES` next to
-## everything else about them, and arrives here through `think` as text.
+## - A row **with** a key is a **lesson**. The world stops, a card comes up in the
+##   middle of the screen with the key drawn on it, and it stays until you press
+##   that key. There is no button to click past, so the only way out of being told
+##   what `E` does is to do it.
+## - A row **without** one is a **thought**, and drifts by in the bubble with its
+##   beat of slow motion.
+## - And where you are is neither, so it is not in this file at all. It goes
+##   through `Notice`, which is a banner that fades itself out, and its words live
+##   in `World.ZONES` next to everything else about a zone.
+##
+## That last move is also what fixed the opening. Thirteen zones, each stopping the
+## world to announce itself, meant the first few minutes were mostly a slideshow.
 
 ## Every thought the game has, in roughly the order you meet them.
 const HINTS := {
+	&"labrar": {"press": &"gather", "key": "E",
+		"text": "Tierra blanda, y llevo grano encima. Con la azada en la mano y la E le abro un surco."},
 	&"sembrar": {"press": &"plant", "key": "Espacio",
-		"text": "Tierra blanda y sin nada encima. Con Espacio puedo hundir aquí una semilla."},
+		"text": "El surco está abierto. Con Espacio meto dentro una semilla de las que llevo."},
 	&"azada": {"press": &"craft", "key": "I",
-		"text": "La tierra está dura. Con las manos no hago un surco: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller."},
+		"text": "Tengo grano, pero la tierra no se abre con las manos: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller."},
 	&"semillas": {"press": &"gather", "key": "E",
 		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
-	&"semilla_hallada": {"press": &"craft", "key": "I",
-		"text": "Entre las hojas había grano. Esto sí se puede sembrar: en el taller elijo cuál de los que llevo."},
+	&"semilla_hallada": {"press": &"", "key": "",
+		"text": "Entre las hojas había grano. Esto sí se puede sembrar: lo llevo en los huecos del 6 al 9."},
 	&"cosecha": {"press": &"", "key": "",
 		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
 	&"talar": {"press": &"gather", "key": "E",
@@ -86,13 +95,31 @@ const HINTS := {
 		"text": "Con la caña. Desde la arena, donde el agua burbujea, pulso E y echo el sedal."},
 	&"mapa": {"press": &"map", "key": "M",
 		"text": "Esto es mucho más grande de lo que pensaba. Con la M puedo hacerme una idea de por dónde ando."},
-	&"vado": {"press": &"", "key": "",
-		"text": "Piedras que asoman. Por aquí se cruza el río sin nadar."},
 	&"puente": {"press": &"build", "key": "B",
 		"text": "Si junto madera puedo tender un puente desde la orilla con la B, y cruzar por donde me convenga."},
 	&"refugio": {"press": &"build", "key": "B",
 		"text": "Con piedra y madera de sobra, aquí mismo podría levantar un refugio con la B."},
 }
+
+## The shortest gap between one lesson finishing and the next being allowed to
+## start, in real seconds.
+##
+## Every lesson is already once-ever and already waits until you could act on it,
+## and that was still not enough at the beginning, because at the beginning
+## *everything* is new: you take four steps, and four different things you could
+## do are all true for the first time at once. Each card is reasonable and the
+## sequence is a wall.
+##
+## So a lesson that arrives too soon after the last one is not queued and not
+## marked as said - it is simply **declined**, and offered again the next time the
+## moment for it comes round. Declining rather than queueing is the whole trick: a
+## queue would deliver the same wall a few seconds later, and there is no hurry.
+## You are standing in the plain and the tree is not going anywhere.
+##
+## Real seconds, from `Time`, because a lesson pauses the tree and the gap has to
+## keep running while the card is up - otherwise dismissing two cards in a row
+## would cost no time at all.
+const APART := 20.0
 
 ## How long a thought stays up: a little to read the words, and a little more per
 ## letter. A short line and a long one get the same time to be noticed and
@@ -131,6 +158,9 @@ var _sound: Sound = null
 @onready var _lesson: Lesson = $Lesson
 
 var _said := {}
+## When the last lesson was dismissed, in real seconds. Starts far enough back
+## that the first one is never held up.
+var _taught := -APART
 var _queue: Array[Dictionary] = []
 var _busy := false
 ## Whether *this* is what paused the tree. The workshop and the map pause it too,
@@ -152,31 +182,28 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
-## Thinks something, unless it has already been thought. Returns whether it was
-## news, so a caller with several things it could point out can try them in order
-## and stop at the first one that landed.
-##
-## `text` is for thoughts whose words belong somewhere else - the zones keep
-## theirs in `World.ZONES` - and an empty one means look the id up in `HINTS`.
 func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
-func think(id: StringName, text := "") -> bool:
-	if _said.has(id):
+## Thinks something, unless it has already been thought. Returns whether it was
+## news, so a caller with several things it could point out can try them in order
+## and stop at the first one that landed.
+##
+## A row is queued whole rather than unpicked here, so `_speak` can decide between
+## a card and a bubble by looking at the same `press` the table wrote.
+func think(id: StringName) -> bool:
+	if _said.has(id) or not HINTS.has(id):
 		return false
-	var hint: Dictionary = HINTS.get(id, {})
-	var words: String = text if not text.is_empty() else hint.get("text", "")
-	if words.is_empty():
+	var hint: Dictionary = HINTS[id]
+	# Too soon after the last card. Not said, not queued: it will be offered again
+	# the next time this is true, and the caller hears "no" so it can try the next
+	# thing on its list - which may well be a plain thought, and those are never
+	# held back because they cost nothing to miss.
+	if not String(hint["press"]).is_empty() and not ready():
 		return false
 	_said[id] = true
-	# A line passed in is a zone's, and a zone is a place rather than a rule, so
-	# it never stops the game however it was declared.
-	_queue.append({
-		"text": words,
-		"press": &"" if not text.is_empty() else hint.get("press", &""),
-		"key": "" if not text.is_empty() else hint.get("key", ""),
-	})
+	_queue.append(hint)
 	if not _busy:
 		_speak()
 	return true
@@ -186,6 +213,12 @@ func think(id: StringName, text := "") -> bool:
 ## want to wait until an earlier hint has landed before offering the next one.
 func known(id: StringName) -> bool:
 	return _said.has(id)
+
+
+## Whether enough has gone by since the last lesson for another one to be
+## welcome.
+func ready() -> bool:
+	return Time.get_ticks_msec() / 1000.0 - _taught >= APART
 
 
 ## What is on the card right now, or empty. Also the flag that says a lesson is
@@ -210,6 +243,7 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	_waiting_for = &""
+	_taught = Time.get_ticks_msec() / 1000.0
 	_lesson.visible = false
 	if _paused_it:
 		_paused_it = false

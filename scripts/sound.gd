@@ -23,6 +23,13 @@ extends Node
 ## step happens twice a second for the whole game and a tree falls now and then,
 ## and the thing you hear constantly has to sit under the thing you hear rarely or
 ## it is all you hear.
+##
+## `pensar` sits *under* the footsteps, at -21, and it is the only sound here that
+## is not a thing happening in the world. Everything else is a hand hitting
+## something; that one is the game speaking. It began at -13, next to the axe,
+## which made having an idea about as loud as felling a tree - and unlike the axe
+## it arrives with no warning, which is what made it startling rather than loud.
+## A sound the interface makes has to be quieter than the world it interrupts.
 const CLIPS := {
 	&"talar": {"clip": preload("res://assets/audio/sfx/talar.wav"), "db": -5.0},
 	&"picar": {"clip": preload("res://assets/audio/sfx/picar.wav"), "db": -6.0},
@@ -35,7 +42,7 @@ const CLIPS := {
 	&"craftear": {"clip": preload("res://assets/audio/sfx/craftear.wav"), "db": -7.0},
 	&"construir": {"clip": preload("res://assets/audio/sfx/construir.wav"), "db": -6.0},
 	&"negar": {"clip": preload("res://assets/audio/sfx/negar.wav"), "db": -10.0},
-	&"pensar": {"clip": preload("res://assets/audio/sfx/pensar.wav"), "db": -13.0},
+	&"pensar": {"clip": preload("res://assets/audio/sfx/pensar.wav"), "db": -21.0},
 	&"paso_hierba": {"clip": preload("res://assets/audio/sfx/paso_hierba.wav"),
 		"db": -18.0},
 	&"paso_arena": {"clip": preload("res://assets/audio/sfx/paso_arena.wav"),

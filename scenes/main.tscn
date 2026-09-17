@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cunr3b5g8jare"]
 
 [ext_resource type="Script" uid="uid://hexjxobnbboy" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="Script" uid="uid://br8dkad2hgwt0" path="res://scripts/highlight.gd" id="2_highlight"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://scenes/quit_dialog.tscn" id="4_quit"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
@@ -31,9 +30,6 @@ script = ExtResource("9_ground")
 
 [node name="Shoals" type="Node2D" parent="." unique_id=1485892007]
 script = ExtResource("8_shoals")
-
-[node name="Highlight" type="Node2D" parent="." unique_id=1404450633]
-script = ExtResource("2_highlight")
 
 [node name="Walls" type="StaticBody2D" parent="."]
 

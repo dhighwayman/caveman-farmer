@@ -16,9 +16,11 @@ game by thinking out loud as he meets it.
 | Key | Action |
 | --- | --- |
 | `WASD` / arrows | Walk |
-| `Space` / `Enter` | Sow the highlighted tile, with the hoe in hand and seed in the bag |
 | `E` / `F` | Chop, break, pick up or harvest whatever is on it |
 | `1` - `5` | Take a tool from the quick bar, or put it away |
+| `6` - `9` | Choose which grain the next seed comes from |
+| `E` / `F` | With the hoe, break the ground into a furrow |
+| `Space` / `Enter` | Drop a seed into the furrow, of whichever grain is chosen |
 | `E` / `F` | With the rod, cast from the bank where the water ripples |
 | `E` / `F` | With the bonfire, set it down and light it |
 | `B` | Build the shelter one stage, or bridge the water in front of you |
@@ -33,9 +35,15 @@ cannot be sped up by mashing the key. Working costs energy, shown as a bar under
 the counters; the day is eight two-minute moments, shown as a ring of stones with
 the sun or moon in it, and it tints the whole world as it turns.
 
-Sowing turns the tile to soil and drops a seed that grows through three stages.
-It takes a **hoe in your hands** and a **grain in your bag**: bare hands do not
-break ground, and there is nothing to put in the furrow until you find some.
+Farming is **two** actions, because it is two jobs. `E` with the hoe in your hands
+breaks the ground open into a furrow; `Space` drops a seed into an open furrow, and
+it grows through three stages. Nearly all of the cost is in the first: the work in a
+field is the digging, and the seed is a flick of the wrist. And the furrow **outlasts
+the harvest**, so you break a field once and sow it every season — which is what a
+field is, as opposed to something you dig again every morning.
+
+They were one action once, which charged you for the digging every time you put a
+seed into ground you had already dug.
 
 Seeds come from two places. Stripping a bush turns one up half the time — which is
 where the first one always comes from, since before you have a field you have
@@ -45,7 +53,11 @@ that went in. That multiplication is the whole reason to clear ground.
 There are four crops, and the grain *is* the seed: wheat, barley, lentils and peas,
 the four founder crops of the actual Neolithic, which between them offer the one
 decision a seed has to offer. Barley is ready in half the time lentils take and
-pays 40% less. Which one the hoe is set to is chosen in the workshop.
+pays 40% less. Which one the next seed comes from is chosen with `6` to `9`, four
+slots at the end of the quick bar beside the five tools — the same widget reading
+the other table. It used to be a setting in the workshop, which is the wrong place
+for a choice you make while working, three keys deep behind a screen that pauses the
+game.
 
 The world is covered in things to work: trees (3 hits), ore (4 hits), berry
 bushes, and loose logs and stones. Trees and ore don't hand you anything
@@ -94,7 +106,7 @@ art_src/           raw AI-generated art (not imported by Godot)
 assets/            game-ready pixel art (PNG)
 assets/audio/      the five music beds (MP3, imported as they are)
 scenes/
-  main.tscn        the stage: ground, walls, tile highlight, entities
+  main.tscn        the stage: ground, walls, entities
   player.tscn      CharacterBody2D + sprite + camera
   crop.tscn        a single planted crop
   prop.tscn        one harvestable: tree, log, ore, stone or bush
@@ -114,14 +126,16 @@ scripts/
   crop.gd          the four crops: how fast they grow and what they give back
   harvestable.gd   the five props: hits, cost, yields, what they turn into
   toolkit.gd       the four tools: cost, durability, job helped, gesture, icons
-  tool_slot.gd     one quick-bar slot: key, icon, durability
-  tool_row.gd      the four slots in a row; used by the HUD and the workshop
+  tool_slot.gd     one quick-bar slot: key, picture, how much is left
+  tool_row.gd      a row of them; the five tools, the four seeds, the workshop
   house.gd         the shelter: three stages, and how a hut is drawn standing up
   campfire.gd      the fire you sleep beside, drawn as three tongues out of step
   bridge.gd        planks over the water, priced by the cell
   shoals.gd        the ripples that say where the fish are
   thought.gd       the tutorial, as a table of things he works out once each
   bubble.gd        draws the thought bubble around whatever it has to say
+  lesson.gd        draws the card that stops the game until you press its key
+  notice.gd        draws the banner that says where you have just arrived
   map_screen.gd    the map overlay: opens, pauses, closes itself
   chart.gd         draws the painted map, and puts your things on it
   jukebox.gd       five music beds for thirteen zones, and the crossfade
@@ -132,7 +146,6 @@ scripts/
   clock_dial.gd    draws the ring of eight stones with the sun or moon
   energy_bar.gd    draws the energy bar
   hud.gd           updates all of the above
-  highlight.gd     outlines the current tile
 tools/
   import_art.py    turns raw art_src/ images into game-ready sprites
   make_font.py     draws the pixel font atlas
@@ -429,8 +442,8 @@ one thing that identifies a house.
 ## How fishing works
 
 You fish with your feet on dry land and the water within two cells. `Grid.in_bounds`
-used to answer three questions at once — where you sow, where you build, where the
-highlight shows — and they are now three: `World.sowable`, `World.walkable` and
+used to answer three questions at once — where you sow, where you build, where you
+can walk — and they are now three: `World.sowable`, `World.walkable` and
 `_water_near`, each reading its own column. Only the plain and the marsh have `sow`
 set. The world is fifty times bigger and the farm is still the farm, which is the
 plain's one privilege and the reason it stays worth coming back to.
@@ -582,13 +595,41 @@ The keys used to live in a table on the menu, which is where a manual goes and n
 where anybody reads one. `thought.gd` delivers the same knowledge where it is
 useful, and three rules keep it from becoming a tutorial system.
 
+First, though, what it does *not* deliver. There are three kinds of thing the game
+has to say and they are not interchangeable. A **rule** — which key fells a tree —
+is something a player cannot do without, so it arrives as a **lesson**: a card in
+the middle of the screen with the key drawn on it, the tree paused, and no way past
+it but the key itself. Something he merely **notices** arrives as a **thought**, in
+the bubble, with its beat of slow motion, and drifting off whether you read it or
+not. And **where you are** is neither: it is a caption, it costs nothing to miss
+because the place is still there, and it goes through `notice.gd` — a banner that
+fades itself out, with its words in `World.ZONES` and no involvement from this file
+at all.
+
+That last split is also what fixed the opening. Thirteen zones each stopping the
+world to announce itself made the first few minutes a slideshow.
+
 **A hint is a row.** `HINTS` is the whole script. Adding one is a line there plus
 the one place that knows the moment has arrived — and that place always knew
 already: tiredness fires from `_spend`, because the only function energy leaves by
 is the only one that can notice it has run out; the axe fires from the `await` after
-a bare-handed swing felled something; the zones keep their line in `World.ZONES`
-next to everything else about them and hand it to `think` as text. The tutorial has
-no state of its own.
+a bare-handed swing felled something; the empty furrow fires from the end of
+`_till`. The tutorial has no state of its own.
+
+**A lesson has to be earned, twice.** Every trigger asks whether he could act on
+the thing *right now* — not whether it is nearby, not whether it exists. So the prop
+hint reads the cell under his feet rather than the nine around them, which is also
+simply more correct, since that is the only cell `E` can reach; and the field hints
+wait until there is grain in the bag to put in the ground, because "this can be
+tilled" said in the first ten seconds is about a job that cannot be started.
+
+And then they are **rationed**. All of the above was still not enough at the
+beginning, because at the beginning everything is new: four steps in, four different
+things are true for the first time at once, each card reasonable and the sequence a
+wall. So `APART` declines a lesson that would land within twenty seconds of the
+last, and declining is the trick — it is not marked as said and not queued, so it
+comes round again next time the moment does. A queue would deliver the same wall
+slightly later, and there is no hurry: the tree is not going anywhere.
 
 **Once, ever.** `think` remembers what it has said and *returns whether it said
 it*, which is what lets `_notice` try several things in order of importance and stop

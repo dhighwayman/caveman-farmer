@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
 ## without having to know the HUD's node names.
 signal tool_picked(kind: int)
+signal seed_picked(kind: int)
 
 ## How long the screen takes to go black when you lie down, and to come back.
 const BLINK := 0.45
@@ -28,7 +29,9 @@ const SHORT := Color(2.0, 0.6, 0.5)
 @onready var _dial: Control = $Clock/Box/Dial
 @onready var _day: Label = $Clock/Box/Text/Day
 @onready var _moment: Label = $Clock/Box/Text/Moment
-@onready var _hotbar: ToolRow = $Hotbar/Slots
+@onready var _hotbar: ToolRow = $Hotbar/Bar/Slots
+@onready var _seedbar: ToolRow = $Hotbar/Bar/Seeds
+@onready var _notice: Notice = $Notice
 @onready var _fade: ColorRect = $Fade
 
 ## Handed over by `main.gd` rather than looked up. The HUD is a sibling of the
@@ -41,6 +44,7 @@ var _sound: Sound = null
 
 func _ready() -> void:
 	_hotbar.tool_picked.connect(tool_picked.emit)
+	_seedbar.tool_picked.connect(seed_picked.emit)
 
 
 func use_sound(sound: Sound) -> void:
@@ -79,17 +83,27 @@ func deny_catch() -> void:
 	_flash(_counts[&"fish"], MISS)
 
 
-## What the hoe is set to sow, and how much of it is left.
+## What is in the bag and which of it you are about to sow, said twice on
+## purpose: four slots in the quick bar you can point at, and the name of the
+## chosen one in the corner.
 ##
-## A line of text rather than an icon and a number like the four materials, and
-## that is not laziness: the four crops are told apart on the ground by silhouette
-## and colour, but shrunk into a 24 pixel box they are four green smudges. The
-## word is the smaller thing to read.
+## Two places for one fact, which is usually the thing this codebase avoids - and
+## here it is right, because they answer different questions. The slots answer
+## "which key", and the four crops shrunk into a 22 pixel box are four coloured
+## heaps that you can tell apart but cannot *name*. The line answers "which one is
+## that", once, for the only one it matters for.
 func show_seeds(seeds: Dictionary, sowing: int) -> void:
+	_seedbar.show_tools(seeds, sowing)
 	if sowing == Crop.NONE:
 		_seed.text = "Sin semillas"
 		return
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
+
+
+## Says where you have just arrived. `line` is what the place is for, and is empty
+## on every visit after the first.
+func show_place(place: String, line := "") -> void:
+	_notice.show_place(place, line)
 
 
 ## No hoe in your hands. The quick bar is what was wrong, so the quick bar is what
@@ -103,10 +117,15 @@ func deny_tool() -> void:
 		.from(Color(2.0, 0.6, 0.5))
 
 
+## Nothing in the bag to put in the furrow. The slots flash as well as the line,
+## because the slots are where you would go to fix it.
 func deny_seed() -> void:
 	if _sound:
 		_sound.play(&"negar")
 	_flash(_seed, SHORT)
+	var tween := create_tween()
+	tween.tween_property(_seedbar, "modulate", Color.WHITE, 0.35) \
+		.from(Color(2.0, 0.6, 0.5))
 
 
 func show_phase(phase: int) -> void:

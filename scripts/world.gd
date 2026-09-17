@@ -90,81 +90,83 @@ const FRONDA := 12
 ## zone you add is a row, and a zone that exists but has no colour on the map is a
 ## hole in it.
 ##
-## `thought` is what he says to himself the first time he stands in it. Empty for
-## water and for the deep forest, because you never do.
+## `note` is the line the notice shows the first time you stand in it, and it does
+## *not* begin with the zone's name: the notice draws `name` above it as a
+## heading, so a line that named the place again would say it twice. Empty for
+## water and for the deep forest, because you never stand in those.
 const ZONES := {
 	LLANADA: {
 		"name": "la llanada", "ground": GRASS, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.TREE: 4, Harvestable.ORE: 3,
 			Harvestable.BUSH: 4, Harvestable.WOOD: 2, Harvestable.STONE: 2},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.47, 0.63, 0.31),
-		"thought": "La llanada. Tierra blanda y abierta: aquí se puede sembrar.",
+		"note": "Tierra blanda y abierta: aquí se puede sembrar.",
 	},
 	BOSQUE: {
 		"name": "el bosque", "ground": LEAVES, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 24, Harvestable.WOOD: 7,
 			Harvestable.BUSH: 5},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
-		"thought": "El bosque. Aquí hay más madera que en toda la llanada.",
+		"note": "Aquí hay más madera que en toda la llanada.",
 	},
 	CANTERA: {
 		"name": "la cantera", "ground": ROCK, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 20, Harvestable.STONE: 12},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.56, 0.54, 0.50),
-		"thought": "La cantera. Piedra a la vista por todas partes.",
+		"note": "Piedra a la vista por todas partes.",
 	},
 	CUMBRES: {
 		"name": "las cumbres", "ground": SNOW, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 9, Harvestable.STONE: 6},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.89, 0.91, 0.95),
-		"thought": "Las cumbres. Hace frío, y la roca asoma entre la nieve.",
+		"note": "Hace frío, y la roca asoma entre la nieve.",
 	},
 	PARAMO: {
 		"name": "el páramo", "ground": DIRT, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3,
 			Harvestable.BUSH: 1},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.60, 0.46, 0.31),
-		"thought": "El páramo. Aquí no crece nada, pero la tierra está partida.",
+		"note": "Aquí no crece nada, pero la tierra está partida.",
 	},
 	MARISMA: {
 		"name": "la marisma", "ground": MARSH, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.BUSH: 14, Harvestable.WOOD: 3},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.44, 0.50, 0.38),
-		"thought": "La marisma. Barro blando, matas por todas partes y pozas.",
+		"note": "Barro blando, matas por todas partes y pozas.",
 	},
 	CIENAGA: {
 		"name": "la ciénaga", "ground": BOG, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.BUSH: 12},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.24, 0.26, 0.20),
-		"thought": "La ciénaga. Turba negra y agua quieta. Aquí no me quedo.",
+		"note": "Turba negra y agua quieta. Aquí no me quedo.",
 	},
 	PLAYA: {
 		"name": "la playa", "ground": SAND, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.STONE: 2},
 		"step": &"paso_arena", "music": &"agua", "chart": Color(0.83, 0.75, 0.53),
-		"thought": "Arena. El mar abierto empieza aquí.",
+		"note": "El mar abierto empieza aquí.",
 	},
 	VADO: {
 		"name": "el vado", "ground": SAND, "walk": true, "sow": false,
 		"fish": 0, "finds": {},
 		"step": &"paso_arena", "music": &"llanura", "chart": Color(0.71, 0.66, 0.51),
-		"thought": "Piedras que asoman. Por aquí se cruza el río sin mojarse.",
+		"note": "Piedras que asoman: por aquí se cruza el río sin mojarse.",
 	},
 	RIO: {
 		"name": "el río", "ground": WATER, "walk": false, "sow": false,
-		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.29, 0.49, 0.63), "thought": "",
+		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.29, 0.49, 0.63), "note": "",
 	},
 	MAR: {
 		"name": "el mar", "ground": SEA, "walk": false, "sow": false,
-		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.12, 0.27, 0.45), "thought": "",
+		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.12, 0.27, 0.45), "note": "",
 	},
 	POZA: {
 		"name": "la poza", "ground": WATER, "walk": false, "sow": false,
-		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.31, 0.46, 0.56), "thought": "",
+		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.31, 0.46, 0.56), "note": "",
 	},
 	FRONDA: {
 		"name": "la fronda", "ground": CANOPY, "walk": false, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque", "chart": Color(0.12, 0.22, 0.14), "thought": "",
+		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque", "chart": Color(0.12, 0.22, 0.14), "note": "",
 	},
 }
 

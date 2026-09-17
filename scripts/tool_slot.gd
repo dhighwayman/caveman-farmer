@@ -1,12 +1,22 @@
 class_name ToolSlot
 extends Control
 
-## One tool, drawn: the key that reaches for it, its picture, and how much of it
-## is left.
+## One thing you can reach for, drawn: the key that reaches for it, its picture,
+## and a strip underneath saying how much of it you have.
 ##
-## The slot always knows which tool it is for, whether or not you have made one,
-## and draws a ghost of it when you have not — so the quick bar tells you what
-## `3` will hold before you have a pick to put there.
+## The slot always knows what it is for, whether or not you own any, and draws a
+## ghost of it when you do not — so the quick bar tells you what `3` will hold
+## before you have a pick to put there.
+##
+## It holds either a **tool** or a **seed**, which is one widget with a branch in
+## it rather than two widgets, and that is deliberate: the whole point of putting
+## seed in the quick bar is that choosing what to sow should look exactly like
+## choosing what to swing. Two widgets would drift apart, and the first thing to
+## drift would be the thing that matters.
+##
+## The seed half exists because the crop you were about to sow used to be chosen
+## in the workshop, three keys deep, and shown as a line of text in the corner.
+## That is a setting, not a choice you make while working.
 
 ## Emitted when the slot is clicked with something in it.
 signal picked(kind: int)
@@ -27,22 +37,40 @@ const GHOST := 0.22
 ## it breaks rather than after.
 const WARN := 0.35
 
-## The slot read from the top down: the key number, the box the tool sits in, and
-## the wear bar under it.
+## The slot read from the top down: the key number, the box the thing sits in, and
+## the band underneath that says how much of it you have.
+##
+## `FOOT_HEIGHT` is tall enough for a digit rather than for the wear bar it mostly
+## holds, so that a slot of seed and a slot of tool come out exactly the same
+## height. Nine slots in a row that did not agree on that would step up and down
+## along the bottom of the screen.
 const WIDTH := 28.0
 const KEY_HEIGHT := 10.0
 const BOX_HEIGHT := 26.0
+const FOOT_HEIGHT := 10.0
 const BAR_HEIGHT := 3.0
 const PADDING := 3.0
 
-## Which tool this slot is for. Also its number in the quick bar, so set it
-## before adding the node to the tree.
+## Which of the two tables this slot reads: `Toolkit.KINDS` or `Crop.KINDS`.
+const TOOL := 0
+const SEED := 1
+
+## Where the seed keys start. Five tools take `1` to `5`, so the four crops take
+## `6` to `9` - which is why a kind's number can still be its key with two tables
+## sharing one row of keys, and why there is no tenth of anything.
+const SEED_KEY := 6
+
+## What this slot is for, and which of the two tables that means. Set both before
+## adding the node to the tree.
 var kind := Toolkit.NONE
+var holds := TOOL
 
 ## Whether this is a place in the quick bar — which is what puts a key number
 ## over it and a wear bar under it — or just the picture beside a recipe.
 var in_bar := true
 
+## How many jobs the tool has left, or how many grains of the crop are in the bag.
+## One number either way, which is what lets one slot draw both.
 var _uses := 0
 var _held := false
 
@@ -50,7 +78,7 @@ var _held := false
 func _ready() -> void:
 	var height := BOX_HEIGHT
 	if in_bar:
-		height += KEY_HEIGHT + BAR_HEIGHT + 1.0
+		height += KEY_HEIGHT + FOOT_HEIGHT + 1.0
 	custom_minimum_size = Vector2(WIDTH, height)
 
 
@@ -59,6 +87,12 @@ func show_tool(uses: int, held: bool) -> void:
 	_uses = uses
 	_held = held
 	queue_redraw()
+
+
+## The key this slot answers to. Its number in whichever table it reads, shifted
+## past the tools if it is a seed.
+func key() -> int:
+	return kind + (SEED_KEY if holds == SEED else 1)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -75,16 +109,31 @@ func _draw() -> void:
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
 		draw_string(font, Vector2(0.0, font.get_ascent(font_size)),
-			str(kind + 1), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
+			str(key()), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
 			FRAME_HELD if _held else KEY)
 
 	var box := Rect2(0.0, top, WIDTH, BOX_HEIGHT)
 	draw_rect(box, BACK_HELD if _held else BACK)
 	draw_rect(box, FRAME_HELD if _held else FRAME, false, 1.0)
-	Toolkit.draw_icon(self, kind, box.grow(-PADDING),
-		1.0 if _uses > 0 or not in_bar else GHOST)
+	var faint := 1.0 if _uses > 0 or not in_bar else GHOST
+	if holds == SEED:
+		Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
+	else:
+		Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
 
 	if not in_bar or _uses <= 0:
+		return
+
+	# What is left, under the box. A tool gets a bar and a seed gets a number, and
+	# the difference is not a style choice: a tool's life is a fraction of a known
+	# whole, which a bar says at a glance, and a handful of grain has no maximum to
+	# be a fraction of - a bar would need one invented.
+	if holds == SEED:
+		var font := get_theme_default_font()
+		var font_size := get_theme_default_font_size()
+		draw_string(font, Vector2(0.0, box.end.y + font.get_ascent(font_size) - 1.0),
+			str(_uses), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
+			FRAME_HELD if _held else KEY)
 		return
 
 	# The wear bar, the same shape as the energy bar and for the same reason:

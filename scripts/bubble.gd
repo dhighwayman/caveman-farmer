@@ -25,8 +25,13 @@ extends Control
 ## How wide the words are allowed to run before they wrap, and how far below the
 ## top of the screen the box sits. Three hundred is about fifty characters of this
 ## font, which is a thought rather than a paragraph.
+##
+## Far enough down to clear the place notice, which owns the top edge. Both are
+## drifting messages at the top of the screen and both can be up at the same
+## instant - you can walk into the forest and notice a fallen log on the same
+## step - so they are stacked rather than left to collide.
 const WRAP := 300.0
-const FROM_TOP := 26.0
+const FROM_TOP := 62.0
 
 ## The box around the words, and the dots under it.
 const PAD := Vector2(9.0, 7.0)

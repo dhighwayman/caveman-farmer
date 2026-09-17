@@ -135,15 +135,17 @@ the game's content, and they are the pattern to follow for a tenth:
 | `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
-| `Crop.KINDS` | the four crops: how fast they grow, how much they give back |
+| `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
 | `House.STAGES` | the shelter's three stages: materials, energy |
-| `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, thought |
+| `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, note |
 | `Player.ACTIONS` | the eight actions: sheet, row, fps, loops, which frame lands, what it runs into |
-| `Thought.HINTS` | the whole tutorial, one line each |
+| `Thought.HINTS` | the whole tutorial, one line each, and which key it teaches |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
-so there is no lookup to keep in sync. `Player.ACTIONS` is the exception that
+so there is no lookup to keep in sync — and the quick bar holds two tables at once
+for that reason: five tools on `1`-`5`, four crops on `6`-`9`, one `ToolSlot` that
+reads whichever `holds` says. `Player.ACTIONS` is the exception that
 proves it: with the action poses split across three sheets, an action's number can
 no longer say both which action and which row, so that one correspondence is
 written down — and once that column existed, the two slow actions cost four more
@@ -171,8 +173,8 @@ down, and `acts: Player.PLANT` because setting a fire down is the same crouch as
 pushing in a seed. It also needs no key — with it in your hands, the gather key
 plants it, the same trick the rod already pulled.
 
-**Small UI is drawn, not imported.** `highlight.gd`, `energy_bar.gd`,
-`clock_dial.gd` and `tool_slot.gd` all draw in `_draw()`. This is deliberate: a
+**Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
+`tool_slot.gd`, `bubble.gd`, `lesson.gd` and `notice.gd` all draw in `_draw()`. This is deliberate: a
 `_draw` that walks the table cannot fall out of step with it the way a hand-made
 image can. The tool icons were drawn too and are now imported (`import_art.py
 tool_icons`, a column in `Toolkit.KINDS`) — not a reversal but the same rule
@@ -180,6 +182,16 @@ applied: once the caveman holds the tools in `player_tool.png`, a line-drawn axe
 beside a sprited mallet *is* the thing falling out of step. They are imported at
 22x20, the size `ToolSlot`'s box is in both the quick bar and the workshop, and
 drawn centred, so nothing is ever scaled at runtime.
+
+**Three ways of saying something, and they are not interchangeable.** A
+**lesson** (`lesson.gd`) is a rule: it pauses the tree and waits for its own key,
+so it cannot be missed. A **thought** (`bubble.gd`) is something he notices: a beat
+of slow motion, then it drifts off. A **notice** (`notice.gd`) is a place: a banner
+that fades itself out, no key, no pause. Which of the first two a `Thought.HINTS`
+row gets is its `press` column; places never reach `thought.gd` at all, their words
+living in `World.ZONES`. Lessons are also rationed — `Thought.APART` declines one
+that would land too soon after the last, and a declined hint is *re-offered* rather
+than queued, because a queue delivers the same wall a few seconds later.
 
 **Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
 `craft_menu.tscn`, `instructions.tscn` — each with `open()`/`close()`, and

@@ -38,12 +38,37 @@ const STAGES := 3
 ## Fast and thin against slow and fat, which is the only decision a seed has to
 ## offer: barley is round in a day and a half, lentils take twice that and pay
 ## nearly double. `name` is what the workshop calls it.
+##
+## `tint` is the colour of its grain in the quick bar, and it is a column here for
+## the same reason `chart` is a column in `World.ZONES`: a crop you add is a row,
+## and a crop with no colour is a slot you cannot tell from the one beside it.
+## Four grains drawn in four colours rather than four tiny pictures, because at 22
+## pixels the four plants are four green smudges - which is the same finding that
+## put a word in the HUD instead of an icon.
 const KINDS := {
-	TRIGO: {"name": "Trigo", "grows": 6.0, "gives": 3},
-	CEBADA: {"name": "Cebada", "grows": 4.5, "gives": 3},
-	LENTEJA: {"name": "Lentejas", "grows": 9.0, "gives": 5},
-	GUISANTE: {"name": "Guisantes", "grows": 7.5, "gives": 4},
+	TRIGO: {"name": "Trigo", "grows": 6.0, "gives": 3,
+		"tint": Color(0.90, 0.74, 0.34)},
+	CEBADA: {"name": "Cebada", "grows": 4.5, "gives": 3,
+		"tint": Color(0.82, 0.80, 0.56)},
+	LENTEJA: {"name": "Lentejas", "grows": 9.0, "gives": 5,
+		"tint": Color(0.76, 0.45, 0.28)},
+	GUISANTE: {"name": "Guisantes", "grows": 7.5, "gives": 4,
+		"tint": Color(0.54, 0.70, 0.36)},
 }
+
+## How many grains a slot draws, and where each sits in the box as a fraction of
+## it. Three rather than one, because one grain reads as a bug and a little heap
+## reads as a handful of seed - and they are placed by hand rather than on a line,
+## for the same reason the campfire's stones are.
+const GRAINS := [
+	{"at": Vector2(0.32, 0.36), "size": 1.00},
+	{"at": Vector2(0.64, 0.46), "size": 0.92},
+	{"at": Vector2(0.44, 0.68), "size": 1.06},
+]
+
+## How big one grain is, in pixels, and how much darker its crease is.
+const GRAIN := Vector2(5.0, 7.0)
+const CREASE := 0.62
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
@@ -119,3 +144,31 @@ func harvest() -> int:
 
 func _show() -> void:
 	_sprite.frame = kind * STAGES + _stage
+
+
+## Draws a little heap of one crop's grain into `box`, for whoever is drawing a
+## slot. The mirror of `Toolkit.draw_icon`, and here rather than in the slot for
+## the same reason: what a crop looks like is the crop's business.
+##
+## `faint` is how solid to draw it, so a slot for a crop you have no grain of can
+## still show what belongs there.
+static func draw_seeds(canvas: CanvasItem, crop: int, box: Rect2,
+		faint := 1.0) -> void:
+	var tint: Color = KINDS[crop]["tint"]
+	tint.a *= faint
+	var dark := Color(tint.r * CREASE, tint.g * CREASE, tint.b * CREASE, tint.a)
+	for grain: Dictionary in GRAINS:
+		var span: Vector2 = GRAIN * grain["size"]
+		# Rounded, because a grain drawn on a half pixel is a grain with a soft
+		# edge, and nothing else on this screen has one.
+		var at: Vector2 = (box.position + box.size * grain["at"] - span * 0.5).round()
+		# An oval built out of three courses rather than a polygon: at five pixels
+		# across, a circle and a rounded rectangle are the same shape, and this one
+		# lands on whole pixels by construction.
+		canvas.draw_rect(Rect2(at + Vector2(1.0, 0.0),
+			Vector2(span.x - 2.0, span.y)), tint)
+		canvas.draw_rect(Rect2(at + Vector2(0.0, 1.0),
+			Vector2(span.x, span.y - 2.0)), tint)
+		# The crease down the middle, which is what makes it a seed and not a bead.
+		canvas.draw_rect(Rect2(at + Vector2(roundf(span.x * 0.5) - 1.0, 2.0),
+			Vector2(1.0, span.y - 4.0)), dark)
