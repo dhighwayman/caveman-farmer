@@ -1,9 +1,19 @@
 #!/usr/bin/env python3
 """Writes the Nano Banana 2 order for redrawing a villager, from its own row.
 
-    python3 tools/villager_prompts.py 13      # one villager, three sheets
-    python3 tools/villager_prompts.py ref 13  # ...and the reference to attach
-    python3 tools/villager_prompts.py         # the index, with what to ask for
+    python3 tools/villager_prompts.py               # the index of the twenty
+    python3 tools/villager_prompts.py 13            # one villager, all three
+    python3 tools/villager_prompts.py 13 lado       # just that one order, bare
+    python3 tools/villager_prompts.py ref 13        # the reference to attach
+
+Naming a view prints the order and nothing else - no heading, no rule, no
+command to run afterwards - because that form is the one you actually use:
+
+    python3 tools/villager_prompts.py 13 lado | pbcopy
+
+Three orders printed together is a thing to read. One printed bare is a thing
+to paste, and a heading pasted into an image model is a heading it will try to
+draw.
 
 The twenty villagers are drawn by `make_villagers.py` from a table. This builds
 the prompt out of **the same table**, which is the whole point: a prompt typed
@@ -281,6 +291,10 @@ def reference(which):
 def main(argv):
     if argv and argv[0] == "ref":
         reference(int(argv[1]))
+    elif len(argv) > 1:
+        if argv[1] not in VIEWS:
+            raise SystemExit("la vista es %s" % ", ".join(VIEWS))
+        print(order(int(argv[0]), argv[1]))
     elif argv:
         one(int(argv[0]))
     else:

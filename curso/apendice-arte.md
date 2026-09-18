@@ -716,9 +716,16 @@ hueco a la espera de arte de verdad, es la **referencia** con la que se pide el
 arte de verdad.
 
 ```
-python3 tools/villager_prompts.py        # el índice de los veinte
-python3 tools/villager_prompts.py 13     # los tres encargos de uno
+python3 tools/villager_prompts.py              # el índice de los veinte
+python3 tools/villager_prompts.py 13           # los tres encargos de uno
+python3 tools/villager_prompts.py 13 lado      # solo ése, pelado
+python3 tools/villager_prompts.py 13 lado | pbcopy
 ```
+
+Nombrar la vista imprime el encargo y nada más: ni cabecera, ni raya, ni el
+comando de después. Los tres juntos son algo que se lee; uno pelado es algo que
+se pega, y una cabecera pegada en un modelo de imagen es una cabecera que va a
+intentar dibujar.
 
 El generador de prompts sale de la misma tabla que los dibujó, y eso es el
 asunto entero. Un encargo escrito a mano es un encargo que dice «pelo oscuro» de
