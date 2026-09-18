@@ -18,6 +18,7 @@ extends Node2D
 
 const CropScene := preload("res://scenes/crop.tscn")
 const PropScene := preload("res://scenes/prop.tscn")
+const VillagerScene := preload("res://scenes/villager.tscn")
 
 ## How much of the world is real at once, in cells to a chunk and chunks each way
 ## from the one you are standing in. Fifty by fifty cells, against a view of
@@ -110,6 +111,11 @@ const SHOAL_REACH := 2
 ## you do not lie down.
 const FIRE_REACH := 1
 
+## How close somebody has to be before he notices them. Wider than arm's reach,
+## because you see a person across a clearing and it would be strange to walk
+## past one and think nothing until you trod on them.
+const FOLK_REACH := 3
+
 ## A cell nobody is ever standing in, so that the first comparison against it
 ## always differs.
 const NOWHERE := Vector2i(1 << 30, 1 << 30)
@@ -129,6 +135,14 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
+## Folk number -> Villager, only the ones whose home is near you.
+##
+## Keyed on the person and not on the cell, unlike everything else streamed
+## here, because a villager is the one thing in the live square that moves: a
+## dictionary keyed on where they are would need rewriting every time one took
+## a step, and would be wrong for the fraction of a second they spend between
+## two cells.
+var _folk := {}
 ## What the world no longer looks like: cell -> the kind that is there now, or
 ## `Harvestable.GONE` for nothing. The only record of your work on the map, and it
 ## holds one entry per cell you have actually touched rather than one per cell.
@@ -351,15 +365,17 @@ func _chunk_of(cell: Vector2i) -> Vector2i:
 
 ## Brings the square of world around you into being, and lets the rest go.
 ##
-## Three things live in that square: the props you could reach, the walls that
-## make water water, and the ripples that say where the fish are. None of them is
-## saved, because `World` can always say what belongs there and `_worked` says
-## what you did to it.
+## Four things live in that square: the props you could reach, the walls that
+## make water water, the ripples that say where the fish are, and the people who
+## live nearby. None of them is saved, because `World` can always say what
+## belongs there, `_worked` says what you did to it, and `Folk` says who lives
+## where.
 func _stream() -> void:
 	var live := _live()
 	_stream_props(live)
 	_stream_walls(live)
 	_stream_shoals(live)
+	_stream_folk(live)
 
 
 ## The square of the world that is real right now.
@@ -384,6 +400,42 @@ func _stream_props(live: Rect2i) -> void:
 			var kind: int = _worked.get(cell, World.prop_at(cell))
 			if kind != Harvestable.GONE:
 				_add_prop(cell, kind)
+	_stand_in_front()
+
+
+## The people whose homes are in the live square, and nobody else.
+##
+## This is the one streamer that does not sweep the square looking for what
+## belongs in it. There are twenty people in the world and the table says where
+## each of them lives, so the question "who is near?" is twenty comparisons
+## rather than two and a half thousand cell lookups - and it stays twenty when
+## the world gets bigger. Which is the same reason `_stream_props` is keyed on
+## the chunk: the cheap question is the one worth asking often.
+##
+## They are let go the same way the props are, and they come back standing at
+## home rather than where they had wandered to. That is a pop nobody can see:
+## the live square reaches twenty-five cells past the edge of the screen, so by
+## the time a villager is forgotten they have been out of sight for a while.
+func _stream_folk(live: Rect2i) -> void:
+	for who in _folk.keys():
+		if not live.has_point(Folk.KINDS[who]["home"]):
+			_folk[who].queue_free()
+			_folk.erase(who)
+
+	for who: int in Folk.KINDS:
+		var home: Vector2i = Folk.KINDS[who]["home"]
+		if _folk.has(who) or not live.has_point(home):
+			continue
+		var person := VillagerScene.instantiate()
+		person.who = who
+		person.home = home
+		person.position = Grid.cell_to_world(home)
+		# Handed the question rather than left to answer it: whether a cell can
+		# be stood in depends on the planks you laid and the trees you felled,
+		# and that is this script's to know, not theirs.
+		person.can_stand = _walkable
+		_entities.add_child(person)
+		_folk[who] = person
 	_stand_in_front()
 
 
@@ -549,6 +601,8 @@ func _notice(cell: Vector2i) -> void:
 		return
 	if _notice_water(cell):
 		return
+	if _notice_folk(cell):
+		return
 	if _notice_field(cell):
 		return
 	# And a roof only once the workshop is an idea he has had. Being able to
@@ -558,6 +612,18 @@ func _notice(cell: Vector2i) -> void:
 			and Toolkit.can_pay(_carried, House.STAGES[House.FLOOR]["costs"]) \
 			and _thought.think(&"refugio"):
 		return
+
+
+## That there is somebody there, the first time one is close enough to talk to.
+##
+## It asks the villagers that are already streamed in rather than the table,
+## which is the difference between noticing a person and knowing one lives
+## nearby: a hut over the hill with somebody in it is not a meeting.
+func _notice_folk(cell: Vector2i) -> bool:
+	for person: Villager in _folk.values():
+		if Grid.world_to_cell(person.position).distance_to(cell) <= FOLK_REACH:
+			return _thought.think(&"gente")
+	return false
 
 
 ## What to think about the ground he is standing on, in the order the work

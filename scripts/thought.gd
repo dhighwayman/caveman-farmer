@@ -59,6 +59,8 @@ const HINTS := {
 		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
 	&"semilla_hallada": {"press": &"", "key": "",
 		"text": "Entre las hojas había grano. Esto sí se puede sembrar: lo llevo en los huecos del 6 al 9."},
+	&"gente": {"press": &"", "key": "",
+		"text": "Hay alguien ahí. No estoy solo en toda esta tierra."},
 	&"cosecha": {"press": &"", "key": "",
 		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
 	&"talar": {"press": &"gather", "key": "E",
