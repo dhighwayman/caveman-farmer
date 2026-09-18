@@ -1789,6 +1789,11 @@ const TOP := 1
 const RIGHT := 2
 const BOTTOM := 4
 const LEFT := 8
+## The four orthogonal steps. `AROUND` is the eight, and the two are not
+## interchangeable: a mask of which sides have a bank wants all eight, and a
+## distance to a frontier wants only the four that are actually one cell away.
+const SIDES := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+
 const EDGE_FRAME := [
 	0, 0, 1, 5, 2, 0, 6, 5, 3, 4, 1, 4, 7, 7, 6, 4,
 ]
@@ -1962,15 +1967,84 @@ static func _water_around(cell: Vector2i) -> int:
 	return mask
 
 
-## The zone a cell is drawn as, which near a frontier is sometimes the one next
-## door. One cell in three within two of the boundary, which is enough to read as
-## the woods thinning out rather than stopping.
+## How far a frontier reaches, and how likely a cell is to wear the neighbouring
+## zone's ground at each distance from it. `BLEND[0]` is a cell with a different
+## zone right beside it.
+##
+## The falloff is the whole point, and it is what this did not have. The first
+## version borrowed the neighbour's tile with a flat one-in-three chance anywhere
+## within two cells, and a constant probability does not read as a gradient - it
+## reads as a two-cell band of speckle with a hard edge on both sides, which is
+## two hard edges where there was one. Dropping 72, 45, 24, 10, 3 gives the eye
+## something it recognises: one ground giving way to another.
+##
+## Three cells and not five, which is the other half of a lesson learned by
+## looking at it: an isolated cell four steps from the frontier does not read as a
+## gradient, it reads as a mistake.
+const BLEND := [78, 44, 20]
+
+## How different two zones have to look before they stop interleaving at all.
+##
+## This is the bit that had to be measured rather than guessed, and the number it
+## scales by was already in the table: `chart`, the colour a zone gets on the map.
+## Two grounds that look alike can trade whole cells and read as one giving way to
+## the other; two that do not, cannot. A lone cell of beach sand dropped into the
+## middle of green grass is not a fringe, it is a bright orange square, and it
+## looks exactly like a bug.
+##
+## Measured across the frontiers this world actually has: bog against leaves is
+## 0.12 apart and marsh against grass 0.15, which want to mix freely; grass
+## against sand is 0.44 and snow against leaves is **1.14**, which want a clean
+## line and will get a proper edge of their own rather than a dither.
+const BLEND_FAR := 0.50
+
+## The zone a cell is drawn as, which near a frontier is often the one next door.
+##
+## Note that it borrows from the **nearest** differing zone rather than from a
+## random direction. That is what aims the gradient: a cell on the plain two steps
+## from the wood goes green-dark, not snowy, however close the mountains happen to
+## be on the other side.
 static func _blurred(cell: Vector2i, zone: int) -> int:
-	if roll(cell, 19349663) >= 34:
+	for distance in BLEND.size():
+		var near := _neighbouring_zone(cell, zone, distance + 1)
+		if near == zone:
+			continue
+		# Found the frontier's distance. Whether this particular cell takes the
+		# neighbour's ground is a roll at that distance, scaled by how alike the
+		# two look - and the roll is the same every time, so a patch you learn
+		# stays where it is.
+		var chance: float = BLEND[distance] * _kinship(zone, near)
+		if roll(cell, 19349663) < chance:
+			return near
 		return zone
-	var step: Vector2i = AROUND[roll(cell, 4256233) % AROUND.size()]
-	var other := zone_at(cell + step * 2)
-	return other if ZONES[other]["walk"] else zone
+	return zone
+
+
+## How freely two zones may trade cells, from 1.0 for two that look the same down
+## to 0.0 for two that do not.
+static func _kinship(a: int, b: int) -> float:
+	var one: Color = ZONES[a]["chart"]
+	var two: Color = ZONES[b]["chart"]
+	var apart := Vector3(one.r - two.r, one.g - two.g, one.b - two.b).length()
+	return clampf(1.0 - apart / BLEND_FAR, 0.0, 1.0)
+
+
+## The nearest zone that is not this one, looked for at exactly `reach` cells out
+## in the four directions, or this one if there is none.
+##
+## Four directions and not eight: a diagonal at reach two is 2.8 cells away, so
+## mixing them into one ring would make the falloff lumpy. And they are gathered
+## rather than taken first-come, because a corner where three zones meet should
+## not always resolve the same way.
+static func _neighbouring_zone(cell: Vector2i, zone: int, reach: int) -> int:
+	var found: Array[int] = []
+	for step: Vector2i in SIDES:
+		var other := zone_at(cell + step * reach)
+		if other != zone and ZONES[other]["walk"] and not found.has(other):
+			found.append(other)
+	if found.is_empty():
+		return zone
+	return found[roll(cell, 4256233) % found.size()]
 
 
 ## A cell's own number from 0 to 99, for whichever scatter `salt` stands for.
@@ -2363,6 +2437,21 @@ const PropScene := preload("res://scenes/prop.tscn")
 const CHUNK := 10
 const CHUNKS := 2
 
+## How far a wall reaches out past its own cell, in pixels.
+##
+## It exists because of where the bank is *drawn*. A cell of dry land with the
+## river beside it wears a bank tile, and that tile has water lapping into the
+## outer few pixels of the cell - so standing right up against the boundary put
+## him ankle deep in painted river, which looked like a bug and was really the art
+## and the collision disagreeing about where the water starts.
+##
+## Growing the wall is the cheap half of that argument and it is also the right
+## half: the water in the picture is where the water is. Kept small enough that a
+## one-cell gap is still a gap - 32 less twice this is 20 pixels, and he is 8
+## across - because the fords are one and two cells wide and they have to stay
+## crossable.
+const BANK := 6.0
+
 ## Cells around the very first spot cleared of props, so the game does not begin
 ## with a tree drawn on top of you. It is written into `_worked` before anything
 ## is streamed in, which makes the clearing the first thing you ever changed about
@@ -2483,6 +2572,8 @@ var _lit: Node2D = null
 ## nowhere, so that the first frame counts as arriving somewhere.
 var _chunk := NOWHERE
 var _cell := NOWHERE
+## Which way he was looking when the hints last ran.
+var _look := Vector2i.ZERO
 ## Which zone you are in, and which ones you have ever been in. `-1` is no zone at
 ## all, so waking up counts as arriving in the plain.
 var _zone := -1
@@ -2517,9 +2608,14 @@ func _process(_delta: float) -> void:
 	if _house:
 		_house.show_inside(_house.covers(cell))
 
-	if cell == _cell:
+	# Turning on the spot changes what the key would act on, so it counts as
+	# arriving somewhere new - and it has to, because a solid tree is a tree you
+	# can only ever face. Pressed up against one, your cell never changes again.
+	var look := _player.facing_step()
+	if cell == _cell and look == _look:
 		return
 	_cell = cell
+	_look = look
 	var zone := World.zone_at(cell)
 	if zone != _zone:
 		_zone = zone
@@ -2615,7 +2711,7 @@ func _limit_camera() -> void:
 func _aim(cell: Vector2i) -> void:
 	var aim: Node2D = null
 	var crop: Crop = _crops.get(cell)
-	var prop: Harvestable = _props.get(cell)
+	var prop: Harvestable = _props.get(_target(cell))
 	if crop and crop.ripe():
 		aim = crop
 	elif prop and prop.workable():
@@ -2628,6 +2724,29 @@ func _aim(cell: Vector2i) -> void:
 	_lit = aim
 	if _lit:
 		_lit.highlight(true)
+
+
+## The cell the action key acts on.
+##
+## Two answers, and which one you get depends on what is there, because the two
+## kinds of work happen from different places. You stand **on** the field you are
+## tilling and **in front of** the tree you are felling - so a solid prop one step
+## ahead is the target, and everything else is still underfoot.
+##
+## That is a real change to the oldest rule in this file, and it is what solid
+## trees cost. It was "the active cell is the one under your feet", which was only
+## ever true because you could stand in everything.
+func _target(cell: Vector2i) -> Vector2i:
+	# Underfoot first, which keeps the old rule intact wherever it still applies:
+	# you are standing on it, so there is nothing to be ambiguous about.
+	var here: Harvestable = _props.get(cell)
+	if here and here.workable():
+		return cell
+	var ahead := cell + _player.facing_step()
+	var prop: Harvestable = _props.get(ahead)
+	if prop and Harvestable.blocks(prop.kind) and prop.workable():
+		return ahead
+	return cell
 
 
 func _on_stepped() -> void:
@@ -2645,12 +2764,16 @@ func _chunk_of(cell: Vector2i) -> Vector2i:
 ## saved, because `World` can always say what belongs there and `_worked` says
 ## what you did to it.
 func _stream() -> void:
-	var span := (CHUNKS * 2 + 1) * CHUNK
-	var live := Rect2i((_chunk - Vector2i.ONE * CHUNKS) * CHUNK,
-		Vector2i(span, span))
+	var live := _live()
 	_stream_props(live)
 	_stream_walls(live)
 	_stream_shoals(live)
+
+
+## The square of the world that is real right now.
+func _live() -> Rect2i:
+	var span := (CHUNKS * 2 + 1) * CHUNK
+	return Rect2i((_chunk - Vector2i.ONE * CHUNKS) * CHUNK, Vector2i(span, span))
 
 
 func _stream_props(live: Rect2i) -> void:
@@ -2704,6 +2827,7 @@ func _add_wall(from_x: int, to_x: int, y: int) -> void:
 	var half := Grid.TILE_SIZE * 0.5
 	var rect := Rect2(Grid.cell_to_world(Vector2i(from_x, y)) - half,
 		Vector2((to_x - from_x) * Grid.TILE_SIZE.x, Grid.TILE_SIZE.y))
+	rect = rect.grow(BANK)
 	var shape := RectangleShape2D.new()
 	shape.size = rect.size
 	var collider := CollisionShape2D.new()
@@ -2729,7 +2853,13 @@ func _add_prop(cell: Vector2i, kind: int) -> void:
 	prop.gathered.connect(_on_gathered)
 	# Both of these write down what the world can no longer tell you: what this
 	# cell has turned into, and that it is empty now.
-	prop.became.connect(func(next: int) -> void: _worked[cell] = next)
+	prop.became.connect(func(next: int) -> void:
+		_worked[cell] = next
+		# A tree that has just become a log is a wall that has to come down. The
+		# walls are otherwise only rebuilt when you cross a chunk, which would
+		# leave you shoving at the ghost of something you had already felled.
+		if Harvestable.blocks(prop.kind) != Harvestable.blocks(next):
+			_stream_walls(_live()))
 	prop.emptied.connect(func() -> void:
 		_worked[cell] = Harvestable.GONE
 		_props.erase(cell))
@@ -2758,7 +2888,24 @@ func _player_cell() -> Vector2i:
 ## the one thing the ground does not know about, which is the planks you have laid
 ## over it.
 func _walkable(cell: Vector2i) -> bool:
-	return _decks.has(cell) or World.walkable(cell)
+	if _decks.has(cell):
+		return true
+	if not World.walkable(cell):
+		return false
+	# Whatever replaced the prop cleared the way: a crop grows in open ground, a
+	# fire is banked in open ground, and a floor is a floor. These are the same
+	# exclusions `_stream_props` makes, and they have to agree or there would be an
+	# invisible tree standing inside your hut.
+	if _crops.has(cell) or _fires.has(cell):
+		return true
+	if _house and _house.covers(cell):
+		return true
+	# A tree standing in a cell is as solid as the cell being water. Read from
+	# `_worked` and not from `_props`, because `_worked` is the record of what you
+	# changed and covers cells whose node has not been streamed in yet - and it
+	# falls back to what the world says should be standing there.
+	var kind: int = _worked.get(cell, World.prop_at(cell))
+	return not Harvestable.blocks(kind)
 
 
 # --------------------------------------------------------------------------
@@ -2805,7 +2952,7 @@ func _arrive(zone: int) -> void:
 ## his feet is the only one `E` can reach - and the field hints wait until there
 ## is grain in the bag to put in the ground.
 func _notice(cell: Vector2i) -> void:
-	var prop: Harvestable = _props.get(cell)
+	var prop: Harvestable = _props.get(_target(cell))
 	if prop and prop.workable() and _notice_prop(prop.kind):
 		return
 	if _notice_water(cell):
@@ -2982,7 +3129,8 @@ func _on_gather_requested() -> void:
 		_harvest(cell, crop)
 		return
 
-	var prop: Harvestable = _props.get(cell)
+	var at := _target(cell)
+	var prop: Harvestable = _props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
 		# Nothing to work underfoot, so what is in your hands decides what that
@@ -3027,7 +3175,7 @@ func _on_gather_requested() -> void:
 
 	# Look the prop up again rather than trusting the one from before the wait:
 	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _props.get(cell)
+	var still: Harvestable = _props.get(at)
 	if still:
 		still.hit()
 	# Whatever the swing was, the noise it makes is the gesture's rather than the
@@ -3040,7 +3188,7 @@ func _on_gather_requested() -> void:
 	# that the thing you were hitting is no longer what it was - a felled tree is
 	# still a prop on that cell, it is a log now, so "is it gone" would never
 	# fire for the one case this is for.
-	var after: Harvestable = _props.get(cell)
+	var after: Harvestable = _props.get(at)
 	if helping == Toolkit.NONE and (not after or after.kind != bare):
 		if bare == Harvestable.TREE:
 			_thought.think(&"hacha")

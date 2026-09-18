@@ -179,26 +179,52 @@ const GONE := -1
 ## Everything the five differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
-## it leaves behind, and `after` how long that takes to happen on its own.
+## it leaves behind, `after` how long that takes to happen on its own, and `solid`
+## whether you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
 ## loop - tree, then log - read as work followed by reward. And the six
 ## situations need only two animations: you swing at what is standing and stoop
 ## for what is lying about.
+##
+## **A felled tree pays twice**, and that is where most of the wood in the game
+## comes from: the last blow hands over three, and the log it leaves is worth two
+## more. Putting the bulk of it on the *tree* rather than on the log is what keeps
+## a stray log lying in the grass worth picking up without making it the best
+## source of timber in the world - which is what raising the log's own yield would
+## have done, since the tree and the log are the same kind.
+##
+## `solid` is only true for the two things that take several blows, and that is
+## not arbitrary either: those are the two that are **drawn standing up**. You can
+## see that a tree occupies space, so being stopped by it is what you expect;
+## being stopped by a stone lying flat on the ground is not.
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": WOOD, "after": 0.0},
+		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
+		"solid": true},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": STONE, "after": 0.0},
+		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
+		"solid": true},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0},
+		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
+		"solid": false},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
-		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0},
+		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
+		"solid": false},
 }
+
+
+## Whether a kind blocks the way. A free function because `main.gd` asks it about
+## cells it has no node for - `_worked` remembers a kind, not a `Harvestable` -
+## and `GONE` has to answer "no" without a row of its own.
+static func blocks(kind: int) -> bool:
+	return KINDS.get(kind, {}).get("solid", false)
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
@@ -517,26 +543,52 @@ const GONE := -1
 ## Everything the five differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
-## it leaves behind, and `after` how long that takes to happen on its own.
+## it leaves behind, `after` how long that takes to happen on its own, and `solid`
+## whether you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
 ## loop - tree, then log - read as work followed by reward. And the six
 ## situations need only two animations: you swing at what is standing and stoop
 ## for what is lying about.
+##
+## **A felled tree pays twice**, and that is where most of the wood in the game
+## comes from: the last blow hands over three, and the log it leaves is worth two
+## more. Putting the bulk of it on the *tree* rather than on the log is what keeps
+## a stray log lying in the grass worth picking up without making it the best
+## source of timber in the world - which is what raising the log's own yield would
+## have done, since the tree and the log are the same kind.
+##
+## `solid` is only true for the two things that take several blows, and that is
+## not arbitrary either: those are the two that are **drawn standing up**. You can
+## see that a tree occupies space, so being stopped by it is what you expect;
+## being stopped by a stone lying flat on the ground is not.
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": WOOD, "after": 0.0},
+		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
+		"solid": true},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
-		"gives": &"", "amount": 0, "becomes": STONE, "after": 0.0},
+		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
+		"solid": true},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0},
+		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0},
+		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
+		"solid": false},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
-		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0},
+		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
+		"solid": false},
 }
+
+
+## Whether a kind blocks the way. A free function because `main.gd` asks it about
+## cells it has no node for - `_worked` remembers a kind, not a `Harvestable` -
+## and `GONE` has to answer "no" without a row of its own.
+static func blocks(kind: int) -> bool:
+	return KINDS.get(kind, {}).get("solid", false)
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
@@ -1109,6 +1161,20 @@ func _animate_action(delta: float) -> void:
 ## sheet only obeys it on the side row — mirroring the front or the back would move
 ## the hide to the other shoulder — while the action sheets always do, because they
 ## are only drawn turned.
+## Which way he is looking, as a step to the next cell.
+##
+## This is what a solid tree made necessary. The active cell used to be the one
+## under his feet, full stop, and that worked because you could stand in
+## everything; you cannot stand in a tree any more, so the thing he is about to
+## work is the cell he is **facing**. Two pieces of state already said where that
+## is - the row he is drawn on and whether he is mirrored - so there is nothing
+## new to keep in step.
+func facing_step() -> Vector2i:
+	if _row == SIDE:
+		return Vector2i.LEFT if _facing_left else Vector2i.RIGHT
+	return Vector2i.DOWN if _row == FRONT else Vector2i.UP
+
+
 func _face(left: bool) -> void:
 	_facing_left = left
 	_walk.flip_h = left and _row == SIDE
@@ -1156,6 +1222,21 @@ const PropScene := preload("res://scenes/prop.tscn")
 ## times. This way it happens once every ten cells and the work between is none.
 const CHUNK := 10
 const CHUNKS := 2
+
+## How far a wall reaches out past its own cell, in pixels.
+##
+## It exists because of where the bank is *drawn*. A cell of dry land with the
+## river beside it wears a bank tile, and that tile has water lapping into the
+## outer few pixels of the cell - so standing right up against the boundary put
+## him ankle deep in painted river, which looked like a bug and was really the art
+## and the collision disagreeing about where the water starts.
+##
+## Growing the wall is the cheap half of that argument and it is also the right
+## half: the water in the picture is where the water is. Kept small enough that a
+## one-cell gap is still a gap - 32 less twice this is 20 pixels, and he is 8
+## across - because the fords are one and two cells wide and they have to stay
+## crossable.
+const BANK := 6.0
 
 ## Cells around the very first spot cleared of props, so the game does not begin
 ## with a tree drawn on top of you. It is written into `_worked` before anything
@@ -1277,6 +1358,8 @@ var _lit: Node2D = null
 ## nowhere, so that the first frame counts as arriving somewhere.
 var _chunk := NOWHERE
 var _cell := NOWHERE
+## Which way he was looking when the hints last ran.
+var _look := Vector2i.ZERO
 ## Which zone you are in, and which ones you have ever been in. `-1` is no zone at
 ## all, so waking up counts as arriving in the plain.
 var _zone := -1
@@ -1311,9 +1394,14 @@ func _process(_delta: float) -> void:
 	if _house:
 		_house.show_inside(_house.covers(cell))
 
-	if cell == _cell:
+	# Turning on the spot changes what the key would act on, so it counts as
+	# arriving somewhere new - and it has to, because a solid tree is a tree you
+	# can only ever face. Pressed up against one, your cell never changes again.
+	var look := _player.facing_step()
+	if cell == _cell and look == _look:
 		return
 	_cell = cell
+	_look = look
 	var zone := World.zone_at(cell)
 	if zone != _zone:
 		_zone = zone
@@ -1409,7 +1497,7 @@ func _limit_camera() -> void:
 func _aim(cell: Vector2i) -> void:
 	var aim: Node2D = null
 	var crop: Crop = _crops.get(cell)
-	var prop: Harvestable = _props.get(cell)
+	var prop: Harvestable = _props.get(_target(cell))
 	if crop and crop.ripe():
 		aim = crop
 	elif prop and prop.workable():
@@ -1422,6 +1510,29 @@ func _aim(cell: Vector2i) -> void:
 	_lit = aim
 	if _lit:
 		_lit.highlight(true)
+
+
+## The cell the action key acts on.
+##
+## Two answers, and which one you get depends on what is there, because the two
+## kinds of work happen from different places. You stand **on** the field you are
+## tilling and **in front of** the tree you are felling - so a solid prop one step
+## ahead is the target, and everything else is still underfoot.
+##
+## That is a real change to the oldest rule in this file, and it is what solid
+## trees cost. It was "the active cell is the one under your feet", which was only
+## ever true because you could stand in everything.
+func _target(cell: Vector2i) -> Vector2i:
+	# Underfoot first, which keeps the old rule intact wherever it still applies:
+	# you are standing on it, so there is nothing to be ambiguous about.
+	var here: Harvestable = _props.get(cell)
+	if here and here.workable():
+		return cell
+	var ahead := cell + _player.facing_step()
+	var prop: Harvestable = _props.get(ahead)
+	if prop and Harvestable.blocks(prop.kind) and prop.workable():
+		return ahead
+	return cell
 
 
 func _on_stepped() -> void:
@@ -1439,12 +1550,16 @@ func _chunk_of(cell: Vector2i) -> Vector2i:
 ## saved, because `World` can always say what belongs there and `_worked` says
 ## what you did to it.
 func _stream() -> void:
-	var span := (CHUNKS * 2 + 1) * CHUNK
-	var live := Rect2i((_chunk - Vector2i.ONE * CHUNKS) * CHUNK,
-		Vector2i(span, span))
+	var live := _live()
 	_stream_props(live)
 	_stream_walls(live)
 	_stream_shoals(live)
+
+
+## The square of the world that is real right now.
+func _live() -> Rect2i:
+	var span := (CHUNKS * 2 + 1) * CHUNK
+	return Rect2i((_chunk - Vector2i.ONE * CHUNKS) * CHUNK, Vector2i(span, span))
 
 
 func _stream_props(live: Rect2i) -> void:
@@ -1498,6 +1613,7 @@ func _add_wall(from_x: int, to_x: int, y: int) -> void:
 	var half := Grid.TILE_SIZE * 0.5
 	var rect := Rect2(Grid.cell_to_world(Vector2i(from_x, y)) - half,
 		Vector2((to_x - from_x) * Grid.TILE_SIZE.x, Grid.TILE_SIZE.y))
+	rect = rect.grow(BANK)
 	var shape := RectangleShape2D.new()
 	shape.size = rect.size
 	var collider := CollisionShape2D.new()
@@ -1523,7 +1639,13 @@ func _add_prop(cell: Vector2i, kind: int) -> void:
 	prop.gathered.connect(_on_gathered)
 	# Both of these write down what the world can no longer tell you: what this
 	# cell has turned into, and that it is empty now.
-	prop.became.connect(func(next: int) -> void: _worked[cell] = next)
+	prop.became.connect(func(next: int) -> void:
+		_worked[cell] = next
+		# A tree that has just become a log is a wall that has to come down. The
+		# walls are otherwise only rebuilt when you cross a chunk, which would
+		# leave you shoving at the ghost of something you had already felled.
+		if Harvestable.blocks(prop.kind) != Harvestable.blocks(next):
+			_stream_walls(_live()))
 	prop.emptied.connect(func() -> void:
 		_worked[cell] = Harvestable.GONE
 		_props.erase(cell))
@@ -1552,7 +1674,24 @@ func _player_cell() -> Vector2i:
 ## the one thing the ground does not know about, which is the planks you have laid
 ## over it.
 func _walkable(cell: Vector2i) -> bool:
-	return _decks.has(cell) or World.walkable(cell)
+	if _decks.has(cell):
+		return true
+	if not World.walkable(cell):
+		return false
+	# Whatever replaced the prop cleared the way: a crop grows in open ground, a
+	# fire is banked in open ground, and a floor is a floor. These are the same
+	# exclusions `_stream_props` makes, and they have to agree or there would be an
+	# invisible tree standing inside your hut.
+	if _crops.has(cell) or _fires.has(cell):
+		return true
+	if _house and _house.covers(cell):
+		return true
+	# A tree standing in a cell is as solid as the cell being water. Read from
+	# `_worked` and not from `_props`, because `_worked` is the record of what you
+	# changed and covers cells whose node has not been streamed in yet - and it
+	# falls back to what the world says should be standing there.
+	var kind: int = _worked.get(cell, World.prop_at(cell))
+	return not Harvestable.blocks(kind)
 
 
 # --------------------------------------------------------------------------
@@ -1599,7 +1738,7 @@ func _arrive(zone: int) -> void:
 ## his feet is the only one `E` can reach - and the field hints wait until there
 ## is grain in the bag to put in the ground.
 func _notice(cell: Vector2i) -> void:
-	var prop: Harvestable = _props.get(cell)
+	var prop: Harvestable = _props.get(_target(cell))
 	if prop and prop.workable() and _notice_prop(prop.kind):
 		return
 	if _notice_water(cell):
@@ -1776,7 +1915,8 @@ func _on_gather_requested() -> void:
 		_harvest(cell, crop)
 		return
 
-	var prop: Harvestable = _props.get(cell)
+	var at := _target(cell)
+	var prop: Harvestable = _props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
 		# Nothing to work underfoot, so what is in your hands decides what that
@@ -1821,7 +1961,7 @@ func _on_gather_requested() -> void:
 
 	# Look the prop up again rather than trusting the one from before the wait:
 	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _props.get(cell)
+	var still: Harvestable = _props.get(at)
 	if still:
 		still.hit()
 	# Whatever the swing was, the noise it makes is the gesture's rather than the
@@ -1834,7 +1974,7 @@ func _on_gather_requested() -> void:
 	# that the thing you were hitting is no longer what it was - a felled tree is
 	# still a prop on that cell, it is a log now, so "is it gone" would never
 	# fire for the one case this is for.
-	var after: Harvestable = _props.get(cell)
+	var after: Harvestable = _props.get(at)
 	if helping == Toolkit.NONE and (not after or after.kind != bare):
 		if bare == Harvestable.TREE:
 			_thought.think(&"hacha")
