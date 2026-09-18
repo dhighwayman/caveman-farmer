@@ -160,6 +160,12 @@ cycle.
 Frame 8 leads back into frame 1. The head bobs down in frames 2 and 6 and up in
 4 and 8, by a small amount.
 
+The stride has to be BIG. On the contact frames 1 and 5 the two feet are at
+least a third of the whole figure's height apart from each other. On the pass
+frames 3 and 7 the legs are together and the two feet touch or overlap, so that
+you can see only one leg. A walk where the feet stay the same distance apart in
+all eight frames is not a walk, it is a figure being slid along the ground.
+
 In every frame the body stays centred on the same vertical line, and the bottom
 of the lower foot sits on one common horizontal line across the whole row.
 

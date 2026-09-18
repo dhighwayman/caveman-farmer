@@ -807,6 +807,27 @@ prompt.** Ameka, con Nano Banana 2, adjuntando su tarjeta:
   exige ahora que los hombros, los brazos y el torso sigan viéndose separados
   del pelo, sea cual sea el peinado.
 
+**Y la zancada se mide, no se mira.** El segundo intento salió con las tres
+hojas limpias y con un andar que *parecía* andar. Contando el hueco entre los
+dos pies fotograma a fotograma, comparado con el del propio jugador:
+
+```
+jugador   5  2  0  3  4  1  0  0
+generada  3  2  2  1  1  2  1  2
+```
+
+Los pies **no se juntan nunca**. La zancada tiene la mitad de amplitud y no
+cierra, así que el fotograma de apoyo no existe y `Villager.STANDING`, que vale
+2 porque el dibujo lo puso ahí, cae en una pose a medio paso: un aldeano quieto
+se queda tieso a mitad de zancada, que es el error del que se habla en la
+lección 10. El encargo pide ahora los dos extremos con un número —en el contacto
+los pies a un tercio de la altura de la figura, en el apoyo juntos o solapados—
+y dice por qué: un andar en el que los pies están a la misma distancia en los
+ocho fotogramas no es un andar, es una figura que resbala por el suelo.
+
+Es la misma clase de comprobación que la proporción, y por la misma razón: a
+ojo, esa hoja pasaba.
+
 Una más, de logística: el generador entrega **JPEG**, y aquí no hay decodificador
 de JPEG. Además un JPEG de arte plano trae ruido alrededor de cada borde duro,
 que es justo lo que el recorte y el cuantizador no necesitan. Guarda en PNG si el
