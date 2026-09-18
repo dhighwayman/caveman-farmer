@@ -12,6 +12,7 @@ invocation reproduces the committed asset.
 
   python3 tools/import_art.py inspect <file.png>
   python3 tools/import_art.py character <file.png>
+  python3 tools/import_art.py villagers <file.png> <n>  (one of the twenty, replaced)
   python3 tools/import_art.py tiles <file.png>
   python3 tools/import_art.py crops <file.png>
   python3 tools/import_art.py actions <file.png>
@@ -649,6 +650,43 @@ def cmd_character(paths, frame_h=32, columns=8, first=0, last=-1, colours=16):
                  colours=colours, per_source=True)
 
 
+def cmd_villagers(paths, which=0, frame_h=34, columns=8, first=0, last=-1,
+                  colours=16):
+    """One villager's walk sheet, into the cell `make_villagers.py` already set.
+
+    The twenty villagers are drawn from a table, and this is how any one of
+    them gets replaced by generated art without the other nineteen moving. Give
+    it the same three sources `character` wants - side, front, back - and the
+    number of the villager it is replacing:
+
+        python3 tools/import_art.py villagers \
+            art_src/nara_lado.png art_src/nara_frente.png \
+            art_src/nara_espalda.png 13
+
+    Everything else here lets the art decide the cell and then prints the
+    `offset` the scene needs. This one cannot, and that is the whole difference:
+    a villager has to drop into the same `Sprite2D` as the other nineteen -
+    `hframes = 8`, `vframes = 3`, `offset = Vector2(0, -18)` - so the cell is
+    handed in at 26x36 and the figure is fitted to it. A sheet that chose its
+    own cell would be a villager who is a different size to everyone else and
+    whose feet are in the wrong place.
+
+    `frame_h` is how tall this villager is inside that cell, and it is the one
+    number worth thinking about, because it is where age and build live: 34
+    fills the cell like a grown adult, 31 is an elder or a youth, 25 is a child.
+    Those are the `tall` column of `make_villagers.AGES`, which is the thing to
+    match so the new one stands in a crowd of the old ones without looking like
+    it wandered in from another game.
+
+    `per_source` for the same reason `character` needs it: the three views are
+    three separate generations and the generator does not draw anybody the same
+    size twice, so each source is measured against itself.
+    """
+    _build_sheet(paths, "villager_%02d.png" % which, head_anchor, frame_h,
+                 columns, first, last, colours=colours, per_source=True,
+                 cell=(26, 36))
+
+
 def cmd_crops(path, frame_h=30, columns=3, first=0, last=-1, colours=14):
     """Extracts crop growth stages, rooted at a common stem position."""
     _build_sheet(path, "crop.png", base_anchor, frame_h, columns, first, last,
@@ -742,7 +780,8 @@ def thin_the_cord(sheet):
 
 
 def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
-                 shapes=False, colours=16, per_source=False, retouch=None):
+                 shapes=False, colours=16, per_source=False, retouch=None,
+                 cell=None):
     # Several sources are read as one batch, in the order given, because the
     # palette and the cell have to be decided across all of the frames at once. A
     # sheet whose rows came from separate runs would have a different-sized
@@ -807,6 +846,28 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
     cell_w = int(reach) * 2 + 2
     cell_h = max(len(f) for f in scaled) + 1
     cell_h += cell_h % 2
+
+    # `cell` overrides all of that, for the one case where the cell is not this
+    # sheet's to decide: a sheet that has to line up with one that already
+    # exists. Everywhere else the art sets the cell and the scene is told what
+    # came out - see the `offset` this function prints - which is the right way
+    # round when the sheet is the only one of its kind.
+    #
+    # It is a hard override and not a minimum, so a frame that does not fit gets
+    # trimmed rather than quietly widening the cell and breaking the alignment
+    # this was asked for. That is worth saying out loud, hence the warning.
+    if cell:
+        want_w, want_h = cell
+        widest = max(len(f[0]) for f in scaled)
+        tallest = max(len(f) for f in scaled)
+        if widest > want_w or tallest > want_h:
+            print("warning: frames are up to %dx%d and the cell is %dx%d - "
+                  "%s will be clipped. Lower frame_h, or give the sheet more "
+                  "room either side of the figure."
+                  % (widest, tallest, want_w, want_h,
+                     "both edges" if widest > want_w and tallest > want_h
+                     else ("the sides" if widest > want_w else "the top")))
+        cell_w, cell_h = want_w, want_h
 
     sheet_rows = (len(scaled) + columns - 1) // columns
     sheet = blank(cell_w * columns, cell_h * sheet_rows)
@@ -1608,6 +1669,8 @@ def main():
         cmd_inspect(path)
     elif command == "character":
         cmd_character(paths, *extra)
+    elif command == "villagers":
+        cmd_villagers(paths, *extra)
     elif command == "tiles":
         cmd_tiles(path, *extra)
     elif command == "crops":

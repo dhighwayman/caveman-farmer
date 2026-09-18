@@ -27,7 +27,7 @@ python3 tools/make_villagers.py           # redraw the twenty villagers from the
 python3 tools/make_villagers.py preview 3 # ...one of them as text
 ```
 
-`import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
+`import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
 `tools`, `long`, `props`, `ground`, `terrain`, `house`, `screen`, `emblem`,
 `icons`, `tool_icons`, `button_icons`, `edges` (the last takes no file). `ground` and `terrain`
 are the same code over two name lists, because a generator draws four or five
@@ -35,9 +35,15 @@ ground panels well and ten badly, and the batch is what shares a palette; `long`
 is the third character sheet, for the two actions that are not blows.
 
 The sheet commands take **several sources as one batch** — `character` wants side,
-front and back — which is what makes them share a palette and a cell; `character` also measures its scale per source, because the
-generator does not draw the same character the same size twice. Every default is the size this game uses, so a bare run reproduces the
-committed asset. Never hand-edit anything in `assets/` — regenerate it from
+front and back — which is what makes them share a palette and a cell; `character`
+also measures its scale per source, because the generator does not draw the same
+character the same size twice. `villagers` wants those same three plus the number
+of the villager it replaces, and is the one command that does **not** get to pick
+its own cell: 26x36 is handed to it, because the sheet it writes has to stand in a
+crowd of the ones `make_villagers.py` drew and drop into the same `Sprite2D`. Its
+`frame_h` is where age lives — 34 fills the cell like an adult, 25 is a child — and
+the numbers to match are `make_villagers.AGES`' `tall` column. Every default is the
+size this game uses, so a bare run reproduces the committed asset. Never hand-edit anything in `assets/` — regenerate it from
 `art_src/` (which is gitignored: 13 MB the game never loads).
 
 Two traps when adding an importer mode:
