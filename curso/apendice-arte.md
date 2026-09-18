@@ -708,6 +708,64 @@ el nombre de cada icono escrito debajo **en inglés**. No pasa nada — se recor
 banda de abajo de la fuente antes de importar, que es dos líneas, y el detector se
 queda con los seis de arriba.
 
+### Los veinte aldeanos (`villager_NN.png`)
+
+Éstos son el caso raro: **ya existen antes de pedirlos**. Los dibuja
+`tools/make_villagers.py` a partir de una tabla, y esa versión dibujada no es un
+hueco a la espera de arte de verdad, es la **referencia** con la que se pide el
+arte de verdad.
+
+```
+python3 tools/villager_prompts.py        # el índice de los veinte
+python3 tools/villager_prompts.py 13     # los tres encargos de uno
+```
+
+El generador de prompts sale de la misma tabla que los dibujó, y eso es el
+asunto entero. Un encargo escrito a mano es un encargo que dice «pelo oscuro» de
+alguien a quien el dibujo puso rubio, y entonces la hoja nueva es un
+desconocido que se ha quedado con un nombre. Aquí la descripción no puede
+contradecir al dibujo porque no hay dos sitios donde mirar.
+
+Adjunta `assets/villager_NN.png` al encargo. El apéndice ya lo decía para todo
+lo demás y aquí se cobra: ese PNG lleva la paleta, la constitución, el pelo y la
+ropa de esa persona exactamente al tamaño en que el juego la dibuja.
+
+Lo que vuelve entra por un modo que **no elige su propia celda**:
+
+```
+python3 tools/import_art.py villagers \
+    art_src/13_lado.png art_src/13_frente.png art_src/13_espalda.png 13 31
+```
+
+El `13` es a quién sustituye y el `31` es `frame_h`, que es **la edad**: 34 llena
+la celda como un adulto, 31 es un mayor o un joven, 25 es un niño. Lo imprime el
+propio encargo, y son la columna `tall` de `make_villagers.AGES`. Si te lo saltas
+te sale un niño del tamaño de su padre.
+
+Dos cosas se aprendieron con el cavernícola y aquí están puestas de serie.
+
+**La proporción se comprueba sola.** Más arriba se cuenta que las tres hojas del
+personaje volvieron a 0,29, 0,49 y 0,62 de ancho entre alto, y que eso es un
+palo, un hombre y un barril que no hay escalado que arregle. El modo `villagers`
+lo mide al entrar y lo dice:
+
+```
+  13_lado.png: 152x220, ancho/alto = 0.69  [ok, se quiere 0.50-0.72]
+  13_frente.png: 152x219, ancho/alto = 0.69  [ok, se quiere 0.50-0.72]
+  13_espalda.png: 152x440, ancho/alto = 0.35  [FUERA DE RANGO, se quiere 0.50-0.72]
+     esta hoja no sirve: pide de nuevo fijando la proporción con un número, no
+     con palabras.
+```
+
+Una comprobación que hay que acordarse de hacer es una comprobación que alguien
+se salta a las dos de la mañana, y ésta es la única que no tiene arreglo después.
+
+**No llevan nada en las manos.** El encargo lo prohíbe expresamente, y no es
+manía: cualquier cosa sostenida cambia la silueta fotograma a fotograma, y eso
+rompe las dos medidas de las que vive el importador —el ancho que acaba de
+comprobar y el centroide de cabeza y hombros por el que centra—. El oficio se
+lleva en una banda cruzada al pecho, que es un color y no un objeto.
+
 ### Y después
 
 ```

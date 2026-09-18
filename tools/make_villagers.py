@@ -168,46 +168,54 @@ BUILDS = {
 #
 # `focus` is the only column nothing structural reads yet - it picks the sash -
 # and it is here because the roles are coming and this is where they will hang.
+#
+# `sex` is not read by the drawing at all, and is here anyway. At 26x36 the
+# honest differences between people are height, build, hair and dress, and those
+# are the columns above; drawing a woman and a man differently at this size ends
+# up as caricature rather than information. It is here because the moment anyone
+# is redrawn by an image generator - see `tools/villager_prompts.py` - the prompt
+# has to say who it is asking for, and a prompt that does not say comes back with
+# a different person every time. Ten and ten.
 VILLAGERS = [
-    {"name": "Ameka", "age": "adulto", "build": "fibroso", "skin": 1,
+    {"name": "Ameka", "sex": "f", "age": "adulto", "build": "fibroso", "skin": 1,
      "hair": ("largo", "black"), "wear": "hide", "focus": "pesca"},
-    {"name": "Bruk", "age": "adulto", "build": "ancho", "skin": 2,
+    {"name": "Bruk", "sex": "m", "age": "adulto", "build": "ancho", "skin": 2,
      "hair": ("corto", "dark"), "wear": "fur", "focus": "piedra"},
-    {"name": "Cira", "age": "joven", "build": "delgado", "skin": 3,
+    {"name": "Cira", "sex": "f", "age": "joven", "build": "delgado", "skin": 3,
      "hair": ("trenza", "chestnut"), "wear": "grass", "focus": "hierbas"},
-    {"name": "Dorn", "age": "mayor", "build": "recio", "skin": 1,
+    {"name": "Dorn", "sex": "m", "age": "mayor", "build": "recio", "skin": 1,
      "hair": ("calvo", "grey"), "wear": "dark_fur", "focus": "madera"},
-    {"name": "Enna", "age": "adulto", "build": "delgado", "skin": 4,
+    {"name": "Enna", "sex": "f", "age": "adulto", "build": "delgado", "skin": 4,
      "hair": ("recogido", "fair"), "wear": "pale_hide", "focus": "campo"},
-    {"name": "Fesk", "age": "nino", "build": "delgado", "skin": 2,
+    {"name": "Fesk", "sex": "m", "age": "nino", "build": "delgado", "skin": 2,
      "hair": ("revuelto", "brown"), "wear": "grass", "focus": "ninguno"},
-    {"name": "Gala", "age": "mayor", "build": "delgado", "skin": 3,
+    {"name": "Gala", "sex": "f", "age": "mayor", "build": "delgado", "skin": 3,
      "hair": ("largo", "white"), "wear": "ash", "focus": "fuego"},
-    {"name": "Hurn", "age": "adulto", "build": "recio", "skin": 0,
+    {"name": "Hurn", "sex": "m", "age": "adulto", "build": "recio", "skin": 0,
      "hair": ("revuelto", "black"), "wear": "hide", "focus": "caza"},
-    {"name": "Ika", "age": "joven", "build": "fibroso", "skin": 2,
+    {"name": "Ika", "sex": "f", "age": "joven", "build": "fibroso", "skin": 2,
      "hair": ("corto", "red"), "wear": "ochre", "focus": "cuero"},
-    {"name": "Juno", "age": "adulto", "build": "fibroso", "skin": 4,
+    {"name": "Juno", "sex": "m", "age": "adulto", "build": "fibroso", "skin": 4,
      "hair": ("recogido", "brown"), "wear": "hide", "focus": "madera"},
-    {"name": "Kesh", "age": "nino", "build": "delgado", "skin": 1,
+    {"name": "Kesh", "sex": "m", "age": "nino", "build": "delgado", "skin": 1,
      "hair": ("corto", "black"), "wear": "pale_hide", "focus": "ninguno"},
-    {"name": "Lira", "age": "adulto", "build": "recio", "skin": 3,
+    {"name": "Lira", "sex": "f", "age": "adulto", "build": "recio", "skin": 3,
      "hair": ("trenza", "dark"), "wear": "fur", "focus": "piedra"},
-    {"name": "Mok", "age": "mayor", "build": "ancho", "skin": 2,
+    {"name": "Mok", "sex": "m", "age": "mayor", "build": "ancho", "skin": 2,
      "hair": ("calvo", "white"), "wear": "ash", "focus": "cuero"},
-    {"name": "Nara", "age": "joven", "build": "delgado", "skin": 0,
+    {"name": "Nara", "sex": "f", "age": "joven", "build": "delgado", "skin": 0,
      "hair": ("largo", "black"), "wear": "grass", "focus": "campo"},
-    {"name": "Odro", "age": "adulto", "build": "ancho", "skin": 1,
+    {"name": "Odro", "sex": "m", "age": "adulto", "build": "ancho", "skin": 1,
      "hair": ("corto", "chestnut"), "wear": "dark_fur", "focus": "fuego"},
-    {"name": "Pila", "age": "adulto", "build": "delgado", "skin": 2,
+    {"name": "Pila", "sex": "f", "age": "adulto", "build": "delgado", "skin": 2,
      "hair": ("revuelto", "fair"), "wear": "ochre", "focus": "hierbas"},
-    {"name": "Quel", "age": "joven", "build": "recio", "skin": 4,
+    {"name": "Quel", "sex": "m", "age": "joven", "build": "recio", "skin": 4,
      "hair": ("corto", "brown"), "wear": "hide", "focus": "caza"},
-    {"name": "Rhea", "age": "mayor", "build": "fibroso", "skin": 3,
+    {"name": "Rhea", "sex": "f", "age": "mayor", "build": "fibroso", "skin": 3,
      "hair": ("recogido", "grey"), "wear": "pale_hide", "focus": "hierbas"},
-    {"name": "Suna", "age": "nino", "build": "delgado", "skin": 3,
+    {"name": "Suna", "sex": "f", "age": "nino", "build": "delgado", "skin": 3,
      "hair": ("trenza", "fair"), "wear": "grass", "focus": "ninguno"},
-    {"name": "Turok", "age": "adulto", "build": "recio", "skin": 2,
+    {"name": "Turok", "sex": "m", "age": "adulto", "build": "recio", "skin": 2,
      "hair": ("largo", "brown"), "wear": "fur", "focus": "pesca"},
 ]
 

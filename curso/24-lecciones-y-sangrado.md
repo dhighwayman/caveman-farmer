@@ -360,6 +360,8 @@ const HINTS := {
 		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
 	&"semilla_hallada": {"press": &"", "key": "",
 		"text": "Entre las hojas había grano. Esto sí se puede sembrar: lo llevo en los huecos del 6 al 9."},
+	&"gente": {"press": &"", "key": "",
+		"text": "Hay alguien ahí. No estoy solo en toda esta tierra."},
 	&"cosecha": {"press": &"", "key": "",
 		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
 	&"talar": {"press": &"gather", "key": "E",
@@ -1358,10 +1360,18 @@ def cmd_villagers(paths, which=0, frame_h=34, columns=8, first=0, last=-1,
     `per_source` for the same reason `character` needs it: the three views are
     three separate generations and the generator does not draw anybody the same
     size twice, so each source is measured against itself.
+
+    `ratio` is the check that the caveman's own three sheets failed and that the
+    appendix tells you to do by eye before importing anything. It is done here
+    instead, because a check you have to remember is a check somebody skips at
+    two in the morning - and this is the one thing that cannot be rescued
+    afterwards. Under 0.50 the figure is a stick and over 0.72 it is a barrel,
+    and no amount of scaling turns either of them into the person in the other
+    two sheets.
     """
     _build_sheet(paths, "villager_%02d.png" % which, head_anchor, frame_h,
                  columns, first, last, colours=colours, per_source=True,
-                 cell=(26, 36))
+                 cell=(26, 36), ratio=(0.50, 0.72))
 
 
 def cmd_crops(path, frame_h=30, columns=3, first=0, last=-1, colours=14):
@@ -1458,7 +1468,7 @@ def thin_the_cord(sheet):
 
 def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
                  shapes=False, colours=16, per_source=False, retouch=None,
-                 cell=None):
+                 cell=None, ratio=None):
     # Several sources are read as one batch, in the order given, because the
     # palette and the cell have to be decided across all of the frames at once. A
     # sheet whose rows came from separate runs would have a different-sized
@@ -1476,6 +1486,24 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
             print("%d shapes found" % len(found))
         else:
             found = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+        # How wide the figure is against how tall, measured per source and
+        # before anything is scaled. This is the check the appendix says to do
+        # by hand, and the reason it matters is that it is the one failure with
+        # no fix in code: three sheets of the same person that came back at
+        # 0.29, 0.49 and 0.62 are a stick, a man and a barrel, and scaling them
+        # all to one height does not make them one person, it makes the walk
+        # change shape every time he turns a corner.
+        if ratio and found:
+            wide = max(len(f[0]) for f in found)
+            high = max(len(f) for f in found)
+            how = wide / float(high)
+            verdict = "ok" if ratio[0] <= how <= ratio[1] else "FUERA DE RANGO"
+            print("  %s: %dx%d, ancho/alto = %.2f  [%s, se quiere %.2f-%.2f]"
+                  % (os.path.basename(path), wide, high, how, verdict,
+                     ratio[0], ratio[1]))
+            if verdict != "ok":
+                print("     esta hoja no sirve: pide de nuevo fijando la"
+                      " proporcion con un numero, no con palabras.")
         frames.extend(found)
         yardsticks.extend([max(len(f) for f in found)] * len(found) if found else [])
     if not frames:
@@ -2603,6 +2631,8 @@ const HINTS := {
 		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
 	&"semilla_hallada": {"press": &"", "key": "",
 		"text": "Entre las hojas había grano. Esto sí se puede sembrar: lo llevo en los huecos del 6 al 9."},
+	&"gente": {"press": &"", "key": "",
+		"text": "Hay alguien ahí. No estoy solo en toda esta tierra."},
 	&"cosecha": {"press": &"", "key": "",
 		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
 	&"talar": {"press": &"gather", "key": "E",
@@ -3549,10 +3579,18 @@ def cmd_villagers(paths, which=0, frame_h=34, columns=8, first=0, last=-1,
     `per_source` for the same reason `character` needs it: the three views are
     three separate generations and the generator does not draw anybody the same
     size twice, so each source is measured against itself.
+
+    `ratio` is the check that the caveman's own three sheets failed and that the
+    appendix tells you to do by eye before importing anything. It is done here
+    instead, because a check you have to remember is a check somebody skips at
+    two in the morning - and this is the one thing that cannot be rescued
+    afterwards. Under 0.50 the figure is a stick and over 0.72 it is a barrel,
+    and no amount of scaling turns either of them into the person in the other
+    two sheets.
     """
     _build_sheet(paths, "villager_%02d.png" % which, head_anchor, frame_h,
                  columns, first, last, colours=colours, per_source=True,
-                 cell=(26, 36))
+                 cell=(26, 36), ratio=(0.50, 0.72))
 
 
 def cmd_crops(path, frame_h=30, columns=3, first=0, last=-1, colours=14):
@@ -3649,7 +3687,7 @@ def thin_the_cord(sheet):
 
 def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
                  shapes=False, colours=16, per_source=False, retouch=None,
-                 cell=None):
+                 cell=None, ratio=None):
     # Several sources are read as one batch, in the order given, because the
     # palette and the cell have to be decided across all of the frames at once. A
     # sheet whose rows came from separate runs would have a different-sized
@@ -3667,6 +3705,24 @@ def _build_sheet(paths, out_name, anchor_of, frame_h, columns, first, last,
             print("%d shapes found" % len(found))
         else:
             found = [crop_box(rows, box) for box in find_frames(rows, width, height)]
+        # How wide the figure is against how tall, measured per source and
+        # before anything is scaled. This is the check the appendix says to do
+        # by hand, and the reason it matters is that it is the one failure with
+        # no fix in code: three sheets of the same person that came back at
+        # 0.29, 0.49 and 0.62 are a stick, a man and a barrel, and scaling them
+        # all to one height does not make them one person, it makes the walk
+        # change shape every time he turns a corner.
+        if ratio and found:
+            wide = max(len(f[0]) for f in found)
+            high = max(len(f) for f in found)
+            how = wide / float(high)
+            verdict = "ok" if ratio[0] <= how <= ratio[1] else "FUERA DE RANGO"
+            print("  %s: %dx%d, ancho/alto = %.2f  [%s, se quiere %.2f-%.2f]"
+                  % (os.path.basename(path), wide, high, how, verdict,
+                     ratio[0], ratio[1]))
+            if verdict != "ok":
+                print("     esta hoja no sirve: pide de nuevo fijando la"
+                      " proporcion con un numero, no con palabras.")
         frames.extend(found)
         yardsticks.extend([max(len(f) for f in found)] * len(found) if found else [])
     if not frames:

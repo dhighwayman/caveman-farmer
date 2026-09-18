@@ -25,6 +25,8 @@ python3 tools/make_icons.py               # redraw the hand-authored icons (fish
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 python3 tools/make_villagers.py           # redraw the twenty villagers from their table
 python3 tools/make_villagers.py preview 3 # ...one of them as text
+python3 tools/villager_prompts.py         # the Nano Banana orders, one villager per row
+python3 tools/villager_prompts.py 13      # ...the three sheets to ask for, for one
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
