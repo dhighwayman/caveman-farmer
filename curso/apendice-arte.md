@@ -726,9 +726,26 @@ alguien a quien el dibujo puso rubio, y entonces la hoja nueva es un
 desconocido que se ha quedado con un nombre. Aquí la descripción no puede
 contradecir al dibujo porque no hay dos sitios donde mirar.
 
-Adjunta `assets/villager_NN.png` al encargo. El apéndice ya lo decía para todo
-lo demás y aquí se cobra: ese PNG lleva la paleta, la constitución, el pelo y la
-ropa de esa persona exactamente al tamaño en que el juego la dibuja.
+La referencia se saca aparte, y no es el PNG del juego a pelo:
+
+```
+python3 tools/villager_prompts.py ref 13   # escribe art_src/ref_13.png
+```
+
+Dos razones, y las dos se ven en cuanto lo intentas. La primera es que
+`assets/villager_13.png` mide 208x108 píxeles: eso es un sello, y no es algo que
+puedas darle a un modelo de imagen esperando que distinga de qué color lleva el
+pelo. La tarjeta va ampliada doce veces, por vecino más próximo y por un factor
+entero —cualquier interpolación convierte los bloques planos y los bordes duros
+en justo el sombreado suave que el encargo prohíbe en un párrafo entero—.
+
+La segunda es que la tarjeta lleva **solo el frente y la espalda**, y deja fuera
+la fila de lado a propósito. Los aldeanos dibujados son honestos en casi todo y
+en eso no: su «lado» es apenas más estrecho que su frente, porque dibujar un
+perfil de verdad a 26x36 no merecía las columnas. Adjuntarlo sería enseñarle al
+modelo exactamente el primer fallo que se cuenta más arriba —las tres vistas
+mirando a cámara, con lo que andar a la derecha y andar hacia abajo se veían
+iguales—. El perfil va descrito con palabras, que es lo que lo arregló.
 
 Lo que vuelve entra por un modo que **no elige su propia celda**:
 

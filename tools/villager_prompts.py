@@ -2,6 +2,7 @@
 """Writes the Nano Banana 2 order for redrawing a villager, from its own row.
 
     python3 tools/villager_prompts.py 13      # one villager, three sheets
+    python3 tools/villager_prompts.py ref 13  # ...and the reference to attach
     python3 tools/villager_prompts.py         # the index, with what to ask for
 
 The twenty villagers are drawn by `make_villagers.py` from a table. This builds
@@ -27,9 +28,21 @@ person is. It is printed with each order.
 import os
 import sys
 
+from import_art import decode_png, write_png
 from make_villagers import AGES, VILLAGERS, WEAR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+## How much to blow the reference up by before attaching it.
+##
+## The sheet the game uses is 208x108, which is the size of a postage stamp and
+## is not a thing you can hand to an image model and expect it to read the
+## colour of somebody's hair. Nearest neighbour and a whole factor, never
+## smoothed: the point of the reference is the flat blocks of colour and the
+## hard edges, and any interpolation at all turns those into exactly the soft
+## rendering the order spends a paragraph forbidding.
+ZOOM = 12
 
 # How tall each age stands inside the 26x36 cell. The same `tall` column the
 # drawing uses, which is what keeps a generated villager the same height as the
@@ -229,8 +242,46 @@ def index():
             PERSON[(v["age"], v["sex"])], FRAME_H[v["age"]], v["focus"]))
 
 
+## The reference card: who this person is, blown up big enough to read.
+##
+## Front and back only, and the side row deliberately left out. The drawn
+## villagers are honest about most things and not about that one: their "side"
+## is barely narrower than their front, because a generator drawing a true
+## profile at 26x36 was not worth the columns. Attaching it would be teaching
+## the model the exact mistake the appendix records as the first one the
+## caveman's own sheets made - three views that all faced the camera, so
+## walking right and walking down looked the same. The order describes the
+## profile in words instead, which is what fixed it the first time.
+##
+## One frame each, the standing one, because this card is not saying how to
+## walk - the order spends a whole paragraph on that. It is saying who.
+def reference(which):
+    src = os.path.join(ROOT, "assets", "villager_%02d.png" % which)
+    width, height, rows = decode_png(src)
+    cell_w, cell_h = width // 8, height // 3
+    pad = 4
+    card = []
+    for y in range(cell_h):
+        line = []
+        for row in (1, 2):                      # FRONT, BACK
+            top = row * cell_h + y
+            for x in range(cell_w * 2, cell_w * 3):   # the standing frame
+                line.append(rows[top][x])
+            line.extend([(0, 0, 0, 0)] * pad)
+        card.append(line)
+    big = [[card[y // ZOOM][x // ZOOM] for x in range(len(card[0]) * ZOOM)]
+           for y in range(cell_h * ZOOM)]
+    out = os.path.join(ROOT, "art_src", "ref_%02d.png" % which)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    write_png(out, big)
+    print("adjunta este fichero al encargo: es esta persona de frente y de")
+    print("espaldas. La vista de lado va descrita con palabras a proposito.")
+
+
 def main(argv):
-    if argv:
+    if argv and argv[0] == "ref":
+        reference(int(argv[1]))
+    elif argv:
         one(int(argv[0]))
     else:
         index()
