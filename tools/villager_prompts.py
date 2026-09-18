@@ -163,9 +163,15 @@ Frame 8 leads back into frame 1. The head bobs down in frames 2 and 6 and up in
 In every frame the body stays centred on the same vertical line, and the bottom
 of the lower foot sits on one common horizontal line across the whole row.
 
-Leave at least 80 pixels of empty black above and below the row, and draw
-nothing else anywhere on the canvas: no second row, no extra legs, no labels, no
-text."""
+Draw EXACTLY 8 figures. Not 9, not 10, not 12. Count them before you finish.
+
+The canvas must be TALLER than the figure. Leave a wide band of empty
+background above the top of the hair and below the soles of the feet: nothing
+may touch the top edge or the bottom edge of the image anywhere in the row. If
+the figure is 400 pixels tall, the canvas is at least 600 pixels tall.
+
+Draw nothing else anywhere on the canvas: no second row, no extra legs, no
+ground shadow, no contact shadow under the feet, no labels, no text."""
 
 VIEWS = {
     "lado": """Seen from the SIDE, walking to the right. This is a profile: the
@@ -218,7 +224,13 @@ def order(which, view):
         " times as wide as it is tall. If it is 400 pixels from the sole of the"
         " foot to the top of the hair, it is about 240 pixels wide.",
         "No checkerboard, no transparency, no colour swatches, no legend, no"
-        " labels, no text, no border, no drop shadow.",
+        " labels, no text, no border, no drop shadow, no shadow on the ground.",
+        # Long hair at 36 pixels tall is a black cape if you let it be one.
+        # The first sheet that came back had it swallowing the whole figure
+        # from the front, which is a person-shaped hole rather than a person.
+        "The hair must not hide the body. The shoulders, both arms and the"
+        " outline of the torso stay clearly visible and clearly separate from"
+        " the hair, whatever the hairstyle is.",
         "Match the attached reference exactly for palette, build, hair and"
         " clothing: it is the same person.",
     ])

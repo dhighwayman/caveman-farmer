@@ -784,6 +784,41 @@ lo mide al entrar y lo dice:
 Una comprobación que hay que acordarse de hacer es una comprobación que alguien
 se salta a las dos de la mañana, y ésta es la única que no tiene arreglo después.
 
+**El primer encargo real salió 1 de 3, y los tres fallos están corregidos en el
+prompt.** Ameka, con Nano Banana 2, adjuntando su tarjeta:
+
+- **La de lado salió mejor que el dibujo.** Un perfil de verdad, con zancada de
+  verdad. Eso es lo que se venía a buscar y funciona.
+- **La de lado también trajo diez fotogramas en vez de ocho.** El importador
+  reparte las tres fuentes como una sola lista, así que una fuente de diez
+  empuja la hoja a cuatro filas y no hay forma de recortar por fuente: hay que
+  cortarla antes de que entre. Ahora el encargo dice «exactamente 8 figuras, ni
+  9 ni 10 ni 12, cuéntalas antes de terminar».
+- **La de espaldas venía recortada.** `inspect` lo cantó sin necesidad de
+  mirarla: las ocho cajas en `y=0` y con la altura entera del lienzo, 352 de
+  352. La cabeza estaba cortada, así que el centroide de cabeza y hombros se
+  ancló sobre lo que quedaba y lo que salió es una cuña con dos antenas. Los
+  «80 píxeles de negro arriba y abajo» no bastaron; ahora el encargo pide que
+  **el lienzo sea más alto que la figura** y que nada toque los bordes.
+- **La de frente traía sombra en el suelo.** Manchas negras bajo los pies que el
+  recorte se quedó por ser contenido. Prohibida ahora por su nombre.
+- **Y el pelo largo a 36 píxeles es una capa negra.** Se comió la silueta entera
+  de frente: un agujero con forma de persona en vez de una persona. El encargo
+  exige ahora que los hombros, los brazos y el torso sigan viéndose separados
+  del pelo, sea cual sea el peinado.
+
+Una más, de logística: el generador entrega **JPEG**, y aquí no hay decodificador
+de JPEG. Además un JPEG de arte plano trae ruido alrededor de cada borde duro,
+que es justo lo que el recorte y el cuantizador no necesitan. Guarda en PNG si el
+generador te deja, y si no:
+
+```
+sips -s format png entrada.jpeg --out salida.png
+```
+
+El importador lo dice él solo si le pasas un JPEG, en vez de ignorarlo en
+silencio y parecer que ha funcionado.
+
 **No llevan nada en las manos.** El encargo lo prohíbe expresamente, y no es
 manía: cualquier cosa sostenida cambia la silueta fotograma a fotograma, y eso
 rompe las dos medidas de las que vive el importador —el ancho que acaba de

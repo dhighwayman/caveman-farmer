@@ -1674,6 +1674,14 @@ def _write_icons(frames, names, size, colours):
         write_png(os.path.join(ASSETS, "ui", "icon_%s.png" % name), cell)
 
 
+## Extensions a generator hands out that this cannot read.
+IMAGES = (".jpg", ".jpeg", ".webp", ".heic", ".gif", ".bmp", ".tif", ".tiff")
+
+
+def _looks_like_image(arg):
+    return arg.lower().endswith(IMAGES)
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -1687,7 +1695,20 @@ def main():
     # the order given, and everything else is a numeric option.
     command = sys.argv[1]
     paths = [a for a in sys.argv[2:] if a.lower().endswith(".png")]
-    extra = [int(a) for a in sys.argv[2:] if not a.lower().endswith(".png")]
+    extra = [int(a) for a in sys.argv[2:]
+             if not a.lower().endswith(".png") and not _looks_like_image(a)]
+    # Anything that is plainly an image and plainly not a PNG used to fall into
+    # `extra`, blow up on `int()` or - worse - silently not be imported while
+    # the command looked like it had worked. Generators hand out JPEG by
+    # default, so this is the first thing that happens to anybody.
+    rejected = [a for a in sys.argv[2:] if _looks_like_image(a)]
+    if rejected:
+        raise SystemExit(
+            "esto no es PNG y aqui no hay decodificador de JPEG:\n  %s\n"
+            "conviertelo primero, que en macOS es una linea:\n"
+            "  sips -s format png entrada.jpeg --out salida.png\n"
+            "y guarda en PNG desde el generador si te deja: un JPEG de arte "
+            "plano trae ruido alrededor de cada borde duro." % "\n  ".join(rejected))
     if not paths:
         raise SystemExit(__doc__)
     path = paths[0]
