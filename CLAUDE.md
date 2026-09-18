@@ -23,6 +23,8 @@ python3 tools/make_font.py                # redraw the pixel font atlas
 python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
 python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod, hoe)
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
+python3 tools/make_villagers.py           # redraw the twenty villagers from their table
+python3 tools/make_villagers.py preview 3 # ...one of them as text
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `tiles`, `crops`, `actions`,
