@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A small top-down pixel-art farming game in Godot 4 (`4.7`, `brew install --cask godot`),
+A small top-down pixel-art farming game in Godot 4 (`4.8`, `brew install --cask godot`),
 **and** a Spanish-language course that builds it from nothing, one lesson at a time.
 The two are the same code. Treat `curso/` as part of the deliverable, not documentation.
 

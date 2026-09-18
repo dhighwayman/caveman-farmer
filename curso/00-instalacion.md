@@ -9,7 +9,7 @@ brew install --cask godot
 ```
 
 O descárgalo de [godotengine.org](https://godotengine.org/download). Necesitas
-**Godot 4** (este curso está hecho con 4.7). Coge la versión normal, no la
+**Godot 4** (este curso está hecho con 4.8). Coge la versión normal, no la
 `.NET` — esa es para programar en C#, y aquí usaremos GDScript.
 
 ## Crear el proyecto
