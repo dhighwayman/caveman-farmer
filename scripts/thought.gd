@@ -47,6 +47,27 @@ extends CanvasLayer
 ## That last move is also what fixed the opening. Thirteen zones, each stopping the
 ## world to announce itself, meant the first few minutes were mostly a slideshow.
 
+## Whether a row that teaches a key is delivered at all.
+##
+## Off for now, and it is a decision about the game and not about the code, so it
+## is one constant rather than twenty rows deleted. What it silences is the
+## **lesson**: the card that stops the world and holds it until you press the key
+## it is teaching. Nothing else goes with it. The bubble still drifts by when he
+## works something out for himself - that a grain came back as several, that there
+## is somebody over there - and the banner still says which zone you have walked
+## into, because that one was never in this file: it is `Notice`, and its words
+## live in `World.ZONES`.
+##
+## The rows stay where they are, keys and all, because the table *is* the script
+## of the tutorial and it is the only written record of which key each moment is
+## about. Turning this back on is turning this back on.
+##
+## A declined lesson is declined the way a too-soon one is - not said, not
+## queued - so a caller that offers three things in order of importance still gets
+## to try the next one, which is how the thoughts keep arriving with the lessons
+## silent.
+const TEACHING := false
+
 ## Every thought the game has, in roughly the order you meet them.
 const HINTS := {
 	&"labrar": {"press": &"gather", "key": "E",
@@ -198,11 +219,14 @@ func think(id: StringName) -> bool:
 	if _said.has(id) or not HINTS.has(id):
 		return false
 	var hint: Dictionary = HINTS[id]
+	var teaches := not String(hint["press"]).is_empty()
+	if teaches and not TEACHING:
+		return false
 	# Too soon after the last card. Not said, not queued: it will be offered again
 	# the next time this is true, and the caller hears "no" so it can try the next
 	# thing on its list - which may well be a plain thought, and those are never
 	# held back because they cost nothing to miss.
-	if not String(hint["press"]).is_empty() and not ready():
+	if teaches and not ready():
 		return false
 	_said[id] = true
 	_queue.append(hint)

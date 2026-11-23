@@ -577,8 +577,23 @@ vanishes. It outlines *outwards* and fills after now, which cannot eat itself.
 `chart.gd` keeps nothing else either — the house, the fires and the bridges are
 handed to it by `main.gd` when it opens, because they are `main.gd`'s.
 
-You are a blinking cross rather than a dot: a dot the size of the house *is* the
-house, and a cross is the one shape on the map that nothing in the world draws.
+You are the caveman himself, taken from the front row of the walk sheet and drawn
+at his own size. He was a blinking cross first, and a cross is the honest answer
+while the map is flat blocks of colour: a dot the size of the house *is* the house,
+and a cross is the one shape nothing in the world draws. On a painting it is a pen
+mark on a landscape — it says where you are without saying that the thing there is
+you. The frame is read from `Player.STANDING`, never copied, because that number was
+measured out of the sheet and a second copy of a measured number goes stale the day
+the sheet is redrawn.
+
+What makes a standing figure still work as a marker is that he is drawn *above* the
+point, so the only thing actually at your cell is a dark smudge under his feet. That
+smudge is what lets the body be clamped into the panel without lying: at the top of
+the world he leans down into the map instead of climbing out over the frame, and the
+mark stays where you are. He breathes a pixel rather than blinking, for the reason
+the cross blinked at all — with that much detail painted behind it, the thing that
+finds itself is the thing that moves — except that a figure which comes and goes
+reads as a fault and one that bobs reads as a man standing there.
 
 And the map earned its keep the first time it was opened. The bog had been a
 `Rect2i` for three lessons and nobody had noticed, because on the ground the
@@ -608,6 +623,16 @@ at all.
 
 That last split is also what fixed the opening. Thirteen zones each stopping the
 world to announce itself made the first few minutes a slideshow.
+
+**And the lessons are off for now.** `TEACHING` is `false`: a row with a key in it
+is declined the way a too-soon one is, and only the card is silenced — the bubble
+still drifts by when he works something out, and the zone banner was never in this
+file. It is one constant rather than twenty rows deleted, because `HINTS` *is* the
+written record of which key belongs to which moment, and the question being left
+open is how much of that a player should be told rather than find. Declining rather
+than deleting also costs nothing at the call sites: `_notice` offers three things in
+order of importance and keeps the first that was news, so a silenced lesson simply
+lets the thought behind it through.
 
 **A hint is a row.** `HINTS` is the whole script. Adding one is a line there plus
 the one place that knows the moment has arrived — and that place always knew

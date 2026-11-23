@@ -199,7 +199,11 @@ so it cannot be missed. A **thought** (`bubble.gd`) is something he notices: a b
 of slow motion, then it drifts off. A **notice** (`notice.gd`) is a place: a banner
 that fades itself out, no key, no pause. Which of the first two a `Thought.HINTS`
 row gets is its `press` column; places never reach `thought.gd` at all, their words
-living in `World.ZONES`. Lessons are also rationed — `Thought.APART` declines one
+living in `World.ZONES`. **Lessons are switched off for now** — `Thought.TEACHING`
+is `false`, so a row with a key is declined rather than shown — while what the game
+should teach and what it should let you find is still open. Thoughts and notices are
+unaffected, and the rows stay in the table because the table is the only record of
+which key goes with which moment. Lessons are also rationed — `Thought.APART` declines one
 that would land too soon after the last, and a declined hint is *re-offered* rather
 than queued, because a queue delivers the same wall a few seconds later.
 

@@ -42,6 +42,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [26](26-labrar-y-avisos.md) | Labrar, semillas en la barra y avisos que no paran el juego | Un principio que no agobia |
 | [27](27-arboles-solidos.md) | Árboles que estorban, y la casilla que miras | Un bosque que es un bosque |
 | [28](28-la-gente.md) | La gente, que es una tabla como todo lo demás | Veinte vecinos, y ya no estás solo |
+| [29](29-menos-ruido.md) | Menos ruido: una vecina, ninguna tarjeta, y tú en el mapa | Tres cambios que quitan |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

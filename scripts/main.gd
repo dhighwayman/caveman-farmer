@@ -406,10 +406,9 @@ func _stream_props(live: Rect2i) -> void:
 ## The people whose homes are in the live square, and nobody else.
 ##
 ## This is the one streamer that does not sweep the square looking for what
-## belongs in it. There are twenty people in the world and the table says where
-## each of them lives, so the question "who is near?" is twenty comparisons
-## rather than two and a half thousand cell lookups - and it stays twenty when
-## the world gets bigger. Which is the same reason `_stream_props` is keyed on
+## belongs in it. The table says where every person in the world lives, so the
+## question "who is near?" is one comparison per person rather than two and a
+## half thousand cell lookups - and it stays that when the world gets bigger. Which is the same reason `_stream_props` is keyed on
 ## the chunk: the cheap question is the one worth asking often.
 ##
 ## They are let go the same way the props are, and they come back standing at

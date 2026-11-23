@@ -20,7 +20,7 @@ extends Control
 ## world coordinates, so they stay exactly right however the map is drawn - which
 ## is also why the painting had to fill its square edge to edge, with no frame and
 ## no margin of its own. A decorative border would have shifted every cell inwards
-## and put the cross in the wrong place.
+## and put you in the wrong place on your own map.
 
 ## The painting, and the two numbers that place things on it.
 ##
@@ -45,16 +45,34 @@ const ZOOM := 3
 const MARK := 4.0
 const EDGE := 1.0
 
-## The cross, in half-arms: six long, one and a half thick. The thickness has to
-## be more than one, and that is not a taste: drawn a single pixel thick, the
-## outline eats it from both sides and the whole marker comes out black.
-const ARM := Vector2(6.0, 1.5)
+## You, drawn from the walk sheet rather than as a shape.
+##
+## It was a cross, and a cross is the honest answer while the map is flat blocks
+## of colour: it is the one shape nothing in the world draws. On a painting it is
+## a pen mark on a landscape, and it says where you are without saying that the
+## thing there is *you*. The caveman himself says both, and there is no new art in
+## it: the front row of the sheet he is already drawn with, standing still.
+##
+## The frame is taken from `Player` rather than written down again, because the
+## pass pose was *measured* out of the sheet and a copy of that number here is a
+## copy that goes stale the day the sheet is redrawn.
+##
+## Drawn at exactly its own size, like the painting and like the tool icons: a
+## sprite resampled at draw time is the one thing on this screen that would look
+## like a different game.
+const YOU_SHEET := preload("res://assets/player_walk.png")
+const YOU_CELL := Vector2(26.0, 36.0)
+
+## The shadow he stands on, and it is not decoration. The sprite is drawn *above*
+## the point, because that is where a standing figure goes, so the only thing on
+## the map that is actually at your cell is this: a dark smudge under his feet.
+const SOLE := Vector2(9.0, 3.0)
+const SHADOW := Color(0.07, 0.06, 0.05, 0.55)
 
 const BACK := Color(0.09, 0.08, 0.06, 0.94)
 const FRAME := Color(0.72, 0.62, 0.44)
 const INK := Color(0.97, 0.94, 0.86)
 const FADED := Color(0.97, 0.94, 0.86, 0.55)
-const YOU := Color(1.00, 0.87, 0.55)
 const OUTLINE := Color(0.07, 0.06, 0.05)
 const HOUSE := Color(0.85, 0.55, 0.30)
 const FIRE := Color(1.00, 0.52, 0.16)
@@ -65,10 +83,13 @@ const BRIDGE := Color(0.62, 0.45, 0.27)
 const PAD := 10.0
 const FOOTER := 26.0
 
-## How fast the marker blinks. A dot that does not move is hard to find on a map
-## with this much detail in it; one that comes and goes is the only thing on the
-## screen doing anything.
-const BLINK := 3.4
+## How fast he breathes on the map, in radians a second. The marker used to blink
+## for the same reason the player breathes: with this much detail painted behind
+## it, the only thing that finds itself is the thing that moves. A figure that
+## comes and goes reads as a fault, and one that bobs a pixel reads as a man
+## standing there, so it is the same trick `Player.breath` plays and the same one
+## pixel.
+const BOB := 2.1
 
 var _you := Vector2i.ZERO
 var _house_at := []
@@ -136,18 +157,20 @@ func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 	draw_rect(box, tone)
 
 
-## You, as a blinking cross rather than a dot. A dot the size of the house is the
-## house; a cross is the one shape on the map that nothing in the world draws.
+## You, standing on the map where you are standing in the world.
 ##
-## Both arms are outlined first and filled second, rather than filled inside an
-## outline. Growing the dark rectangle outwards cannot eat the bright one however
-## thin the arm is; insetting the bright one inside the dark one can, and did.
+## The shadow goes down at the true point and the figure above it, which is what
+## lets the body be clamped into the panel without lying: walk to the top edge of
+## the world and he leans down into the map rather than climbing out over the
+## frame, while the smudge under him stays on the cell he is really on.
 func _mark_you(at: Vector2) -> void:
-	if sin(_time * BLINK) < -0.4:
-		return
 	var middle := at + Vector2(_you / STEP) * ZOOM
-	for arm in [ARM, Vector2(ARM.y, ARM.x)]:
-		var box := Rect2(middle - arm, arm * 2.0)
-		draw_rect(box.grow(EDGE), OUTLINE)
-	for arm in [ARM, Vector2(ARM.y, ARM.x)]:
-		draw_rect(Rect2(middle - arm, arm * 2.0), YOU)
+	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
+
+	var frame: int = Player.STANDING[Player.FRONT]
+	var cut := Rect2(Vector2(frame, Player.FRONT) * YOU_CELL, YOU_CELL)
+	# Whole pixels, always: half a pixel of offset resamples the sprite.
+	var box := Vector2(middle.x - YOU_CELL.x * 0.5,
+		middle.y - YOU_CELL.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
+	box.y = maxf(box.y, at.y)
+	draw_texture_rect_region(YOU_SHEET, Rect2(box, YOU_CELL), cut)
