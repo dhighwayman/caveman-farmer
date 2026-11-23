@@ -11,7 +11,7 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
-region = Rect2(0, 0, 24, 36)
+region = Rect2(4, 120, 44, 57)
 
 [node name="CraftMenu" type="CanvasLayer"]
 layer = 9
@@ -60,7 +60,7 @@ layout_mode = 2
 text = "Cavernícola"
 
 [node name="Portrait" type="TextureRect" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(48, 72)
+custom_minimum_size = Vector2(44, 57)
 layout_mode = 2
 texture = SubResource("AtlasTexture_portrait")
 expand_mode = 1

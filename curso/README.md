@@ -43,6 +43,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [27](27-arboles-solidos.md) | Árboles que estorban, y la casilla que miras | Un bosque que es un bosque |
 | [28](28-la-gente.md) | La gente, que es una tabla como todo lo demás | Veinte vecinos, y ya no estás solo |
 | [29](29-menos-ruido.md) | Menos ruido: una vecina, ninguna tarjeta, y tú en el mapa | Tres cambios que quitan |
+| [30](30-ocho-direcciones.md) | Ocho direcciones, y girar por el medio | Se le ve andar en diagonal |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

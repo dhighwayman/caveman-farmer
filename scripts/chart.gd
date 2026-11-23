@@ -61,7 +61,11 @@ const EDGE := 1.0
 ## sprite resampled at draw time is the one thing on this screen that would look
 ## like a different game.
 const YOU_SHEET := preload("res://assets/player_walk.png")
-const YOU_CELL := Vector2(26.0, 36.0)
+
+## Measured off the sheet rather than written down: eight frames of walk across,
+## one row per heading down. It was written down once, as 26x36, and the map cut
+## a sliver of the next frame into him the day the sheet was redrawn wider.
+var _you_cell := YOU_SHEET.get_size() / Vector2(8, Player.HEADINGS)
 
 ## The shadow he stands on, and it is not decoration. The sprite is drawn *above*
 ## the point, because that is where a standing figure goes, so the only thing on
@@ -167,10 +171,10 @@ func _mark_you(at: Vector2) -> void:
 	var middle := at + Vector2(_you / STEP) * ZOOM
 	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
 
-	var frame: int = Player.STANDING[Player.FRONT]
-	var cut := Rect2(Vector2(frame, Player.FRONT) * YOU_CELL, YOU_CELL)
+	var frame: int = Player.STANDING[Player.SOUTH]
+	var cut := Rect2(Vector2(frame, Player.SOUTH) * _you_cell, _you_cell)
 	# Whole pixels, always: half a pixel of offset resamples the sprite.
-	var box := Vector2(middle.x - YOU_CELL.x * 0.5,
-		middle.y - YOU_CELL.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
+	var box := Vector2(middle.x - _you_cell.x * 0.5,
+		middle.y - _you_cell.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
 	box.y = maxf(box.y, at.y)
-	draw_texture_rect_region(YOU_SHEET, Rect2(box, YOU_CELL), cut)
+	draw_texture_rect_region(YOU_SHEET, Rect2(box, _you_cell), cut)

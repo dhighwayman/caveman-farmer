@@ -27,6 +27,10 @@ python3 tools/make_villagers.py           # redraw the twenty villagers from the
 python3 tools/make_villagers.py preview 3 # ...one of them as text
 python3 tools/villager_prompts.py         # the Nano Banana orders, one villager per row
 python3 tools/villager_prompts.py 13      # ...the three sheets to ask for, for one
+python3 tools/pixellab.py art_src/pixellab/caveman                       # what a PixelLab export holds
+python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
+    east south-east south south-west west north-west north north-east   # ...as a sheet, at its own size
+python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # ...or as strips for import_art.py
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,

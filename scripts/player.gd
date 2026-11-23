@@ -14,27 +14,40 @@ signal action_hit
 signal stepped
 
 ## Pixels per second.
-@export var speed := 120.0
+##
+## Slower than it was, so the walk is something you watch rather than a blur.
+## It moves together with `walk_fps`: what decides whether his feet skate is how
+## far he travels per frame of the cycle, about nine pixels, and lowering one
+## without the other is a man moonwalking or a man running on the spot.
+@export var speed := 84.0
 ## What is left of that pace once you are worn out.
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
-@export var walk_fps := 12.0
+@export var walk_fps := 9.0
+## Seconds per eighth of a turn. Turning round is four of them, so he comes about
+## through the directions in between instead of snapping from one to its opposite.
+@export var turn_step := 0.05
 
 ## Which frames of the eight-frame cycle a foot lands on. Two of eight, half a
 ## cycle apart, because he has two feet.
 const FOOTFALLS := [0, 4]
 
-## Which frame of each row he stands on when he is not going anywhere, in the
-## order `SIDE`, `FRONT`, `BACK`.
+## Which frame of each row he stands on when he is not going anywhere, one per
+## heading, in the order below.
 ##
 ## Frame zero is the *contact* pose - one leg forward, heel down - so standing on
 ## it left him frozen halfway through a stride, which is the stiffest a character
 ## can look. The right frame is the *pass*, where the legs come together, and it
-## is not in the same place in all three rows: the three directions were drawn
-## from the same description and the generator put the pass where it liked. Found
-## by measuring how far apart the feet are in the bottom rows of every frame, not
-## by eye.
-const STANDING := [2, 0, 2]
+## is not in the same place in every row: the generator animated each direction
+## on its own and put the pass where it liked.
+##
+## These were picked by eye, which earlier sheets got wrong and measuring got
+## right - and this time it is the other way round. The measure was how far apart
+## the feet are in the bottom rows of a frame, and at full size this sheet lifts a
+## foot clear of those rows for half the cycle: one foot in the air measures as
+## feet together. So it is the frame with both soles on the floor line and the
+## legs closest, looked at with the floor line drawn in.
+const STANDING := [4, 7, 0, 7, 4, 7, 2, 7]
 
 ## How fast he breathes standing still, in radians a second.
 ##
@@ -44,17 +57,27 @@ const STANDING := [2, 0, 2]
 ## only reads as plain. One pixel up and down is enough to fix it and costs no art.
 @export var breath := 2.1
 
-## Which row of the walk sheet each way of facing is drawn on. Three rows and four
-## directions, because sideways is drawn once and mirrored — and only sideways: the
-## front and back rows are not symmetrical, and flipping the hide slung over one
-## shoulder would swap it every other step.
+## The eight ways he can face, clockwise from east - which is also the order of
+## the walk sheet's rows, one heading per row.
 ##
-## Note that the side row is not a profile. The caveman was drawn from a high three
-## quarters from the start, facing the camera, and the action sheets are drawn to
-## match, so "sideways" here means turned rather than in silhouette.
-const SIDE := 0
-const FRONT := 1
-const BACK := 2
+## Eight rows and no mirroring. There used to be three, with the side row flipped
+## for left, and the diagonals are why that stopped: a diagonal mirrored is the
+## hide slung over the other shoulder, the same reason the front and back were
+## never flipped. Every direction is drawn, so none has to be borrowed.
+##
+## Clockwise is load-bearing. Turning is adding or taking one, modulo eight, and
+## the angle of the input divided by an eighth of a turn *is* the heading,
+## because Godot's y points down the screen and so its angles already run
+## clockwise from east.
+const EAST := 0
+const SOUTH_EAST := 1
+const SOUTH := 2
+const SOUTH_WEST := 3
+const WEST := 4
+const NORTH_WEST := 5
+const NORTH := 6
+const NORTH_EAST := 7
+const HEADINGS := 8
 
 ## The eight actions: three bare-handed, three with a tool in his hands, and two
 ## that are not blows at all.
@@ -142,11 +165,14 @@ var _last_step := -1
 var _action := NONE
 var _action_time := 0.0
 var _landed := false
-## Which walk row is showing, and the last way he turned. They are kept apart
-## because they answer different questions: the row is where he is going now, and
-## the flip is the last *sideways* he faced - which is what the actions use, since
-## they only exist turned.
-var _row := FRONT
+## Where he is facing on screen, where the keys want him to face, and the last
+## way he turned sideways. Three, because they answer three questions. `_want`
+## jumps the moment the keys change and `_heading` follows it an eighth at a time.
+## `_facing_left` is the last heading that had any left or right in it, which is
+## what the actions use, since they are only drawn turned.
+var _heading := SOUTH
+var _want := SOUTH
+var _turn_time := 0.0
 var _facing_left := false
 ## Whichever of the three action sheets the current action is playing on.
 var _sheet: Sprite2D = null
@@ -170,19 +196,14 @@ func _physics_process(delta: float) -> void:
 	velocity = input * pace
 	move_and_slide()
 
-	# Sideways wins a diagonal. It has to win something, and it is the only one of
-	# the three that also decides which way he will swing an axe.
-	if not is_zero_approx(input.x):
-		_row = SIDE
-		_face(input.x < 0.0)
-	elif not is_zero_approx(input.y):
-		_row = FRONT if input.y > 0.0 else BACK
-		_face(_facing_left)
+	if input != Vector2.ZERO:
+		_want = wrapi(roundi(input.angle() / (TAU / HEADINGS)), 0, HEADINGS)
+	_turn(delta)
 
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_last_step = -1
-		_walk.frame = _row * _walk.hframes + STANDING[_row]
+		_walk.frame = _heading * _walk.hframes + STANDING[_heading]
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
 		# movement, it is a blurred sprite - which is the same reason the game is
@@ -195,7 +216,7 @@ func _physics_process(delta: float) -> void:
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
 		var step := int(_walk_time) % _walk.hframes
-		_walk.frame = _row * _walk.hframes + step
+		_walk.frame = _heading * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.
 		if step != _last_step and step in FOOTFALLS:
@@ -276,27 +297,55 @@ func _animate_action(delta: float) -> void:
 		+ mini(frame, playing - 1) % ACTION_FRAMES
 
 
-## Remembers which way he last turned, and points every sprite that way. The walk
-## sheet only obeys it on the side row — mirroring the front or the back would move
-## the hide to the other shoulder — while the action sheets always do, because they
-## are only drawn turned.
 ## Which way he is looking, as a step to the next cell.
 ##
 ## This is what a solid tree made necessary. The active cell used to be the one
 ## under his feet, full stop, and that worked because you could stand in
 ## everything; you cannot stand in a tree any more, so the thing he is about to
-## work is the cell he is **facing**. Two pieces of state already said where that
-## is - the row he is drawn on and whether he is mirrored - so there is nothing
-## new to keep in step.
+## work is the cell he is **facing**.
+##
+## A diagonal counts as sideways. It has to count as something, and sideways is
+## the one that agrees with the actions, which are only drawn turned left or
+## right: facing down and to the right, the axe lands to the right, so the tree
+## it fells had better be the one on the right. It also means he cannot fell a
+## tree he is only touching at the corner.
 func facing_step() -> Vector2i:
-	if _row == SIDE:
-		return Vector2i.LEFT if _facing_left else Vector2i.RIGHT
-	return Vector2i.DOWN if _row == FRONT else Vector2i.UP
+	if _heading == SOUTH:
+		return Vector2i.DOWN
+	if _heading == NORTH:
+		return Vector2i.UP
+	return Vector2i.LEFT if _facing_left else Vector2i.RIGHT
 
 
+## Brings the heading one eighth of a turn closer to where the keys point.
+##
+## The first eighth is immediate and each one after it waits `turn_step`, so a
+## small correction costs nothing and only a real about-face is seen to happen.
+## A half turn has two ways round and takes the one past the camera: from east to
+## west he turns to face you on the way, rather than showing you his back.
+func _turn(delta: float) -> void:
+	if _heading == _want:
+		_turn_time = 0.0
+		return
+	_turn_time -= delta
+	if _turn_time > 0.0:
+		return
+	_turn_time = turn_step
+	var ahead := posmod(_want - _heading, HEADINGS)
+	var way := 1 if ahead * 2 < HEADINGS else -1
+	if ahead * 2 == HEADINGS:
+		way = 1 if posmod(SOUTH - _heading, HEADINGS) * 2 < HEADINGS else -1
+	_heading = posmod(_heading + way, HEADINGS)
+	if _heading in [SOUTH_WEST, WEST, NORTH_WEST]:
+		_face(true)
+	elif _heading in [SOUTH_EAST, EAST, NORTH_EAST]:
+		_face(false)
+
+
+## Remembers the last way he turned sideways, and points the action sheets that
+## way. Only those: the walk sheet has every heading drawn and is never mirrored.
 func _face(left: bool) -> void:
 	_facing_left = left
-	_walk.flip_h = left and _row == SIDE
 	for sheet in _sheets:
 		sheet.flip_h = left
 
