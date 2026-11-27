@@ -45,6 +45,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [29](29-menos-ruido.md) | Menos ruido: una vecina, ninguna tarjeta, y tú en el mapa | Tres cambios que quitan |
 | [30](30-ocho-direcciones.md) | Ocho direcciones, y girar por el medio | Se le ve andar en diagonal |
 | [31](31-suelo-de-dos-caras.md) | El suelo, de dos caras | Claros, calvas y manchas, y ningún trozo igual a otro |
+| [32](32-arboles-que-caen.md) | Árboles que se mecen, y que caen | Tres especies, golpes que se notan y un tocón |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

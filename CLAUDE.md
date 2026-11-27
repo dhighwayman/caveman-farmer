@@ -32,6 +32,7 @@ python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
     east south-east south south-west west north-west north north-east   # ...as a sheet, at its own size
 python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # ...or as strips for import_art.py
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png  # a ground tileset (Godot export)
+python3 tools/pixellab.py objects art_src/pixellab/objects props.png stump "tree_pine@swaying+tree_pine@shaking" ...  # objects, one row per look (full command in lesson 32)
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
@@ -147,7 +148,7 @@ the game's content, and they are the pattern to follow for a tenth:
 
 | Table | Holds |
 | --- | --- |
-| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes, whether it blocks |
+| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
 | `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
@@ -157,7 +158,7 @@ the game's content, and they are the pattern to follow for a tenth:
 | `Thought.HINTS` | the whole tutorial, one line each, and which key it teaches |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
-A kind's *number* doubles as its sprite frame (`props.png`) or its quick-bar slot,
+A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
 so there is no lookup to keep in sync — and the quick bar holds two tables at once
 for that reason: five tools on `1`-`5`, four crops on `6`-`9`, one `ToolSlot` that
 reads whichever `holds` says. `Player.ACTIONS` is the exception that

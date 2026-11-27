@@ -5,6 +5,7 @@
     python3 tools/pixellab.py <export dir> <animation> <out.png> <dir> ... # a sheet, as drawn
     python3 tools/pixellab.py <export dir> <animation> <dir> ...           # strips to import
     python3 tools/pixellab.py tileset <godot png> <out.png>                # a ground tileset
+    python3 tools/pixellab.py objects <dir> <out.png> <row> ...            # objects, one row each
 
     python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \\
         east south-east south south-west west north-west north north-east
@@ -43,6 +44,23 @@ ground can sit against the lower. `World.BLOB` is the table of which tile is
 which, and it is the layout rather than the drawing, so this only has to check
 the size: a tileset that is not twelve by four is not that layout, and the table
 would put every edge on the wrong side.
+
+**Objects** are the fourth, and they come out of PixelLab one per folder with no
+directions: a picture, and the animations made from it. `objects` lays them out
+one row per look, and a row is pieces joined with `+`:
+
+    tree_pine@swaying+tree_pine@shaking+tree_pine@tips   # three animations, end to end
+    grass_cut@grows#0                                    # one frame of one
+    stump                                                # the picture itself
+
+`@` picks an animation by any word of its name - PixelLab cuts the folder names
+at fifty characters and once spelled "leaves" as "leves", so a word is what
+survives - and `#` one frame of it. What the frames *are* is the game's to say,
+in `Harvestable.LOOKS`; this prints how many each piece gave, to copy there.
+
+Every object is lined up on its **base**, the lowest drawn row of its first
+frame, rather than on its canvas: a stump on a 48 canvas and a tree on a 96 one
+have to stand on the same line, and that line is what the node's origin is.
 
 Unzip the export into `art_src/pixellab/<name>/` first. `art_src/` is not in git;
 strips are written next to the export they came from, sheets into `assets/`.
@@ -180,11 +198,88 @@ def tileset(source, target):
     write_png(os.path.join(ASSETS, target), rows)
 
 
+def piece(folder, spec):
+    """The frames one piece of a row names: `name`, `name@word` or `name@word#k`."""
+    name, _, rest = spec.partition("@")
+    word, _, pick = rest.partition("#")
+    where = os.path.join(folder, name)
+    if not word:
+        shots = sorted(os.listdir(os.path.join(where, "rotations")))
+        paths = [os.path.join("rotations", shots[0])]
+    else:
+        found = [a for a in sorted(os.listdir(os.path.join(where, "animations")))
+                 if word in a]
+        if len(found) != 1:
+            raise SystemExit("%s: %r casa con %d animaciones" % (name, word, len(found)))
+        frames = os.path.join("animations", found[0], "unknown")
+        paths = [os.path.join(frames, f)
+                 for f in sorted(os.listdir(os.path.join(where, frames)))]
+        if pick:
+            paths = [paths[int(pick)]]
+    return frames_of(where, paths)
+
+
+def opaque_rows(frame):
+    return [y for y, line in enumerate(frame) if any(p[3] >= ALPHA_CUT for p in line)]
+
+
+def objects(folder, target, specs):
+    rows = []
+    for spec in specs:
+        frames, counts = [], []
+        for part in spec.split("+"):
+            got, dropped = piece(folder, part)
+            frames += got
+            counts.append(len(got))
+            if dropped:
+                print("  %s: %d px de sombra quitados" % (part, dropped))
+        rows.append((spec, frames, counts))
+
+    # Above and below each row's own base, and how far either side of its own
+    # canvas centre, across every frame - the cell is the largest of each.
+    above = below = half = 0
+    for _, frames, _ in rows:
+        base = opaque_rows(frames[0])[-1] + 1
+        centre = len(frames[0][0]) // 2
+        for f in frames:
+            drawn = opaque_rows(f)
+            if not drawn:
+                continue
+            above = max(above, base - drawn[0])
+            below = max(below, drawn[-1] + 1 - base)
+            for line in f:
+                xs = [x for x, p in enumerate(line) if p[3] >= ALPHA_CUT]
+                if xs:
+                    half = max(half, centre - xs[0], xs[-1] + 1 - centre)
+    cell_w, cell_h = half * 2, above + below + (above + below) % 2
+    columns = max(len(frames) for _, frames, _ in rows)
+    out = [[(0, 0, 0, 0)] * (cell_w * columns) for _ in range(cell_h * len(rows))]
+    for r, (spec, frames, counts) in enumerate(rows):
+        base = opaque_rows(frames[0])[-1] + 1
+        centre = len(frames[0][0]) // 2
+        for c, f in enumerate(frames):
+            for y in range(cell_h):
+                sy = base - above + y
+                if not 0 <= sy < len(f):
+                    continue
+                for x in range(cell_w):
+                    sx = centre - half + x
+                    if 0 <= sx < len(f[0]):
+                        out[r * cell_h + y][c * cell_w + x] = f[sy][sx]
+        print("fila %d: %s -> %s" % (r, spec, "+".join(str(n) for n in counts)))
+    write_png(os.path.join(ASSETS, target), out)
+    print("celda %dx%d, %d columnas, %d filas -> offset = (0, %d)"
+          % (cell_w, cell_h, columns, len(rows), cell_h // 2 - above))
+
+
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
     if argv[0] == "tileset":
         tileset(argv[1], argv[2])
+        return
+    if argv[0] == "objects":
+        objects(argv[1], argv[2], argv[3:])
         return
     folder = argv[0]
     if len(argv) == 1:

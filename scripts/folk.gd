@@ -64,7 +64,7 @@ const KINDS := {
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
-## for the same reason a prop's kind is its frame in `props.png`: a column
+## for the same reason a crop's kind is its row in `crop.png`: a column
 ## holding a path that is always the number with a prefix on it is a column that
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:

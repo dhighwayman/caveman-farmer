@@ -492,6 +492,7 @@ func _stream_shoals(live: Rect2i) -> void:
 func _add_prop(cell: Vector2i, kind: int) -> void:
 	var prop := PropScene.instantiate()
 	prop.kind = kind
+	prop.look = World.roll(cell, 6151)
 	prop.position = Grid.cell_to_world(cell) + World.prop_offset(cell)
 	prop.gathered.connect(_on_gathered)
 	# Both of these write down what the world can no longer tell you: what this

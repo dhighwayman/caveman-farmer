@@ -88,6 +88,8 @@ const FRONDA := 12
 ## dry land. `finds` is what is scattered there, as percentages of its cells, in
 ## exactly the shape the old field's `SCATTER` had - a zone *is* a scatter, which
 ## is why "the forest is where the trees are" needed no new machinery.
+## The forest's trees were halved when they were redrawn at PixelLab's size: at 24
+## in a hundred, trees three cells across closed over the path, and over you.
 ##
 ## `step` is the noise his feet make on it. Four zones of water have one anyway
 ## and never use it, because a column with a hole in it is a column somebody has
@@ -117,7 +119,7 @@ const ZONES := {
 	},
 	BOSQUE: {
 		"name": "el bosque", "ground": FOREST, "lush": 50, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 24, Harvestable.WOOD: 7,
+		"fish": 0, "finds": {Harvestable.TREE: 12, Harvestable.WOOD: 5,
 			Harvestable.BUSH: 5},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
 		"note": "Aquí hay más madera que en toda la llanada.",

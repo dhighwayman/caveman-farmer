@@ -6,7 +6,8 @@ extends Node2D
 ##
 ## The five of them behave the same way - take a hit, maybe hand something over,
 ## maybe turn into something else - so one script and one table covers them all.
-## A kind's number is also its frame in props.png.
+## What each looks like is `LOOKS`: a row of props.png each, several to a kind,
+## and most of them moving.
 
 ## Emitted when a hit hands something over.
 signal gathered(resource: StringName, amount: int)
@@ -47,6 +48,11 @@ const GONE := -1
 ## source of timber in the world - which is what raising the log's own yield would
 ## have done, since the tree and the log are the same kind.
 ##
+## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
+## a wood is three kinds of tree without being three kinds of thing. A felled tree
+## is a stump with its logs beside it or a pile of logs on their own, and either
+## reads as "pick me up".
+##
 ## `solid` is only true for the two things that take several blows, and that is
 ## not arbitrary either: those are the two that are **drawn standing up**. You can
 ## see that a tree occupies space, so being stopped by it is what you expect;
@@ -54,23 +60,53 @@ const GONE := -1
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
 		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
-		"solid": true},
+		"solid": true, "looks": [0, 1, 2]},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false},
+		"solid": false, "looks": [3, 4]},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
 		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
-		"solid": true},
+		"solid": true, "looks": [5]},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false},
+		"solid": false, "looks": [6]},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
-		"solid": false},
+		"solid": false, "looks": [7]},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
-		"solid": false},
+		"solid": false, "looks": [8]},
 }
+
+## The rows of `props.png`, from PixelLab through `pixellab.py objects`, and what
+## is in each, left to right. `idle` loops for as long as it stands there, `hit`
+## plays once each time it is worked, and `fall` plays once when the last blow
+## lands - on top of whatever it leaves behind, so the tree goes down over its own
+## stump rather than vanishing and leaving one. A row with one idle frame is a
+## picture that does not move. The numbers are the ones the script prints.
+##
+## The stripped grass is the one look that had to be chosen rather than taken:
+## PixelLab's "cut down to stubble" drew a whole clump again, green instead of
+## gold. It is used as exactly that - the same grass with its seed heads gone -
+## because a clump that has lost its colour still reads as "already picked".
+const LOOKS := [
+	{"idle": 9, "hit": 9, "fall": 9},  # broadleaf
+	{"idle": 9, "hit": 9, "fall": 9},  # pine
+	{"idle": 9, "hit": 9, "fall": 9},  # oak
+	{"idle": 1, "hit": 0, "fall": 0},  # stump and logs
+	{"idle": 1, "hit": 0, "fall": 0},  # logs
+	{"idle": 1, "hit": 9, "fall": 0},  # boulder
+	{"idle": 1, "hit": 0, "fall": 0},  # stones
+	{"idle": 9, "hit": 0, "fall": 0},  # grass in seed
+	{"idle": 9, "hit": 0, "fall": 0},  # grass, stripped
+]
+
+## How fast each of the three plays. The idle is slow because it is wind, and a
+## wood that sways at walking pace looks like it is in a gale; the blow is fast
+## because it has to finish before the next one lands.
+const IDLE_FPS := 7.0
+const HIT_FPS := 20.0
+const FALL_FPS := 12.0
 
 
 ## Whether a kind blocks the way. A free function because `main.gd` asks it about
@@ -97,16 +133,42 @@ const PULSE := 0.75
 
 ## Which of the five this one is. Set it before adding the node to the tree.
 @export var kind := TREE
+## Which of its kind's looks, as a number from 0 to 99 that is the cell's own -
+## `main.gd` rolls it from the cell, so a tree you walk away from is the same tree
+## when you come back. It also sets where in its sway it starts, so a wood does
+## not move in step.
+@export var look := 0
 
 @onready var _sprite: Sprite2D = $Sprite2D
 
 var _hits_left := 0
 var _shake: Tween
 var _pulse: Tween
+var _row := 0
+var _time := 0.0
+## When the blow being played started, on `_time`, or below zero for none.
+var _struck := -1.0
 
 
 func _ready() -> void:
+	_time = look / 100.0 * 9.0 / IDLE_FPS
 	_take_shape()
+
+
+## Only the rows that move ask for this, and a still one only while a blow plays:
+## a forest is six hundred trees, and a stone does not need a clock.
+func _process(delta: float) -> void:
+	_time += delta
+	var shape: Dictionary = LOOKS[_row]
+	var first := _row * _sprite.hframes
+	if _struck >= 0.0:
+		var into := int((_time - _struck) * HIT_FPS)
+		if into < shape["hit"]:
+			_sprite.frame = first + shape["idle"] + into
+			return
+		_struck = -1.0
+	_sprite.frame = first + int(_time * IDLE_FPS) % int(shape["idle"])
+	set_process(shape["idle"] > 1)
 
 
 ## Brightens it, or puts it back. What `E` is about to work is the one thing on
@@ -140,20 +202,54 @@ func hit() -> bool:
 		return false
 
 	_hits_left -= 1
-	_nudge()
 	if _hits_left > 0:
+		_flinch()
 		return true
 
 	var recipe: Dictionary = KINDS[kind]
+	var was := _row
 	if recipe["amount"] > 0:
 		gathered.emit(recipe["gives"], recipe["amount"])
 	_become(recipe["becomes"])
+	_fall(was)
 	return true
 
 
 func _take_shape() -> void:
-	_sprite.frame = kind
+	var looks: Array = KINDS[kind]["looks"]
+	_row = looks[look % looks.size()]
+	_sprite.frame = _row * _sprite.hframes
 	_hits_left = KINDS[kind]["hits"]
+	set_process(LOOKS[_row]["idle"] > 1)
+
+
+## A blow that does not finish the job. Its own frames if it has any - the canopy
+## jolts, chips fly off the rock - and a shove sideways if it has none, so a hit
+## always reads as a hit.
+func _flinch() -> void:
+	if LOOKS[_row]["hit"] == 0:
+		_nudge()
+		return
+	_struck = _time
+	set_process(true)
+
+
+## The last blow, drawn as a copy of what was there going down on top of what it
+## left. A copy, because the kind has already changed by now - `main.gd` needs the
+## log to exist the moment the tree is felled, so that it is the log the next key
+## press finds - and the falling tree is something to watch, not something to hit.
+func _fall(row: int) -> void:
+	var frames: int = LOOKS[row]["fall"]
+	if frames == 0 or not is_inside_tree():
+		return
+	var ghost := _sprite.duplicate() as Sprite2D
+	ghost.modulate = Color.WHITE
+	add_child(ghost)
+	var first: int = row * _sprite.hframes + LOOKS[row]["idle"] + LOOKS[row]["hit"]
+	var play := ghost.create_tween()
+	play.tween_method(func(at: float) -> void: ghost.frame = first + int(at),
+		0.0, frames - 0.01, frames / FALL_FPS)
+	play.tween_callback(ghost.queue_free)
 
 
 func _become(next: int) -> void:
