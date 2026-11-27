@@ -1,19 +1,16 @@
 extends Node2D
 
-## Where the fish are, drawn as rings spreading on the water.
+## Where the fish are, as bubbles coming up through the water.
 ##
-## Drawn rather than sprited because a shoal is not a shape, it is a movement —
-## and because this is the one thing on screen that has to say "something is alive
-## under there" without ever showing a fish. It is also what stops fishing from
-## being a key you press anywhere along the bank: the river tells you where.
+## This is the one thing on screen that has to say "something is alive under
+## there" without ever showing a fish, and it is also what stops fishing from
+## being a key you press anywhere along the bank: the river tells you where. It
+## used to be rings drawn spreading on the water; it is PixelLab's bubbles now,
+## the last row of `fx.png`, looped rather than played once - one node drawing
+## every shoal in sight, because there can be dozens.
 
-## Seconds a ring takes to spread out and fade, how many are spreading at once,
-## and how far they get.
-const PERIOD := 2.4
-const RINGS := 3
-const REACH := 11.0
-
-const TONE := Color(0.80, 0.91, 0.96)
+## How fast the bubbles come up. Slow, because a shoal is a fish idling.
+const FPS := 7.0
 
 var _spots: Array[Vector2] = []
 var _time := 0.0
@@ -32,9 +29,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	for i in _spots.size():
-		for ring in RINGS:
-			# Stagger by ring so each shoal always has one ring on its way out,
-			# and by shoal so the whole river does not pulse in time.
-			var age := fmod(_time / PERIOD + float(ring) / RINGS + i * 0.37, 1.0)
-			draw_arc(_spots[i], REACH * age, 0.0, TAU, 16,
-				Color(TONE, (1.0 - age) * 0.5), 1.0)
+		# Staggered by shoal so the whole river does not bubble in time.
+		var frame := int(_time * FPS + i * 3.7) % Puff.FRAMES
+		Puff.draw_frame(self, Puff.BUBBLES, frame,
+			_spots[i] + Vector2(0.0, Puff.BASE * 0.5))

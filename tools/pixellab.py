@@ -271,8 +271,8 @@ def objects(folder, target, specs):
                         out[r * cell_h + y][c * cell_w + x] = f[sy][sx]
         print("fila %d: %s -> %s" % (r, spec, "+".join(str(n) for n in counts)))
     write_png(os.path.join(ASSETS, target), out)
-    print("celda %dx%d, %d columnas, %d filas -> offset = (0, %d)"
-          % (cell_w, cell_h, columns, len(rows), cell_h // 2 - above))
+    print("celda %dx%d, %d columnas, %d filas -> offset = (0, %d), base a %d px de arriba"
+          % (cell_w, cell_h, columns, len(rows), cell_h // 2 - above, above))
 
 
 def main(argv):

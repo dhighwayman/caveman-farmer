@@ -961,10 +961,19 @@ func _water_near(cell: Vector2i) -> bool:
 ## Whether any shoal is within casting distance. Asks the world cell by cell
 ## rather than keeping a list, which is what lets the sea be the size it is.
 func _shoal_near(cell: Vector2i) -> bool:
+	return _shoal_by(cell) != NO_SHOAL
+
+
+## Which shoal a cast from here would land on, or `NO_SHOAL`. The same search as
+## the question above, kept as a place so the splash goes where the fish are.
+const NO_SHOAL := Vector2i(-1048576, -1048576)
+
+
+func _shoal_by(cell: Vector2i) -> Vector2i:
 	for step: Vector2i in _around(SHOAL_REACH):
 		if not _decks.has(cell + step) and World.has_shoal(cell + step):
-			return true
-	return false
+			return cell + step
+	return NO_SHOAL
 
 
 ## Casts a line, if there is anything down there to cast at. Bare water is refused
@@ -991,6 +1000,11 @@ func _cast(cell: Vector2i) -> void:
 
 	await _player.action_hit
 
+	var shoal := _shoal_by(cell)
+	if shoal != NO_SHOAL:
+		var splash := Puff.of(Puff.SPLASH)
+		splash.position = Grid.cell_to_world(shoal) + Vector2(0.0, Puff.BASE * 0.5)
+		_entities.add_child(splash)
 	if randi() % 100 < CATCH_CHANCE:
 		_sound.play(&"pica")
 		_on_gathered(&"fish", 1)
@@ -1157,7 +1171,6 @@ func _found_house(centre: Vector2i) -> void:
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
 	_stand_in_front()
-	_ground.lay_floor(House.footprint(centre))
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking

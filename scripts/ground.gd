@@ -16,12 +16,13 @@ extends Node2D
 ## It redraws when the visible rectangle changes and not otherwise, so standing
 ## still costs nothing and walking costs one redraw every 32 pixels.
 
-## The two tiles that are not geography: what you leave behind when you sow, and
-## the floor of the hut. Everything else comes from `World`, which is a function
-## of the cell and cannot know about them - so the cells you have *changed* are
-## kept here, and there are only ever a handful.
+## The one tile that is not geography: what you leave behind when you sow.
+## Everything else comes from `World`, which is a function of the cell and cannot
+## know about it - so the cells you have *changed* are kept here, and there are
+## only ever a handful. The hut used to lay a floor tile here too; its PixelLab
+## drawing brings its own stone floor, and a square of tiles behind it was a
+## second floor sticking out round the first.
 const TILLED := preload("res://assets/tile_tilled.png")
-const HUT_FLOOR := preload("res://assets/tile_hut_floor.png")
 
 ## How many cells beyond the view to draw. One would do; two means a redraw can
 ## land a frame late without a bare stripe appearing at the edge of the screen.
@@ -47,12 +48,6 @@ func change(cell: Vector2i, tile: Texture2D) -> void:
 
 func till(cell: Vector2i) -> void:
 	change(cell, TILLED)
-
-
-func lay_floor(cells: Array) -> void:
-	for cell in cells:
-		_changed[cell] = HUT_FLOOR
-	queue_redraw()
 
 
 ## Which cells the camera can see, in cells. The canvas transform is what the

@@ -302,19 +302,14 @@ another is a UI that lies.
 *and* energy up front, because charging one and failing the other leaves the player
 paying twice for the same thing.
 
-**Small world-art is drawn parametrically too**, not just UI: `campfire.gd` draws
-the fire — a fire is not a shape, it is a movement, and three tongues on periods
-that never come back into step is what a four-frame sprite cannot do without
-showing its loop — `bridge.gd` draws a span that is as long as it needs to be, and
-`house.gd` draws the hut, and draws it **standing up** rather than from the zenith, because everything
-else in the game is seen at an angle. The rule that makes it work is that each wall
-rises up the screen from its own ground line, so the back wall climbs out of the
-footprint and the front wall climbs into it. Its comments hold the rest: straw runs
-ridge-to-eaves, the near pitch is stepped into courses because one flat tint is a
-ramp, and the ridge pole is what says two slopes meet there. A textured trapezoid
-means `draw_colored_polygon`, whose **UVs are normalised** — divide by the
-texture's size, from a shared origin, or the tile stretches and the courses do not
-meet.
+**World-art is PixelLab's, drawn at its own size.** Props (`props.png`, rows in
+`Harvestable.LOOKS`), crops (`crop.png`), the fire (`campfire.png`), the hut's three
+stages (`hut.png`) and the bursts (`fx.png`, played by `Puff`) all come out of
+`pixellab.py objects`, which lines every piece up on its own base and prints the
+`offset` (for a `Sprite2D`) or the `BASE` (for a node that draws itself). The fire
+still draws its **glow** in code, on its own beat, so the flame's nine-frame loop
+never lines up with anything. `bridge.gd` is the one thing still drawn: a span is
+as long as it needs to be, and PixelLab's bridge tiles came back too small to use.
 
 ## Constraints that bite
 

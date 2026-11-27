@@ -53,6 +53,9 @@ const GONE := -1
 ## is a stump with its logs beside it or a pile of logs on their own, and either
 ## reads as "pick me up".
 ##
+## `chips` is what flies off each blow - a `Puff` row - and is wood off a trunk and
+## grit off a rock, because a blow you can only hear is half a blow.
+##
 ## `solid` is only true for the two things that take several blows, and that is
 ## not arbitrary either: those are the two that are **drawn standing up**. You can
 ## see that a tree occupies space, so being stopped by it is what you expect;
@@ -60,22 +63,22 @@ const GONE := -1
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
 		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
-		"solid": true, "looks": [0, 1, 2]},
+		"solid": true, "looks": [0, 1, 2], "chips": Puff.WOOD},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false, "looks": [3, 4]},
+		"solid": false, "looks": [3, 4], "chips": Puff.NONE},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
 		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
-		"solid": true, "looks": [5]},
+		"solid": true, "looks": [5], "chips": Puff.STONE},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false, "looks": [6]},
+		"solid": false, "looks": [6], "chips": Puff.NONE},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
-		"solid": false, "looks": [7]},
+		"solid": false, "looks": [7], "chips": Puff.NONE},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
-		"solid": false, "looks": [8]},
+		"solid": false, "looks": [8], "chips": Puff.NONE},
 }
 
 ## The rows of `props.png`, from PixelLab through `pixellab.py objects`, and what
@@ -202,6 +205,7 @@ func hit() -> bool:
 		return false
 
 	_hits_left -= 1
+	_burst(KINDS[kind]["chips"])
 	if _hits_left > 0:
 		_flinch()
 		return true
@@ -242,6 +246,7 @@ func _fall(row: int) -> void:
 	var frames: int = LOOKS[row]["fall"]
 	if frames == 0 or not is_inside_tree():
 		return
+	_burst(Puff.LEAVES)
 	var ghost := _sprite.duplicate() as Sprite2D
 	ghost.modulate = Color.WHITE
 	add_child(ghost)
@@ -268,6 +273,16 @@ func _become(next: int) -> void:
 	if wait > 0.0:
 		await get_tree().create_timer(wait).timeout
 		_become(KINDS[kind]["becomes"])
+
+
+## A burst at the foot of it, a little up so it comes off the thing and not the
+## ground under it.
+func _burst(what: int) -> void:
+	if what == Puff.NONE or not is_inside_tree():
+		return
+	var puff := Puff.of(what)
+	puff.position = Vector2(0.0, -6.0)
+	add_child(puff)
 
 
 func _nudge() -> void:
