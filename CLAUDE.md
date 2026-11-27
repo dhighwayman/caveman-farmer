@@ -31,6 +31,7 @@ python3 tools/pixellab.py art_src/pixellab/caveman                       # what 
 python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
     east south-east south south-west west north-west north north-east   # ...as a sheet, at its own size
 python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # ...or as strips for import_art.py
+python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png  # a ground tileset (Godot export)
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
@@ -254,6 +255,17 @@ the ground cannot know about, which is the planks a `Bridge` has laid over it.
 The river is the map's one real wall, and it has two kinds of door: `World.FORDS`,
 two stretches where it runs shallow, and a bridge you lay yourself from the bank
 with `B`, priced per cell and capped at `MAX_SPAN` so the fords stay worth knowing.
+
+**Ground is two-faced.** Every walkable zone's `ground` is a PixelLab tileset in
+Godot's blob layout (12x4 tiles of 64 px): a poor face and a rich one, and every
+way the rich can sit against the poor. Cells are grouped in 2x2 **patches**, the
+patch picks its tile from which of its eight neighbours are rich (`World.BLOB`,
+read off the art; PixelLab omits masks 119 and 221, which `_tile_for` builds from
+quarters), and each cell draws its quarter — so nothing is scaled. Which patches
+are rich is three octaves of value noise against the zone's `lush` column, and
+`lush` is a threshold, not a percentage. `_bare` memoises the noise: without it
+a screen of ground cost 41 ms instead of 24. Water and the canopy are still single
+32x32 tiles, and `ground_of` tells them apart by size.
 
 **Transitions.** Only the river and the sea get a bank, from a 24-frame strip
 indexed by a four-bit mask of which neighbours are water (`World.EDGE_FRAME` lists

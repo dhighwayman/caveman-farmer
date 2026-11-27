@@ -23,15 +23,21 @@ extends RefCounted
 ## for ever. The one thing that is remembered is what *you* changed, which is a
 ## dictionary of the handful of cells you have actually touched.
 
-const GRASS := preload("res://assets/tile_grass.png")
-const GRASS_FLOWERS := preload("res://assets/tile_grass_flowers.png")
-const LEAVES := preload("res://assets/tile_leaves.png")
-const ROCK := preload("res://assets/tile_rock.png")
-const SNOW := preload("res://assets/tile_snow.png")
-const DIRT := preload("res://assets/tile_dirt_cracked.png")
-const MARSH := preload("res://assets/tile_marsh.png")
-const BOG := preload("res://assets/tile_bog.png")
-const SAND := preload("res://assets/tile_sand.png")
+## The grounds you walk on, one tileset each, from PixelLab (`pixellab.py
+## tileset`). Each holds two faces of the same place - sparse grass and thick, leaf
+## litter and moss, wet sand and dry - and every way one can sit against the other,
+## which is what lets a zone be patchy rather than one tile repeated: see `BLOB`.
+const PLAIN := preload("res://assets/tileset_plain.png")
+const FOREST := preload("res://assets/tileset_forest.png")
+const QUARRY := preload("res://assets/tileset_quarry.png")
+const SNOWS := preload("res://assets/tileset_snow.png")
+const BADLAND := preload("res://assets/tileset_badland.png")
+const MARSHES := preload("res://assets/tileset_marsh.png")
+const BOGS := preload("res://assets/tileset_bog.png")
+const BEACH_SAND := preload("res://assets/tileset_beach.png")
+
+## The water and the deep forest are still one tile each: nobody walks on them, so
+## nobody looks at them long enough to see them repeat.
 const WATER := preload("res://assets/tile_water.png")
 const SEA := preload("res://assets/tile_sea.png")
 const CANOPY := preload("res://assets/tile_forest.png")
@@ -66,7 +72,14 @@ const FRONDA := 12
 
 ## Everything the zones differ in.
 ##
-## `ground` is the tile it is made of. `walk` is whether your feet can be there -
+## `ground` is what it is made of: a tileset of two faces, or one plain tile for
+## the places you never stand in. `lush` is how much of a tileset's ground wears
+## its rich face - thick grass rather than bare earth, snow rather than stone, moss
+## rather than leaf litter - and it is a column because it is most of what makes
+## the snowfield a snowfield and the badland bare. It is not quite a percentage:
+## 50 is half and half, but three waves added together bunch up in the middle, so
+## the ends come fast - 42 is under a third rich, 58 is seven tenths, 62 four
+## fifths. `walk` is whether your feet can be there -
 ## which is also what makes something scenery rather than a resource, because the
 ## active cell is the one under your feet, so a tree you cannot stand in is a tree
 ## you cannot fell. `sow` is whether seed takes, and it is the plain's one real
@@ -96,76 +109,76 @@ const FRONDA := 12
 ## water and for the deep forest, because you never stand in those.
 const ZONES := {
 	LLANADA: {
-		"name": "la llanada", "ground": GRASS, "walk": true, "sow": true,
+		"name": "la llanada", "ground": PLAIN, "lush": 58, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.TREE: 4, Harvestable.ORE: 3,
 			Harvestable.BUSH: 4, Harvestable.WOOD: 2, Harvestable.STONE: 2},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.47, 0.63, 0.31),
 		"note": "Tierra blanda y abierta: aquí se puede sembrar.",
 	},
 	BOSQUE: {
-		"name": "el bosque", "ground": LEAVES, "walk": true, "sow": false,
+		"name": "el bosque", "ground": FOREST, "lush": 50, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 24, Harvestable.WOOD: 7,
 			Harvestable.BUSH: 5},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
 		"note": "Aquí hay más madera que en toda la llanada.",
 	},
 	CANTERA: {
-		"name": "la cantera", "ground": ROCK, "walk": true, "sow": false,
+		"name": "la cantera", "ground": QUARRY, "lush": 45, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 20, Harvestable.STONE: 12},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.56, 0.54, 0.50),
 		"note": "Piedra a la vista por todas partes.",
 	},
 	CUMBRES: {
-		"name": "las cumbres", "ground": SNOW, "walk": true, "sow": false,
+		"name": "las cumbres", "ground": SNOWS, "lush": 62, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 9, Harvestable.STONE: 6},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.89, 0.91, 0.95),
 		"note": "Hace frío, y la roca asoma entre la nieve.",
 	},
 	PARAMO: {
-		"name": "el páramo", "ground": DIRT, "walk": true, "sow": false,
+		"name": "el páramo", "ground": BADLAND, "lush": 42, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3,
 			Harvestable.BUSH: 1},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.60, 0.46, 0.31),
 		"note": "Aquí no crece nada, pero la tierra está partida.",
 	},
 	MARISMA: {
-		"name": "la marisma", "ground": MARSH, "walk": true, "sow": true,
+		"name": "la marisma", "ground": MARSHES, "lush": 52, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.BUSH: 14, Harvestable.WOOD: 3},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.44, 0.50, 0.38),
 		"note": "Barro blando, matas por todas partes y pozas.",
 	},
 	CIENAGA: {
-		"name": "la ciénaga", "ground": BOG, "walk": true, "sow": false,
+		"name": "la ciénaga", "ground": BOGS, "lush": 50, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.BUSH: 12},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.24, 0.26, 0.20),
 		"note": "Turba negra y agua quieta. Aquí no me quedo.",
 	},
 	PLAYA: {
-		"name": "la playa", "ground": SAND, "walk": true, "sow": false,
+		"name": "la playa", "ground": BEACH_SAND, "lush": 60, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.STONE: 2},
 		"step": &"paso_arena", "music": &"agua", "chart": Color(0.83, 0.75, 0.53),
 		"note": "El mar abierto empieza aquí.",
 	},
 	VADO: {
-		"name": "el vado", "ground": SAND, "walk": true, "sow": false,
+		"name": "el vado", "ground": BEACH_SAND, "lush": 40, "walk": true, "sow": false,
 		"fish": 0, "finds": {},
 		"step": &"paso_arena", "music": &"llanura", "chart": Color(0.71, 0.66, 0.51),
 		"note": "Piedras que asoman: por aquí se cruza el río sin mojarse.",
 	},
 	RIO: {
-		"name": "el río", "ground": WATER, "walk": false, "sow": false,
+		"name": "el río", "ground": WATER, "lush": 0, "walk": false, "sow": false,
 		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.29, 0.49, 0.63), "note": "",
 	},
 	MAR: {
-		"name": "el mar", "ground": SEA, "walk": false, "sow": false,
+		"name": "el mar", "ground": SEA, "lush": 0, "walk": false, "sow": false,
 		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.12, 0.27, 0.45), "note": "",
 	},
 	POZA: {
-		"name": "la poza", "ground": WATER, "walk": false, "sow": false,
+		"name": "la poza", "ground": WATER, "lush": 0, "walk": false, "sow": false,
 		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.31, 0.46, 0.56), "note": "",
 	},
 	FRONDA: {
-		"name": "la fronda", "ground": CANOPY, "walk": false, "sow": false,
+		"name": "la fronda", "ground": CANOPY, "lush": 0, "walk": false, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque", "chart": Color(0.12, 0.22, 0.14), "note": "",
 	},
 }
@@ -261,8 +274,55 @@ const EDGE_FRAME := [
 ## The four neighbours, in mask order, so one loop builds the mask.
 const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
-## Roughly what fraction of the plain grows flowers, as a percentage.
-const FLOWER_CHANCE := 12
+## Which tile of a tileset goes where, by which of its eight neighbours wear the
+## same rich face.
+##
+## The mask is one bit per neighbour, clockwise from the north: N 1, NE 2, E 4,
+## SE 8, S 16, SW 32, W 64, NW 128. A corner only counts when both of the sides
+## beside it do, because a diagonal neighbour you do not share a side with changes
+## nothing you can see - that is what brings 256 masks down to the 47 a "blob"
+## tileset draws. The value is the tile's place in PixelLab's Godot layout, twelve
+## to a row, and it was read off the art rather than off a template: each tile
+## sampled at its centre, its four sides and its four corners.
+##
+## Two are missing. PixelLab's layout spends three places on solid rich ground and
+## none on 119 and 221, the two with notches in opposite corners, and they are
+## rare enough - a crossroads of four patches - that they are built out of
+## quarters of other tiles instead. See `_tile_for`.
+const BLOB := {
+	0: 36, 1: 24, 4: 37, 5: 25, 7: 44, 16: 0, 17: 12, 20: 1, 21: 13, 23: 28,
+	28: 8, 29: 16, 31: 20, 64: 39, 65: 27, 68: 38, 69: 26, 71: 41, 80: 3,
+	81: 15, 84: 2, 85: 14, 87: 7, 92: 5, 93: 43, 95: 32, 112: 11, 113: 19,
+	116: 6, 117: 40, 124: 10, 125: 9, 127: 17, 193: 47, 197: 42, 199: 45,
+	209: 31, 213: 4, 215: 46, 223: 29, 241: 35, 245: 23, 247: 30, 253: 18,
+}
+## The three places that are all rich face, picked between per patch so a field
+## of thick grass is not one tile; and the one that is all poor face.
+const SOLID := [21, 33, 34]
+const BARE := 22
+const BLOB_TILE := 64
+const BLOB_ROW := 12
+
+## The eight neighbours in mask order, and which three of them a quarter of a tile
+## depends on: the quarter's own corner and the two sides beside it.
+const RING := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+const QUARTER_BITS := {
+	Vector2i(0, 0): 1 | 64 | 128, Vector2i(1, 0): 1 | 2 | 4,
+	Vector2i(0, 1): 16 | 32 | 64, Vector2i(1, 1): 4 | 8 | 16,
+}
+
+## How a tileset's two faces are laid out over the ground, in patches.
+##
+## A patch is two cells by two, because PixelLab draws its tiles at 64 pixels and a
+## cell is 32: each cell is one quarter of its patch's tile, which is also why
+## nothing here is ever scaled. Which face a patch wears is three waves of
+## smoothed noise laid over each other, and they are three for different reasons.
+## The widest is what makes one end of the plain lush and the other worn, so two
+## stretches of the same zone do not look alike; the middle one is the size of a
+## clearing; the finest roughens the edges so that a clearing is not a circle.
+const LUMPS := [Vector3(14.0, 0.5, 3571.0), Vector3(5.0, 0.32, 1543.0),
+	Vector3(2.0, 0.18, 7919.0)]
 
 
 ## Which zone a cell belongs to.
@@ -376,27 +436,108 @@ static func prop_offset(cell: Vector2i) -> Vector2:
 	return Vector2(noise % 17 - 8, (noise * 7) % 13 - 6)
 
 
-## The tile a cell is drawn with, as `[texture, frame, frames]`.
+## What a cell is drawn with, as `[texture, region]`: the 32 pixels of which
+## picture go there.
 ##
 ## Three things happen here. A cell with water against it is drawn with the bank
 ## tile that faces the right way, which is what gives the river its shore and the
-## sea its beach for free. A cell near another zone borrows its neighbour's tile
+## sea its beach for free. A cell near another zone borrows its neighbour's ground
 ## now and then, so the boundary between the woods and the quarry is a scatter
 ## rather than a line - there are a hundred and fifty cells of it and a drawn
-## frontier would need a strip per pair. And the plain grows its flowers.
+## frontier would need a tileset per pair. And everywhere else, the cell is its
+## quarter of its patch's tile.
 static func ground_of(cell: Vector2i) -> Array:
 	var zone := zone_at(cell)
 	if ZONES[zone]["walk"] or zone == FRONDA:
 		var mask := _water_around(cell)
 		if mask != 0:
 			var strip := _bank_strip(cell, zone)
-			return [strip, EDGE_FRAME[mask] * EDGE_VARIANTS
-				+ roll(cell, 15485863) % EDGE_VARIANTS, EDGE_FRAMES]
+			var frame: int = EDGE_FRAME[mask] * EDGE_VARIANTS \
+				+ roll(cell, 15485863) % EDGE_VARIANTS
+			return [strip, Rect2(Vector2(frame, 0) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
 		if ZONES[zone]["walk"]:
 			zone = _blurred(cell, zone)
-	if zone == LLANADA and roll(cell, 73856093) < FLOWER_CHANCE:
-		return [GRASS_FLOWERS, 0, 1]
-	return [ZONES[zone]["ground"], 0, 1]
+	var ground: Texture2D = ZONES[zone]["ground"]
+	if ground.get_size() == Grid.TILE_SIZE:
+		return [ground, Rect2(Vector2.ZERO, Grid.TILE_SIZE)]
+	var patch := Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0))
+	var quarter := cell - patch * 2
+	var slot := _tile_for(patch, quarter, ZONES[zone]["lush"])
+	var at := Vector2(slot % BLOB_ROW, slot / BLOB_ROW) * BLOB_TILE \
+		+ Vector2(quarter) * Grid.TILE_SIZE
+	return [ground, Rect2(at, Grid.TILE_SIZE)]
+
+
+## Which tile of the tileset a patch wears, for the quarter of it being drawn.
+##
+## How rich a patch has to be is the zone of the cell asking, not of the patch, so
+## two cells of one patch on either side of a frontier may disagree about it. They
+## are on either side of a frontier: the ground changes there anyway.
+static func _tile_for(patch: Vector2i, quarter: Vector2i, lush: int) -> int:
+	var cut := lush / 100.0
+	if _bareness(patch) >= cut:
+		return BARE
+	var mask := 0
+	for i in RING.size():
+		if _bareness(patch + RING[i]) < cut:
+			mask |= 1 << i
+	mask = _blob(mask)
+	if mask == 255:
+		return SOLID[roll(patch, 2750159) % SOLID.size()]
+	if not BLOB.has(mask):
+		# One of the two missing tiles. This quarter only shows its own corner and
+		# the two sides beside it, so any tile that agrees on those three draws it
+		# the same: keep them and fill the rest in rich, which always exists.
+		mask = _blob(mask | (255 & ~QUARTER_BITS[quarter]))
+		if mask == 255:
+			return SOLID[0]
+	return BLOB[mask]
+
+
+## Each corner bit, and the two side bits it needs.
+const CORNERS := {2: 1 | 4, 8: 4 | 16, 32: 16 | 64, 128: 64 | 1}
+
+
+## A mask with every corner cleared that does not have both of its sides.
+static func _blob(mask: int) -> int:
+	for corner: int in CORNERS:
+		if mask & CORNERS[corner] != CORNERS[corner]:
+			mask &= ~corner
+	return mask
+
+
+## Every patch's bareness worked out so far. Each cell asks after nine patches,
+## its own and the eight round it, and each of those is twelve rolls: asking
+## afresh took a screen of ground from 22 ms to 41, paid every time you cross a
+## cell. With this it is 24. It is a
+## memo and not state: a pure function's answers, which could be thrown away at
+## any moment and worked out again the same. It is bounded by the world, a
+## hundred and fifty patches square.
+static var _bare := {}
+
+
+## How bare a patch's ground is, from 0 to 1: the three lumps added up. A patch
+## wears the rich face when this is under the zone's `lush`.
+static func _bareness(patch: Vector2i) -> float:
+	if _bare.has(patch):
+		return _bare[patch]
+	var sum := 0.0
+	for lump: Vector3 in LUMPS:
+		sum += _smooth(patch, lump.x, int(lump.z)) * lump.y
+	_bare[patch] = sum
+	return sum
+
+
+## Value noise: a roll at every `size` patches, eased between in both directions.
+static func _smooth(patch: Vector2i, size: float, salt: int) -> float:
+	var at := Vector2(patch) / size
+	var low := Vector2i(floori(at.x), floori(at.y))
+	var t := at - Vector2(low)
+	t = t * t * (Vector2(3.0, 3.0) - 2.0 * t)
+	var top := lerpf(roll(low, salt), roll(low + Vector2i(1, 0), salt), t.x)
+	var bottom := lerpf(roll(low + Vector2i(0, 1), salt),
+		roll(low + Vector2i(1, 1), salt), t.x)
+	return lerpf(top, bottom, t.y) / 100.0
 
 
 ## Which bank tile a cell wears: the canopy fringe if it is deep forest, the

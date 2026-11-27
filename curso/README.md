@@ -44,6 +44,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [28](28-la-gente.md) | La gente, que es una tabla como todo lo demás | Veinte vecinos, y ya no estás solo |
 | [29](29-menos-ruido.md) | Menos ruido: una vecina, ninguna tarjeta, y tú en el mapa | Tres cambios que quitan |
 | [30](30-ocho-direcciones.md) | Ocho direcciones, y girar por el medio | Se le ve andar en diagonal |
+| [31](31-suelo-de-dos-caras.md) | El suelo, de dos caras | Claros, calvas y manchas, y ningún trozo igual a otro |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

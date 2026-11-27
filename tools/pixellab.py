@@ -4,6 +4,7 @@
     python3 tools/pixellab.py <export dir>                                 # what is in it
     python3 tools/pixellab.py <export dir> <animation> <out.png> <dir> ... # a sheet, as drawn
     python3 tools/pixellab.py <export dir> <animation> <dir> ...           # strips to import
+    python3 tools/pixellab.py tileset <godot png> <out.png>                # a ground tileset
 
     python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \\
         east south-east south south-west west north-west north north-east
@@ -34,6 +35,14 @@ The frames are read through the metadata rather than by globbing the folders,
 because the metadata is what holds the order: `frame_000` sorts before
 `frame_010`, but only by luck of the zero padding, and the animation names on
 disk are cut to fifty characters while the metadata's keys are not.
+
+**A tileset** is the third thing, and it is not a zip: PixelLab's tileset tool
+hands out one PNG per pair of grounds, and its Godot export is laid out as
+Godot's "blob" template - twelve by four tiles of 64 pixels, every way the upper
+ground can sit against the lower. `World.BLOB` is the table of which tile is
+which, and it is the layout rather than the drawing, so this only has to check
+the size: a tileset that is not twelve by four is not that layout, and the table
+would put every edge on the wrong side.
 
 Unzip the export into `art_src/pixellab/<name>/` first. `art_src/` is not in git;
 strips are written next to the export they came from, sheets into `assets/`.
@@ -157,9 +166,26 @@ def sheet(rows_of_frames):
     return out, cell_w, cell_h, columns
 
 
+## The Godot blob layout: twelve tiles by four, each this many pixels square.
+BLOB_TILE = 64
+BLOB_GRID = (12, 4)
+
+
+def tileset(source, target):
+    width, height, rows = decode_png(source)
+    want = (BLOB_GRID[0] * BLOB_TILE, BLOB_GRID[1] * BLOB_TILE)
+    if (width, height) != want:
+        raise SystemExit("%s mide %dx%d, y un tileset de Godot de PixelLab mide %dx%d"
+                         % (source, width, height, want[0], want[1]))
+    write_png(os.path.join(ASSETS, target), rows)
+
+
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
+    if argv[0] == "tileset":
+        tileset(argv[1], argv[2])
+        return
     folder = argv[0]
     if len(argv) == 1:
         describe(folder)

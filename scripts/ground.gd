@@ -76,15 +76,6 @@ func _draw() -> void:
 			if tile:
 				draw_texture(tile, at)
 				continue
-			# `[texture, frame, frames]`: a plain tile is one frame of one, and a
-			# bank is one of the twenty-four in a transition strip.
 			var ground: Array = World.ground_of(cell)
-			var strip: Texture2D = ground[0]
-			var frames: int = ground[2]
-			if frames == 1:
-				draw_texture(strip, at)
-				continue
-			var whole := strip.get_size()
-			var wide := whole.x / frames
-			draw_texture_rect_region(strip, Rect2(at, Vector2(wide, whole.y)),
-				Rect2(int(ground[1]) * wide, 0.0, wide, whole.y))
+			draw_texture_rect_region(ground[0],
+				Rect2(at, Grid.TILE_SIZE), ground[1])
