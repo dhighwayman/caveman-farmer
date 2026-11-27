@@ -36,23 +36,19 @@ const MARSHES := preload("res://assets/tileset_marsh.png")
 const BOGS := preload("res://assets/tileset_bog.png")
 const BEACH_SAND := preload("res://assets/tileset_beach.png")
 
-## The water and the deep forest are still one tile each: nobody walks on them, so
-## nobody looks at them long enough to see them repeat.
-const WATER := preload("res://assets/tile_water.png")
-const SEA := preload("res://assets/tile_sea.png")
-const CANOPY := preload("res://assets/tile_forest.png")
+## Water against sand, the one tileset that is not a zone's two faces but two
+## zones' worth of edge. The water is its poor face, so a zone of water is simply
+## a zone whose `lush` is nothing; the sand is the bank, see `_bank`.
+const SHORE := preload("res://assets/tileset_shore.png")
 
-## The three transition strips, each eight edges by three wanderings. Which one a
-## bank uses depends on what is lapping at it: the river and the ponds share one,
-## the open sea has its own because its water is a different tile, and the deep
-## forest gets the canopy fringe. Built by `import_art.py edges` out of the tiles
-## either side of them, which is what makes them line up to the pixel.
-const SHORE := preload("res://assets/tile_shore.png")
-const COAST := preload("res://assets/tile_coast.png")
+## The deep forest is still one tile: nobody walks on it, so nobody looks at it
+## long enough to see it repeat. Its fringe is the last of the old transition
+## strips, eight edges by three wanderings, built by `import_art.py edges`.
+const CANOPY := preload("res://assets/tile_forest.png")
 const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
 
-## How many frames those strips hold: four straight edges and four corners, each
-## drawn three ways so a long bank does not repeat every 32 pixels.
+## How many frames that strip holds: four straight edges and four corners, each
+## drawn three ways so a long edge does not repeat every 32 pixels.
 const EDGE_FRAMES := 24
 const EDGE_VARIANTS := 3
 
@@ -168,15 +164,15 @@ const ZONES := {
 		"note": "Piedras que asoman: por aquí se cruza el río sin mojarse.",
 	},
 	RIO: {
-		"name": "el río", "ground": WATER, "lush": 0, "walk": false, "sow": false,
+		"name": "el río", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
 		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.29, 0.49, 0.63), "note": "",
 	},
 	MAR: {
-		"name": "el mar", "ground": SEA, "lush": 0, "walk": false, "sow": false,
+		"name": "el mar", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
 		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.12, 0.27, 0.45), "note": "",
 	},
 	POZA: {
-		"name": "la poza", "ground": WATER, "lush": 0, "walk": false, "sow": false,
+		"name": "la poza", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
 		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.31, 0.46, 0.56), "note": "",
 	},
 	FRONDA: {
@@ -441,24 +437,26 @@ static func prop_offset(cell: Vector2i) -> Vector2:
 ## What a cell is drawn with, as `[texture, region]`: the 32 pixels of which
 ## picture go there.
 ##
-## Three things happen here. A cell with water against it is drawn with the bank
-## tile that faces the right way, which is what gives the river its shore and the
-## sea its beach for free. A cell near another zone borrows its neighbour's ground
+## Three things happen here. A cell with water against it is drawn as a piece of
+## sand bank cut to face the water, which is what gives the river its shore and
+## the sea its beach for free. A cell near another zone borrows its neighbour's ground
 ## now and then, so the boundary between the woods and the quarry is a scatter
 ## rather than a line - there are a hundred and fifty cells of it and a drawn
 ## frontier would need a tileset per pair. And everywhere else, the cell is its
 ## quarter of its patch's tile.
 static func ground_of(cell: Vector2i) -> Array:
 	var zone := zone_at(cell)
-	if ZONES[zone]["walk"] or zone == FRONDA:
+	if zone == FRONDA:
 		var mask := _water_around(cell)
 		if mask != 0:
-			var strip := _bank_strip(cell, zone)
 			var frame: int = EDGE_FRAME[mask] * EDGE_VARIANTS \
 				+ roll(cell, 15485863) % EDGE_VARIANTS
-			return [strip, Rect2(Vector2(frame, 0) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
-		if ZONES[zone]["walk"]:
-			zone = _blurred(cell, zone)
+			return [FOREST_EDGE, Rect2(Vector2(frame, 0) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
+	if ZONES[zone]["walk"]:
+		var wet := _water_ring(cell)
+		if wet != 0:
+			return _bank(cell, wet)
+		zone = _blurred(cell, zone)
 	var ground: Texture2D = ZONES[zone]["ground"]
 	if ground.get_size() == Grid.TILE_SIZE:
 		return [ground, Rect2(Vector2.ZERO, Grid.TILE_SIZE)]
@@ -542,24 +540,60 @@ static func _smooth(patch: Vector2i, size: float, salt: int) -> float:
 	return lerpf(top, bottom, t.y) / 100.0
 
 
-## Which bank tile a cell wears: the canopy fringe if it is deep forest, the
-## beach if the sea is what is lapping at it, the river bank otherwise.
-static func _bank_strip(cell: Vector2i, zone: int) -> Texture2D:
-	if zone == FRONDA:
-		return FOREST_EDGE
-	for step: Vector2i in AROUND:
-		if zone_at(cell + step) == MAR:
-			return COAST
-	return SHORE
+## A cell of bank: one quarter of a shore tile, chosen so that its corner faces
+## the water.
+##
+## The shore tileset is drawn at 64 pixels like the others, but the river is
+## decided cell by cell, so a bank cannot wait for a patch: it is one cell wide
+## and it has to face the water that is actually there. A quarter of a tile only
+## shows its own corner and the two sides beside it, so the quarter picked is the
+## one that covers the most of the water round this cell, and the tile is the one
+## with exactly that water against that corner and sand everywhere else. A strip
+## of land with water on two opposite sides is the one thing a quarter cannot
+## draw; it shows the side it can, and the other meets the water with no edge.
+static func _bank(cell: Vector2i, wet: int) -> Array:
+	var best: Array[Vector2i] = []
+	var most := 0
+	for quarter: Vector2i in QUARTER_BITS:
+		var covers := _bits(wet & QUARTER_BITS[quarter])
+		if covers > most:
+			most = covers
+			best = [quarter]
+		elif covers == most:
+			best.append(quarter)
+	var quarter: Vector2i = best[roll(cell, 15485863) % best.size()]
+	var mask := _blob(255 & ~(wet & QUARTER_BITS[quarter]))
+	var slot: int = BLOB[mask]
+	var at := Vector2(slot % BLOB_ROW, slot / BLOB_ROW) * BLOB_TILE \
+		+ Vector2(quarter) * Grid.TILE_SIZE
+	return [SHORE, Rect2(at, Grid.TILE_SIZE)]
 
 
-## Which sides of a cell have a bank on them, as a mask.
+static func _bits(mask: int) -> int:
+	var count := 0
+	while mask:
+		count += mask & 1
+		mask >>= 1
+	return count
+
+
+## Which of a cell's eight neighbours are river or sea, in `RING`'s order.
 ##
 ## The river and the sea only. The marsh's ponds are water you can fish too, but
-## they are puddles in mud, and the bank strips are pebbled sand with grass
-## reaching in from the inland side - laid round a one-cell pond in the middle of
-## a marsh, that draws a little sandy beach with a lawn on it. A bank belongs to
+## they are puddles in mud, and a bank is a strip of sand - laid round a one-cell
+## pond in the middle of a marsh, that draws a little beach. A bank belongs to
 ## something with two sides.
+static func _water_ring(cell: Vector2i) -> int:
+	var mask := 0
+	for i in RING.size():
+		var zone := zone_at(cell + RING[i])
+		if zone == RIO or zone == MAR:
+			mask |= 1 << i
+	return mask
+
+
+## Which sides of a deep-forest cell have water against them, for the canopy
+## fringe.
 static func _water_around(cell: Vector2i) -> int:
 	var mask := 0
 	for i in AROUND.size():

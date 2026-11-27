@@ -268,15 +268,16 @@ are rich is three octaves of value noise against the zone's `lush` column, and
 a screen of ground cost 41 ms instead of 24. Water and the canopy are still single
 32x32 tiles, and `ground_of` tells them apart by size.
 
-**Transitions.** Only the river and the sea get a bank, from a 24-frame strip
-indexed by a four-bit mask of which neighbours are water (`World.EDGE_FRAME` lists
-all sixteen values, so a spit with water on three sides borrows the corner that
-turns its back on the open side). Ponds get none: the strips are pebbled sand with
-grass reaching in, which round a one-cell pond in a marsh draws a little beach with
-a lawn on it — a bank belongs to something with two sides. Land meeting land gets
-none either; one cell in three near a boundary borrows its neighbour's tile,
-because a strip per pair of zones would be forty sheets nobody looks at for long
-enough.
+**Transitions.** Only the river and the sea get a bank, and it is a quarter of a
+`tileset_shore.png` tile per cell (`World._bank`): the quarter covering the most of
+the water in the cell's eight neighbours, from the tile with exactly that water
+against that corner. Per cell, not per patch, because the river is decided per cell
+and a bank drawn a patch at a time would put water on cells you can walk on. Water
+itself is that tileset's poor face (`lush` 0). Ponds get no bank: a bank belongs to
+something with two sides. Land meeting land gets none either: `_blurred` dithers
+it. PixelLab's grass-against-sand tileset was tried for the plain/beach frontier and
+dropped (its grass is a different green from the plain's); the deep forest's
+fringe is the one old 24-frame strip left.
 
 **The tutorial is a table, and it lives where the knowledge already was.**
 `thought.gd` holds `HINTS` and `think(id)`, which returns whether the line was
