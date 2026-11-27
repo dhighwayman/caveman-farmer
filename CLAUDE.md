@@ -154,18 +154,18 @@ the game's content, and they are the pattern to follow for a tenth:
 | `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
 | `House.STAGES` | the shelter's three stages: materials, energy |
 | `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, note |
-| `Player.ACTIONS` | the eight actions: sheet, row, fps, loops, which frame lands, what it runs into |
+| `Player.ACTIONS` | the eight actions: fps, first frame, loops, hold, which frame lands, what it runs into |
 | `Thought.HINTS` | the whole tutorial, one line each, and which key it teaches |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
 so there is no lookup to keep in sync — and the quick bar holds two tables at once
 for that reason: five tools on `1`-`5`, four crops on `6`-`9`, one `ToolSlot` that
-reads whichever `holds` says. `Player.ACTIONS` is the exception that
-proves it: with the action poses split across three sheets, an action's number can
-no longer say both which action and which row, so that one correspondence is
-written down — and once that column existed, the two slow actions cost four more
-(`fps`, `loops`, `lands`, `then`) instead of a second animation system. `then` is
+reads whichever `holds` says. `Player.ACTIONS` follows it again: all eight actions are on one PixelLab sheet
+(`player_actions.png`, from `pixellab.py actions`), eight rows each in heading
+order, so an action's row is its number times eight plus the heading and nothing
+is mirrored. Its columns are what the two slow actions needed (`fps`, `from`,
+`loops`, `holds`, `lands`, `then`) instead of a second animation system. `then` is
 what makes a cast run into a wait while staying one action to everything else,
 because exactly one `action_hit` comes out of a chain and it comes out at the end.
 

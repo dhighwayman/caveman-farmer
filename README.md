@@ -679,19 +679,20 @@ speaks would spend its life fighting a container.
 
 ## How the animations work
 
-There are eight actions across three sheets: `player_act.png` holds the three
-bare-handed ones, `player_tool.png` the same three performed with a tool, and
-`player_long.png` the two that are not blows at all. Three files rather than eight
-rows of one, because the image generator's canvas is what caps how tall the
-character can be drawn — twelve frames of him at 260 px fit on one, twenty-four come
-back at half the detail.
+There are eight actions on one sheet, `player_actions.png`, drawn by PixelLab
+from all eight sides: nine frames across, eight rows per action in the walk's
+heading order, so an action's row is its number times eight plus where he faces
+and nothing is mirrored. It used to be three sheets drawn sideways only and
+flipped for the left, because the image generator's canvas capped how tall the
+character could be drawn; PixelLab draws each animation on its own canvas, and
+`pixellab.py actions` lines every row up on the feet of its first frame.
 
-The first two sheets are four frames of a blow landing, and four frames at ten a
-second is the right length for one. Sitting down to sleep and waiting for a bite
-are four frames of *time passing*, so `ACTIONS` grew the columns to say so: `fps`,
-`loops`, which frame `lands`, and `then` — what the action runs into when it is
-over. Resting is three loops at 3.5 fps and lands on its last frame, because for
-falling asleep the moment that counts is literally the last one.
+Nine frames are paced differently from action to action — the fists stay overhead
+for four frames and come down on the seventh, the axe bites on the fifth — so
+which frame `lands` is a column read off the art. Lying down to sleep and waiting
+for a bite are frames of *time passing*, so `ACTIONS` also says `fps`, `loops`,
+`from` (the wait loops from the fourth frame, after he has lifted the rod) and
+`holds` (sleep holds the last frame, a man asleep).
 
 `then` is what turns a cast into a cast *and* a wait, and only the end of a chain
 lands: exactly one `action_hit` still comes out of the whole thing, so as far as

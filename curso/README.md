@@ -48,6 +48,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [32](32-arboles-que-caen.md) | Árboles que se mecen, y que caen | Tres especies, golpes que se notan y un tocón |
 | [33](33-cultivos-que-maduran.md) | Cultivos que maduran a la vista | Un campo listo que se mece |
 | [34](34-hoguera-y-choza.md) | La hoguera, la choza y lo que salta al golpear | Fuego, humo, astillas y burbujas |
+| [35](35-acciones-de-ocho-lados.md) | Las acciones, desde los ocho lados | Tala, pesca y duerme mirando a donde mira |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

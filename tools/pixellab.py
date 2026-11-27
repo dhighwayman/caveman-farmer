@@ -6,6 +6,7 @@
     python3 tools/pixellab.py <export dir> <animation> <dir> ...           # strips to import
     python3 tools/pixellab.py tileset <godot png> <out.png>                # a ground tileset
     python3 tools/pixellab.py objects <dir> <out.png> <row> ...            # objects, one row each
+    python3 tools/pixellab.py actions <export dir> <out.png> <word,...> <dir> ... # actions, a row per direction
 
     python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \\
         east south-east south south-west west north-west north north-east
@@ -239,6 +240,38 @@ def objects(folder, target, specs):
             if dropped:
                 print("  %s: %d px de sombra quitados" % (part, dropped))
         rows.append((spec, frames, counts))
+    lay_out(rows, target)
+
+
+def actions(folder, target, words, directions):
+    """A character's animations, a row per direction each, laid out like objects.
+
+    `words` is a comma-separated list, one per animation, in the order the game
+    numbers its actions: the sheet is every direction of the first, then every
+    direction of the second, so an action's rows start at its number times the
+    number of directions. One sheet for all of them, so they share one cell and
+    one offset and the sprite never has to be told which it is showing.
+
+    The same layout and for the same reason: each row stands on the base of its
+    own first frame, which for every action PixelLab drew is the caveman standing
+    with his feet on the ground before he moves. That is what lines the action up
+    with the walk - not the canvas, which is 84 here and 64 there, and on which
+    the feet are two pixels lower than the centring would put them.
+    """
+    anims = animations(load(folder))
+    rows = []
+    for word in words.split(","):
+        found = [a for a in anims if word in a]
+        if len(found) != 1:
+            raise SystemExit("%r casa con %d animaciones: %s" % (word, len(found), found))
+        for d in directions:
+            got, dropped = frames_of(folder, anims[found[0]][d])
+            base = opaque_rows(got[0])[-1] + 1
+            rows.append(("%s %s" % (word, d), [(f, base) for f in got], [len(got)]))
+    lay_out(rows, target)
+
+
+def lay_out(rows, target):
 
     # Above and below each piece's own base, and how far either side of its
     # canvas centre, across every frame - the cell is the largest of each.
@@ -283,6 +316,9 @@ def main(argv):
         return
     if argv[0] == "objects":
         objects(argv[1], argv[2], argv[3:])
+        return
+    if argv[0] == "actions":
+        actions(argv[1], argv[2], argv[3], argv[4:])
         return
     folder = argv[0]
     if len(argv) == 1:

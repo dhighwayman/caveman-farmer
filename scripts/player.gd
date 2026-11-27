@@ -90,61 +90,63 @@ const CAST := 5
 const REST := 6
 const WAIT := 7
 
-## Which of the three sheets a row is drawn on.
-const BARE := 0
-const TOOL := 1
-const LONG := 2
-
-## Frames per row of every sheet, and how many frames into a row the hands land.
-const ACTION_FRAMES := 4
-const IMPACT := 2
+## The sheet every action is drawn on, from PixelLab through `pixellab.py
+## actions`: nine frames across, and down it eight rows per action, one per
+## heading in the same clockwise order as the walk - so an action's row is its
+## number times eight plus where he is facing, and nothing is ever flipped. The
+## three sheets there used to be were drawn sideways only and mirrored for the
+## left; PixelLab drew every action from all eight sides, which is what lets him
+## swing at a tree that is above him and be seen to.
+const FRAMES := 9
 
 ## No hold: the action ends on the last frame of its last loop.
 const NO_HOLD := 0
 
 ## Everything an action differs in.
 ##
-## `sheet` and `row` are where it is drawn; `fps` how fast it plays, `loops` how
-## many times the row repeats, `holds` how long the last frame stays up after
-## that, `lands` which frame of the last loop is the one that counts, and `then`
+## `fps` is how fast it plays, `from` the first frame of its row that is played,
+## `loops` how many times those frames repeat, `holds` how long the last frame
+## stays up after that, `lands` which frame is the one that counts, and `then`
 ## what it runs into when it is over.
+##
+## `lands` was the same for every blow when every row was four frames - the
+## third. PixelLab's are nine and each one is paced its own way: the fists are
+## overhead for four frames and come down on the seventh, the axe is wound up for
+## three and bites on the fifth. So it is a column, read off the frames, and it is
+## the frame the hands or the blade **arrive** rather than the one they start
+## down on, because that is the frame the chip should fly off.
 ##
 ## `loops` and `holds` are the difference between a row that is a cycle and a row
 ## that is a story, and getting them the wrong way round shows immediately. The
-## wait for a bite is four frames of him breathing, drawn to lead back into the
-## first, so it repeats. Sitting down to sleep is four frames of *going* to sleep:
-## repeating it stands him back up and sits him down again, three times. It plays
-## once and then holds the last frame, which is a man asleep.
+## wait for a bite is him standing with the rod out, so it repeats - from the
+## fourth frame, because the first three are him lifting the rod into place, and
+## repeating those would have him put it down and pick it up again. Lying down to
+## sleep is nine frames of *going* to sleep, played once, and then the last one,
+## a man asleep, held.
 ##
-## Three sheets rather than one because the generator's canvas is what caps how
-## tall the character can be drawn: twelve frames of him fit on a sheet and
-## twenty-four come back at half the detail. They also came back with different
-## cell heights, which is why each is its own sprite with its own offset.
+## A `lands` of `FRAMES`, one past the last, is "when it is over": the three slow
+## ones count at the end, not in the middle.
 ##
-## The last three columns are what the two slow actions needed. Every row of the
-## first two sheets is four frames of a blow landing, and four frames at ten a
-## second is the right length for a blow. Resting and waiting for a bite are four
-## frames of *time passing*: played at a third of the speed, repeated, and landing
-## at the end rather than in the middle. `then` is what turns a cast into a cast
-## followed by a wait - one action as far as everything else is concerned, because
-## exactly one `action_hit` still comes out of it.
+## `then` is what turns a cast into a cast followed by a wait - one action as far
+## as everything else is concerned, because exactly one `action_hit` still comes
+## out of it.
 const ACTIONS := {
-	SWING: {"sheet": BARE, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": IMPACT, "then": -1},
-	PICK: {"sheet": BARE, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": IMPACT, "then": -1},
-	PLANT: {"sheet": BARE, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": IMPACT, "then": -1},
-	CHOP: {"sheet": TOOL, "row": 0, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": IMPACT, "then": -1},
-	MINE: {"sheet": TOOL, "row": 1, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": IMPACT, "then": -1},
-	CAST: {"sheet": TOOL, "row": 2, "fps": 10.0, "loops": 1, "holds": NO_HOLD,
-		"lands": ACTION_FRAMES, "then": WAIT},
-	REST: {"sheet": LONG, "row": 0, "fps": 3.5, "loops": 1, "holds": 6,
-		"lands": ACTION_FRAMES, "then": -1},
-	WAIT: {"sheet": LONG, "row": 1, "fps": 5.0, "loops": 3, "holds": NO_HOLD,
-		"lands": ACTION_FRAMES, "then": -1},
+	SWING: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 7, "then": -1},
+	PICK: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
+	PLANT: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
+	CHOP: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
+	MINE: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
+	CAST: {"fps": 12.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": FRAMES, "then": WAIT},
+	REST: {"fps": 6.0, "from": 0, "loops": 1, "holds": 6,
+		"lands": FRAMES, "then": -1},
+	WAIT: {"fps": 6.0, "from": 3, "loops": 2, "holds": NO_HOLD,
+		"lands": FRAMES, "then": -1},
 }
 
 ## Not doing anything in particular. Also what a tool with no gesture of its own
@@ -157,7 +159,7 @@ const NONE := -1
 var tired := false
 
 @onready var _walk: Sprite2D = $Walk
-@onready var _sheets: Array[Sprite2D] = [$Act, $ActTool, $ActLong]
+@onready var _act: Sprite2D = $Act
 
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -169,13 +171,11 @@ var _landed := false
 ## way he turned sideways. Three, because they answer three questions. `_want`
 ## jumps the moment the keys change and `_heading` follows it an eighth at a time.
 ## `_facing_left` is the last heading that had any left or right in it, which is
-## what the actions use, since they are only drawn turned.
+## what a diagonal counts as when it has to name a cell.
 var _heading := SOUTH
 var _want := SOUTH
 var _turn_time := 0.0
 var _facing_left := false
-## Whichever of the three action sheets the current action is playing on.
-var _sheet: Sprite2D = null
 
 
 func _physics_process(delta: float) -> void:
@@ -244,7 +244,7 @@ static func length_of(action: int) -> float:
 	var total := 0.0
 	while action != NONE:
 		var step: Dictionary = ACTIONS[action]
-		total += (ACTION_FRAMES * step["loops"] + step["holds"]) / step["fps"]
+		total += ((FRAMES - step["from"]) * step["loops"] + step["holds"]) / step["fps"]
 		action = step["then"]
 	return total
 
@@ -256,18 +256,22 @@ func _begin(action: int) -> void:
 	_action_time = 0.0
 	_landed = false
 	_walk.visible = false
-	for sheet in _sheets:
-		sheet.visible = false
-	_sheet = _sheets[ACTIONS[action]["sheet"]]
-	_sheet.visible = true
-	_sheet.frame = ACTIONS[action]["row"] * ACTION_FRAMES
+	_act.visible = true
+	_act.frame = _row_of(action) * FRAMES + int(ACTIONS[action]["from"])
+
+
+## Where an action starts on the sheet: its block of eight, then the heading.
+func _row_of(action: int) -> int:
+	return action * HEADINGS + _heading
 
 
 func _animate_action(delta: float) -> void:
 	var step: Dictionary = ACTIONS[_action]
 	_action_time += delta * step["fps"]
 	var frame := int(_action_time)
-	var playing: int = ACTION_FRAMES * step["loops"]
+	var first: int = step["from"]
+	var length: int = FRAMES - first
+	var playing: int = length * step["loops"]
 	var total: int = playing + int(step["holds"])
 
 	# The frame that counts, measured from the start of the last loop - so it is
@@ -275,7 +279,7 @@ func _animate_action(delta: float) -> void:
 	# falls asleep and *then* the night passes. Only the end of a chain lands: a
 	# cast is not the moment anything is caught.
 	if step["then"] == NONE and not _landed \
-			and frame >= playing - ACTION_FRAMES + int(step["lands"]):
+			and frame >= playing - length + int(step["lands"]) - first:
 		_landed = true
 		action_hit.emit()
 
@@ -284,17 +288,15 @@ func _animate_action(delta: float) -> void:
 			_begin(step["then"])
 			return
 		_action = NONE
-		_sheet.visible = false
+		_act.visible = false
 		_walk.visible = true
 		_walk.frame = 0
 		return
 
-	# Every sheet is four columns wide and `frame` counts across then down, so a
-	# row starts at its number times four - and a loop is the frame modulo four.
 	# Clamped first, or the hold would wrap round to the start of the row and he
 	# would stand back up to sleep.
-	_sheet.frame = int(step["row"]) * ACTION_FRAMES \
-		+ mini(frame, playing - 1) % ACTION_FRAMES
+	_act.frame = _row_of(_action) * FRAMES + first \
+		+ mini(frame, playing - 1) % length
 
 
 ## Which way he is looking, as a step to the next cell.
@@ -304,11 +306,13 @@ func _animate_action(delta: float) -> void:
 ## everything; you cannot stand in a tree any more, so the thing he is about to
 ## work is the cell he is **facing**.
 ##
-## A diagonal counts as sideways. It has to count as something, and sideways is
-## the one that agrees with the actions, which are only drawn turned left or
-## right: facing down and to the right, the axe lands to the right, so the tree
-## it fells had better be the one on the right. It also means he cannot fell a
-## tree he is only touching at the corner.
+## A diagonal counts as sideways. It has to count as something, because a cell
+## has four sides and not eight - and sideways is what the actions used to be
+## drawn as, so it is what everything that was learned about felling was learned
+## with. It also means he cannot fell a tree he is only touching at the corner.
+## The actions are drawn diagonally now, so facing down and to the right he
+## swings down and to the right, at the tree on his right: near enough that the
+## blow still reads as landing on it.
 func facing_step() -> Vector2i:
 	if _heading == SOUTH:
 		return Vector2i.DOWN
@@ -337,17 +341,9 @@ func _turn(delta: float) -> void:
 		way = 1 if posmod(SOUTH - _heading, HEADINGS) * 2 < HEADINGS else -1
 	_heading = posmod(_heading + way, HEADINGS)
 	if _heading in [SOUTH_WEST, WEST, NORTH_WEST]:
-		_face(true)
+		_facing_left = true
 	elif _heading in [SOUTH_EAST, EAST, NORTH_EAST]:
-		_face(false)
-
-
-## Remembers the last way he turned sideways, and points the action sheets that
-## way. Only those: the walk sheet has every heading drawn and is never mirrored.
-func _face(left: bool) -> void:
-	_facing_left = left
-	for sheet in _sheets:
-		sheet.flip_h = left
+		_facing_left = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
