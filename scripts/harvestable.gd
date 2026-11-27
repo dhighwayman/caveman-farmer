@@ -88,10 +88,12 @@ const KINDS := {
 ## stump rather than vanishing and leaving one. A row with one idle frame is a
 ## picture that does not move. The numbers are the ones the script prints.
 ##
-## The stripped grass is the one look that had to be chosen rather than taken:
-## PixelLab's "cut down to stubble" drew a whole clump again, green instead of
-## gold. It is used as exactly that - the same grass with its seed heads gone -
-## because a clump that has lost its colour still reads as "already picked".
+## The stripped grass is a picture of its own, a low ring of stubble, and it does
+## not move: there is nothing left on it for the wind to catch. PixelLab was
+## asked for it twice - the first time it drew the whole clump again in green -
+## and also for the stubble growing back, which came out as stubble shuffling in
+## place and is not used: the clump springing back after `after` seconds says it
+## well enough.
 const LOOKS := [
 	{"idle": 9, "hit": 9, "fall": 9},  # broadleaf
 	{"idle": 9, "hit": 9, "fall": 9},  # pine
@@ -101,7 +103,7 @@ const LOOKS := [
 	{"idle": 1, "hit": 9, "fall": 0},  # boulder
 	{"idle": 1, "hit": 0, "fall": 0},  # stones
 	{"idle": 9, "hit": 0, "fall": 0},  # grass in seed
-	{"idle": 9, "hit": 0, "fall": 0},  # grass, stripped
+	{"idle": 1, "hit": 0, "fall": 0},  # stubble
 ]
 
 ## How fast each of the three plays. The idle is slow because it is wind, and a

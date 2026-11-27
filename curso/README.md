@@ -50,6 +50,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [34](34-hoguera-y-choza.md) | La hoguera, la choza y lo que salta al golpear | Fuego, humo, astillas y burbujas |
 | [35](35-acciones-de-ocho-lados.md) | Las acciones, desde los ocho lados | Tala, pesca y duerme mirando a donde mira |
 | [36](36-orillas-de-arena.md) | Orillas de arena | El río y el mar con su borde de PixelLab |
+| [37](37-flores-y-puente.md) | Flores, rastrojo y un puente de tablones | Un prado con flores y un puente de verdad |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

@@ -272,6 +272,68 @@ const EDGE_FRAME := [
 ## The four neighbours, in mask order, so one loop builds the mask.
 const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
+## The small things that grow on the ground and are only there to be walked over:
+## flowers on the plain, for now, and in time a few for every zone.
+##
+## They are not props. A prop is a node you can work and the streamer keeps fifty
+## cells of them alive round you; these are drawn by `ground.gd` in the same pass as
+## the ground, under everything, and cost a lookup and a picture. That is also why
+## they have to be low - anything tall enough to cover his feet would be drawn
+## under them.
+##
+## `ADORNS` is by zone: which row of `decor.png` it draws from, how many pictures
+## that row holds, and what percentage of its cells get one. A zone that is not
+## here has none yet. The cell is `DECOR_CELL`, and every picture stands on its
+## base `DECOR_BASE` pixels down it, as `pixellab.py objects` prints them.
+const DECOR := preload("res://assets/decor.png")
+const DECOR_CELL := Vector2(30.0, 30.0)
+const DECOR_BASE := 30.0
+const ADORNS := {
+	LLANADA: {"row": 0, "kinds": 10, "chance": 9},
+}
+
+
+## Which cells of the sheet a picture is, for the frame `adorn_at` returns.
+static func adorn_region(frame: int) -> Rect2:
+	var columns := int(DECOR.get_width() / DECOR_CELL.x)
+	return Rect2(Vector2(frame % columns, frame / columns) * DECOR_CELL, DECOR_CELL)
+
+
+## The picture growing on a cell, as a frame of `decor.png`, or -1 for none.
+##
+## Never where something else stands - a prop, or the sand of a bank, which is
+## the one place in the plain no flower grows - and the same every time, like
+## everything else here: a clump of daisies you noticed is still there tomorrow.
+##
+## The roll comes before the zone, because it is the cheap question and it says
+## no nine times in ten - so a screen of flowers costs a millisecond.
+static func adorn_at(cell: Vector2i) -> int:
+	var dice := roll(cell, 86028121)
+	if dice >= _likeliest():
+		return -1
+	var zone := zone_at(cell)
+	if not ADORNS.has(zone):
+		return -1
+	var adorn: Dictionary = ADORNS[zone]
+	if dice >= adorn["chance"]:
+		return -1
+	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0:
+		return -1
+	var columns := int(DECOR.get_width() / DECOR_CELL.x)
+	return int(adorn["row"]) * columns + roll(cell, 104729) % int(adorn["kinds"])
+
+
+## The highest `chance` in `ADORNS`, worked out once.
+static var _most := -1
+
+
+static func _likeliest() -> int:
+	if _most < 0:
+		for adorn: Dictionary in ADORNS.values():
+			_most = maxi(_most, adorn["chance"])
+	return _most
+
+
 ## Which tile of a tileset goes where, by which of its eight neighbours wear the
 ## same rich face.
 ##

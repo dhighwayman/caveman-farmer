@@ -33,6 +33,9 @@ python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
 python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # ...or as strips for import_art.py
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png  # a ground tileset (Godot export)
 python3 tools/pixellab.py objects art_src/pixellab/objects props.png stump "tree_pine@swaying+tree_pine@shaking" ...  # objects, one row per look (full command in lesson 32)
+python3 tools/pixellab.py objects art_src/pixellab/objects decor.png "plain_cluster_of_small_white_daisies+plain_cluster_of_small_white_daisies_2+plain_cluster_of_small_white_daisies_3+plain_cluster_of_small_white_daisies_4+plain_yellow_dandelions+plain_yellow_dandelions_2+plain_yellow_dandelions_3+plain_small_purple_wildflowers+plain_small_purple_wildflowers_2+plain_small_purple_wildflowers_3"  # ground adornments, a row per zone
+python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
+python3 tools/pixellab.py actions art_src/pixellab/caveman2 player_actions.png raises,bends,crouches,axe,pick,holds_a_long,kneels,stands_still east south-east south south-west west north-west north north-east
 ```
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
@@ -309,8 +312,11 @@ stages (`hut.png`) and the bursts (`fx.png`, played by `Puff`) all come out of
 `pixellab.py objects`, which lines every piece up on its own base and prints the
 `offset` (for a `Sprite2D`) or the `BASE` (for a node that draws itself). The fire
 still draws its **glow** in code, on its own beat, so the flame's nine-frame loop
-never lines up with anything. `bridge.gd` is the one thing still drawn: a span is
-as long as it needs to be, and PixelLab's bridge tiles came back too small to use.
+never lines up with anything. `bridge.gd` lays one PixelLab
+piece of deck per cell (`bridge.png`), turned a quarter for a north-south span.
+**Adornments** (`World.ADORNS`, `decor.png`) are flowers and the like that are only
+walked over: no node, drawn by `ground.gd` in a second pass, kept off props, banks
+and the hut (`Ground.cover`).
 
 ## Constraints that bite
 

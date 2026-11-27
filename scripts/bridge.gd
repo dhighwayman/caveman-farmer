@@ -10,9 +10,12 @@ extends Node2D
 ## narrows near the spring are cheap and the mouth is not, and *where* to cross
 ## becomes a decision rather than a keypress.
 ##
-## Drawn, like the hut and the fire, and for the same reason: a bridge is a span,
-## and a span is however long it needs to be. There is no sprite that is fourteen
-## cells wide and also four.
+## A bridge is a span, and a span is however long it needs to be: there is no
+## sprite that is fourteen cells wide and also four. So it is built the way a
+## bridge is - one piece of deck per cell, laid end to end. The pieces are
+## PixelLab's, drawn to join seamlessly with their handrails running on from one
+## to the next, and there are two of them, with the post at a different place, so
+## a long span is not one plank pattern repeated.
 
 ## What one cell of deck takes out of your bag and out of you.
 const WOOD_PER_CELL := 3
@@ -22,17 +25,11 @@ const ENERGY_PER_CELL := 2
 ## bridge and you walk to a ford, which is what keeps the fords worth knowing.
 const MAX_SPAN := 14
 
-const DECK := Color(0.55, 0.40, 0.24)
-const DECK_DARK := Color(0.40, 0.28, 0.16)
-const PLANK := Color(0.33, 0.23, 0.13)
-const RAIL := Color(0.46, 0.33, 0.20)
-const RAIL_TOP := Color(0.66, 0.50, 0.31)
-
-## How wide the deck is, and how thick its handrails, in pixels.
-const WIDE := 26.0
-const RAIL_THICK := 3.0
-## How far apart the planks are laid.
-const PLANK_STEP := 5.0
+## The two pieces, side by side, drawn running east to west. A span that runs
+## north to south lays them turned a quarter: a quarter turn of pixel art is
+## exact, so it needs no second drawing.
+const DECK := preload("res://assets/bridge.png")
+const PIECES := 2
 
 ## The cells it covers, in order from the bank you built it from. Set it before
 ## adding the node to the tree.
@@ -70,43 +67,12 @@ static func price(cells: Array) -> Dictionary:
 
 
 func _draw() -> void:
-	var along := Vector2(step)
-	var across := Vector2(-along.y, along.x)
+	var size := Grid.TILE_SIZE
+	var turn := 0.0 if step.y == 0 else PI * 0.5
 	for i in cells.size():
 		var cell: Vector2i = cells[i]
-		_deck(Grid.cell_to_world(cell), along, across)
-	# The rails run the whole length in one piece, over the joins, which is what
-	# makes a row of cells read as one structure.
-	_rails(along, across)
-
-
-## One cell of deck: the boards, then the planks laid across them. The planks run
-## *across* the direction of travel, because that is how you walk on a bridge and
-## because it is what makes the span read as something laid down rather than as a
-## brown stripe.
-func _deck(centre: Vector2, along: Vector2, across: Vector2) -> void:
-	var half_long := along * (Grid.TILE_SIZE.x * 0.5)
-	var half_wide := across * (WIDE * 0.5)
-	draw_colored_polygon(PackedVector2Array([
-		centre - half_long - half_wide, centre - half_long + half_wide,
-		centre + half_long + half_wide, centre + half_long - half_wide]), DECK)
-
-	var at := -Grid.TILE_SIZE.x * 0.5
-	while at < Grid.TILE_SIZE.x * 0.5:
-		var from := centre + along * at
-		draw_line(from - half_wide, from + half_wide, PLANK, 1.0)
-		at += PLANK_STEP
-	# One dark edge along the far side of the deck, so it has a thickness.
-	draw_line(centre - half_long + half_wide, centre + half_long + half_wide,
-		DECK_DARK, 1.0)
-
-
-func _rails(along: Vector2, across: Vector2) -> void:
-	var head: Vector2i = cells[0]
-	var tail: Vector2i = cells[-1]
-	var first := Grid.cell_to_world(head) - along * (Grid.TILE_SIZE.x * 0.5)
-	var last := Grid.cell_to_world(tail) + along * (Grid.TILE_SIZE.x * 0.5)
-	for side in [-1.0, 1.0]:
-		var offset: Vector2 = across * (WIDE * 0.5 * side)
-		draw_line(first + offset, last + offset, RAIL, RAIL_THICK)
-		draw_line(first + offset, last + offset, RAIL_TOP, 1.0)
+		var piece := World.roll(cell, 3571) % PIECES
+		draw_set_transform(Grid.cell_to_world(cell), turn)
+		draw_texture_rect_region(DECK, Rect2(-size * 0.5, size),
+			Rect2(Vector2(piece * size.x, 0.0), size))
+	draw_set_transform(Vector2.ZERO)

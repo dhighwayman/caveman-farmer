@@ -1171,6 +1171,7 @@ func _found_house(centre: Vector2i) -> void:
 	# behind them, the same way it already does with the trees.
 	_entities.add_child(_house)
 	_stand_in_front()
+	_ground.cover(House.footprint(centre))
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking

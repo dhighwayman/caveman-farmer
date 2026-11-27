@@ -29,6 +29,8 @@ const TILLED := preload("res://assets/tile_tilled.png")
 const MARGIN := 2
 
 var _changed := {}  # Vector2i -> Texture2D
+## Cells something has been built over, where nothing may grow any more.
+var _covered := {}  # Vector2i -> true
 var _shown := Rect2i()
 
 
@@ -43,6 +45,14 @@ func _process(_delta: float) -> void:
 ## the two callers already know which one they mean.
 func change(cell: Vector2i, tile: Texture2D) -> void:
 	_changed[cell] = tile
+	queue_redraw()
+
+
+## Keeps the flowers off cells something now stands on: the hut, which is drawn
+## from its front edge up and would have them poking out round its walls.
+func cover(cells: Array) -> void:
+	for cell in cells:
+		_covered[cell] = true
 	queue_redraw()
 
 
@@ -74,3 +84,22 @@ func _draw() -> void:
 			var ground: Array = World.ground_of(cell)
 			draw_texture_rect_region(ground[0],
 				Rect2(at, Grid.TILE_SIZE), ground[1])
+
+	# The flowers, in a second pass over the same cells: a picture is allowed
+	# to lean over into the cell next door, and drawn in the first pass the next
+	# cell's ground would cover its edge.
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			if _changed.has(cell) or _covered.has(cell):
+				continue
+			var frame := World.adorn_at(cell)
+			if frame < 0:
+				continue
+			# Its base in the lower half of the cell, and shoved about a little
+			# like the props, so a meadow is not planted in rows.
+			var foot := Grid.cell_to_world(cell) + (World.prop_offset(cell) * 0.5).round() \
+				+ Vector2(0.0, 8.0)
+			draw_texture_rect_region(World.DECOR,
+				Rect2(foot - Vector2(World.DECOR_CELL.x * 0.5, World.DECOR_BASE),
+					World.DECOR_CELL), World.adorn_region(frame))
