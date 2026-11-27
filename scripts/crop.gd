@@ -6,8 +6,9 @@ extends Node2D
 ## They are the founder crops - wheat, barley, lentils and peas, the first four
 ## anybody sowed on purpose - and they differ in three numbers, so this is
 ## `Harvestable.KINDS` again with different columns. A kind's number is its *row*
-## in crop.png, which is three frames wide, so a plant's frame is its kind times
-## three plus how grown it is and there is nothing to keep in sync.
+## in crop.png, and a row is the sprout, the stalk and the ripe plant swaying, so
+## a plant's frame is its kind's row plus how grown it is and there is nothing to
+## keep in sync.
 ##
 ## **The grain is the seed.** You sow one and a ripe plant hands several back,
 ## which is how a field actually worked before anybody sold anything, and which
@@ -28,9 +29,15 @@ const GUISANTE := 3
 ## No seed chosen. What `_sowing` holds before you have ever found one.
 const NONE := -1
 
-## How many frames of growth each crop is drawn in, and therefore how wide
-## crop.png is.
+## How many stages of growth each crop is drawn in.
 const STAGES := 3
+
+## The ripe stage is not one picture but a sway, PixelLab's, of this many frames
+## at this rate - which is what tells a field that is ready from one that is
+## nearly ready at a glance, without a sparkle on top. Slower than the trees,
+## because ears of grain are heavier than leaves, and it reads that way.
+const SWAY := 9
+const SWAY_FPS := 5.0
 
 ## Everything the four differ in: how long a stage takes and how many grains the
 ## ripe plant gives back for the one that went in.
@@ -93,6 +100,7 @@ const PULSE := 0.75
 
 var _stage := 0
 var _elapsed := 0.0
+var _swaying := 0.0
 var _pulse: Tween
 
 
@@ -101,6 +109,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if ripe():
+		_swaying += delta
+		_show()
+		return
 	_elapsed += delta
 	if _elapsed < KINDS[kind]["grows"]:
 		return
@@ -108,7 +120,6 @@ func _process(delta: float) -> void:
 	_stage += 1
 	_show()
 	if ripe():
-		set_process(false)
 		ripened.emit()
 
 
@@ -143,7 +154,8 @@ func harvest() -> int:
 
 
 func _show() -> void:
-	_sprite.frame = kind * STAGES + _stage
+	var sway := int(_swaying * SWAY_FPS) % SWAY if ripe() else 0
+	_sprite.frame = kind * _sprite.hframes + _stage + sway
 
 
 ## Draws a little heap of one crop's grain into `box`, for whoever is drawing a

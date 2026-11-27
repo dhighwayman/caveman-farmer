@@ -58,9 +58,13 @@ at fifty characters and once spelled "leaves" as "leves", so a word is what
 survives - and `#` one frame of it. What the frames *are* is the game's to say,
 in `Harvestable.LOOKS`; this prints how many each piece gave, to copy there.
 
-Every object is lined up on its **base**, the lowest drawn row of its first
+Every piece is lined up on its **base**, the lowest drawn row of its own first
 frame, rather than on its canvas: a stump on a 48 canvas and a tree on a 96 one
-have to stand on the same line, and that line is what the node's origin is.
+have to stand on the same line, and that line is what the node's origin is. Per
+piece and not per row, because a row can be three separate pictures - a sprout,
+a stalk, a ripe ear - that PixelLab stood at three different heights, while the
+frames of one animation must keep the offsets it drew them at or the sway would
+bounce.
 
 Unzip the export into `art_src/pixellab/<name>/` first. `art_src/` is not in git;
 strips are written next to the export they came from, sheets into `assets/`.
@@ -229,19 +233,19 @@ def objects(folder, target, specs):
         frames, counts = [], []
         for part in spec.split("+"):
             got, dropped = piece(folder, part)
-            frames += got
+            base = opaque_rows(got[0])[-1] + 1
+            frames += [(f, base) for f in got]
             counts.append(len(got))
             if dropped:
                 print("  %s: %d px de sombra quitados" % (part, dropped))
         rows.append((spec, frames, counts))
 
-    # Above and below each row's own base, and how far either side of its own
+    # Above and below each piece's own base, and how far either side of its
     # canvas centre, across every frame - the cell is the largest of each.
     above = below = half = 0
     for _, frames, _ in rows:
-        base = opaque_rows(frames[0])[-1] + 1
-        centre = len(frames[0][0]) // 2
-        for f in frames:
+        for f, base in frames:
+            centre = len(f[0]) // 2
             drawn = opaque_rows(f)
             if not drawn:
                 continue
@@ -255,9 +259,8 @@ def objects(folder, target, specs):
     columns = max(len(frames) for _, frames, _ in rows)
     out = [[(0, 0, 0, 0)] * (cell_w * columns) for _ in range(cell_h * len(rows))]
     for r, (spec, frames, counts) in enumerate(rows):
-        base = opaque_rows(frames[0])[-1] + 1
-        centre = len(frames[0][0]) // 2
-        for c, f in enumerate(frames):
+        for c, (f, base) in enumerate(frames):
+            centre = len(f[0]) // 2
             for y in range(cell_h):
                 sy = base - above + y
                 if not 0 <= sy < len(f):
