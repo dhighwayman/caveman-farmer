@@ -86,6 +86,11 @@ const FRONDA := 12
 ## is why "the forest is where the trees are" needed no new machinery.
 ## The forest's trees were halved when they were redrawn at PixelLab's size: at 24
 ## in a hundred, trees three cells across closed over the path, and over you.
+## Then everything was halved again, every zone, keeping the proportions between
+## them: a screen with something on every other step is a screen you pick your way
+## through rather than look across, and what you find is worth more for being
+## found. The deep forest is the exception, because its trees are not finds - you
+## cannot walk in there - but the wall that says where the map ends.
 ##
 ## `step` is the noise his feet make on it. Four zones of water have one anyway
 ## and never use it, because a column with a hole in it is a column somebody has
@@ -108,52 +113,52 @@ const FRONDA := 12
 const ZONES := {
 	LLANADA: {
 		"name": "la llanada", "ground": PLAIN, "lush": 58, "walk": true, "sow": true,
-		"fish": 0, "finds": {Harvestable.TREE: 4, Harvestable.ORE: 3,
-			Harvestable.BUSH: 4, Harvestable.WOOD: 2, Harvestable.STONE: 2},
+		"fish": 0, "finds": {Harvestable.TREE: 2, Harvestable.ORE: 1,
+			Harvestable.BUSH: 2, Harvestable.WOOD: 1, Harvestable.STONE: 1},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.47, 0.63, 0.31),
 		"note": "Tierra blanda y abierta: aquí se puede sembrar.",
 	},
 	BOSQUE: {
 		"name": "el bosque", "ground": FOREST, "lush": 50, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 12, Harvestable.WOOD: 5,
-			Harvestable.BUSH: 5},
+		"fish": 0, "finds": {Harvestable.TREE: 6, Harvestable.WOOD: 3,
+			Harvestable.BUSH: 2},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
 		"note": "Aquí hay más madera que en toda la llanada.",
 	},
 	CANTERA: {
 		"name": "la cantera", "ground": QUARRY, "lush": 45, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 20, Harvestable.STONE: 12},
+		"fish": 0, "finds": {Harvestable.ORE: 10, Harvestable.STONE: 6},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.56, 0.54, 0.50),
 		"note": "Piedra a la vista por todas partes.",
 	},
 	CUMBRES: {
 		"name": "las cumbres", "ground": SNOWS, "lush": 62, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 9, Harvestable.STONE: 6},
+		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.89, 0.91, 0.95),
 		"note": "Hace frío, y la roca asoma entre la nieve.",
 	},
 	PARAMO: {
 		"name": "el páramo", "ground": BADLAND, "lush": 42, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3,
+		"fish": 0, "finds": {Harvestable.ORE: 3, Harvestable.STONE: 1,
 			Harvestable.BUSH: 1},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.60, 0.46, 0.31),
 		"note": "Aquí no crece nada, pero la tierra está partida.",
 	},
 	MARISMA: {
 		"name": "la marisma", "ground": MARSHES, "lush": 52, "walk": true, "sow": true,
-		"fish": 0, "finds": {Harvestable.BUSH: 14, Harvestable.WOOD: 3},
+		"fish": 0, "finds": {Harvestable.BUSH: 7, Harvestable.WOOD: 2},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.44, 0.50, 0.38),
 		"note": "Barro blando, matas por todas partes y pozas.",
 	},
 	CIENAGA: {
 		"name": "la ciénaga", "ground": BOGS, "lush": 50, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.BUSH: 12},
+		"fish": 0, "finds": {Harvestable.BUSH: 6},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.24, 0.26, 0.20),
 		"note": "Turba negra y agua quieta. Aquí no me quedo.",
 	},
 	PLAYA: {
 		"name": "la playa", "ground": BEACH_SAND, "lush": 60, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.STONE: 2},
+		"fish": 0, "finds": {Harvestable.STONE: 1},
 		"step": &"paso_arena", "music": &"agua", "chart": Color(0.83, 0.75, 0.53),
 		"note": "El mar abierto empieza aquí.",
 	},
@@ -391,7 +396,24 @@ const LUMPS := [Vector3(14.0, 0.5, 3571.0), Vector3(5.0, 0.32, 1543.0),
 ## description of the place: the sea first, because it is the one thing that
 ## carries on past the edge of the world, then everything outside, then the river,
 ## which cuts the land in two before the land is asked what it is.
+##
+## Remembered once worked out, for the reason `_bare` is: everything streamed and
+## everything drawn asks this first, three sweeps of two and a half thousand cells
+## each time you cross a chunk, and every answer is half a dozen waves. A memo of a
+## pure function, bounded by the cells you have been near.
+static var _zones := {}
+
+
 static func zone_at(cell: Vector2i) -> int:
+	var known: int = _zones.get(cell, -1)
+	if known >= 0:
+		return known
+	var zone := _zone_of(cell)
+	_zones[cell] = zone
+	return zone
+
+
+static func _zone_of(cell: Vector2i) -> int:
 	var coast := COAST_X + roundi(_wave(cell.y, 13, 46) * COAST_SWING)
 	if cell.x >= coast:
 		return MAR
@@ -499,13 +521,12 @@ static func prop_offset(cell: Vector2i) -> Vector2:
 ## What a cell is drawn with, as `[texture, region]`: the 32 pixels of which
 ## picture go there.
 ##
-## Three things happen here. A cell with water against it is drawn as a piece of
+## Two things happen here. A cell with water against it is drawn as a piece of
 ## sand bank cut to face the water, which is what gives the river its shore and
-## the sea its beach for free. A cell near another zone borrows its neighbour's ground
-## now and then, so the boundary between the woods and the quarry is a scatter
-## rather than a line - there are a hundred and fifty cells of it and a drawn
-## frontier would need a tileset per pair. And everywhere else, the cell is its
-## quarter of its patch's tile.
+## the sea its beach for free. Everywhere else, the cell is its quarter of its
+## patch's tile. Where two zones meet the cell is still all its own zone: the
+## ragged line between them is drawn on top, by `ground.gd`, from `look_of` and
+## `ground_as`.
 static func ground_of(cell: Vector2i) -> Array:
 	var zone := zone_at(cell)
 	if zone == FRONDA:
@@ -518,7 +539,15 @@ static func ground_of(cell: Vector2i) -> Array:
 		var wet := _water_ring(cell)
 		if wet != 0:
 			return _bank(cell, wet)
-		zone = _blurred(cell, zone)
+	return ground_as(cell, zone)
+
+
+## What a cell would be drawn with if it were in `zone`: the zone's own ground,
+## with none of the bank. This is what lets one zone's ground reach a few pixels
+## into the cell next door and meet its own ground there without a seam - the
+## patch and its noise are the cell's, so the borrowed piece is the piece that
+## would have been there.
+static func ground_as(cell: Vector2i, zone: int) -> Array:
 	var ground: Texture2D = ZONES[zone]["ground"]
 	if ground.get_size() == Grid.TILE_SIZE:
 		return [ground, Rect2(Vector2.ZERO, Grid.TILE_SIZE)]
@@ -528,6 +557,19 @@ static func ground_of(cell: Vector2i) -> Array:
 	var at := Vector2(slot % BLOB_ROW, slot / BLOB_ROW) * BLOB_TILE \
 		+ Vector2(quarter) * Grid.TILE_SIZE
 	return [ground, Rect2(at, Grid.TILE_SIZE)]
+
+
+## What a cell looks like, for the purpose of deciding where a frontier is
+## drawn: its zone, or `BANKED` for a cell of sand bank, which looks like none of
+## them.
+const BANKED := -1
+
+
+static func look_of(cell: Vector2i) -> int:
+	var zone := zone_at(cell)
+	if ZONES[zone]["walk"] and _water_ring(cell) != 0:
+		return BANKED
+	return zone
 
 
 ## Which tile of the tileset a patch wears, for the quarter of it being drawn.
@@ -664,86 +706,6 @@ static func _water_around(cell: Vector2i) -> int:
 		if zone == RIO or zone == MAR:
 			mask |= 1 << i
 	return mask
-
-
-## How far a frontier reaches, and how likely a cell is to wear the neighbouring
-## zone's ground at each distance from it. `BLEND[0]` is a cell with a different
-## zone right beside it.
-##
-## The falloff is the whole point, and it is what this did not have. The first
-## version borrowed the neighbour's tile with a flat one-in-three chance anywhere
-## within two cells, and a constant probability does not read as a gradient - it
-## reads as a two-cell band of speckle with a hard edge on both sides, which is
-## two hard edges where there was one. Dropping 72, 45, 24, 10, 3 gives the eye
-## something it recognises: one ground giving way to another.
-##
-## Three cells and not five, which is the other half of a lesson learned by
-## looking at it: an isolated cell four steps from the frontier does not read as a
-## gradient, it reads as a mistake.
-const BLEND := [78, 44, 20]
-
-## How different two zones have to look before they stop interleaving at all.
-##
-## This is the bit that had to be measured rather than guessed, and the number it
-## scales by was already in the table: `chart`, the colour a zone gets on the map.
-## Two grounds that look alike can trade whole cells and read as one giving way to
-## the other; two that do not, cannot. A lone cell of beach sand dropped into the
-## middle of green grass is not a fringe, it is a bright orange square, and it
-## looks exactly like a bug.
-##
-## Measured across the frontiers this world actually has: bog against leaves is
-## 0.12 apart and marsh against grass 0.15, which want to mix freely; grass
-## against sand is 0.44 and snow against leaves is **1.14**, which want a clean
-## line and will get a proper edge of their own rather than a dither.
-const BLEND_FAR := 0.50
-
-## The zone a cell is drawn as, which near a frontier is often the one next door.
-##
-## Note that it borrows from the **nearest** differing zone rather than from a
-## random direction. That is what aims the gradient: a cell on the plain two steps
-## from the wood goes green-dark, not snowy, however close the mountains happen to
-## be on the other side.
-static func _blurred(cell: Vector2i, zone: int) -> int:
-	for distance in BLEND.size():
-		var near := _neighbouring_zone(cell, zone, distance + 1)
-		if near == zone:
-			continue
-		# Found the frontier's distance. Whether this particular cell takes the
-		# neighbour's ground is a roll at that distance, scaled by how alike the
-		# two look - and the roll is the same every time, so a patch you learn
-		# stays where it is.
-		var chance: float = BLEND[distance] * _kinship(zone, near)
-		if roll(cell, 19349663) < chance:
-			return near
-		return zone
-	return zone
-
-
-## How freely two zones may trade cells, from 1.0 for two that look the same down
-## to 0.0 for two that do not.
-static func _kinship(a: int, b: int) -> float:
-	var one: Color = ZONES[a]["chart"]
-	var two: Color = ZONES[b]["chart"]
-	var apart := Vector3(one.r - two.r, one.g - two.g, one.b - two.b).length()
-	return clampf(1.0 - apart / BLEND_FAR, 0.0, 1.0)
-
-
-## The nearest zone that is not this one, looked for at exactly `reach` cells out
-## in the four directions, or this one if there is none.
-##
-## Four directions and not eight: a diagonal at reach two is 2.8 cells away, so
-## mixing them into one ring would make the falloff lumpy. And they are gathered
-## rather than taken first-come, because a corner where three zones meet should
-## not always resolve the same way.
-static func _neighbouring_zone(cell: Vector2i, zone: int, reach: int) -> int:
-	var found: Array[int] = []
-	for step: Vector2i in SIDES:
-		var other := zone_at(cell + step * reach)
-		if other != zone and ZONES[other]["walk"] and not found.has(other):
-			found.append(other)
-	if found.is_empty():
-		return zone
-	return found[roll(cell, 4256233) % found.size()]
 
 
 ## A cell's own number from 0 to 99, for whichever scatter `salt` stands for.

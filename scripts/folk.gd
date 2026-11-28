@@ -9,10 +9,11 @@ extends RefCounted
 ## has with its place in the quick bar, so there is nothing to keep in sync
 ## between this table and a directory listing.
 ##
-## There is one row for now, and that is on purpose. Twenty placeholders drawn
+## There are two rows for now, and that is on purpose. Twenty placeholders drawn
 ## by a script are twenty people who all move like the same person; the real
-## sheets are commissioned one at a time, and a villager joins the table when
-## the art for that villager exists. The other nineteen are written out below
+## sheets are commissioned one at a time, from PixelLab at the player's own
+## 48-pixel canvas so that a grown villager stands as tall as he does, and a
+## villager joins the table when the art for that villager exists. The other nineteen are written out below
 ## rather than deleted, because the one column that had to be *measured* is
 ## already right in them.
 ##
@@ -39,7 +40,6 @@ extends RefCounted
 ## keep as they come back: a village you can see all of at once is a village
 ## with nothing behind it.
 ##
-##	1: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"piedra", "roam": 5},
 ##	2: {"name": "Cira", "home": Vector2i(199, 139), "focus": &"hierbas", "roam": 6},
 ##	3: {"name": "Dorn", "home": Vector2i(72, 84), "focus": &"madera", "roam": 4},
 ##	4: {"name": "Enna", "home": Vector2i(104, 164), "focus": &"campo", "roam": 5},
@@ -60,6 +60,7 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 const KINDS := {
 	0: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4},
+	1: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"piedra", "roam": 5},
 }
 
 

@@ -13,6 +13,9 @@ signal day_changed(day: int)
 
 const SECONDS_PER_PHASE := 120.0
 
+## A whole day, in the same seconds. What "it grows back tomorrow" is measured in.
+const DAY := SECONDS_PER_PHASE * 8
+
 ## Every moment of the day: what to call it, what the world looks like then, and
 ## whether the sky has a moon in it.
 ##
@@ -73,9 +76,35 @@ func skip_to_dawn() -> void:
 	day_changed.emit(_day)
 
 
+## How long the world has been going, in seconds of the day rather than of the
+## wall clock: a night slept through counts as the night it skipped, which is
+## what something that grows back by tomorrow has to be measured against. A timer
+## would not know you had slept.
+func now() -> float:
+	return ((_day - 1) * PHASES.size() + _phase) * SECONDS_PER_PHASE + _elapsed
+
+
+## Where in the days it is, for a saved game.
+func moment() -> Array:
+	return [_day, _phase, _elapsed]
+
+
+## Puts the clock back where a saved game left it, and says so to whoever is
+## listening, the way `skip_to_dawn` does.
+func resume(day: int, phase: int, elapsed: float) -> void:
+	_day = day
+	_phase = phase
+	_elapsed = elapsed
+	color = PHASES[_phase]["tint"]
+	announce()
+
+
 func _advance() -> void:
 	_phase = (_phase + 1) % PHASES.size()
-	phase_changed.emit(_phase)
+	# The day turns over before anybody hears about the phase, or a listener
+	# asking `now()` at dawn would be told it was still the dawn before.
 	if _phase == 0:
 		_day += 1
+	phase_changed.emit(_phase)
+	if _phase == 0:
 		day_changed.emit(_day)

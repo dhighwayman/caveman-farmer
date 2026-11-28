@@ -324,19 +324,23 @@ def main(argv):
     if len(argv) == 1:
         describe(folder)
         return
-    name = argv[1]
+    # Several animations, comma-separated, are stacked: every direction of the
+    # first, then every direction of the next. That is how the walk carries
+    # each tool in his hands - six walks on one sheet, cut with one box.
+    names = argv[1].split(",")
     target = next((a for a in argv[2:] if a.lower().endswith(".png")), None)
     directions = [a for a in argv[2:] if a != target]
     anims = animations(load(folder))
-    if name not in anims:
-        raise SystemExit("no hay animacion %r; hay: %s" % (name, ", ".join(sorted(anims))))
-    for d in directions:
-        if d not in anims[name]:
-            raise SystemExit("%s no tiene la direccion %r; tiene: %s"
-                             % (name, d, ", ".join(sorted(anims[name]))))
+    for name in names:
+        if name not in anims:
+            raise SystemExit("no hay animacion %r; hay: %s" % (name, ", ".join(sorted(anims))))
+        for d in directions:
+            if d not in anims[name]:
+                raise SystemExit("%s no tiene la direccion %r; tiene: %s"
+                                 % (name, d, ", ".join(sorted(anims[name]))))
 
     rows, written = [], []
-    for d in directions:
+    for name, d in [(n, d) for n in names for d in directions]:
         frames, dropped = frames_of(folder, anims[name][d])
         print("%s %s: %d fotogramas, %d px de sombra quitados"
               % (name, d, len(frames), dropped))

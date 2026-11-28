@@ -23,7 +23,7 @@ python3 tools/make_font.py                # redraw the pixel font atlas
 python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
 python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod, hoe)
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
-python3 tools/make_villagers.py           # redraw the twenty villagers from their table
+python3 tools/make_villagers.py           # redraw the placeholder villagers (skips the PixelLab ones)
 python3 tools/make_villagers.py preview 3 # ...one of them as text
 python3 tools/villager_prompts.py         # the Nano Banana orders, one villager per row
 python3 tools/villager_prompts.py 13      # ...the three sheets to ask for, for one
@@ -35,8 +35,21 @@ python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png ti
 python3 tools/pixellab.py objects art_src/pixellab/objects props.png stump "tree_pine@swaying+tree_pine@shaking" ...  # objects, one row per look (full command in lesson 32)
 python3 tools/pixellab.py objects art_src/pixellab/objects decor.png "plain_cluster_of_small_white_daisies+plain_cluster_of_small_white_daisies_2+plain_cluster_of_small_white_daisies_3+plain_cluster_of_small_white_daisies_4+plain_yellow_dandelions+plain_yellow_dandelions_2+plain_yellow_dandelions_3+plain_small_purple_wildflowers+plain_small_purple_wildflowers_2+plain_small_purple_wildflowers_3"  # ground adornments, a row per zone
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
-python3 tools/pixellab.py actions art_src/pixellab/caveman2 player_actions.png raises,bends,crouches,axe,pick,holds_a_long,kneels,stands_still east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py art_src/pixellab/caveman48 Walking,walking_tool_0,walking_tool_1,walking_tool_2,walking_tool_3,walking_tool_4 player_walk.png \
+    east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool
+python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,axe,pick,grip_cast,kneels,grip_wait,hoe east south-east south south-west west north-west north north-east
+godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png from the world (after changing geography)
+python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
+    east south-east south south-west west north-west north north-east   # a villager, same canvas, same rows
 ```
+
+**Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
+villager — because they are one species and so one height (about 45 px, on
+32-px tiles). Generate a new villager as a v3 character at `size: 48` with the
+caveman's prompt and a different description, animate it with the
+`walking-8-frames` template, and export; frame 0 of that template is the idle
+pose in every row, which is all `STANDING` says. The `caveman`/`caveman2`
+exports are the old 64-pixel drawing and are kept only as history.
 
 `import_art.py` subcommands: `inspect`, `character`, `villagers`, `tiles`, `crops`, `actions`,
 `tools`, `long`, `props`, `ground`, `terrain`, `house`, `screen`, `emblem`,
@@ -49,7 +62,8 @@ The sheet commands take **several sources as one batch** — `character` wants s
 front and back — which is what makes them share a palette and a cell; `character`
 also measures its scale per source, because the generator does not draw the same
 character the same size twice. `villagers` wants those same three plus the number
-of the villager it replaces, and is the one command that does **not** get to pick
+of the villager it replaces (it predates the PixelLab villagers, whose sheets
+come from `pixellab.py` instead), and is the one command that does **not** get to pick
 its own cell: 26x36 is handed to it, because the sheet it writes has to stand in a
 crowd of the ones `make_villagers.py` drew and drop into the same `Sprite2D`. Its
 `frame_h` is where age lives — 34 fills the cell like an adult, 25 is a child — and
@@ -157,14 +171,14 @@ the game's content, and they are the pattern to follow for a tenth:
 | `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
 | `House.STAGES` | the shelter's three stages: materials, energy |
 | `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, note |
-| `Player.ACTIONS` | the eight actions: fps, first frame, loops, hold, which frame lands, what it runs into |
+| `Player.ACTIONS` | the nine actions: fps, first frame, loops, hold, which frame lands, what it runs into |
 | `Thought.HINTS` | the whole tutorial, one line each, and which key it teaches |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
 so there is no lookup to keep in sync — and the quick bar holds two tables at once
 for that reason: five tools on `1`-`5`, four crops on `6`-`9`, one `ToolSlot` that
-reads whichever `holds` says. `Player.ACTIONS` follows it again: all eight actions are on one PixelLab sheet
+reads whichever `holds` says. `Player.ACTIONS` follows it again: all nine actions are on one PixelLab sheet
 (`player_actions.png`, from `pixellab.py actions`), eight rows each in heading
 order, so an action's row is its number times eight plus the heading and nothing
 is mirrored. Its columns are what the two slow actions needed (`fps`, `from`,
@@ -276,11 +290,26 @@ a screen of ground cost 41 ms instead of 24. Water and the canopy are still sing
 the water in the cell's eight neighbours, from the tile with exactly that water
 against that corner. Per cell, not per patch, because the river is decided per cell
 and a bank drawn a patch at a time would put water on cells you can walk on. Water
-itself is that tileset's poor face (`lush` 0). Ponds get no bank: a bank belongs to
-something with two sides. Land meeting land gets none either: `_blurred` dithers
-it. PixelLab's grass-against-sand tileset was tried for the plain/beach frontier and
-dropped (its grass is a different green from the plain's); the deep forest's
-fringe is the one old 24-frame strip left.
+itself is that tileset's poor face (`lush` 0). Every other frontier is **drawn**,
+not tiled: each cell stays its own zone, and `ground.gd`'s `_frontier` lays a
+ragged polygon of the neighbour's ground a few pixels into it (`draw_polygon`, the
+neighbour's own tile mirrored across the shared edge so there is no seam). Land
+reaches into water (round ponds) and half as far into a bank; between two lands the
+higher zone number reaches into the lower. `World.look_of` is what "different"
+means (zone, or `BANKED`). Two traps: `draw_polygon` silently draws nothing for a
+polygon with a repeated point, and its `uvs` are normalised, not pixels. The deep
+forest's fringe against water is the one old 24-frame strip left.
+
+**The map is drawn from the world.** `tools/draw_map.gd` averages every cell's
+`ground_of` tile down and stamps the woods' and quarry's props, writing
+`assets/ui/map.png` (420x420, `Chart.STEP`/`ZOOM`). Rerun it after changing
+geography; it is the only loop over the whole world, and it is offline.
+
+**The rod is drawn too.** `rod.gd` puts a stick, line and float in the fists of the
+`grip_cast`/`grip_wait` rows (`HANDS`, one point per heading); PixelLab could not
+draw one rod reliably and no picture can aim a line at the water you cast at.
+**The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
+(bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block.
 
 **The tutorial is a table, and it lives where the knowledge already was.**
 `thought.gd` holds `HINTS` and `think(id)`, which returns whether the line was

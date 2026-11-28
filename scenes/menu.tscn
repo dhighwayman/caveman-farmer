@@ -57,6 +57,11 @@ theme_override_font_sizes/font_size = 18
 text = "Caveman Farmer"
 horizontal_alignment = 1
 
+[node name="Continue" type="Button" parent="Center/Box/Card/Inner"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Continuar"
+
 [node name="Play" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2

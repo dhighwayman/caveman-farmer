@@ -53,7 +53,7 @@ const KINDS := {
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png")},
 	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
-		"uses": 40, "helps": Harvestable.GONE, "acts": Player.PLANT,
+		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png")},
 }
 

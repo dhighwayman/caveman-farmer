@@ -14,7 +14,14 @@ extends Node2D
 ## one thing in the game there is far too much of.
 ##
 ## It redraws when the visible rectangle changes and not otherwise, so standing
-## still costs nothing and walking costs one redraw every 32 pixels.
+## still costs nothing and walking costs one redraw every 32 pixels. A redraw used
+## to ask `World` about every cell on screen again, which is 25 milliseconds of
+## patches and noise - a dropped frame every time you crossed a cell, and with the
+## camera easing after you, the whole screen jumped. So each cell's answer is kept
+## the first time it is asked (`_tiles`, `_adorns`), and a redraw is only drawing:
+## walking a row along asks about the one new row. That is not storing the world -
+## it is remembering what you have looked at, and the world is a function, so the
+## answer kept is the answer it would give again.
 
 ## The one tile that is not geography: what you leave behind when you sow.
 ## Everything else comes from `World`, which is a function of the cell and cannot
@@ -32,6 +39,23 @@ var _changed := {}  # Vector2i -> Texture2D
 ## Cells something has been built over, where nothing may grow any more.
 var _covered := {}  # Vector2i -> true
 var _shown := Rect2i()
+## Cell -> `World.ground_of(cell)`, for every cell that has been on screen.
+var _tiles := {}
+## Cell -> `World.adorn_at(cell)`, the same way.
+var _adorns := {}
+## Cell -> the pieces of neighbouring ground drawn over its edges, the same way.
+var _edges := {}
+
+## How far a neighbour's ground reaches into a cell, in pixels: at least `REACH.x`,
+## at most `REACH.y`, wandering between along the edge. Into a strip of sand bank
+## it reaches half as far, because the sand is only a few pixels wide before the
+## water starts and grass on the water is worse than a straight line.
+const REACH := Vector2(3.0, 13.0)
+## How often the edge changes its mind about how far it reaches, in pixels. A
+## point every `STEP` pixels and a straight line between, so the edge is a line
+## drawn in pixels rather than a curve smoothed by the GPU.
+const STEP := 2
+const WOBBLE := 6
 
 
 func _process(_delta: float) -> void:
@@ -81,9 +105,27 @@ func _draw() -> void:
 			if tile:
 				draw_texture(tile, at)
 				continue
-			var ground: Array = World.ground_of(cell)
+			var ground: Array = _tiles.get(cell, [])
+			if ground.is_empty():
+				ground = World.ground_of(cell)
+				_tiles[cell] = ground
 			draw_texture_rect_region(ground[0],
 				Rect2(at, Grid.TILE_SIZE), ground[1])
+
+	# The frontiers, in a pass of their own for the same reason as the flowers:
+	# a neighbour's ground reaching into this cell would be drawn over by the
+	# cell's own tile if it came first.
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			if _changed.has(cell):
+				continue
+			var edges: Array = _edges.get(cell, [])
+			if not _edges.has(cell):
+				edges = _frontier(cell)
+				_edges[cell] = edges
+			for edge: Array in edges:
+				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
 
 	# The flowers, in a second pass over the same cells: a picture is allowed
 	# to lean over into the cell next door, and drawn in the first pass the next
@@ -93,7 +135,10 @@ func _draw() -> void:
 			var cell := Vector2i(x, y)
 			if _changed.has(cell) or _covered.has(cell):
 				continue
-			var frame := World.adorn_at(cell)
+			var frame: int = _adorns.get(cell, -2)
+			if frame == -2:
+				frame = World.adorn_at(cell)
+				_adorns[cell] = frame
 			if frame < 0:
 				continue
 			# Its base in the lower half of the cell, and shoved about a little
@@ -103,3 +148,123 @@ func _draw() -> void:
 			draw_texture_rect_region(World.DECOR,
 				Rect2(foot - Vector2(World.DECOR_CELL.x * 0.5, World.DECOR_BASE),
 					World.DECOR_CELL), World.adorn_region(frame))
+
+
+## The pieces of neighbouring ground that reach into a cell, each as
+## `[texture, points, uvs]`, ready to draw.
+##
+## A frontier used to be a dither: cells near the line swapped their whole tile
+## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
+## squares. Now each zone stays inside its own cells and the line is drawn: where
+## a cell meets a different ground on one of its four sides, that ground reaches
+## a few pixels into it along a ragged edge. Which one reaches into which is the
+## zone with the higher number into the lower - any order would do, so long as
+## it is always the same - and land always into water and into sand bank, which
+## rounds the ponds and roughens the line where the grass meets the beach.
+func _frontier(cell: Vector2i) -> Array:
+	var mine := World.look_of(cell)
+	var out := []
+	for side: Vector2i in World.SIDES:
+		var theirs := World.look_of(cell + side)
+		if not _reaches(theirs, mine):
+			continue
+		var reach := REACH * (0.5 if mine == World.BANKED else 1.0)
+		var points := _ragged(cell, side, reach)
+		# The neighbour's own tile, folded back over the edge the two cells
+		# share: the pixel just inside this cell is the one just inside that
+		# one. Asking what this cell would be as that zone was the first try,
+		# and the tile that comes back can be one with the tileset's dark
+		# rim on it, which drew a black line round every pond.
+		var tile: Array = World.ground_of(cell + side)
+		var texture: Texture2D = tile[0]
+		var region: Rect2 = tile[1]
+		var corner := Grid.cell_to_world(cell + side) - Grid.TILE_SIZE * 0.5
+		var uvs := PackedVector2Array()
+		for point in points:
+			var at := point - corner
+			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
+				/ texture.get_size())
+		out.append([texture, points, uvs])
+	return out
+
+
+## Whether ground that looks like `theirs` reaches into a cell that looks like
+## `mine`. Only land reaches, and never a bank: sand is drawn against the water
+## it faces and has nothing to say to the cell beside it.
+func _reaches(theirs: int, mine: int) -> bool:
+	if theirs == mine or theirs == World.BANKED or not World.ZONES[theirs]["walk"]:
+		return false
+	if mine == World.BANKED or not World.ZONES[mine]["walk"]:
+		return true
+	return theirs > mine
+
+
+## The outline of the piece that reaches in from `side`: the shared edge, then
+## back along it at a depth that wanders.
+##
+## The depth is a function of where on the map the point is, not of the cell, so
+## the next cell along the same frontier picks up the edge exactly where this one
+## leaves it. Where the frontier turns a corner and stops, the depth runs down to
+## nothing over the last few pixels, so a point of one ground sticking into
+## another comes to a point rather than ending in a square.
+func _ragged(cell: Vector2i, side: Vector2i, reach: Vector2) -> PackedVector2Array:
+	var size := Grid.TILE_SIZE.x
+	var corner := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5
+	var along := Vector2(absi(side.y), absi(side.x))
+	var inward := -Vector2(side)
+	var start := corner + (Vector2(side).clamp(Vector2.ZERO, Vector2.ONE) * size)
+	var mine := World.look_of(cell)
+	var theirs := World.look_of(cell + side)
+	var step := Vector2i(along)
+	# Whether the frontier carries on past each end of this edge. It does if the
+	# cell along is the same and so is its neighbour across, or if the cell along
+	# is already the other ground, which is a corner going the other way.
+	var goes_back := _continues(cell - step, side, mine, theirs)
+	var goes_on := _continues(cell + step, side, mine, theirs)
+	var points := PackedVector2Array([start])
+	for t in range(0, int(size) + 1, STEP):
+		var at := start + along * t
+		var depth := _depth(at.dot(along), at.dot(Vector2(absi(side.x), absi(side.y))),
+			reach)
+		if not goes_back:
+			depth *= clampf(t / (size * 0.5), 0.0, 1.0)
+		if not goes_on:
+			depth *= clampf((size - t) / (size * 0.5), 0.0, 1.0)
+		var point := at + inward * roundf(depth)
+		# A tapered end puts a point on the corner it starts from, and a polygon
+		# with the same point twice is one Godot cannot cut into triangles - it
+		# draws nothing at all, without a word.
+		if point != points[points.size() - 1]:
+			points.append(point)
+	if points[points.size() - 1] != start + along * size:
+		points.append(start + along * size)
+	return points
+
+
+## A coordinate outside a 32-pixel tile, mirrored back into it. Uvs are in
+## pixels of the texture: this is a polygon drawn with `draw_polygon`, which
+## does not normalise them.
+func _fold(v: float) -> float:
+	var size := Grid.TILE_SIZE.x
+	if v < 0.0:
+		return -v
+	if v > size:
+		return size * 2.0 - v
+	return v
+
+
+func _continues(next: Vector2i, side: Vector2i, mine: int, theirs: int) -> bool:
+	var there := World.look_of(next)
+	return there == theirs or (there == mine and World.look_of(next + side) == theirs)
+
+
+## How far in the edge is at a point `u` along a frontier line at `line`: value
+## noise, a roll every `WOBBLE` pixels eased between, scaled into `reach`.
+func _depth(u: float, line: float, reach: Vector2) -> float:
+	var k := floori(u / WOBBLE)
+	var t := u / WOBBLE - k
+	t = t * t * (3.0 - 2.0 * t)
+	var row := int(line)
+	var a := World.roll(Vector2i(k, row), 2654435) / 100.0
+	var b := World.roll(Vector2i(k + 1, row), 2654435) / 100.0
+	return lerpf(reach.x, reach.y, lerpf(a, b, t))

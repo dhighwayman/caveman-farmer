@@ -93,6 +93,11 @@ func finished() -> bool:
 	return _built >= STAGES.size()
 
 
+## How many stages are up, for a saved game.
+func built() -> int:
+	return _built
+
+
 func advance() -> void:
 	_built += 1
 	set_process(finished())

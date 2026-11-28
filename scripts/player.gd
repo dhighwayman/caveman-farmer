@@ -17,37 +17,34 @@ signal stepped
 ##
 ## Slower than it was, so the walk is something you watch rather than a blur.
 ## It moves together with `walk_fps`: what decides whether his feet skate is how
-## far he travels per frame of the cycle, about nine pixels, and lowering one
-## without the other is a man moonwalking or a man running on the spot.
+## far he travels per frame of the cycle, and lowering one without the other is a
+## man moonwalking or a man running on the spot. That distance is a stride, so it
+## shrinks with him: drawn at 48 instead of 64 he covers the same ground on
+## shorter legs, and the cycle runs faster to keep his feet planted - about eight
+## pixels a frame instead of nine.
 @export var speed := 84.0
 ## What is left of that pace once you are worn out.
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
-@export var walk_fps := 9.0
+@export var walk_fps := 11.0
 ## Seconds per eighth of a turn. Turning round is four of them, so he comes about
 ## through the directions in between instead of snapping from one to its opposite.
 @export var turn_step := 0.05
 
 ## Which frames of the eight-frame cycle a foot lands on. Two of eight, half a
-## cycle apart, because he has two feet.
-const FOOTFALLS := [0, 4]
+## cycle apart, because he has two feet - and not the first, because the first is
+## him standing (`STANDING`), and the stride is widest two frames later.
+const FOOTFALLS := [2, 6]
 
-## Which frame of each row he stands on when he is not going anywhere, one per
-## heading, in the order below.
+## Which frame of the walk he stands on when he is not going anywhere.
 ##
-## Frame zero is the *contact* pose - one leg forward, heel down - so standing on
-## it left him frozen halfway through a stride, which is the stiffest a character
-## can look. The right frame is the *pass*, where the legs come together, and it
-## is not in the same place in every row: the generator animated each direction
-## on its own and put the pass where it liked.
-##
-## These were picked by eye, which earlier sheets got wrong and measuring got
-## right - and this time it is the other way round. The measure was how far apart
-## the feet are in the bottom rows of a frame, and at full size this sheet lifts a
-## foot clear of those rows for half the cycle: one foot in the air measures as
-## feet together. So it is the frame with both soles on the floor line and the
-## legs closest, looked at with the floor line drawn in.
-const STANDING := [4, 7, 0, 7, 4, 7, 2, 7]
+## One number for every heading, where there used to be one per heading picked by
+## eye. That sheet's walk was animated a direction at a time and put the pass
+## wherever it liked; this one is PixelLab's `walking-8-frames` template, which
+## starts every direction from the character standing at rest, feet together, the
+## way he was drawn. So frame zero is the idle pose, in all eight rows - and in
+## every villager's sheet too, because they walk on the same template.
+const STANDING := 0
 
 ## How fast he breathes standing still, in radians a second.
 ##
@@ -79,8 +76,10 @@ const NORTH := 6
 const NORTH_EAST := 7
 const HEADINGS := 8
 
-## The eight actions: three bare-handed, three with a tool in his hands, and two
-## that are not blows at all.
+## The nine actions: three bare-handed, four with a tool in his hands, and two
+## that are not blows at all. Tilling came last and so is last: breaking ground
+## used to borrow the crouch from sowing, which is a man pushing in a seed with
+## his thumb, and the hoe is a tool you swing.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
@@ -89,6 +88,7 @@ const MINE := 4
 const CAST := 5
 const REST := 6
 const WAIT := 7
+const TILL := 8
 
 ## The sheet every action is drawn on, from PixelLab through `pixellab.py
 ## actions`: nine frames across, and down it eight rows per action, one per
@@ -111,8 +111,8 @@ const NO_HOLD := 0
 ##
 ## `lands` was the same for every blow when every row was four frames - the
 ## third. PixelLab's are nine and each one is paced its own way: the fists are
-## overhead for four frames and come down on the seventh, the axe is wound up for
-## three and bites on the fifth. So it is a column, read off the frames, and it is
+## up by the third frame and come down on the sixth, the axe is wound up over the
+## shoulder for four and bites on the eighth. So it is a column, read off the frames, and it is
 ## the frame the hands or the blade **arrive** rather than the one they start
 ## down on, because that is the frame the chip should fly off.
 ##
@@ -132,21 +132,23 @@ const NO_HOLD := 0
 ## out of it.
 const ACTIONS := {
 	SWING: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
-		"lands": 7, "then": -1},
+		"lands": 5, "then": -1},
 	PICK: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
 	PLANT: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
 	CHOP: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
-		"lands": 5, "then": -1},
+		"lands": 7, "then": -1},
 	MINE: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
-		"lands": 5, "then": -1},
+		"lands": 7, "then": -1},
 	CAST: {"fps": 12.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": WAIT},
 	REST: {"fps": 6.0, "from": 0, "loops": 1, "holds": 6,
 		"lands": FRAMES, "then": -1},
 	WAIT: {"fps": 6.0, "from": 3, "loops": 2, "holds": NO_HOLD,
 		"lands": FRAMES, "then": -1},
+	TILL: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
 }
 
 ## Not doing anything in particular. Also what a tool with no gesture of its own
@@ -158,8 +160,19 @@ const NONE := -1
 ## down; what you can no longer *do* while tired is priced where the prices are.
 var tired := false
 
+## What he has in his hands as he walks: a `Toolkit` kind, or `Toolkit.NONE`.
+## Set from `main.gd`, which is the one that knows. The walk sheet is six walks
+## stacked - bare hands, then each tool in `Toolkit.KINDS` order - so this plus
+## one is which block of eight rows he walks in, the same arithmetic the actions
+## already use, and a sixth tool is eight more rows and nothing here.
+var holding := -1
+
+## How many walks that sheet stacks: bare hands and the five tools.
+const WALKS := 6
+
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
+@onready var _rod: Rod = $Rod
 
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -203,7 +216,7 @@ func _physics_process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		_walk_time = 0.0
 		_last_step = -1
-		_walk.frame = _heading * _walk.hframes + STANDING[_heading]
+		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
 		# movement, it is a blurred sprite - which is the same reason the game is
@@ -216,7 +229,7 @@ func _physics_process(delta: float) -> void:
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
 		var step := int(_walk_time) % _walk.hframes
-		_walk.frame = _heading * _walk.hframes + step
+		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.
 		if step != _last_step and step in FOOTFALLS:
@@ -258,6 +271,18 @@ func _begin(action: int) -> void:
 	_walk.visible = false
 	_act.visible = true
 	_act.frame = _row_of(action) * FRAMES + int(ACTIONS[action]["from"])
+	# The rod is in his hands for the two halves of fishing and nowhere else.
+	# Behind him when he faces away, because then it is in front of him.
+	_rod.visible = action == CAST or action == WAIT
+	_rod.heading = _heading
+	_rod.cast = 0.0 if action == CAST else 1.0
+	move_child(_rod, 0 if _heading in Rod.AWAY else -1)
+
+
+## Which row of the walk sheet: the block for what is in his hands, then the
+## heading.
+func _walk_row() -> int:
+	return (holding + 1) * HEADINGS + _heading
 
 
 ## Where an action starts on the sheet: its block of eight, then the heading.
@@ -289,9 +314,13 @@ func _animate_action(delta: float) -> void:
 			return
 		_action = NONE
 		_act.visible = false
+		_rod.visible = false
 		_walk.visible = true
-		_walk.frame = 0
+		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		return
+
+	if _action == CAST:
+		_rod.cast = minf(_action_time / (FRAMES - first), 1.0)
 
 	# Clamped first, or the hold would wrap round to the start of the row and he
 	# would stand back up to sleep.
@@ -319,6 +348,29 @@ func facing_step() -> Vector2i:
 	if _heading == NORTH:
 		return Vector2i.UP
 	return Vector2i.LEFT if _facing_left else Vector2i.RIGHT
+
+
+## Which of the eight ways he faces, for a saved game.
+func heading() -> int:
+	return _heading
+
+
+## Where the float should land, in the world. Asked for before a cast, because
+## where the water is is `main.gd`'s to know.
+func fish_at(point: Vector2) -> void:
+	_rod.target = (point - global_position).round()
+
+
+## Turns him at once to face a direction on screen, for the things he does at
+## something rather than where the keys point: casting at a shoal. Both where he
+## faces and where he wants to, or `_turn` would swing him straight back.
+func face(toward: Vector2) -> void:
+	if toward == Vector2.ZERO:
+		return
+	_heading = wrapi(roundi(toward.angle() / (TAU / HEADINGS)), 0, HEADINGS)
+	_want = _heading
+	if toward.x != 0.0:
+		_facing_left = toward.x < 0.0
 
 
 ## Brings the heading one eighth of a turn closer to where the keys point.

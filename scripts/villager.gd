@@ -3,9 +3,10 @@ extends Node2D
 
 ## One of the twenty, wandering around where they live.
 ##
-## Mounted exactly like the player - eight frames across, `SIDE`/`FRONT`/`BACK`
-## down, feet on the node - because the sheets were drawn to that shape on
-## purpose. What it does *not* share is the player's body: there is no physics
+## Mounted exactly like the player - eight frames across, one row per heading
+## down in `Player`'s clockwise order, feet on the node - because the sheets come
+## out of the same PixelLab export, at the same 48-pixel canvas, as his. They are
+## the same people as him, so they are the same size as him. What it does *not* share is the player's body: there is no physics
 ## here and no collider. A villager walks one whole cell at a time and only ever
 ## into a cell it has already asked about, so there is nothing for a collision
 ## to solve, and a wandering solid body is a thing that can pin you against a
@@ -20,17 +21,9 @@ extends Node2D
 ## buys is that twenty villagers do not step in time with each other, which they
 ## would if their wander came out of the same seeded roll their homes do.
 
-## Which frame of each row they stand on.
-##
-## One number, where the player needs three (`Player.STANDING` is `[2, 0, 2]`).
-## His sheet was drawn by a generator that put the legs together wherever it
-## liked; these were drawn from a cosine, so the pass is on frame 2 whichever
-## way they are facing. See the head of `tools/make_villagers.py`.
-const STANDING := 2
-
-const SIDE := 0
-const FRONT := 1
-const BACK := 2
+## Which frame of each row they stand on: the first, as for the player, because
+## they walk on the same PixelLab template and it starts every direction at rest.
+const STANDING := Player.STANDING
 
 ## The four cells a step can go to. Diagonals are left out on purpose: a
 ## villager that can move diagonally cuts corners round a pond, and the whole
@@ -62,7 +55,7 @@ var can_stand := Callable()
 @onready var _sprite: Sprite2D = $Walk
 
 var _cell := Vector2i.ZERO
-var _row := FRONT
+var _row := Player.SOUTH
 var _rest := 0.0
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -70,13 +63,17 @@ var _breath_time := 0.0
 
 func _ready() -> void:
 	_sprite.texture = Folk.sheet_of(who)
+	# Feet on the node. Measured from the sheet rather than written in the scene,
+	# because PixelLab cuts each person's cell to what they reach - a broad man is
+	# a taller cell than a slight woman - and the cell's bottom edge is the floor.
+	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
 	_cell = Grid.world_to_cell(position)
 	_rest = randf_range(rest_min, rest_max)
 	# Staggered on purpose: without it every villager in a village starts its
 	# first step on the same frame and the place looks mechanical for as long as
 	# it takes them to drift apart.
 	_walk_time = randf() * _sprite.hframes
-	_face(FRONT)
+	_face(Player.SOUTH)
 
 
 func _process(delta: float) -> void:
@@ -124,14 +121,11 @@ func _pick() -> void:
 		_cell = next
 		_rest = 0.0
 		_breath_time = 0.0
-		# Sideways wins, the same rule the player's walk uses, and for the same
-		# reason: the side row is the only one that is mirrored, so it is the one
-		# that can say left from right.
-		if step.x != 0:
-			_row = SIDE
-			_sprite.flip_h = step.x < 0
-		else:
-			_row = FRONT if step.y > 0 else BACK
+		# The heading is the angle of the step, exactly as it is for the player:
+		# east, south, west and north are rows 0, 2, 4 and 6. Every direction is
+		# drawn, so nothing is mirrored.
+		_row = wrapi(roundi(Vector2(step).angle() / (TAU / Player.HEADINGS)),
+			0, Player.HEADINGS)
 		return
 	# Boxed in on all four sides. Stand still and try again in a moment rather
 	# than shoving at whatever it is: this is the case where a felled tree has

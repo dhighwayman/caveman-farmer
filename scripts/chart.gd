@@ -4,32 +4,28 @@ extends Control
 ## The world, small enough to see all of, with you on it.
 ##
 ## It used to *sample* the world: `World.zone_at` every `STEP` cells and the
-## zone's `chart` colour, which was free, always correct, and honestly rather
-## ugly - flat blocks of colour with stepped edges. It is a painting now, and that
-## is a trade worth stating plainly rather than quietly:
+## zone's `chart` colour, which was always correct and rather ugly - flat blocks
+## of colour with stepped edges. Then it was a painting, which was pretty and was
+## a picture of some other game: you walked about in PixelLab's tiles and opened
+## a map in watercolour.
 ##
-## **What was lost.** The map was the same function the ground is, asked more
-## coarsely, so moving the river moved the map. A painting is a second description
-## of the world, and a second description can disagree with the first: change the
-## geography and this is now a picture of a place that no longer exists. The
-## appendix keeps the recipe for regenerating the reference the painting was made
-## from, which turns redrawing it into a repeatable job rather than a guess.
+## Now it is the world again, drawn rather than sampled: `tools/draw_map.gd`
+## asks `World.ground_of` for every cell, shrinks each tile to a few pixels and
+## puts the woods' trees and the quarry's boulders on top as their own sprites,
+## shrunk the same way, and writes `assets/ui/map.png`. So the map has the
+## ground's own colours, and the day the geography changes, running it again
+## brings the map along.
 ##
-## **What was kept, and it is the part that mattered.** Nothing on top of the map
-## is in the painting. You, the house, the fires and the bridges are placed from
-## world coordinates, so they stay exactly right however the map is drawn - which
-## is also why the painting had to fill its square edge to edge, with no frame and
-## no margin of its own. A decorative border would have shifted every cell inwards
-## and put you in the wrong place on your own map.
+## Nothing on top of the map is in the picture. You, the house, the fires and the
+## bridges are placed from world coordinates, so they stay exactly right however
+## the map is drawn - which is also why the picture fills its square edge to
+## edge, with no frame and no margin of its own.
 
-## The painting, and the two numbers that place things on it.
+## The picture, and the two numbers that place things on it.
 ##
-## `STEP` and `ZOOM` no longer decide what the map looks like - they decide where
-## a cell lands on it. Two and three means a cell is 1.5 pixels of map, so the
-## whole 280 cell world is the 420 pixel square the painting was imported at. The
-## painting is drawn at exactly its own size and never scaled: it is the one piece
-## of art in this game that is not pixel art, and resampling a painting at draw
-## time is how it goes soft.
+## `STEP` and `ZOOM` decide where a cell lands on the map: two and three means a
+## cell is 1.5 pixels of map, so the whole 280 cell world is the 420 pixel square
+## `draw_map.gd` writes. It is drawn at exactly its own size and never scaled.
 const MAP := preload("res://assets/ui/map.png")
 const STEP := 2
 const ZOOM := 3
@@ -38,8 +34,8 @@ const ZOOM := 3
 ## dark outline sticks out past it.
 ##
 ## Everything drawn on top of the map got bigger and got an outline when the map
-## became a painting. A three pixel brown square was perfectly findable on flat
-## blocks of colour and disappears completely into painted grass - it is the same
+## stopped being flat colour. A three pixel brown square was perfectly findable on flat
+## blocks of colour and disappears completely into textured grass - it is the same
 ## brown. The outline is what makes a mark a mark rather than a speck of terrain,
 ## whatever it happens to be sitting on.
 const MARK := 4.0
@@ -48,7 +44,7 @@ const EDGE := 1.0
 ## You, drawn from the walk sheet rather than as a shape.
 ##
 ## It was a cross, and a cross is the honest answer while the map is flat blocks
-## of colour: it is the one shape nothing in the world draws. On a painting it is
+## of colour: it is the one shape nothing in the world draws. On the ground it is
 ## a pen mark on a landscape, and it says where you are without saying that the
 ## thing there is *you*. The caveman himself says both, and there is no new art in
 ## it: the front row of the sheet he is already drawn with, standing still.
@@ -57,7 +53,7 @@ const EDGE := 1.0
 ## pass pose was *measured* out of the sheet and a copy of that number here is a
 ## copy that goes stale the day the sheet is redrawn.
 ##
-## Drawn at exactly its own size, like the painting and like the tool icons: a
+## Drawn at exactly its own size, like the map and like the tool icons: a
 ## sprite resampled at draw time is the one thing on this screen that would look
 ## like a different game.
 const YOU_SHEET := preload("res://assets/player_walk.png")
@@ -65,7 +61,7 @@ const YOU_SHEET := preload("res://assets/player_walk.png")
 ## Measured off the sheet rather than written down: eight frames of walk across,
 ## one row per heading down. It was written down once, as 26x36, and the map cut
 ## a sliver of the next frame into him the day the sheet was redrawn wider.
-var _you_cell := YOU_SHEET.get_size() / Vector2(8, Player.HEADINGS)
+var _you_cell := YOU_SHEET.get_size() / Vector2(8, Player.HEADINGS * Player.WALKS)
 
 ## The shadow he stands on, and it is not decoration. The sprite is drawn *above*
 ## the point, because that is where a standing figure goes, so the only thing on
@@ -88,7 +84,7 @@ const PAD := 10.0
 const FOOTER := 26.0
 
 ## How fast he breathes on the map, in radians a second. The marker used to blink
-## for the same reason the player breathes: with this much detail painted behind
+## for the same reason the player breathes: with this much detail drawn behind
 ## it, the only thing that finds itself is the thing that moves. A figure that
 ## comes and goes reads as a fault, and one that bobs a pixel reads as a man
 ## standing there, so it is the same trick `Player.breath` plays and the same one
@@ -171,7 +167,7 @@ func _mark_you(at: Vector2) -> void:
 	var middle := at + Vector2(_you / STEP) * ZOOM
 	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
 
-	var frame: int = Player.STANDING[Player.SOUTH]
+	var frame: int = Player.STANDING
 	var cut := Rect2(Vector2(frame, Player.SOUTH) * _you_cell, _you_cell)
 	# Whole pixels, always: half a pixel of offset resamples the sprite.
 	var box := Vector2(middle.x - _you_cell.x * 0.5,

@@ -148,6 +148,20 @@ func ripe() -> bool:
 	return _stage >= STAGES - 1
 
 
+## How far along it is, for a saved game: the stage it has reached and how long
+## it has been in it.
+func growth() -> Array:
+	return [_stage, _elapsed]
+
+
+## Picks up where a saved game left it.
+func resume(stage: int, elapsed: float) -> void:
+	_stage = stage
+	_elapsed = elapsed
+	if is_inside_tree():
+		_show()
+
+
 ## What pulling it up hands over, in grains of itself.
 func harvest() -> int:
 	return KINDS[kind]["gives"]

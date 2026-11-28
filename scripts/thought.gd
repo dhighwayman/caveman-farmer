@@ -106,6 +106,8 @@ const HINTS := {
 		"text": "La hoguera en la mano. Con E la dejo encendida donde esté."},
 	&"hoguera_puesta": {"press": &"rest", "key": "R",
 		"text": "Ya arde. Pulsando R a su lado duermo hasta el amanecer. Le quedan tres noches."},
+	&"hoguera_apagada": {"press": &"", "key": "",
+		"text": "Se ha apagado. Las piedras siguen ahí: con 2 de madera vuelve a prender."},
 	&"sin_hoguera": {"press": &"craft", "key": "I",
 		"text": "Aquí no pego ojo. Me hace falta una hoguera encendida al lado."},
 	&"al_raso": {"press": &"build", "key": "B",
@@ -233,6 +235,19 @@ func think(id: StringName) -> bool:
 	if not _busy:
 		_speak()
 	return true
+
+
+## Everything thought so far, for a saved game to carry. Only the names: the lines
+## themselves are the table's.
+func said() -> Array:
+	return _said.keys()
+
+
+## Puts back what a saved game had already thought, so loading it does not tell
+## you again what you worked out yesterday.
+func remember(ids: Array) -> void:
+	for id: StringName in ids:
+		_said[id] = true
 
 
 ## Whether something has been thought already. Asked by the few triggers that

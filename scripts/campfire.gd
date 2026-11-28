@@ -12,16 +12,22 @@ extends Node2D
 ## the drawing did that a sprite cannot is still drawn: the **light** it throws,
 ## which breathes on a beat of its own, so the two never come back into step.
 ##
-## Three rows, each a moment of a fire's life: catching, burning, and down to the
+## Four rows, each a moment of a fire's life: catching, burning, down to the
 ## embers on its last night - so a fire tells you it is nearly out without a
-## number over it.
+## number over it - and out: a ring of blackened stones round the ash.
 ##
 ## It is a node in `Entities` like the hut and the props, so the Y sort puts you
 ## behind it when you are north of it, and it holds one number: how many more
-## nights it will burn.
+## nights it will burn. Zero is not gone. A fire used to free itself on its last
+## night, and the hearth you had built went with it; now it goes out and stays
+## where you put it, a ring of stones that a little wood brings back.
+##
+## A fire is a place you made, and the stones are the part that took making. That
+## is why lighting it again costs less than a new one: the ring is already there,
+## and what has burned away is the wood.
 
-## Emitted when the last night burns out and the node is about to go away.
-signal died
+## Emitted when the last night burns out and the fire goes cold.
+signal went_out
 
 ## How many nights one fire lasts. Three, so a fire is a small camp rather than a
 ## permanent address: enough to work a corner of the map out and come back, not
@@ -29,11 +35,14 @@ signal died
 const NIGHTS := 3
 
 ## The fire, from PixelLab through `pixellab.py objects`: catching, burning and
-## embers, nine frames each, standing on its base `BASE` pixels down the cell.
+## embers, nine frames each, and the cold hearth, one; all standing on their base
+## `BASE` pixels down the cell.
 const SHEET := preload("res://assets/campfire.png")
 const CATCHING := 0
 const BURNING := 1
 const EMBERS := 2
+const OUT := 3
+const ROWS := 4
 const FRAMES := 9
 const FPS := 9.0
 const BASE := 43.0
@@ -64,9 +73,21 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## How many nights are left in it. Zero never happens: the fire frees itself.
+## How many nights are left in it. Zero is a cold hearth.
 func nights() -> int:
 	return _nights
+
+
+func lit() -> bool:
+	return _nights > 0
+
+
+## Sets how many nights are left, for a saved game. Zero is a cold hearth, drawn
+## as one from the first frame.
+func resume(nights: int) -> void:
+	_nights = nights
+	set_process(lit())
+	queue_redraw()
 
 
 ## Burns one night. The fire is what makes sleeping possible, so it is also what
@@ -74,13 +95,29 @@ func nights() -> int:
 func burn() -> void:
 	_nights -= 1
 	if _nights <= 0:
-		died.emit()
-		queue_free()
+		went_out.emit()
+		# Nothing moves on a cold hearth, so there is nothing to redraw.
+		set_process(false)
+		queue_redraw()
+
+
+## Lights it again with a full stack of nights. From the first frame of catching,
+## because a fire that comes back already roaring has skipped the part where you
+## got it going.
+func relight() -> void:
+	_nights = NIGHTS
+	_time = 0.0
+	set_process(true)
 
 
 ## Back to front, which is the whole of why it reads as a hearth: the light, the
 ## stones behind it, what is burning, and then the stones in front of it.
 func _draw() -> void:
+	var size := SHEET.get_size() / Vector2(FRAMES, ROWS)
+	if not lit():
+		draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
+			Rect2(Vector2(0, OUT) * size, size))
+		return
 	_glow(1.0 + sin(_time * 2.7) * 0.05)
 	var row := BURNING
 	var frame := int(_time * FPS)
@@ -88,7 +125,6 @@ func _draw() -> void:
 		row = CATCHING
 	elif _nights <= 1:
 		row = EMBERS
-	var size := SHEET.get_size() / Vector2(FRAMES, 3)
 	draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
 		Rect2(Vector2(frame % FRAMES, row) * size, size))
 

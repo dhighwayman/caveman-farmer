@@ -1,6 +1,11 @@
 extends Control
 
-## Title screen: play, read what the keys do, or leave.
+## Title screen: carry on, play, read what the keys do, or leave.
+##
+## "Continuar" is only there when there is a saved game to continue, and then it
+## is the button with the keyboard on it - coming back is the common case - while
+## "Jugar" becomes "Nueva partida" to say what it does next to it. Starting a new
+## game does not throw the old one away; only saving over it does.
 ##
 ## The two overlays are the same pattern as the quit dialog and reuse it: a
 ## self-contained scene that knows how to show and hide itself, so the menu only
@@ -8,6 +13,7 @@ extends Control
 
 const GAME := "res://scenes/main.tscn"
 
+@onready var _continue: Button = $Center/Box/Card/Inner/Continue
 @onready var _play: Button = $Center/Box/Card/Inner/Play
 @onready var _help: Button = $Center/Box/Card/Inner/Help
 @onready var _quit: Button = $Center/Box/Card/Inner/Quit
@@ -18,13 +24,22 @@ const GAME := "res://scenes/main.tscn"
 
 func _ready() -> void:
 	_play.pressed.connect(_on_play_pressed)
+	_continue.pressed.connect(_on_continue_pressed)
+	_continue.visible = SaveGame.exists()
+	if _continue.visible:
+		_play.text = "Nueva partida"
 	_help.pressed.connect(_instructions.open)
 	# The same dialog Escape opens, so leaving by mouse and leaving by keyboard
 	# ask the same question.
 	_quit.pressed.connect(_quit_dialog.open)
 	# Focus it so the keyboard works without touching the mouse first.
-	_play.grab_focus()
+	(_continue if _continue.visible else _play).grab_focus()
 	_jukebox.play(&"menu")
+
+
+func _on_continue_pressed() -> void:
+	SaveGame.resume = true
+	get_tree().change_scene_to_file(GAME)
 
 
 func _on_play_pressed() -> void:

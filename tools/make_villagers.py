@@ -566,12 +566,22 @@ def preview(which):
                                for cell in cells))
 
 
+## The villagers whose sheet now comes from PixelLab, at the player's 48-pixel
+## canvas and in his eight-row layout (`pixellab.py <export> Walking
+## villager_NN.png ...`). A bare run must not draw over them: the placeholder this
+## script makes is three rows of a different size and would no longer fit the
+## sprite that shows it.
+FROM_PIXELLAB = {0, 1}
+
+
 def main(argv):
     if argv and argv[0] == "preview":
         for which in ([int(argv[1])] if len(argv) > 1 else range(len(VILLAGERS))):
             preview(which)
         return
     for which, v in enumerate(VILLAGERS):
+        if which in FROM_PIXELLAB:
+            continue
         write_png(os.path.join(ASSETS, "villager_%02d.png" % which), sheet(v))
 
 

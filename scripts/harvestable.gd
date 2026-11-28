@@ -33,8 +33,9 @@ const GONE := -1
 ## Everything the five differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
-## it leaves behind, `after` how long that takes to happen on its own, and `solid`
-## whether you can walk through it.
+## it leaves behind, `after` how long that takes to happen on its own - in the
+## clock's seconds, and counted by `main.gd`, see `_regrow` - and `solid` whether
+## you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
 ## loop - tree, then log - read as work followed by reward. And the six
@@ -50,8 +51,9 @@ const GONE := -1
 ##
 ## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
 ## a wood is three kinds of tree without being three kinds of thing. A felled tree
-## is a stump with its logs beside it or a pile of logs on their own, and either
-## reads as "pick me up".
+## is a stump or a pile of logs, and either reads as "pick me up". Both are drawn
+## on a 32-pixel canvas, a cell's worth: what a tree leaves is smaller than the
+## man who felled it, which the 48-pixel versions were not.
 ##
 ## `chips` is what flies off each blow - a `Puff` row - and is wood off a trunk and
 ## grit off a rock, because a blow you can only hear is half a blow.
@@ -60,25 +62,31 @@ const GONE := -1
 ## not arbitrary either: those are the two that are **drawn standing up**. You can
 ## see that a tree occupies space, so being stopped by it is what you expect;
 ## being stopped by a stone lying flat on the ground is not.
+##
+## `girth` is how much of it stops you, as a radius in pixels round its base: the
+## trunk, not the canopy, and the foot of the rock. It used to be the whole cell
+## and a margin, which made a wood a wall - two trees side by side were one long
+## box you could not slip between, when what the picture shows is two trunks with
+## room for a man between them. Zero for everything you walk over.
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
 		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
-		"solid": true, "looks": [0, 1, 2], "chips": Puff.WOOD},
+		"solid": true, "girth": 7.0, "looks": [0, 1, 2], "chips": Puff.WOOD},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false, "looks": [3, 4], "chips": Puff.NONE},
+		"solid": false, "girth": 0.0, "looks": [3, 4], "chips": Puff.NONE},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
 		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
-		"solid": true, "looks": [5], "chips": Puff.STONE},
+		"solid": true, "girth": 11.0, "looks": [5], "chips": Puff.STONE},
 	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false, "looks": [6], "chips": Puff.NONE},
+		"solid": false, "girth": 0.0, "looks": [6], "chips": Puff.NONE},
 	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
-		"solid": false, "looks": [7], "chips": Puff.NONE},
+		"solid": false, "girth": 0.0, "looks": [7], "chips": Puff.NONE},
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
-		"gives": &"", "amount": 0, "becomes": BUSH, "after": 25.0,
-		"solid": false, "looks": [8], "chips": Puff.NONE},
+		"gives": &"", "amount": 0, "becomes": BUSH, "after": Clock.DAY,
+		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
 }
 
 ## The rows of `props.png`, from PixelLab through `pixellab.py objects`, and what
@@ -92,13 +100,13 @@ const KINDS := {
 ## not move: there is nothing left on it for the wind to catch. PixelLab was
 ## asked for it twice - the first time it drew the whole clump again in green -
 ## and also for the stubble growing back, which came out as stubble shuffling in
-## place and is not used: the clump springing back after `after` seconds says it
-## well enough.
+## place and is not used: the clump springing back a day later says it well
+## enough.
 const LOOKS := [
 	{"idle": 9, "hit": 9, "fall": 9},  # broadleaf
 	{"idle": 9, "hit": 9, "fall": 9},  # pine
 	{"idle": 9, "hit": 9, "fall": 9},  # oak
-	{"idle": 1, "hit": 0, "fall": 0},  # stump and logs
+	{"idle": 1, "hit": 0, "fall": 0},  # stump
 	{"idle": 1, "hit": 0, "fall": 0},  # logs
 	{"idle": 1, "hit": 9, "fall": 0},  # boulder
 	{"idle": 1, "hit": 0, "fall": 0},  # stones
@@ -119,6 +127,31 @@ const FALL_FPS := 12.0
 ## and `GONE` has to answer "no" without a row of its own.
 static func blocks(kind: int) -> bool:
 	return KINDS.get(kind, {}).get("solid", false)
+
+
+## Whether a kind can be worked from the cell beside it rather than only from on
+## top of it.
+##
+## Everything solid, because you cannot stand in it. And everything something
+## solid leaves behind, because that is where you are standing when it appears:
+## the last blow fells the tree or splits the boulder in the cell in front of you,
+## and the logs or the stones it leaves were unreachable until you stepped onto
+## them - there, highlighted for nobody, as if the work had not finished. Read off
+## `becomes` rather than written down as a column of its own, so a new solid kind
+## brings its remains along with it. Loose stones and logs found lying about are
+## the same kinds, so they answer the same way, which is the point: what the
+## boulder leaves is picked up like any stones you come across.
+##
+## Bushes are not, on purpose. They are everywhere, and anything reachable from
+## beside you wins over what is in your hands - a hoe facing a bush would pick
+## the bush instead of tilling where you stand.
+static func reachable(kind: int) -> bool:
+	if blocks(kind):
+		return true
+	for row: Dictionary in KINDS.values():
+		if row["solid"] and row["becomes"] == kind:
+			return true
+	return false
 
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
@@ -149,6 +182,23 @@ const PULSE := 0.75
 var _hits_left := 0
 var _shake: Tween
 var _pulse: Tween
+var _veil: Tween
+var _veiled := false
+## Whether the last blow is still being played out. What it left is already there
+## as far as `main.gd` knows, but hidden and not yet workable until it lands.
+var _falling := false
+
+## How see-through something gets while it stands between you and the camera.
+## Enough to make him out through it, not so much that the tree stops being a tree.
+const VEILED := 0.45
+## How long it takes to fade either way. Quick, but not a cut: a canopy that blinks
+## out the instant you step under it reads as a bug.
+const VEIL_TIME := 0.18
+
+## The sheet as pixels, so `covers` can ask whether a point of the drawing is
+## actually drawn. One copy for every prop, read from the GPU texture the first time
+## anybody asks, because every prop is cut from the same sheet.
+static var _pixels: Image = null
 var _row := 0
 var _time := 0.0
 ## When the blow being played started, on `_time`, or below zero for none.
@@ -195,10 +245,36 @@ func highlight(on: bool) -> void:
 	_pulse.tween_property(_sprite, "modulate", LIT, PULSE)
 
 
+## Whether this drawing, as it is right now, has paint at a point in the world.
+## The picture rather than its cell, because a cell 96 wide round a pine 40 wide
+## would fade the tree for walking past it.
+func covers(point: Vector2) -> bool:
+	if _pixels == null:
+		_pixels = _sprite.texture.get_image()
+	var size := Vector2(_sprite.texture.get_size()) / Vector2(_sprite.hframes, _sprite.vframes)
+	var at := point - global_position - _sprite.position - _sprite.offset + size * 0.5
+	if not Rect2(Vector2.ZERO, size).has_point(at):
+		return false
+	var corner := Vector2(_sprite.frame % _sprite.hframes, _sprite.frame / _sprite.hframes) * size
+	return _pixels.get_pixelv(Vector2i(corner + at)).a > 0.5
+
+
+## Fades it so you can be seen through it, or brings it back. On the node rather
+## than the sprite, so it multiplies with the highlight instead of fighting it.
+func veil(on: bool) -> void:
+	if on == _veiled:
+		return
+	_veiled = on
+	if _veil:
+		_veil.kill()
+	_veil = create_tween()
+	_veil.tween_property(self, "modulate:a", VEILED if on else 1.0, VEIL_TIME)
+
+
 ## Whether there is anything left to do here. Asked before charging for the
 ## effort, so a stripped bush is free to walk over and poke at.
 func workable() -> bool:
-	return _hits_left > 0
+	return _hits_left > 0 and not _falling
 
 
 ## Works this prop once. False if there is nothing left to do here.
@@ -240,23 +316,42 @@ func _flinch() -> void:
 	set_process(true)
 
 
-## The last blow, drawn as a copy of what was there going down on top of what it
-## left. A copy, because the kind has already changed by now - `main.gd` needs the
-## log to exist the moment the tree is felled, so that it is the log the next key
-## press finds - and the falling tree is something to watch, not something to hit.
+## The last blow, drawn as a copy of what was there going down. A copy, because
+## the kind has already changed by now - `main.gd` needs to know what is there the
+## moment the tree is felled, to take its wall down and write it into `_worked` -
+## and the falling tree is something to watch, not something to hit.
+##
+## What it leaves stays hidden, and out of reach, until the copy has finished. The
+## stump used to be there from the first frame with the tree still falling over
+## it, which read as the remains arriving before the thing that left them had
+## gone. A rock has no fall of its own, so its shudder - the frames each blow
+## plays - stands in for one: it shakes a last time, and then it is rubble.
 func _fall(row: int) -> void:
 	var frames: int = LOOKS[row]["fall"]
+	var from: int = LOOKS[row]["idle"] + LOOKS[row]["hit"]
+	var fps := FALL_FPS
+	if frames == 0:
+		frames = LOOKS[row]["hit"]
+		from = LOOKS[row]["idle"]
+		fps = HIT_FPS
 	if frames == 0 or not is_inside_tree():
 		return
-	_burst(Puff.LEAVES)
+	if LOOKS[row]["fall"] > 0:
+		_burst(Puff.LEAVES)
 	var ghost := _sprite.duplicate() as Sprite2D
 	ghost.modulate = Color.WHITE
+	ghost.visible = true
 	add_child(ghost)
-	var first: int = row * _sprite.hframes + LOOKS[row]["idle"] + LOOKS[row]["hit"]
+	_sprite.visible = false
+	_falling = true
+	var first: int = row * _sprite.hframes + from
 	var play := ghost.create_tween()
 	play.tween_method(func(at: float) -> void: ghost.frame = first + int(at),
-		0.0, frames - 0.01, frames / FALL_FPS)
-	play.tween_callback(ghost.queue_free)
+		0.0, frames - 0.01, frames / fps)
+	play.tween_callback(func() -> void:
+		ghost.queue_free()
+		_sprite.visible = true
+		_falling = false)
 
 
 func _become(next: int) -> void:
@@ -269,12 +364,12 @@ func _become(next: int) -> void:
 	_take_shape()
 	became.emit(kind)
 
-	# A stripped bush is the one kind that turns back into another one on its
-	# own, without anybody hitting it.
-	var wait: float = KINDS[kind]["after"]
-	if wait > 0.0:
-		await get_tree().create_timer(wait).timeout
-		_become(KINDS[kind]["becomes"])
+
+## Turns into what this kind grows back as, on `main.gd`'s say-so. The prop does
+## not keep the time itself: it is forgotten the moment you walk far enough away,
+## and a wait kept on a node that is forgotten starts again every time you return.
+func grow_back() -> void:
+	_become(KINDS[kind]["becomes"])
 
 
 ## A burst at the foot of it, a little up so it comes off the thing and not the

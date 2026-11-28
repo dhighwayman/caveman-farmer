@@ -51,6 +51,12 @@ interesa cómo se generaron, está el apéndice al final.
 | [35](35-acciones-de-ocho-lados.md) | Las acciones, desde los ocho lados | Tala, pesca y duerme mirando a donde mira |
 | [36](36-orillas-de-arena.md) | Orillas de arena | El río y el mar con su borde de PixelLab |
 | [37](37-flores-y-puente.md) | Flores, rastrojo y un puente de tablones | Un prado con flores y un puente de verdad |
+| [38](38-todos-del-mismo-tamano.md) | Todos del mismo tamaño | Él y los aldeanos, de la misma especie y la misma altura |
+| [39](39-restos-y-hierbas.md) | Restos, hierbas, tocones y menos de todo | Lo que dejas se recoge, y lo recogido tarda un día |
+| [40](40-hogueras-y-troncos.md) | Hogueras que se apagan, troncos que no son muros | Un campamento al que se vuelve, y un bosque que se cruza |
+| [41](41-ver-y-guardar.md) | Ver a través, saber dónde y guardar la partida | Te ves detrás de los árboles, sabes dónde labras y pescas, y puedes volver mañana |
+| [42](42-sin-tirones.md) | Sin tirones al andar | La pantalla se desliza sin saltos |
+| [43](43-herramientas-y-fronteras.md) | Herramientas en la mano, la caña dibujada, fronteras y el mapa | Andas con lo que llevas, labras con la azada, el sedal llega al agua y el mapa es el juego |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

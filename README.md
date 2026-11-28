@@ -251,9 +251,16 @@ it.
 
 Land meeting land gets no strip at all. There are 150 cells of boundary between
 the forest and the quarry, and a strip per pair of zones would be forty sheets
-nobody looks at for long enough. So the boundary is not a line, it is a scatter:
-one cell in three near the edge borrows its neighbour's tile. That is what a wood
-does as it thins out.
+nobody looks at for long enough. It was a scatter for a while — cells near the
+edge borrowing their neighbour's whole tile — and a scatter of 32-pixel squares is
+a frontier drawn in squares. So now the line is drawn instead, in code, by the same
+trick the strips used: the neighbour's own pixels, from its own tile, mirrored
+across the shared edge so the seam cannot show, reaching a wandering 3 to 13 pixels
+into the cell (`ground.gd`, `_frontier`). The depth is a function of where on the
+map the point is, so the line runs on unbroken from one cell into the next, and it
+comes to a point where the frontier turns a corner. Land reaches into water too,
+which is what finally rounds the marsh's square ponds, and half as far into the
+sand of a bank, which roughens the line where the grass meets the beach.
 
 ### The walls, and the way through them
 
@@ -496,6 +503,14 @@ the quit dialog so they see the key first. And opening the workshop lives in
 `main.gd` while closing it lives in the workshop, which is not an oversight -
 the open workshop pauses the tree, and a paused node hears no keyboard.
 
+The rod, the line and the float are drawn in code (`rod.gd`), not in the sheet.
+PixelLab was asked three times for a caveman holding one rod and drew two, or one
+with loose threads, or none from behind; a long thin stick is the thing it draws
+worst. And no picture could have aimed the line at the water you actually cast at.
+So the sheet's two fishing rows are him gripping nothing, and `rod.gd` puts the
+stick in his fists from a table of where the fists are per heading, swings it over
+during the cast, flies the float in an arc to the shoal and bobs it while you wait.
+
 ## How the on-screen buttons work
 
 Six buttons: the two things you do all day and the four that open something. A
@@ -551,22 +566,26 @@ not a sprite; a generated MP3 is music.
 
 Press `M`. It began as the world sampled every other cell and coloured from a
 `chart` column in `World.ZONES` — free, always right, and flat blocks of colour
-with stepped edges. It is a painting now, and that is the one trade in this project
-where something was genuinely given up.
+with stepped edges. Then it was a painting, which was pretty and looked like a
+different game: you walked about in pixel-art tiles and opened a watercolour.
 
-**Lost:** the map *was* the world function asked more coarsely, so moving the river
-moved the map. A painting is a second description of the world, and change the
-geography now and nothing will tell you the map is of a place that no longer exists.
-What makes that bearable is that the painting was commissioned by *attaching* the
-sampled map rather than describing it in words, so redrawing it is a repeatable job:
-regenerate the reference, hand it back with the same prompt.
+Now it is drawn from the world again, offline: `tools/draw_map.gd` asks
+`World.ground_of` for every cell, averages each tile down to a few pixels, stamps
+the woods' trees and the quarry's boulders on as their own sprites shrunk the same
+way, and writes `assets/ui/map.png`. The map has the ground's own colours, and
+moving the river means running it again rather than commissioning a new painting.
+It is a script and not something the map screen does when it opens because it is
+the one loop over all 78,400 cells, and that is a few seconds nobody should wait
+for in play. Only props that *are* the landscape are stamped — a zone has to grow
+them on one cell in twenty — because the plain's scattered trees, drawn, turned
+the whole map to speckle.
 
-**Kept, and it is the part that mattered:** nothing drawn on top of the map is in
-the painting. You, the house, the fires and the bridges are placed from world
-coordinates, so they land correctly however the map is drawn. That is also why the
-painting had to fill its square edge to edge with no frame of its own — twenty
-pixels of decorative border would have shifted every cell inwards and put the cross
-in the wrong place, with nothing failing and no error to see.
+**Kept from the painting, and it is the part that mattered:** nothing drawn on top
+of the map is in the picture. You, the house, the fires and the bridges are placed
+from world coordinates, so they land correctly however the map is drawn. That is
+also why the picture fills its square edge to edge with no frame of its own —
+twenty pixels of decorative border would have shifted every cell inwards and put
+the marker in the wrong place, with nothing failing and no error to see.
 
 Putting the painting in found a four-lesson-old bug immediately: the "you are here"
 cross was drawn as a dark outline with a bright fill inset one pixel a side, and the
@@ -687,12 +706,27 @@ flipped for the left, because the image generator's canvas capped how tall the
 character could be drawn; PixelLab draws each animation on its own canvas, and
 `pixellab.py actions` lines every row up on the feet of its first frame.
 
-Nine frames are paced differently from action to action — the fists stay overhead
-for four frames and come down on the seventh, the axe bites on the fifth — so
-which frame `lands` is a column read off the art. Lying down to sleep and waiting
+Nine frames are paced differently from action to action — the fists come down on
+the sixth, the axe is wound up for four and bites on the eighth — so which frame
+`lands` is a column read off the art. Lying down to sleep and waiting
 for a bite are frames of *time passing*, so `ACTIONS` also says `fps`, `loops`,
 `from` (the wait loops from the fourth frame, after he has lifted the rod) and
 `holds` (sleep holds the last frame, a man asleep).
+
+**He is drawn on a 48-pixel canvas, and so is everybody else.** He used to be
+PixelLab's 64, which made him 58 pixels tall on 32-pixel tiles — nearly two cells
+— while the villagers `make_villagers.py` drew were 34. Shrinking the sheet would
+have thrown his detail away, so he was generated again at 48 (about 45 pixels
+tall), and the villagers are now generated alongside him at the same canvas, from
+the same prompt with a different description. They are the same species, so they
+are the same height, and that falls out of the canvas rather than out of a number
+somebody keeps in step. All of them walk on PixelLab's `walking-8-frames`
+template, which starts every direction at rest: frame zero is the idle pose in
+every row of every sheet, which is why `Player.STANDING` is one number now and the
+villagers read it rather than holding their own. A villager's sheet is the same
+eight rows as his walk, so a villager turns the way he does, by angle, and nothing
+is mirrored; its cell is whatever PixelLab's figure reaches, so `villager.gd`
+reads the offset off the sheet instead of the scene saying one number for all.
 
 `then` is what turns a cast into a cast *and* a wait, and only the end of a chain
 lands: exactly one `action_hit` still comes out of the whole thing, so as far as

@@ -8,6 +8,5 @@ script = ExtResource("1_villager")
 
 [node name="Walk" type="Sprite2D" parent="."]
 hframes = 8
-vframes = 3
-frame = 10
-offset = Vector2(0, -18)
+vframes = 8
+frame = 16

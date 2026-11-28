@@ -61,11 +61,15 @@ const ACTION_SOUNDS := {
 	Player.MINE: &"picar",
 	Player.PICK: &"recoger",
 	Player.PLANT: &"sembrar",
+	Player.TILL: &"sembrar",
 }
 
 ## A day's worth of work. Everything else is priced against this number: with a
-## tree at 4 a hit, a full day fells about eight of them.
-const MAX_ENERGY := 100
+## tree at 4 a hit, a full day fells about sixteen of them. It was 100, and
+## tiredness came on in half a morning; doubling it here rather than halving every
+## price leaves every price where it is next to the others, which is the part that
+## was right.
+const MAX_ENERGY := 200
 
 ## What breaking the ground takes out of you, what dropping a seed into the open
 ## furrow does, what pulling a ripe plant up does, and what banking a fire up and
@@ -80,6 +84,11 @@ const TILL_ENERGY := 3
 const PLANT_ENERGY := 1
 const HARVEST_ENERGY := 1
 const FIRE_ENERGY := 3
+
+## What lighting a cold hearth again takes: the wood a fire burns, without the herb
+## or the stones a new one is built from. Cheaper than a new fire, which is what
+## makes a hearth worth coming back to rather than leaving behind.
+const RELIGHT := {&"wood": 2}
 
 ## How often stripping a bush turns up a seed as well as the herbs, as a
 ## percentage. This is where every seed in the game comes from to begin with:
@@ -121,6 +130,7 @@ const FOLK_REACH := 3
 const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
 @onready var _ground: Node2D = $Ground
+@onready var _plot: Plot = $Plot
 @onready var _entities: Node2D = $Entities
 @onready var _player: Player = $Entities/Player
 @onready var _walls: StaticBody2D = $Walls
@@ -132,6 +142,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _shoals: Node2D = $Shoals
 @onready var _jukebox: Jukebox = $Jukebox
 @onready var _sound: Sound = $Sound
+@onready var _quit: CanvasLayer = $QuitDialog
 
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
@@ -147,6 +158,20 @@ var _folk := {}
 ## `Harvestable.GONE` for nothing. The only record of your work on the map, and it
 ## holds one entry per cell you have actually touched rather than one per cell.
 var _worked := {}
+## Cell -> the clock time (`Clock.now`) at which what is there grows back: a
+## stripped bush, for now. Beside `_worked` rather than in it because it is the
+## other half of the same fact - what is there, and until when - and the prop
+## cannot keep it, since it is forgotten when you walk away. One entry per bush you
+## have actually stripped, so walking it is never a walk over the world.
+var _regrows := {}
+## The props faded right now because he is behind them. Kept so the ones he steps
+## out from behind can be brought back, which nothing else would notice.
+var _veiled := {}
+## Where the shoal rings were last worked out for, and whether the rod was in hand.
+var _reach_key := []
+## Every bridge laid, for a saved game to carry. `_decks` says where the planks
+## are; this says how they were laid, which is what drawing them again needs.
+var _bridges: Array[Bridge] = []
 var _carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
 var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
 ## Crop kind -> grains of it in the bag, and which of them the hoe is set to put
@@ -197,6 +222,9 @@ func _ready() -> void:
 	_clear_start()
 	_limit_camera()
 	_clock.phase_changed.connect(_hud.show_phase)
+	# Every two minutes, and at dawn after a night slept through, which is often
+	# enough for something that takes a day.
+	_clock.phase_changed.connect(func(_phase: int) -> void: _regrow())
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
@@ -206,11 +234,18 @@ func _ready() -> void:
 	_craft.seed_picked.connect(_sow_with)
 	_show_tools()
 	_show_seeds()
+	_quit.save_requested.connect(_save)
+	if SaveGame.resume:
+		SaveGame.resume = false
+		_load(SaveGame.read())
 
 
 func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
+	_see_through(cell)
+	_mark_plot(cell)
+	_mark_reach(cell)
 	if _house:
 		_house.show_inside(_house.covers(cell))
 
@@ -332,12 +367,70 @@ func _aim(cell: Vector2i) -> void:
 		_lit.highlight(true)
 
 
+## With the hoe in your hands, says on the ground whether the cell under you would
+## take a furrow - or, already broken, a seed. Asks `_sowable`, the same question
+## `_till` and the seed key ask, so the colour cannot promise what the key refuses.
+func _mark_plot(cell: Vector2i) -> void:
+	if _held != Toolkit.HOE or _tools.get(Toolkit.HOE, 0) <= 0:
+		_plot.clear()
+		return
+	_plot.show_at(cell, _sowable(cell))
+
+
+## With the rod in your hands, rings every shoal a cast from here would reach -
+## the same `SHOAL_REACH` square `_cast` searches, so a ring is a promise the key
+## keeps. Asked again only when the cell or what you hold changes: it is two dozen
+## questions to the world, and the answer does not move while you stand still.
+func _mark_reach(cell: Vector2i) -> void:
+	var rod: bool = _held == Toolkit.ROD and _tools.get(Toolkit.ROD, 0) > 0
+	var key := [cell, rod]
+	if key == _reach_key:
+		return
+	_reach_key = key
+	var spots := []
+	if rod:
+		for step: Vector2i in _around(SHOAL_REACH):
+			if not _decks.has(cell + step) and World.has_shoal(cell + step):
+				spots.append(Grid.cell_to_world(cell + step))
+	_shoals.show_reach(spots)
+
+
+## Fades whatever is drawn over him, and brings back what no longer is.
+##
+## Only what stands in front - a bigger `y` than his, which is exactly what the Y
+## sort draws on top - and only where its paint lands on him: his feet, his middle
+## or his head. The cells looked at are the ones a tree three cells tall planted
+## below him could reach up from, so it is a dozen lookups a frame, never a sweep.
+func _see_through(cell: Vector2i) -> void:
+	var body := _player.global_position
+	var points := [body + Vector2(0, -4), body + Vector2(0, -20), body + Vector2(0, -36)]
+	var veiled := {}
+	for dy in range(0, 3):
+		for dx in range(-1, 2):
+			var prop: Harvestable = _props.get(cell + Vector2i(dx, dy))
+			if not prop or prop.global_position.y <= body.y:
+				continue
+			for point: Vector2 in points:
+				if prop.covers(point):
+					veiled[prop] = true
+					break
+	# Untyped: a prop that was streamed out while faded is a freed object here,
+	# and a typed loop variable refuses to hold one.
+	for prop in _veiled:
+		if is_instance_valid(prop) and not veiled.has(prop):
+			prop.veil(false)
+	for prop: Harvestable in veiled:
+		prop.veil(true)
+	_veiled = veiled
+
+
 ## The cell the action key acts on.
 ##
 ## Two answers, and which one you get depends on what is there, because the two
 ## kinds of work happen from different places. You stand **on** the field you are
-## tilling and **in front of** the tree you are felling - so a solid prop one step
-## ahead is the target, and everything else is still underfoot.
+## tilling and **in front of** the tree you are felling - so a prop one step ahead
+## is the target if it is `reachable` (solid, or what something solid left behind),
+## and everything else is still underfoot.
 ##
 ## That is a real change to the oldest rule in this file, and it is what solid
 ## trees cost. It was "the active cell is the one under your feet", which was only
@@ -350,7 +443,7 @@ func _target(cell: Vector2i) -> Vector2i:
 		return cell
 	var ahead := cell + _player.facing_step()
 	var prop: Harvestable = _props.get(ahead)
-	if prop and Harvestable.blocks(prop.kind) and prop.workable():
+	if prop and Harvestable.reachable(prop.kind) and prop.workable():
 		return ahead
 	return cell
 
@@ -446,6 +539,13 @@ func _stream_folk(live: Rect2i) -> void:
 ## body per cell, though: each row of unwalkable cells is merged into runs first,
 ## which turns the river into a handful of long rectangles rather than a thousand
 ## little ones.
+##
+## What stands on the ground is not swept into those runs. A tree used to be its
+## whole cell, grown by `BANK`, so a wood was one long box; now each solid prop in
+## the square gets a disc the size of its base (`girth`), centred where it is
+## drawn, and you slip between two trunks the way the picture says you can. The
+## props streamed in are exactly the ones in this square, so the loop over them
+## is as bounded as the sweep.
 func _stream_walls(live: Rect2i) -> void:
 	for old in _walls.get_children():
 		_walls.remove_child(old)
@@ -457,13 +557,25 @@ func _stream_walls(live: Rect2i) -> void:
 		for x in range(live.position.x, live.end.x + 1):
 			# One past the edge always counts as walkable, which is what closes
 			# a run that reaches the far side.
-			var solid := x < live.end.x and not _walkable(Vector2i(x, y))
+			var cell := Vector2i(x, y)
+			var solid := x < live.end.x and not _decks.has(cell) \
+				and not World.walkable(cell)
 			if solid and not open:
 				open = true
 				run = x
 			elif not solid and open:
 				open = false
 				_add_wall(run, x, y)
+
+	for prop: Harvestable in _props.values():
+		var girth: float = Harvestable.KINDS[prop.kind]["girth"]
+		if girth > 0.0:
+			var shape := CircleShape2D.new()
+			shape.radius = girth
+			var collider := CollisionShape2D.new()
+			collider.shape = shape
+			collider.position = prop.position
+			_walls.add_child(collider)
 
 
 func _add_wall(from_x: int, to_x: int, y: int) -> void:
@@ -498,17 +610,40 @@ func _add_prop(cell: Vector2i, kind: int) -> void:
 	# Both of these write down what the world can no longer tell you: what this
 	# cell has turned into, and that it is empty now.
 	prop.became.connect(func(next: int) -> void:
+		# What it was, read before it is overwritten: by the time `became` arrives
+		# the prop has already changed, so asking the prop would compare the new
+		# kind with itself and the walls would never come down.
+		var was: int = _worked.get(cell, World.prop_at(cell))
 		_worked[cell] = next
+		var wait: float = Harvestable.KINDS[next]["after"]
+		if wait > 0.0:
+			_regrows[cell] = _clock.now() + wait
 		# A tree that has just become a log is a wall that has to come down. The
 		# walls are otherwise only rebuilt when you cross a chunk, which would
 		# leave you shoving at the ghost of something you had already felled.
-		if Harvestable.blocks(prop.kind) != Harvestable.blocks(next):
+		if Harvestable.blocks(was) != Harvestable.blocks(next):
 			_stream_walls(_live()))
 	prop.emptied.connect(func() -> void:
 		_worked[cell] = Harvestable.GONE
 		_props.erase(cell))
 	_entities.add_child(prop)
 	_props[cell] = prop
+
+
+## Grows back whatever has waited long enough. Through the prop when it is
+## standing near you, so it is seen to change and `became` writes it down; straight
+## into `_worked` when it is not, and the stream finds it grown when you return.
+func _regrow() -> void:
+	var now := _clock.now()
+	for cell: Vector2i in _regrows.keys():
+		if _regrows[cell] > now:
+			continue
+		_regrows.erase(cell)
+		var prop: Harvestable = _props.get(cell)
+		if prop:
+			prop.grow_back()
+		else:
+			_worked[cell] = Harvestable.KINDS[_worked[cell]]["becomes"]
 
 
 ## Puts the player last among the entities, which is the tie-break the Y sort uses
@@ -720,7 +855,7 @@ func _sowable(cell: Vector2i) -> bool:
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Player.PLANT):
+	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
 	_spend(TILL_ENERGY)
 	# The hoe wears the moment the swing is paid for rather than when it lands,
@@ -785,6 +920,13 @@ func _on_gather_requested() -> void:
 	var crop: Crop = _crops.get(cell)
 	if crop and crop.ripe():
 		_harvest(cell, crop)
+		return
+	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
+	# on a cell nothing else can be on, and before the tool in your hands, because
+	# lighting a new fire beside a dead one is not what anybody means.
+	var cold := _cold_fire(cell)
+	if cold:
+		_relight(cold)
 		return
 
 	var at := _target(cell)
@@ -970,10 +1112,16 @@ const NO_SHOAL := Vector2i(-1048576, -1048576)
 
 
 func _shoal_by(cell: Vector2i) -> Vector2i:
+	# The nearest, so the line goes to the bubbles right in front of you rather
+	# than to whichever the scan happened to reach first.
+	var best := NO_SHOAL
+	var near := 1 << 30
 	for step: Vector2i in _around(SHOAL_REACH):
-		if not _decks.has(cell + step) and World.has_shoal(cell + step):
-			return cell + step
-	return NO_SHOAL
+		if not _decks.has(cell + step) and World.has_shoal(cell + step) \
+				and step.length_squared() < near:
+			best = cell + step
+			near = step.length_squared()
+	return best
 
 
 ## Casts a line, if there is anything down there to cast at. Bare water is refused
@@ -991,6 +1139,10 @@ func _cast(cell: Vector2i) -> void:
 	if not _shoal_near(cell):
 		_hud.deny_catch()
 		return
+	# Towards the fish before anything else: a cast thrown over your shoulder at
+	# water behind you is a cast nobody would make.
+	_player.face(Vector2(_shoal_by(cell) - cell))
+	_player.fish_at(Grid.cell_to_world(_shoal_by(cell)))
 	if not _has_energy(CAST_ENERGY) \
 			or not _player.act(Toolkit.KINDS[Toolkit.ROD]["acts"]):
 		return
@@ -1033,23 +1185,60 @@ func _light_fire(cell: Vector2i) -> void:
 	await _player.action_hit
 
 	_sound.play(&"hoguera")
-	var fire := Campfire.new()
-	fire.cell = cell
-	fire.position = Grid.cell_to_world(cell)
-	fire.died.connect(func() -> void: _fires.erase(cell))
-	_entities.add_child(fire)
-	_stand_in_front()
-	_fires[cell] = fire
+	_place_fire(cell)
 	_thought.think(&"hoguera_puesta")
 
 
-## The fire you could lie down beside, or null.
+## A fire on the ground at a cell, burning. Shared by lighting one and by loading
+## a game that had one.
+func _place_fire(cell: Vector2i) -> Campfire:
+	var fire := Campfire.new()
+	fire.cell = cell
+	fire.position = Grid.cell_to_world(cell)
+	fire.went_out.connect(func() -> void: _thought.think(&"hoguera_apagada"))
+	_entities.add_child(fire)
+	_stand_in_front()
+	_fires[cell] = fire
+	return fire
+
+
+## The fire you could lie down beside, or null. A cold hearth is not one.
 func _fire_near(cell: Vector2i) -> Campfire:
 	for step: Vector2i in _around(FIRE_REACH):
 		var fire: Campfire = _fires.get(cell + step)
-		if fire:
+		if fire and fire.lit():
 			return fire
 	return null
+
+
+## A fire gone out, under your feet or the cell you face, or null. The same two
+## places `_target` looks, in the same order.
+func _cold_fire(cell: Vector2i) -> Campfire:
+	for at: Vector2i in [cell, cell + _player.facing_step()]:
+		var fire: Campfire = _fires.get(at)
+		if fire and not fire.lit():
+			return fire
+	return null
+
+
+## Lights a cold hearth again. Checked in full, then the crouch, then the charge,
+## so a refused crouch - something already playing - costs nothing.
+func _relight(fire: Campfire) -> void:
+	if not Toolkit.can_pay(_carried, RELIGHT):
+		_hud.deny_materials()
+		_thought.think(&"hoguera_apagada")
+		return
+	if not _has_energy(FIRE_ENERGY) or not _player.act(Player.PLANT):
+		return
+	for resource in RELIGHT:
+		_carried[resource] -= RELIGHT[resource]
+		_hud.show_amount(resource, _carried[resource])
+	_spend(FIRE_ENERGY)
+
+	await _player.action_hit
+
+	_sound.play(&"hoguera")
+	fire.relight()
 
 
 ## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
@@ -1083,7 +1272,9 @@ func _on_rest_requested() -> void:
 	await _hud.blink()
 
 	_clock.skip_to_dawn()
-	_energy = MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP)
+	# Never less than you lay down with. A rough night tops you up to what bare
+	# ground allows; it does not take away what an early night had left you.
+	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_resting = false
@@ -1139,18 +1330,25 @@ func _lay_bridge(cell: Vector2i) -> bool:
 			# Saying so is the answer; falling through to found a house on the
 			# bank would not be.
 			return true
-		var bridge := Bridge.new()
-		bridge.cells = span
-		bridge.step = step
-		# Under the entities and over the ground, which is exactly where a deck
-		# belongs: you walk on it, and it never hides you.
-		_ground.add_child(bridge)
-		for deck: Vector2i in span:
-			_decks[deck] = true
+		_place_bridge(span, step)
 		# The walls were built when those cells were still water.
 		_stream()
 		return true
 	return false
+
+
+## Planks over a span. Shared by laying a bridge and by loading a game that had
+## one; the caller rebuilds the walls, once, however many it laid.
+func _place_bridge(span: Array, step: Vector2i) -> void:
+	var bridge := Bridge.new()
+	bridge.cells = span
+	bridge.step = step
+	# Under the entities and over the ground, which is exactly where a deck
+	# belongs: you walk on it, and it never hides you.
+	_ground.add_child(bridge)
+	_bridges.append(bridge)
+	for deck: Vector2i in span:
+		_decks[deck] = true
 
 
 ## Whether a house centred here would fit: on ground you can stand on, with
@@ -1254,6 +1452,10 @@ func _on_craft_requested(kind: int) -> void:
 
 func _show_tools() -> void:
 	_hud.show_tools(_tools, _held)
+	# Every change of what is in your hands comes through here - picking a tool
+	# up, putting it down, wearing it out, loading a game - so this is the one
+	# place he needs telling what to walk with.
+	_player.holding = _held
 
 
 func _refresh_craft() -> void:
@@ -1283,3 +1485,89 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 		if Toolkit.affordable(_carried, kind):
 			_thought.think(&"taller")
 			return
+
+
+# --------------------------------------------------------------------------
+# Saving and loading
+# --------------------------------------------------------------------------
+
+## Writes the game down and says whether it took.
+##
+## Everything here is something this script already owns, which is the whole
+## reason saving is short: what you carry and have made, what you did to the map
+## (`_worked`, the furrows, what is growing back), what you built, where you are,
+## and what time it is. What is *not* here is everything the world can answer
+## again - the trees nobody felled, the river, the villagers at home - because
+## asking again gives the same answer.
+func _save() -> void:
+	var crops := {}
+	for cell: Vector2i in _crops:
+		var crop: Crop = _crops[cell]
+		crops[cell] = [crop.kind] + crop.growth()
+	var fires := {}
+	for cell: Vector2i in _fires:
+		fires[cell] = _fires[cell].nights()
+	var bridges := []
+	for bridge in _bridges:
+		bridges.append([bridge.cells, bridge.step])
+	var data := {
+		"at": _player.position, "heading": _player.heading(),
+		"energy": _energy, "carried": _carried, "tools": _tools, "held": _held,
+		"seeds": _seeds, "sowing": _sowing,
+		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
+		"crops": crops, "fires": fires, "bridges": bridges,
+		"house": [_house.origin, _house.built()] if _house else [],
+		"clock": _clock.moment(), "said": _thought.said(), "seen": _seen.keys(),
+	}
+	_quit.say("Partida guardada." if SaveGame.write(data) else "No se ha podido guardar.")
+
+
+## Puts a saved game back. Called from `_ready`, before the first frame, so the
+## first stream already builds the world you left rather than a fresh one that
+## then has to be corrected.
+func _load(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	_player.position = data["at"]
+	_player.face(Vector2.from_angle(data["heading"] * TAU / Player.HEADINGS))
+	_energy = data["energy"]
+	_carried = data["carried"]
+	_tools = data["tools"]
+	_held = data["held"]
+	_seeds = data["seeds"]
+	_sowing = data["sowing"]
+	_worked = data["worked"]
+	_regrows = data["regrows"]
+	for cell: Vector2i in data["tilled"]:
+		_tilled[cell] = true
+		_ground.till(cell)
+	for cell: Vector2i in data["crops"]:
+		var saved: Array = data["crops"][cell]
+		var crop := CropScene.instantiate()
+		crop.kind = saved[0]
+		crop.position = Grid.cell_to_world(cell)
+		_entities.add_child(crop)
+		crop.resume(saved[1], saved[2])
+		_crops[cell] = crop
+	for cell: Vector2i in data["fires"]:
+		_place_fire(cell).resume(data["fires"][cell])
+	for laid: Array in data["bridges"]:
+		_place_bridge(laid[0], laid[1])
+	if not data["house"].is_empty():
+		_found_house(data["house"][0])
+		for i in data["house"][1] - 1:
+			_house.advance()
+	for zone: int in data["seen"]:
+		_seen[zone] = true
+	_thought.remember(data["said"])
+	var moment: Array = data["clock"]
+	_clock.resume(moment[0], moment[1], moment[2])
+
+	for resource in _carried:
+		_hud.show_amount(resource, _carried[resource])
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_stand_in_front()
+	_show_tools()
+	_show_seeds()
+	_refresh_craft()

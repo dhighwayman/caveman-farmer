@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://scenes/map_screen.tscn" id="11_map"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="12_jukebox"]
 [ext_resource type="Script" path="res://scripts/sound.gd" id="13_sound"]
+[ext_resource type="Script" path="res://scripts/plot.gd" id="14_plot"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -30,6 +31,9 @@ script = ExtResource("9_ground")
 
 [node name="Shoals" type="Node2D" parent="." unique_id=1485892007]
 script = ExtResource("8_shoals")
+
+[node name="Plot" type="Node2D" parent="."]
+script = ExtResource("14_plot")
 
 [node name="Walls" type="StaticBody2D" parent="."]
 
