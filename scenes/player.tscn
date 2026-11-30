@@ -15,10 +15,10 @@ script = ExtResource("1_player")
 
 [node name="Walk" type="Sprite2D" parent="."]
 texture = ExtResource("2_player_tex")
-hframes = 8
+hframes = 9
 vframes = 48
-frame = 16
-offset = Vector2(0, -24)
+frame = 18
+offset = Vector2(0, -26)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false

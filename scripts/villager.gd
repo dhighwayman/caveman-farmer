@@ -6,13 +6,14 @@ extends Node2D
 ## Mounted exactly like the player - eight frames across, one row per heading
 ## down in `Player`'s clockwise order, feet on the node - because the sheets come
 ## out of the same PixelLab export, at the same 48-pixel canvas, as his. They are
-## the same people as him, so they are the same size as him. What it does *not* share is the player's body: there is no physics
-## here and no collider. A villager walks one whole cell at a time and only ever
-## into a cell it has already asked about, so there is nothing for a collision
-## to solve, and a wandering solid body is a thing that can pin you against a
-## river. You can walk through them for now, which is the same answer a bush
-## gets, and the day they have something to say is the day that is worth
-## revisiting.
+## the same people as him, so they are the same size as him. What it does *not*
+## share is the player's way of moving: a villager walks one whole cell at a time
+## and only ever into a cell it has asked about, so it needs no physics of its
+## own. It does have a body - `Body`, a disc at the feet like his - so that you
+## walk round people rather than through them; it is a `StaticBody2D` carried
+## along by the node, which is all it takes for him to bump into it. What stops
+## it shoving you is the question it asks before each step: `can_stand` is false
+## on the cell you are in.
 ##
 ## The wander is the one thing in this game that is *not* derived from the cell
 ## it happens in. Everything `World` knows is a function so it can be forgotten
@@ -24,6 +25,12 @@ extends Node2D
 ## Which frame of each row they stand on: the first, as for the player, because
 ## they walk on the same PixelLab template and it starts every direction at rest.
 const STANDING := Player.STANDING
+
+## A foot has come down: frames 2 and 6 of PixelLab's eight-frame walking
+## template, which every villager is drawn with - the widest stride, half a
+## cycle apart.
+signal stepped
+const FOOTFALLS := [2, 6]
 
 ## The four cells a step can go to. Diagonals are left out on purpose: a
 ## villager that can move diagonally cuts corners round a pond, and the whole
@@ -63,6 +70,10 @@ var reach := 0
 ## place across the river with no ford inside that box is a place they do not go.
 const DETOUR := 12
 
+## How long they wait for whoever is standing in their way before looking for
+## another way round, in seconds.
+const BLOCKED := 1.5
+
 ## The cells still to walk to get to `anchor`, nearest first.
 var _path: Array[Vector2i] = []
 
@@ -73,6 +84,7 @@ var _row := Player.SOUTH
 var _rest := 0.0
 var _walk_time := 0.0
 var _breath_time := 0.0
+var _last_step := -1
 
 
 func _ready() -> void:
@@ -100,8 +112,11 @@ func _process(delta: float) -> void:
 		return
 	position = position.move_toward(goal, pace * delta)
 	_walk_time += delta * walk_fps
-	_sprite.frame = _row * _sprite.hframes \
-		+ int(_walk_time) % _sprite.hframes
+	var step := int(_walk_time) % _sprite.hframes
+	_sprite.frame = _row * _sprite.hframes + step
+	if step != _last_step and step in FOOTFALLS:
+		stepped.emit()
+	_last_step = step
 	_sprite.position.y = 0.0
 
 
@@ -114,6 +129,14 @@ func _stand(delta: float) -> void:
 	# scale half a pixel is not a smaller movement, it is a blurred sprite.
 	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	if not _path.is_empty():
+		# Someone in the way - you, usually. Wait for the cell to clear, and if
+		# it does not, look for another way round.
+		if can_stand.is_valid() and not can_stand.call(_path[0]) and _path.size() > 1:
+			_rest -= delta
+			if _rest <= -BLOCKED:
+				_rest = 0.0
+				_path = _find(_cell, anchor)
+			return
 		_step_to(_path.pop_front())
 		return
 	_rest -= delta

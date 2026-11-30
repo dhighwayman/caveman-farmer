@@ -3,12 +3,15 @@ extends CanvasLayer
 
 ## The opening shot of a new game: a night sky, the words, the camera coming down
 ## past the mountains to the moor, and in on a fire - which is where the game
-## takes over, zoomed out over the same fire, and he wakes up beside it.
+## takes over, on the same fire at the same size, and pulls back while he wakes
+## up beside it.
 ##
 ## It is a painting, not the world. The world is seen from above and the shot is
 ## seen from the side, and the one thing they share is the fire: the push-in ends
-## on it, and the game opens centred on it, so the cut from one to the other is a
-## cut between two views of the same place rather than between two places.
+## on it, and the game opens on it - the same width on the screen, in the same
+## spot - so the dissolve from one to the other is between two views of the same
+## place rather than between two places. `handover_zoom` is the camera zoom that
+## makes the widths agree, and `landing` is where on the screen the fire is.
 ##
 ## Everything is drawn at `SIZE`, the size of the screen in the game's own pixels,
 ## and scaled up whole, so the painting has the same pixel the world does. The
@@ -27,8 +30,10 @@ const SIZE := Vector2(320.0, 180.0)
 
 const MOUNTAINS := preload("res://assets/intro/mountains.png")
 const MOOR := preload("res://assets/intro/plain.png")
-## Where the fire is in `MOOR`, in its pixels: what the push-in closes on.
-const FIRE := Vector2(177.0, 152.0)
+## The middle of the fire's ring of stones in `MOOR`, in its pixels, and how wide
+## the ring is: what the push-in closes on, and what has to match the game's.
+const FIRE := Vector2(172.0, 156.0)
+const FIRE_WIDTH := 22.0
 
 ## The words, a line each, and when each fades in. Spanish, in the pixel font.
 const LINES := ["Hace 12.000 años,", "en unas tierras muy lejanas..."]
@@ -36,14 +41,15 @@ const LINE_AT := [1.2, 3.4]
 const WORDS_OFF := 8.0
 
 ## The timeline, in seconds: fade in from black, the descent, the push-in on the
-## fire, and the fade into the game, which starts when the push-in is nearly done
-## so the two moves overlap rather than stop and start.
+## fire, and the dissolve into the game. Nothing moves during the dissolve, on
+## either side of it, so for that moment it is one fire seen two ways; the game
+## pulls back once it is over.
 const FADE_IN := 1.5
 const DESCENT_AT := 2.6
 const DESCENT := 9.0
 const PUSH := 2.6
-const PUSH_ZOOM := 3.0
-const REVEAL := 1.6
+const PUSH_ZOOM := 1.6
+const REVEAL := 1.2
 
 ## Each layer's top edge at the start of the descent and at the end of it. They
 ## travel different distances in the same time, and that difference is the whole
@@ -90,6 +96,7 @@ var _sky: ImageTexture
 var _clouds: Array[ImageTexture] = []
 var _stars: Array[Vector3] = []
 
+var _scale := 3.0
 var _veil: ColorRect
 var _canvas: Node2D
 var _words: Array[Label] = []
@@ -109,14 +116,14 @@ func _ready() -> void:
 			_hash(i, 29) % 100 / 100.0))
 	# Whatever is wider than 320 by 180 sees more sky, not a stretched one.
 	var screen := get_viewport().get_visible_rect().size
-	var scale := screen.y / SIZE.y
+	_scale = screen.y / SIZE.y
 	var back := ColorRect.new()
 	back.color = SKY[0][1]
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	_canvas = Node2D.new()
-	_canvas.scale = Vector2(scale, scale)
-	_canvas.position = Vector2((screen.x - SIZE.x * scale) / 2.0, 0.0)
+	_canvas.scale = Vector2(_scale, _scale)
+	_canvas.position = Vector2((screen.x - SIZE.x * _scale) / 2.0, 0.0)
 	_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_canvas.draw.connect(_draw_shot)
 	add_child(_canvas)
@@ -144,8 +151,7 @@ func _process(delta: float) -> void:
 		var since: float = _time - LINE_AT[i]
 		_words[i].modulate.a = clampf(since, 0.0, 1.0) \
 			* clampf(WORDS_OFF - _time, 0.0, 1.0)
-	var reveal_at := DESCENT_AT + DESCENT + PUSH - REVEAL * 0.5
-	if _time >= reveal_at:
+	if _time >= DESCENT_AT + DESCENT + PUSH:
 		_reveal()
 	_canvas.queue_redraw()
 
@@ -171,6 +177,19 @@ func _reveal() -> void:
 	tween.tween_callback(queue_free)
 
 
+## The camera zoom at which the game's fire is as wide on the screen as the
+## painted one is at the end of the push-in.
+func handover_zoom() -> float:
+	return FIRE_WIDTH * PUSH_ZOOM * _scale / Campfire.WIDTH
+
+
+## Where the fire is at the end of the push-in, from the middle of the screen, in
+## screen pixels: where the game has to put its own.
+func landing() -> Vector2:
+	var fire := Vector2((SIZE.x - MOOR.get_width()) / 2.0, MOOR_TRAVEL.y) + FIRE
+	return (fire - SIZE / 2.0) * _scale
+
+
 ## How far down the descent has come, 0 to 1, eased at both ends.
 func _descent() -> float:
 	return smoothstep(0.0, 1.0, (_time - DESCENT_AT) / DESCENT)
@@ -185,8 +204,10 @@ func _draw_shot() -> void:
 	var left := (SIZE.x - MOOR.get_width()) / 2.0
 	var fire := Vector2(left, moor_top) + FIRE
 	var zoom := lerpf(1.0, PUSH_ZOOM, push)
-	var aim := fire.lerp(SIZE / 2.0, push)
-	_canvas.draw_set_transform(aim - fire * zoom, 0.0, Vector2(zoom, zoom))
+	# Round the fire, which stays put: it is low on the screen, and closing on it
+	# there keeps the moor under the whole frame, where pulling it up to the
+	# middle would show what is below the picture.
+	_canvas.draw_set_transform(fire - fire * zoom, 0.0, Vector2(zoom, zoom))
 
 	var sky_top := lerpf(SKY_TRAVEL.x, SKY_TRAVEL.y, down)
 	var wide := 400.0

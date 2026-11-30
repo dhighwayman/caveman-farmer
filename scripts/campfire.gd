@@ -47,6 +47,18 @@ const FRAMES := 9
 const FPS := 9.0
 const BASE := 43.0
 
+## The ring of stones, which is the part of the fire that is on the ground: its
+## middle from the node, and its width, which is the whole frame. The opening
+## shot reads both to land its painted fire on this one. `FOOTPRINT` is what
+## blocks the way, from the node: the ring's back stones down to a little past its
+## front ones, wider than it is deep like the ring seen from above. A box rather
+## than a rock's disc, because a disc you meet off-centre slides you round it, and
+## it has to reach past the front stones or your feet slip along them and your
+## body walks through the flames.
+const RING := Vector2(0.0, -13.0)
+const WIDTH := 42.0
+const FOOTPRINT := Rect2(-18.0, -22.0, 36.0, 26.0)
+
 ## The light it throws: how far it reaches, how strong it is at the middle, and in
 ## how many rings it fades out. Six is enough that the banding is invisible at
 ## this alpha and few enough to be free.

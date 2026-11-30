@@ -537,6 +537,46 @@ So the sheet's two fishing rows are him gripping nothing, and `rod.gd` puts the
 stick in his fists from a table of where the fists are per heading, swings it over
 during the cast, flies the float in an arc to the shoal and bobs it while you wait.
 
+## Walks redrawn
+
+The walk came from PixelLab's `walking-8-frames` template, and it had two faults
+you could not see on the sheet and could not miss in the game: walking sideways
+the far leg was drawn into the near one, so he hopped along on one; and carrying
+a tool, the template kept whatever was on the near side and lost the rest - the
+axe was there walking south and gone walking east or north, although every one of
+the character's turnarounds holds it. The six walks are now PixelLab's `v3`
+animations, which animate from the character's own turnaround and a sentence:
+legs apart so both show, the tool kept in the hand as the arm swings. They hand
+back the pose they started from as their first frame, so the sheet is nine
+columns - standing, then a stride of eight that loops without passing through it.
+A few frames came back with a stray dash of outline beside him; `pixellab.py`
+now clears any patch of under a dozen pixels that touches nothing, on character
+sheets only, because an object's sparks are exactly such patches.
+
+## Bodies, flowers and footprints
+
+Three things that used to be painted on the world are now in it. **Villagers have
+bodies**: a disc at the feet like his, carried on a `StaticBody2D`, so you walk
+round people. They still walk cell by cell without physics, and what keeps one
+from shoving you is that the cell you are in is not a cell they may step into;
+one blocked on a path waits a moment and looks for another way. **Flowers stand
+up**: they were drawn in the ground's own pass, which made them a print on the
+grass he walked over the head of; each is now a sprite sorted by its base among
+the trees and people, so a dandelion in front of him hides his feet. Only the ones
+in view exist - the ground makes and frees them for the cells it draws - so a
+meadow costs a few hundred sprites. **Everyone leaves tracks**: on the frames a
+foot comes down, a heel-sole-toe dab of pixels to one side of the way they were
+going, alternating feet, fading out over half a minute.
+
+## Fields take days
+
+A crop used to grow by the second: wheat was ripe twelve seconds after sowing,
+which made a field a vending machine. Now `Crop.KINDS` says how many days of the
+game's clock a crop takes - two for barley, four for lentils - and a crop's stage
+is worked out from the clock's time since it was sown rather than counted up
+frame by frame, so the night you sleep through is a night it grew, and nothing
+can drift.
+
 ## The opening shot
 
 A new game opens on a painting, not on the world: a night sky, "Hace 12.000 años,
@@ -544,8 +584,10 @@ en unas tierras muy lejanas...", and the camera coming down past snowy mountains
 to a moor with a fire smoking in the middle of it, then in on the fire. The world
 cannot do that shot itself, because it is seen from above and the shot is seen
 from the side; what the two share is the fire, so the cut is made on it - the
-painting closes on its fire and the game opens zoomed out over the hearth, then
-comes in while he wakes. Two views of one place rather than two places.
+painting closes on its fire, and the game opens with its own fire the same width
+on the screen and in the same spot (a computed zoom and a camera offset), holds
+still through the dissolve, then pulls back to him while he wakes. Two views of
+one place rather than two places.
 
 It is drawn at the game's own pixel (320x180, scaled by three) so it reads as the
 same art. The mountains and the moor are two PixelLab images made with a crop of

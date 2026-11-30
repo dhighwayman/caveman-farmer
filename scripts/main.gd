@@ -198,6 +198,8 @@ var _resting := false
 ## Whether he is walking round the house building it, which nothing else may
 ## interrupt.
 var _building := false
+## Where everybody has walked lately; see `Tracks`.
+var _tracks: Tracks
 ## What is currently lit up, so it can be put back when you step off it.
 var _lit: Node2D = null
 ## Where the streaming last ran, and where the hints last looked. Both start
@@ -221,6 +223,17 @@ func _ready() -> void:
 	_hud.use_sound(_sound)
 	_thought.use_sound(_sound)
 	_limit_camera()
+	# Footprints go on the ground, over the grass and under whatever stands on it.
+	_tracks = Tracks.new()
+	_ground.add_child(_tracks)
+	# The flowers stand among everything else, sorted by their base; the ground
+	# decides which there are, and puts them here.
+	var flowers := Node2D.new()
+	flowers.name = "Flowers"
+	flowers.y_sort_enabled = true
+	_entities.add_child(flowers)
+	_ground.flowers = flowers
+	_stand_in_front()
 	# The hearth is there before anything else, saved game or not: it is part of
 	# the place, not something you made.
 	_place_fire(World.HEARTH)
@@ -246,21 +259,21 @@ func _ready() -> void:
 		_wake()
 
 
-## How far out the camera is when the opening shot hands over, and how long it
-## takes to come in to where it stays. Out far enough that the clearing reads as
-## a place round the fire the painting closed on.
-const OPENING_ZOOM := 0.5
-const OPENING_IN := 2.8
+## How long the camera takes to pull back from the opening shot's fire to where
+## it stays.
+const OPENING_OUT := 3.0
 
 
 ## The first morning: the opening shot, then he is asleep beside the hearth and
 ## gets up. Waking is the same nine frames as lying down to sleep, played
 ## backwards, so it costs no art and he gets up the way he lies down; its `lead`
-## keeps him lying there while the camera comes in.
+## keeps him lying there through the dissolve.
 ##
 ## The game is paused while the painting plays - the clock, the HUD, him - and
-## starts again the moment it begins to fade, so what shows through is already
-## moving.
+## starts again the moment it begins to dissolve. The camera starts where the
+## painting left off, its fire the same size (`Intro.handover_zoom`) in the same
+## spot (`Intro.landing`, reached with the camera's `offset`), holds still for the
+## dissolve and then pulls back and re-centres on him.
 func _wake() -> void:
 	_player.face(Vector2.RIGHT)
 	var intro := Intro.new()
@@ -270,10 +283,15 @@ func _wake() -> void:
 	get_tree().paused = false
 	_player.act(Player.WAKE)
 	var camera: Camera2D = _player.get_node("Camera2D")
-	camera.zoom = Vector2.ONE * OPENING_ZOOM
+	var zoom := intro.handover_zoom()
+	var fire := Grid.cell_to_world(World.HEARTH) + Campfire.RING - _player.position
+	camera.zoom = Vector2.ONE * zoom
+	camera.offset = fire - intro.landing() / zoom
 	camera.reset_smoothing()
-	create_tween().tween_property(camera, "zoom", Vector2.ONE, OPENING_IN) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var tween := create_tween().set_parallel()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
+	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
 
 
 func _process(_delta: float) -> void:
@@ -480,6 +498,13 @@ func _target(cell: Vector2i) -> Vector2i:
 
 func _on_stepped() -> void:
 	_sound.play(World.ZONES[World.zone_at(_player_cell())]["step"])
+	_footprint(_player)
+
+
+## A footprint where someone has just put a foot down, unless it is on planks.
+func _footprint(walker: Node2D) -> void:
+	if not _decks.has(Grid.world_to_cell(walker.position)):
+		_tracks.press(walker)
 
 
 func _chunk_of(cell: Vector2i) -> Vector2i:
@@ -541,6 +566,7 @@ func _stream_props(live: Rect2i) -> void:
 func _stream_folk(live: Rect2i) -> void:
 	for who in _folk.keys():
 		if not live.has_point(Grid.world_to_cell(_folk[who].position)):
+			_tracks.forget(_folk[who])
 			_folk[who].queue_free()
 			_folk.erase(who)
 
@@ -561,7 +587,8 @@ func _stream_folk(live: Rect2i) -> void:
 		# Handed the question rather than left to answer it: whether a cell can
 		# be stood in depends on the planks you laid and the trees you felled,
 		# and that is this script's to know, not theirs.
-		person.can_stand = _walkable
+		person.can_stand = _room_for_folk
+		person.stepped.connect(_footprint.bind(person))
 		_entities.add_child(person)
 		_folk[who] = person
 	_stand_in_front()
@@ -620,6 +647,18 @@ func _stream_walls(live: Rect2i) -> void:
 			var collider := CollisionShape2D.new()
 			collider.shape = shape
 			collider.position = prop.position
+			_walls.add_child(collider)
+
+	# Fires too, lit or cold: a ring of stones is something you walk round. All of
+	# them rather than the ones in the square, because there are a handful and
+	# they are kept whether you are near them or not.
+	for fire: Campfire in _fires.values():
+		if live.has_point(fire.cell):
+			var shape := RectangleShape2D.new()
+			shape.size = Campfire.FOOTPRINT.size
+			var collider := CollisionShape2D.new()
+			collider.shape = shape
+			collider.position = fire.position + Campfire.FOOTPRINT.get_center()
 			_walls.add_child(collider)
 
 
@@ -708,6 +747,12 @@ func _player_cell() -> Vector2i:
 	return Grid.world_to_cell(_player.position)
 
 
+## Where a villager may put a foot: anywhere a person can stand, except where you
+## are. They are bodies now, and one stepping into your cell would shove you.
+func _room_for_folk(cell: Vector2i) -> bool:
+	return _walkable(cell) and cell != _player_cell()
+
+
 ## Whether your feet can be somewhere. `World` says what the ground is; this adds
 ## the one thing the ground does not know about, which is the planks you have laid
 ## over it.
@@ -716,12 +761,16 @@ func _walkable(cell: Vector2i) -> bool:
 		return true
 	if not World.walkable(cell):
 		return false
-	# Whatever replaced the prop cleared the way: a crop grows in open ground, a
-	# fire is banked in open ground, and a floor is a floor. These are the same
+	# Whatever replaced the prop cleared the way: a crop grows in open ground and
+	# a floor is a floor. These are the same
 	# exclusions `_stream_props` makes, and they have to agree or there would be an
 	# invisible tree standing inside your hut.
-	if _crops.has(cell) or _fires.has(cell):
+	if _crops.has(cell):
 		return true
+	# A fire is in the way, for the people who walk cell by cell as much as for
+	# him; a routine that says "the hearth" means beside it.
+	if _fires.has(cell):
+		return false
 	if _house and _house.covers(cell):
 		return true
 	# A tree standing in a cell is as solid as the cell being water. Read from
@@ -952,6 +1001,8 @@ func _on_plant_requested() -> void:
 
 	var crop := CropScene.instantiate()
 	crop.kind = sown
+	crop.clock = _clock
+	crop.sown = _clock.now()
 	crop.position = Grid.cell_to_world(cell)
 	_entities.add_child(crop)
 	_stand_in_front()
@@ -1245,6 +1296,11 @@ func _place_fire(cell: Vector2i) -> Campfire:
 	_entities.add_child(fire)
 	_stand_in_front()
 	_fires[cell] = fire
+	_ground.cover([cell])
+	# Its stones block the way from now, not from the next time the square is
+	# streamed. Before the first stream there are no walls to add it to.
+	if _chunk != NOWHERE:
+		_stream_walls(_live())
 	return fire
 
 
@@ -1622,6 +1678,10 @@ func _load(data: Dictionary) -> void:
 	_sowing = data["sowing"]
 	_worked = data["worked"]
 	_regrows = data["regrows"]
+	# The clock before the crops, because a crop's age is the clock's time since
+	# it was sown.
+	var moment: Array = data["clock"]
+	_clock.resume(moment[0], moment[1], moment[2])
 	for cell: Vector2i in data["tilled"]:
 		_tilled[cell] = true
 		_ground.till(cell)
@@ -1629,9 +1689,15 @@ func _load(data: Dictionary) -> void:
 		var saved: Array = data["crops"][cell]
 		var crop := CropScene.instantiate()
 		crop.kind = saved[0]
+		crop.clock = _clock
+		crop.sown = saved[1]
+		# A game saved when crops still grew by the second kept the stage they had
+		# reached instead: give them that much of their days.
+		if saved.size() == 3:
+			crop.sown = _clock.now() - saved[1] / float(Crop.STAGES - 1) \
+				* Crop.KINDS[saved[0]]["days"] * Clock.DAY
 		crop.position = Grid.cell_to_world(cell)
 		_entities.add_child(crop)
-		crop.resume(saved[1], saved[2])
 		_crops[cell] = crop
 	for cell: Vector2i in data["fires"]:
 		var fire: Campfire = _fires[cell] if _fires.has(cell) else _place_fire(cell)
@@ -1645,8 +1711,6 @@ func _load(data: Dictionary) -> void:
 	for zone: int in data["seen"]:
 		_seen[zone] = true
 	_thought.remember(data["said"])
-	var moment: Array = data["clock"]
-	_clock.resume(moment[0], moment[1], moment[2])
 
 	for resource in _carried:
 		_hud.show_amount(resource, _carried[resource])

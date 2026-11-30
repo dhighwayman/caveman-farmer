@@ -58,7 +58,9 @@ interesa cómo se generaron, está el apéndice al final.
 | [42](42-sin-tirones.md) | Sin tirones al andar | La pantalla se desliza sin saltos |
 | [43](43-herramientas-y-fronteras.md) | Herramientas en la mano, la caña dibujada, fronteras y el mapa | Andas con lo que llevas, labras con la azada, el sedal llega al agua y el mapa es el juego |
 | [44](44-el-claro-y-la-casa.md) | El claro, la hoguera, una casa que se levanta y las rutinas | Despiertas junto al fuego en un claro, la casa grande se construye dando vueltas a su alrededor y los aldeanos siguen rutinas escritas en texto |
-| [45](45-la-cinematica.md) | Hace 12.000 años: la cinemática del principio | Un plano pixelado que baja del cielo por las montañas hasta el páramo y se funde con el juego en la hoguera donde despiertas |
+| [45](45-la-cinematica.md) | Hace 12.000 años: la cinemática del principio | Un plano pixelado que baja del cielo por las montañas hasta el páramo y se funde con el juego en la hoguera donde despiertas; las hogueras cortan el paso |
+| [46](46-cuerpos-flores-huellas.md) | Cuerpos, flores de pie, huellas y campos que tardan días | Los aldeanos tienen cuerpo, las flores se ordenan como los árboles, todos dejan huellas que se borran y los cultivos tardan días del reloj del juego |
+| [47](47-paseos-nuevos.md) | Paseos nuevos: dos piernas y la herramienta en la mano | Los seis paseos rehechos con el modo v3 de PixelLab: se ven las dos piernas de lado y la herramienta en todas las direcciones |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

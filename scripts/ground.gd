@@ -43,6 +43,17 @@ var _shown := Rect2i()
 var _tiles := {}
 ## Cell -> `World.adorn_at(cell)`, the same way.
 var _adorns := {}
+
+## Where the flowers go, handed in by `main.gd`: a Y-sorted node among the
+## entities. A flower is not ground. Drawn here, under everything, it was a
+## picture of a flower printed on the grass, and he walked over its head; as a
+## sprite sorted by its base, it stands in front of his feet when he is behind
+## it, the way a tree does. It has no body - you walk through flowers - and only
+## the ones in view exist, the same cells this draws, so a meadow is a few
+## hundred sprites at most and they come and go as the view moves.
+var flowers: Node2D
+## Cell -> the flower's `Sprite2D`, for the cells in view that have one.
+var _blooms := {}
 ## Cell -> the pieces of neighbouring ground drawn over its edges, the same way.
 var _edges := {}
 
@@ -63,20 +74,24 @@ func _process(_delta: float) -> void:
 	if wanted != _shown:
 		_shown = wanted
 		queue_redraw()
+		_show_flowers()
 
 
 ## Lays soil over a cell, for good. Takes the texture rather than a name because
 ## the two callers already know which one they mean.
 func change(cell: Vector2i, tile: Texture2D) -> void:
 	_changed[cell] = tile
+	_pick(cell)
 	queue_redraw()
 
 
-## Keeps the flowers off cells something now stands on: the hut, which is drawn
-## from its front edge up and would have them poking out round its walls.
+## Keeps the flowers off cells something now stands on: the house, which is
+## drawn from its front edge up and would have them poking out round its walls,
+## and a fire, which would have one standing in its flames.
 func cover(cells: Array) -> void:
 	for cell in cells:
 		_covered[cell] = true
+		_pick(cell)
 	queue_redraw()
 
 
@@ -127,13 +142,19 @@ func _draw() -> void:
 			for edge: Array in edges:
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
 
-	# The flowers, in a second pass over the same cells: a picture is allowed
-	# to lean over into the cell next door, and drawn in the first pass the next
-	# cell's ground would cover its edge.
+
+## Brings the flowers in view into being and lets the ones out of view go.
+func _show_flowers() -> void:
+	if not flowers:
+		return
+	for cell: Vector2i in _blooms.keys():
+		if not _shown.has_point(cell):
+			_blooms[cell].queue_free()
+			_blooms.erase(cell)
 	for y in range(_shown.position.y, _shown.end.y):
 		for x in range(_shown.position.x, _shown.end.x):
 			var cell := Vector2i(x, y)
-			if _changed.has(cell) or _covered.has(cell):
+			if _blooms.has(cell) or _changed.has(cell) or _covered.has(cell):
 				continue
 			var frame: int = _adorns.get(cell, -2)
 			if frame == -2:
@@ -141,13 +162,26 @@ func _draw() -> void:
 				_adorns[cell] = frame
 			if frame < 0:
 				continue
-			# Its base in the lower half of the cell, and shoved about a little
-			# like the props, so a meadow is not planted in rows.
-			var foot := Grid.cell_to_world(cell) + (World.prop_offset(cell) * 0.5).round() \
-				+ Vector2(0.0, 8.0)
-			draw_texture_rect_region(World.DECOR,
-				Rect2(foot - Vector2(World.DECOR_CELL.x * 0.5, World.DECOR_BASE),
-					World.DECOR_CELL), World.adorn_region(frame))
+			var bloom := Sprite2D.new()
+			bloom.texture = World.DECOR
+			bloom.region_enabled = true
+			bloom.region_rect = World.adorn_region(frame)
+			# The node on its base, which is what it is sorted by: in the lower
+			# half of the cell, and shoved about a little like the props, so a
+			# meadow is not planted in rows.
+			bloom.position = Grid.cell_to_world(cell) \
+				+ (World.prop_offset(cell) * 0.5).round() + Vector2(0.0, 8.0)
+			bloom.offset.y = World.DECOR_CELL.y * 0.5 - World.DECOR_BASE
+			flowers.add_child(bloom)
+			_blooms[cell] = bloom
+
+
+## Takes away the flower on a cell, if there is one: it has just been dug up or
+## built over.
+func _pick(cell: Vector2i) -> void:
+	if _blooms.has(cell):
+		_blooms[cell].queue_free()
+		_blooms.erase(cell)
 
 
 ## The pieces of neighbouring ground that reach into a cell, each as

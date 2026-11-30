@@ -136,6 +136,44 @@ def frames_of(folder, paths):
     return frames, dropped
 
 
+## Below this many pixels, a patch of a frame that touches nothing else is a
+## speck rather than part of him. PixelLab's `v3` walks leave the odd one - a
+## dash of outline a few pixels off his shoulder - and on a walk cycle a speck
+## blinks. Only the character sheets are cleaned: an object's sparks and smoke
+## are made of exactly such patches.
+SPECK = 12
+
+
+def despeck(frame):
+    """Clears every patch of fewer than SPECK pixels that touches no other, and
+    says how many pixels went. Eight-way neighbours, so a diagonal line is one
+    patch, and a rod's thin shaft stays joined to the hand that holds it."""
+    h, w = len(frame), len(frame[0])
+    seen = [[False] * w for _ in range(h)]
+    cleared = 0
+    for y0 in range(h):
+        for x0 in range(w):
+            if seen[y0][x0] or frame[y0][x0][3] < ALPHA_CUT:
+                continue
+            patch, todo = [], [(x0, y0)]
+            seen[y0][x0] = True
+            while todo:
+                x, y = todo.pop()
+                patch.append((x, y))
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx] \
+                                and frame[ny][nx][3] >= ALPHA_CUT:
+                            seen[ny][nx] = True
+                            todo.append((nx, ny))
+            if len(patch) < SPECK:
+                for x, y in patch:
+                    frame[y][x] = (0, 0, 0, 0)
+                cleared += len(patch)
+    return cleared
+
+
 def strip(frames):
     """The frames side by side on one transparent row, with room round each."""
     height = max(len(f) for f in frames) + GAP * 2
@@ -342,8 +380,9 @@ def main(argv):
     rows, written = [], []
     for name, d in [(n, d) for n in names for d in directions]:
         frames, dropped = frames_of(folder, anims[name][d])
-        print("%s %s: %d fotogramas, %d px de sombra quitados"
-              % (name, d, len(frames), dropped))
+        specks = sum(despeck(f) for f in frames)
+        print("%s %s: %d fotogramas, %d px de sombra y %d de motas quitados"
+              % (name, d, len(frames), dropped, specks))
         if target:
             rows.append(frames)
         else:

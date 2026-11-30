@@ -39,12 +39,14 @@ const STAGES := 3
 const SWAY := 9
 const SWAY_FPS := 5.0
 
-## Everything the four differ in: how long a stage takes and how many grains the
-## ripe plant gives back for the one that went in.
+## Everything the four differ in: how many days it takes from sowing to ripe,
+## and how many grains the ripe plant gives back for the one that went in.
 ##
 ## Fast and thin against slow and fat, which is the only decision a seed has to
-## offer: barley is round in a day and a half, lentils take twice that and pay
-## nearly double. `name` is what the workshop calls it.
+## offer: barley is ready in two days, lentils take twice that and pay nearly
+## double. Days of the game's clock (`Clock.DAY`), not seconds of yours: a field
+## is something you come back to, and a night slept through is a night it grew.
+## `name` is what the workshop calls it.
 ##
 ## `tint` is the colour of its grain in the quick bar, and it is a column here for
 ## the same reason `chart` is a column in `World.ZONES`: a crop you add is a row,
@@ -53,13 +55,13 @@ const SWAY_FPS := 5.0
 ## pixels the four plants are four green smudges - which is the same finding that
 ## put a word in the HUD instead of an icon.
 const KINDS := {
-	TRIGO: {"name": "Trigo", "grows": 6.0, "gives": 3,
+	TRIGO: {"name": "Trigo", "days": 3.0, "gives": 3,
 		"tint": Color(0.90, 0.74, 0.34)},
-	CEBADA: {"name": "Cebada", "grows": 4.5, "gives": 3,
+	CEBADA: {"name": "Cebada", "days": 2.0, "gives": 3,
 		"tint": Color(0.82, 0.80, 0.56)},
-	LENTEJA: {"name": "Lentejas", "grows": 9.0, "gives": 5,
+	LENTEJA: {"name": "Lentejas", "days": 4.0, "gives": 5,
 		"tint": Color(0.76, 0.45, 0.28)},
-	GUISANTE: {"name": "Guisantes", "grows": 7.5, "gives": 4,
+	GUISANTE: {"name": "Guisantes", "days": 3.5, "gives": 4,
 		"tint": Color(0.54, 0.70, 0.36)},
 }
 
@@ -98,8 +100,13 @@ const PULSE := 0.75
 
 @onready var _sprite: Sprite2D = $Sprite2D
 
+## The clock it grows by, handed in by `main.gd`, and when on it this was sown.
+## Its age is the difference, worked out each frame rather than counted up, so
+## it cannot drift and the night `Clock.skip_to_dawn` jumps over counts.
+var clock: Clock
+var sown := 0.0
+
 var _stage := 0
-var _elapsed := 0.0
 var _swaying := 0.0
 var _pulse: Tween
 
@@ -113,11 +120,13 @@ func _process(delta: float) -> void:
 		_swaying += delta
 		_show()
 		return
-	_elapsed += delta
-	if _elapsed < KINDS[kind]["grows"]:
+	if not clock:
 		return
-	_elapsed = 0.0
-	_stage += 1
+	var grown: float = (clock.now() - sown) / (KINDS[kind]["days"] * Clock.DAY)
+	var stage := mini(int(grown * (STAGES - 1)), STAGES - 1)
+	if stage == _stage:
+		return
+	_stage = stage
 	_show()
 	if ripe():
 		ripened.emit()
@@ -148,18 +157,9 @@ func ripe() -> bool:
 	return _stage >= STAGES - 1
 
 
-## How far along it is, for a saved game: the stage it has reached and how long
-## it has been in it.
+## What a saved game needs to know about it: when it was sown.
 func growth() -> Array:
-	return [_stage, _elapsed]
-
-
-## Picks up where a saved game left it.
-func resume(stage: int, elapsed: float) -> void:
-	_stage = stage
-	_elapsed = elapsed
-	if is_inside_tree():
-		_show()
+	return [sown]
 
 
 ## What pulling it up hands over, in grains of itself.

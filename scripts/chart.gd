@@ -61,7 +61,7 @@ const YOU_SHEET := preload("res://assets/player_walk.png")
 ## Measured off the sheet rather than written down: eight frames of walk across,
 ## one row per heading down. It was written down once, as 26x36, and the map cut
 ## a sliver of the next frame into him the day the sheet was redrawn wider.
-var _you_cell := YOU_SHEET.get_size() / Vector2(8, Player.HEADINGS * Player.WALKS)
+var _you_cell := YOU_SHEET.get_size() / Vector2(Player.WALK_FRAMES, Player.HEADINGS * Player.WALKS)
 
 ## The shadow he stands on, and it is not decoration. The sprite is drawn *above*
 ## the point, because that is where a standing figure goes, so the only thing on

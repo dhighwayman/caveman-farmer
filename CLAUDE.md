@@ -36,8 +36,8 @@ python3 tools/pixellab.py objects art_src/pixellab/objects props.png stump "tree
 python3 tools/pixellab.py objects art_src/pixellab/objects decor.png "plain_cluster_of_small_white_daisies+plain_cluster_of_small_white_daisies_2+plain_cluster_of_small_white_daisies_3+plain_cluster_of_small_white_daisies_4+plain_yellow_dandelions+plain_yellow_dandelions_2+plain_yellow_dandelions_3+plain_small_purple_wildflowers+plain_small_purple_wildflowers_2+plain_small_purple_wildflowers_3"  # ground adornments, a row per zone
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png house_1 house_2 house_3  # the 5-cell house, three stages
-python3 tools/pixellab.py art_src/pixellab/caveman48 Walking,walking_tool_0,walking_tool_1,walking_tool_2,walking_tool_3,walking_tool_4 player_walk.png \
-    east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool
+python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4 player_walk.png \
+    east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,axe,pick,grip_cast,kneels,grip_wait,hoe east south-east south south-west west north-west north north-east
 godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png from the world (after changing geography)
 python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
@@ -169,7 +169,7 @@ the game's content, and they are the pattern to follow for a tenth:
 | `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
-| `Crop.KINDS` | the four crops: how fast they grow, how much they give back, grain colour |
+| `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
 | `House.STAGES` | the shelter's three stages: materials, energy, the gesture it is built with and what flies off |
 | `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, note |
 | `Player.ACTIONS` | the ten actions: fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
@@ -316,14 +316,30 @@ load; a new game starts with `Player.WAKE` beside it. The house is 5x5
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it
-emits `revealing`; then it unpauses, plays `Player.WAKE` and tweens the camera in
-from `OPENING_ZOOM`. The shot is drawn at 320x180 and scaled x3: sky, stars,
+emits `revealing`; then it unpauses, plays `Player.WAKE`, sets the camera to
+`Intro.handover_zoom()` with an `offset` that puts the game's fire where the
+painted one is (`Intro.landing()`, so the dissolve is one fire), and after
+`Intro.REVEAL` tweens zoom to 1 and offset to 0. The shot is drawn at 320x180 and scaled x3: sky, stars,
 clouds and smoke in code, mountains and moor from two PixelLab `create_image_pro`
 images (`assets/intro/`, originals in `art_src/pixellab/intro/`, used as-is),
 asked for with a native-scale crop of a game screenshot as the style image.
 Depth is each layer's own `*_TRAVEL`; the push-in is one `draw_set_transform`
-round `Intro.FIRE`. Any key skips to the reveal and is swallowed. Loaded games
+round `Intro.FIRE`. Fires block the way with a box, `Campfire.FOOTPRINT`, added in
+`_stream_walls` (and on `_place_fire`); `_walkable` is false on a fire cell. Any key skips to the reveal and is swallowed. Loaded games
 never see it.
+
+**Bodies and tracks.** Villagers carry a `StaticBody2D` disc at the feet
+(`villager.tscn`'s `Body`); they never step into the player's cell
+(`main.gd`'s `_room_for_folk` is their `can_stand`) and, blocked on a path, wait
+`Villager.BLOCKED` seconds and re-plan. Footprints are `Tracks` (a child of the
+ground): anyone who emits `stepped` on `Player.FOOTFALLS` frames leaves one,
+fading over `Tracks.LIFE`, none on planks.
+
+**Crops grow in game days.** `Crop.KINDS`' `days` is sowing-to-ripe in
+`Clock.DAY`s; a crop holds the `clock` and the `sown` time and works its stage
+out from `clock.now()`, so a slept night counts. A save stores `[kind, sown]`;
+`_load` resumes the clock before the crops and converts the old
+`[kind, stage, elapsed]` form.
 
 **Routines are data, not code.** The one exception to "variants are rows in a
 `const` table": `Routine` reads `data/lugares.txt` (name -> `x,y`) and
@@ -341,7 +357,13 @@ game is first exported, `data/*.txt` must be added to the export's include filte
 `grip_cast`/`grip_wait` rows (`HANDS`, one point per heading); PixelLab could not
 draw one rod reliably and no picture can aim a line at the water you cast at.
 **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
-(bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block.
+(bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block. The walks are PixelLab
+`v3` animations ("legs stepping clearly apart", "keeps holding the axe"), not the
+`walking-8-frames` template, which merged the far leg into the near one sideways
+and dropped the tool on the far side: 9 columns (`Player.WALK_FRAMES`), frame 0
+standing, 1-8 the looped stride, footfalls on `Player.FOOTFALLS`. Villagers are
+still on the template (8 frames, their own `FOOTFALLS`). `pixellab.py` clears
+patches under `SPECK` pixels from character sheets (`despeck`).
 
 **The tutorial is a table, and it lives where the knowledge already was.**
 `thought.gd` holds `HINTS` and `think(id)`, which returns whether the line was
@@ -376,8 +398,10 @@ still draws its **glow** in code, on its own beat, so the flame's nine-frame loo
 never lines up with anything. `bridge.gd` lays one PixelLab
 piece of deck per cell (`bridge.png`), turned a quarter for a north-south span.
 **Adornments** (`World.ADORNS`, `decor.png`) are flowers and the like that are only
-walked over: no node, drawn by `ground.gd` in a second pass, kept off props, banks
-and the hut (`Ground.cover`) They grow in **meadows**: density is value noise
+walked over: no body, but a `Sprite2D` each, Y-sorted in `Entities/Flowers` so
+they stand in front of his feet. `ground.gd` makes and frees them for exactly the
+cells it draws (`_show_flowers`, `_blooms`), keeps them off props, banks, the
+house and fires (`Ground.cover`) and tilled soil. They grow in **meadows**: density is value noise
 (`World.MEADOWS`) against each zone's `meadow`/`thick`/`stray`, and a coarser
 field picks one dominant species per meadow (`kinds` is pictures per species).
 

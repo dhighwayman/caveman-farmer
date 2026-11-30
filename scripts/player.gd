@@ -33,20 +33,21 @@ signal stepped
 ## through the directions in between instead of snapping from one to its opposite.
 @export var turn_step := 0.05
 
-## Which frames of the eight-frame cycle a foot lands on. Two of eight, half a
-## cycle apart, because he has two feet - and not the first, because the first is
-## him standing (`STANDING`), and the stride is widest two frames later.
-const FOOTFALLS := [2, 6]
-
-## Which frame of the walk he stands on when he is not going anywhere.
+## The walk sheet's columns: him standing, then eight frames of stride.
 ##
-## One number for every heading, where there used to be one per heading picked by
-## eye. That sheet's walk was animated a direction at a time and put the pass
-## wherever it liked; this one is PixelLab's `walking-8-frames` template, which
-## starts every direction from the character standing at rest, feet together, the
-## way he was drawn. So frame zero is the idle pose, in all eight rows - and in
-## every villager's sheet too, because they walk on the same template.
+## PixelLab's `walking-8-frames` template drew the far leg into the near one when
+## he walked sideways, and lost whatever he carried on the far side - the axe
+## going east or north was not there at all. The walks are now PixelLab's `v3`
+## animation, told to keep both legs apart and the tool in his hand, which hands
+## back the pose it started from as frame zero and the stride after it. So frame
+## zero is the idle pose in every row (`STANDING`), and the cycle is the eight
+## after it, looped without going back through the standing pose.
+const WALK_FRAMES := 9
 const STANDING := 0
+
+## Which frames of the stride a foot lands on: two, half a cycle apart, because
+## he has two feet.
+const FOOTFALLS := [3, 7]
 
 ## How fast he breathes standing still, in radians a second.
 ##
@@ -265,7 +266,7 @@ func _physics_process(delta: float) -> void:
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)
-		var step := int(_walk_time) % _walk.hframes
+		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
 		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.

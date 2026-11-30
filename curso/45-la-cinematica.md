@@ -8,9 +8,10 @@ de cine, del mismo estilo pixelado que el juego:
 2. La cámara baja: pasan las nubes, salen las montañas nevadas y luego el páramo,
    con una hoguera humeando en medio.
 3. La cámara se acerca a la hoguera.
-4. El cuadro se funde con el juego, que se ve desde arriba y muy alejado, centrado
-   en la misma hoguera. La cámara se acerca hasta el zoom normal mientras él se
-   despierta.
+4. El cuadro se funde con el juego, visto desde arriba: la hoguera del juego
+   aparece en el mismo sitio de la pantalla y del mismo tamaño que la pintada, con
+   él tumbado al lado. Después la cámara se aleja hasta el zoom normal y se
+   centra en él mientras se despierta.
 
 Cualquier tecla salta directamente al paso 4.
 
@@ -19,8 +20,9 @@ Cualquier tecla salta directamente al paso 4.
 El juego se ve desde arriba, y la cinemática de lado: no se puede hacer bajando
 la cámara del juego. Es un cuadro aparte, `Intro`, un `CanvasLayer` que se pinta
 encima de todo. Lo único que comparten el cuadro y el mundo es la hoguera, y por
-eso el corte va de la hoguera pintada a la hoguera de verdad: son dos vistas del
-mismo sitio, no dos sitios.
+eso el fundido va de la hoguera pintada a la hoguera de verdad, del mismo ancho
+y en el mismo punto de la pantalla: son dos vistas del mismo sitio, no dos
+sitios.
 
 Todo se dibuja a 320×180 (`Intro.SIZE`), que es la pantalla en píxeles del juego
 dividida entre tres, y se escala entero. Así el píxel del cuadro es igual de
@@ -54,22 +56,34 @@ detrás de las montañas y otras delante (`CLOUDS`), y las de delante suben más
 deprisa.
 
 El acercamiento final no mueve cada capa: cambia la transformación de todo el
-dibujo (`draw_set_transform`) para hacer zoom alrededor de la hoguera
-(`Intro.FIRE`, medida en la imagen del páramo). Así todas las capas están de
-acuerdo sobre dónde está el fuego.
+dibujo (`draw_set_transform`) para hacer zoom alrededor de la hoguera. Así todas
+las capas están de acuerdo sobre dónde está el fuego. `Intro.FIRE` es el centro
+del anillo de piedras en la imagen del páramo y `FIRE_WIDTH` su ancho, medidos
+ampliando la imagen.
+
+El fuego no se mueve durante el acercamiento: se queda abajo, donde lo deja la
+bajada. Si se subiera al centro de la pantalla, por debajo del páramo asomaría
+lo que no está pintado.
 
 ## El relevo al juego
 
 `main.gd` pausa el árbol mientras dura el cuadro: el reloj, el HUD y él se quedan
-quietos. Por eso `Intro` lleva `PROCESS_MODE_ALWAYS`. Cuando el acercamiento casi
-ha terminado, `Intro` emite `revealing` y empieza a desvanecerse. En ese momento
-`_wake`:
+quietos. Por eso `Intro` lleva `PROCESS_MODE_ALWAYS`. Cuando termina el
+acercamiento, `Intro` emite `revealing` y se desvanece en `REVEAL` segundos. En
+ese momento `_wake`:
 
-- quita la pausa,
-- le pone a despertarse (`Player.WAKE`, cuyo `lead` le deja tumbado un momento),
-- pone la cámara a `OPENING_ZOOM` y la acerca hasta 1 en `OPENING_IN` segundos.
+- quita la pausa y le pone a despertarse (`Player.WAKE`, cuyo `lead` le deja
+  tumbado durante el fundido);
+- pone la cámara al zoom en el que la hoguera del juego mide en pantalla lo mismo
+  que la pintada: `Intro.handover_zoom()`, que divide el ancho pintado por el de
+  `Campfire.WIDTH`;
+- desplaza la cámara con su `offset` para que la hoguera caiga donde estaba la
+  pintada (`Intro.landing()`);
+- y, cuando acaba el fundido, lleva a la vez el zoom a 1 y el `offset` a cero en
+  `OPENING_OUT` segundos.
 
-Lo que se ve a través del cuadro que se desvanece ya está en movimiento.
+Durante el fundido no se mueve nada en ninguno de los dos lados. Por eso se ve una
+sola hoguera que cambia de dibujo, no dos que se cruzan.
 
 `Intro` es el último hijo de `main`, así que recibe las teclas antes que nadie
 (Godot reparte `_unhandled_input` de abajo arriba) y se las queda todas: ni `Esc`
@@ -77,8 +91,192 @@ ni una tecla de herramienta llegan al juego mientras se ve el cuadro.
 
 Una partida cargada no pasa por `_wake`, así que no ve la cinemática.
 
+## Las hogueras cortan el paso
+
+Hasta ahora podías atravesar una hoguera. Ahora `_stream_walls` le pone a cada
+hoguera del cuadrado vivo una caja de colisión, `Campfire.FOOTPRINT`, medida desde
+el nodo:
+
+- Es más ancha que alta, como el anillo de piedras visto desde arriba.
+- Es una caja y no un disco como el de las rocas, porque contra un disco que no
+  tocas de frente resbalas y lo rodeas solo.
+- Llega un poco más allá de las piedras de delante. Si no, los pies resbalan a lo
+  largo del borde y el cuerpo atraviesa las llamas.
+
+Una hoguera nueva añade su caja en el momento, porque `_place_fire` vuelve a
+llamar a `_stream_walls`. Como la pones en la casilla donde estás, la física te
+aparta un poco al aparecer.
+
+Para los aldeanos, que andan casilla a casilla, `_walkable` dice ahora que una
+hoguera no se pisa, y su camino la rodea. El centro y el ancho del anillo
+(`Campfire.RING`, `Campfire.WIDTH`) viven en `Campfire`, y la cinemática los lee
+de ahí: un número, un dueño.
+
 Para cambiar el texto o el año, edita `Intro.LINES`; la fuente pixelada tiene `ñ`
 y tildes, pero no comillas angulares ni guiones largos.
+
+**`scripts/campfire.gd`**
+
+```gdscript
+class_name Campfire
+extends Node2D
+
+## A fire, lit where you put it, and the only place you can sleep.
+##
+## It was drawn - three tongues of flame each breathing on its own beat, a ring
+## of stones split so the back half went down before the fire and the front half
+## after - and the reason was that a fire is a movement rather than a shape: a
+## four-frame sprite of a flame loops, and a loop you can see the period of stops
+## looking like fire. PixelLab's is nine frames drawn as nine different moments,
+## sparks and all, and at this rate the eye does not catch it coming round. What
+## the drawing did that a sprite cannot is still drawn: the **light** it throws,
+## which breathes on a beat of its own, so the two never come back into step.
+##
+## Four rows, each a moment of a fire's life: catching, burning, down to the
+## embers on its last night - so a fire tells you it is nearly out without a
+## number over it - and out: a ring of blackened stones round the ash.
+##
+## It is a node in `Entities` like the hut and the props, so the Y sort puts you
+## behind it when you are north of it, and it holds one number: how many more
+## nights it will burn. Zero is not gone. A fire used to free itself on its last
+## night, and the hearth you had built went with it; now it goes out and stays
+## where you put it, a ring of stones that a little wood brings back.
+##
+## A fire is a place you made, and the stones are the part that took making. That
+## is why lighting it again costs less than a new one: the ring is already there,
+## and what has burned away is the wood.
+
+## Emitted when the last night burns out and the fire goes cold.
+signal went_out
+
+## How many nights one fire lasts. Three, so a fire is a small camp rather than a
+## permanent address: enough to work a corner of the map out and come back, not
+## enough to forget you ever built one.
+const NIGHTS := 3
+
+## The fire, from PixelLab through `pixellab.py objects`: catching, burning and
+## embers, nine frames each, and the cold hearth, one; all standing on their base
+## `BASE` pixels down the cell.
+const SHEET := preload("res://assets/campfire.png")
+const CATCHING := 0
+const BURNING := 1
+const EMBERS := 2
+const OUT := 3
+const ROWS := 4
+const FRAMES := 9
+const FPS := 9.0
+const BASE := 43.0
+
+## The ring of stones, which is the part of the fire that is on the ground: its
+## middle from the node, and its width, which is the whole frame. The opening
+## shot reads both to land its painted fire on this one. `FOOTPRINT` is what
+## blocks the way, from the node: the ring's back stones down to a little past its
+## front ones, wider than it is deep like the ring seen from above. A box rather
+## than a rock's disc, because a disc you meet off-centre slides you round it, and
+## it has to reach past the front stones or your feet slip along them and your
+## body walks through the flames.
+const RING := Vector2(0.0, -13.0)
+const WIDTH := 42.0
+const FOOTPRINT := Rect2(-18.0, -22.0, 36.0, 26.0)
+
+## The light it throws: how far it reaches, how strong it is at the middle, and in
+## how many rings it fades out. Six is enough that the banding is invisible at
+## this alpha and few enough to be free.
+const GLOW_REACH := 30.0
+const GLOW := Color(1.00, 0.60, 0.22)
+const GLOW_ALPHA := 0.15
+const GLOW_RINGS := 6
+
+## Which cell it stands on. Set it before adding the node to the tree.
+var cell := Vector2i.ZERO
+
+## The hearth in the clearing, `World.HEARTH`: it was burning before you woke
+## and it never goes out, which is what makes it the middle of the place rather
+## than one more camp. Set before adding the node to the tree.
+var everlasting := false
+
+var _nights := NIGHTS
+var _time := 0.0
+
+
+func _ready() -> void:
+	# Always, so a fire keeps flickering behind the workshop screen. It costs
+	# nothing and a frozen fire under a paused menu looks broken.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Already roaring: nobody saw it catch.
+	if everlasting:
+		_time = float(FRAMES) / FPS
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+
+## How many nights are left in it. Zero is a cold hearth.
+func nights() -> int:
+	return _nights
+
+
+func lit() -> bool:
+	return _nights > 0
+
+
+## Sets how many nights are left, for a saved game. Zero is a cold hearth, drawn
+## as one from the first frame.
+func resume(nights: int) -> void:
+	_nights = nights
+	set_process(lit())
+	queue_redraw()
+
+
+## Burns one night. The fire is what makes sleeping possible, so it is also what
+## makes sleeping cost something other than the night itself.
+func burn() -> void:
+	if everlasting:
+		return
+	_nights -= 1
+	if _nights <= 0:
+		went_out.emit()
+		# Nothing moves on a cold hearth, so there is nothing to redraw.
+		set_process(false)
+		queue_redraw()
+
+
+## Lights it again with a full stack of nights. From the first frame of catching,
+## because a fire that comes back already roaring has skipped the part where you
+## got it going.
+func relight() -> void:
+	_nights = NIGHTS
+	_time = 0.0
+	set_process(true)
+
+
+## Back to front, which is the whole of why it reads as a hearth: the light, the
+## stones behind it, what is burning, and then the stones in front of it.
+func _draw() -> void:
+	var size := SHEET.get_size() / Vector2(FRAMES, ROWS)
+	if not lit():
+		draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
+			Rect2(Vector2(0, OUT) * size, size))
+		return
+	_glow(1.0 + sin(_time * 2.7) * 0.05)
+	var row := BURNING
+	var frame := int(_time * FPS)
+	if frame < FRAMES:
+		row = CATCHING
+	elif _nights <= 1:
+		row = EMBERS
+	draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
+		Rect2(Vector2(frame % FRAMES, row) * size, size))
+
+
+func _glow(breath: float) -> void:
+	for i in GLOW_RINGS:
+		var at := float(GLOW_RINGS - i) / GLOW_RINGS
+		draw_circle(Vector2(0.0, -2.0), GLOW_REACH * at * breath,
+			Color(GLOW, GLOW_ALPHA * (1.0 - at) * (1.0 - at)))
+```
 
 **`scripts/intro.gd`**
 
@@ -88,12 +286,15 @@ extends CanvasLayer
 
 ## The opening shot of a new game: a night sky, the words, the camera coming down
 ## past the mountains to the moor, and in on a fire - which is where the game
-## takes over, zoomed out over the same fire, and he wakes up beside it.
+## takes over, on the same fire at the same size, and pulls back while he wakes
+## up beside it.
 ##
 ## It is a painting, not the world. The world is seen from above and the shot is
 ## seen from the side, and the one thing they share is the fire: the push-in ends
-## on it, and the game opens centred on it, so the cut from one to the other is a
-## cut between two views of the same place rather than between two places.
+## on it, and the game opens on it - the same width on the screen, in the same
+## spot - so the dissolve from one to the other is between two views of the same
+## place rather than between two places. `handover_zoom` is the camera zoom that
+## makes the widths agree, and `landing` is where on the screen the fire is.
 ##
 ## Everything is drawn at `SIZE`, the size of the screen in the game's own pixels,
 ## and scaled up whole, so the painting has the same pixel the world does. The
@@ -112,8 +313,10 @@ const SIZE := Vector2(320.0, 180.0)
 
 const MOUNTAINS := preload("res://assets/intro/mountains.png")
 const MOOR := preload("res://assets/intro/plain.png")
-## Where the fire is in `MOOR`, in its pixels: what the push-in closes on.
-const FIRE := Vector2(177.0, 152.0)
+## The middle of the fire's ring of stones in `MOOR`, in its pixels, and how wide
+## the ring is: what the push-in closes on, and what has to match the game's.
+const FIRE := Vector2(172.0, 156.0)
+const FIRE_WIDTH := 22.0
 
 ## The words, a line each, and when each fades in. Spanish, in the pixel font.
 const LINES := ["Hace 12.000 años,", "en unas tierras muy lejanas..."]
@@ -121,14 +324,15 @@ const LINE_AT := [1.2, 3.4]
 const WORDS_OFF := 8.0
 
 ## The timeline, in seconds: fade in from black, the descent, the push-in on the
-## fire, and the fade into the game, which starts when the push-in is nearly done
-## so the two moves overlap rather than stop and start.
+## fire, and the dissolve into the game. Nothing moves during the dissolve, on
+## either side of it, so for that moment it is one fire seen two ways; the game
+## pulls back once it is over.
 const FADE_IN := 1.5
 const DESCENT_AT := 2.6
 const DESCENT := 9.0
 const PUSH := 2.6
-const PUSH_ZOOM := 3.0
-const REVEAL := 1.6
+const PUSH_ZOOM := 1.6
+const REVEAL := 1.2
 
 ## Each layer's top edge at the start of the descent and at the end of it. They
 ## travel different distances in the same time, and that difference is the whole
@@ -175,6 +379,7 @@ var _sky: ImageTexture
 var _clouds: Array[ImageTexture] = []
 var _stars: Array[Vector3] = []
 
+var _scale := 3.0
 var _veil: ColorRect
 var _canvas: Node2D
 var _words: Array[Label] = []
@@ -194,14 +399,14 @@ func _ready() -> void:
 			_hash(i, 29) % 100 / 100.0))
 	# Whatever is wider than 320 by 180 sees more sky, not a stretched one.
 	var screen := get_viewport().get_visible_rect().size
-	var scale := screen.y / SIZE.y
+	_scale = screen.y / SIZE.y
 	var back := ColorRect.new()
 	back.color = SKY[0][1]
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	_canvas = Node2D.new()
-	_canvas.scale = Vector2(scale, scale)
-	_canvas.position = Vector2((screen.x - SIZE.x * scale) / 2.0, 0.0)
+	_canvas.scale = Vector2(_scale, _scale)
+	_canvas.position = Vector2((screen.x - SIZE.x * _scale) / 2.0, 0.0)
 	_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_canvas.draw.connect(_draw_shot)
 	add_child(_canvas)
@@ -229,8 +434,7 @@ func _process(delta: float) -> void:
 		var since: float = _time - LINE_AT[i]
 		_words[i].modulate.a = clampf(since, 0.0, 1.0) \
 			* clampf(WORDS_OFF - _time, 0.0, 1.0)
-	var reveal_at := DESCENT_AT + DESCENT + PUSH - REVEAL * 0.5
-	if _time >= reveal_at:
+	if _time >= DESCENT_AT + DESCENT + PUSH:
 		_reveal()
 	_canvas.queue_redraw()
 
@@ -256,6 +460,19 @@ func _reveal() -> void:
 	tween.tween_callback(queue_free)
 
 
+## The camera zoom at which the game's fire is as wide on the screen as the
+## painted one is at the end of the push-in.
+func handover_zoom() -> float:
+	return FIRE_WIDTH * PUSH_ZOOM * _scale / Campfire.WIDTH
+
+
+## Where the fire is at the end of the push-in, from the middle of the screen, in
+## screen pixels: where the game has to put its own.
+func landing() -> Vector2:
+	var fire := Vector2((SIZE.x - MOOR.get_width()) / 2.0, MOOR_TRAVEL.y) + FIRE
+	return (fire - SIZE / 2.0) * _scale
+
+
 ## How far down the descent has come, 0 to 1, eased at both ends.
 func _descent() -> float:
 	return smoothstep(0.0, 1.0, (_time - DESCENT_AT) / DESCENT)
@@ -270,8 +487,10 @@ func _draw_shot() -> void:
 	var left := (SIZE.x - MOOR.get_width()) / 2.0
 	var fire := Vector2(left, moor_top) + FIRE
 	var zoom := lerpf(1.0, PUSH_ZOOM, push)
-	var aim := fire.lerp(SIZE / 2.0, push)
-	_canvas.draw_set_transform(aim - fire * zoom, 0.0, Vector2(zoom, zoom))
+	# Round the fire, which stays put: it is low on the screen, and closing on it
+	# there keeps the moor under the whole frame, where pulling it up to the
+	# middle would show what is below the picture.
+	_canvas.draw_set_transform(fire - fire * zoom, 0.0, Vector2(zoom, zoom))
 
 	var sky_top := lerpf(SKY_TRAVEL.x, SKY_TRAVEL.y, down)
 	var wide := 400.0
@@ -633,21 +852,21 @@ func _ready() -> void:
 		_wake()
 
 
-## How far out the camera is when the opening shot hands over, and how long it
-## takes to come in to where it stays. Out far enough that the clearing reads as
-## a place round the fire the painting closed on.
-const OPENING_ZOOM := 0.5
-const OPENING_IN := 2.8
+## How long the camera takes to pull back from the opening shot's fire to where
+## it stays.
+const OPENING_OUT := 3.0
 
 
 ## The first morning: the opening shot, then he is asleep beside the hearth and
 ## gets up. Waking is the same nine frames as lying down to sleep, played
 ## backwards, so it costs no art and he gets up the way he lies down; its `lead`
-## keeps him lying there while the camera comes in.
+## keeps him lying there through the dissolve.
 ##
 ## The game is paused while the painting plays - the clock, the HUD, him - and
-## starts again the moment it begins to fade, so what shows through is already
-## moving.
+## starts again the moment it begins to dissolve. The camera starts where the
+## painting left off, its fire the same size (`Intro.handover_zoom`) in the same
+## spot (`Intro.landing`, reached with the camera's `offset`), holds still for the
+## dissolve and then pulls back and re-centres on him.
 func _wake() -> void:
 	_player.face(Vector2.RIGHT)
 	var intro := Intro.new()
@@ -657,10 +876,15 @@ func _wake() -> void:
 	get_tree().paused = false
 	_player.act(Player.WAKE)
 	var camera: Camera2D = _player.get_node("Camera2D")
-	camera.zoom = Vector2.ONE * OPENING_ZOOM
+	var zoom := intro.handover_zoom()
+	var fire := Grid.cell_to_world(World.HEARTH) + Campfire.RING - _player.position
+	camera.zoom = Vector2.ONE * zoom
+	camera.offset = fire - intro.landing() / zoom
 	camera.reset_smoothing()
-	create_tween().tween_property(camera, "zoom", Vector2.ONE, OPENING_IN) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var tween := create_tween().set_parallel()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
+	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
 
 
 func _process(_delta: float) -> void:
@@ -1009,6 +1233,18 @@ func _stream_walls(live: Rect2i) -> void:
 			collider.position = prop.position
 			_walls.add_child(collider)
 
+	# Fires too, lit or cold: a ring of stones is something you walk round. All of
+	# them rather than the ones in the square, because there are a handful and
+	# they are kept whether you are near them or not.
+	for fire: Campfire in _fires.values():
+		if live.has_point(fire.cell):
+			var shape := RectangleShape2D.new()
+			shape.size = Campfire.FOOTPRINT.size
+			var collider := CollisionShape2D.new()
+			collider.shape = shape
+			collider.position = fire.position + Campfire.FOOTPRINT.get_center()
+			_walls.add_child(collider)
+
 
 func _add_wall(from_x: int, to_x: int, y: int) -> void:
 	var half := Grid.TILE_SIZE * 0.5
@@ -1103,12 +1339,16 @@ func _walkable(cell: Vector2i) -> bool:
 		return true
 	if not World.walkable(cell):
 		return false
-	# Whatever replaced the prop cleared the way: a crop grows in open ground, a
-	# fire is banked in open ground, and a floor is a floor. These are the same
+	# Whatever replaced the prop cleared the way: a crop grows in open ground and
+	# a floor is a floor. These are the same
 	# exclusions `_stream_props` makes, and they have to agree or there would be an
 	# invisible tree standing inside your hut.
-	if _crops.has(cell) or _fires.has(cell):
+	if _crops.has(cell):
 		return true
+	# A fire is in the way, for the people who walk cell by cell as much as for
+	# him; a routine that says "the hearth" means beside it.
+	if _fires.has(cell):
+		return false
 	if _house and _house.covers(cell):
 		return true
 	# A tree standing in a cell is as solid as the cell being water. Read from
@@ -1632,6 +1872,10 @@ func _place_fire(cell: Vector2i) -> Campfire:
 	_entities.add_child(fire)
 	_stand_in_front()
 	_fires[cell] = fire
+	# Its stones block the way from now, not from the next time the square is
+	# streamed. Before the first stream there are no walls to add it to.
+	if _chunk != NOWHERE:
+		_stream_walls(_live())
 	return fire
 
 
@@ -2046,6 +2290,7 @@ func _load(data: Dictionary) -> void:
 ```
 
 Comprueba que una partida nueva empieza con el cielo y el texto, que la cámara
-baja hasta el fuego y que el juego aparece alejado y se acerca mientras él se
-levanta. Prueba también a pulsar una tecla a mitad: debe saltar al final sin que
+baja hasta el fuego, que la hoguera del juego aparece donde estaba la pintada y
+del mismo tamaño, y que la cámara se aleja mientras él se levanta. Camina contra
+la hoguera: debes pararte delante de las piedras. Prueba también a pulsar una tecla a mitad: debe saltar al final sin que
 esa tecla haga nada en el juego.
