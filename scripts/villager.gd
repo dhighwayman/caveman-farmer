@@ -52,6 +52,20 @@ var home := Vector2i.ZERO
 ## over the river, the tree he felled - and that is `main.gd`'s to know.
 var can_stand := Callable()
 
+## Where they are spending this part of the day and how far they stray from it,
+## from their `Routine`. Set before adding the node; home and their own `roam`
+## if nobody says otherwise.
+var anchor := Vector2i.ZERO
+var reach := 0
+
+## How far round a straight line a path may look before giving up, in cells: the
+## search is a box round the two ends grown by this much, so it is bounded, and a
+## place across the river with no ford inside that box is a place they do not go.
+const DETOUR := 12
+
+## The cells still to walk to get to `anchor`, nearest first.
+var _path: Array[Vector2i] = []
+
 @onready var _sprite: Sprite2D = $Walk
 
 var _cell := Vector2i.ZERO
@@ -68,6 +82,9 @@ func _ready() -> void:
 	# a taller cell than a slight woman - and the cell's bottom edge is the floor.
 	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
 	_cell = Grid.world_to_cell(position)
+	if reach == 0 and anchor == Vector2i.ZERO:
+		anchor = home
+		reach = Folk.KINDS[who]["roam"]
 	_rest = randf_range(rest_min, rest_max)
 	# Staggered on purpose: without it every villager in a village starts its
 	# first step on the same frame and the place looks mechanical for as long as
@@ -96,15 +113,66 @@ func _stand(delta: float) -> void:
 	# A whole pixel or none, for the same reason the player's breath is: at this
 	# scale half a pixel is not a smaller movement, it is a blurred sprite.
 	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
+	if not _path.is_empty():
+		_step_to(_path.pop_front())
+		return
 	_rest -= delta
 	if _rest <= 0.0:
 		_pick()
 
 
+## Sends them somewhere for the next part of the day, to wander `stray` cells
+## round it once they get there. Walked, cell by cell, along a path found now; if
+## there is none they stay where they are, which is better than walking into the
+## river.
+func go(to: Vector2i, stray: int) -> void:
+	anchor = to
+	reach = stray
+	_path = _find(_cell, to)
+
+
+## A shortest path of four-way steps through cells they can stand on, inside the
+## box `DETOUR` allows, without the start; empty if there is none or they are
+## there already.
+func _find(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	if from == to:
+		return found
+	var box := Rect2i(from, Vector2i.ZERO).expand(to).grow(DETOUR)
+	box.size += Vector2i.ONE
+	var came := {from: from}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_front()
+		if at == to:
+			while at != from:
+				found.push_front(at)
+				at = came[at]
+			return found
+		for step: Vector2i in STEPS:
+			var next: Vector2i = at + step
+			if came.has(next) or not box.has_point(next):
+				continue
+			if can_stand.is_valid() and not can_stand.call(next) and next != to:
+				continue
+			came[next] = at
+			queue.append(next)
+	return found
+
+
+func _step_to(next: Vector2i) -> void:
+	var step := next - _cell
+	_cell = next
+	_rest = 0.0
+	_breath_time = 0.0
+	_row = wrapi(roundi(Vector2(step).angle() / (TAU / Player.HEADINGS)),
+		0, Player.HEADINGS)
+
+
 ## Where to put a foot next, or nowhere.
 ##
 ## One cell, one of four, and only if it is somewhere a person can stand and
-## still within sight of home. Shuffled rather than scanned in order, or every
+## still within `reach` of where they are spending the day. Shuffled rather than scanned in order, or every
 ## villager blocked on its east side would walk south for ever.
 func _pick() -> void:
 	_rest = randf_range(rest_min, rest_max)
@@ -114,26 +182,18 @@ func _pick() -> void:
 	ways.shuffle()
 	for step: Vector2i in ways:
 		var next: Vector2i = _cell + step
-		if maxi(absi(next.x - home.x), absi(next.y - home.y)) > _roam():
+		if maxi(absi(next.x - anchor.x), absi(next.y - anchor.y)) > reach:
 			continue
 		if can_stand.is_valid() and not can_stand.call(next):
 			continue
-		_cell = next
-		_rest = 0.0
-		_breath_time = 0.0
 		# The heading is the angle of the step, exactly as it is for the player:
 		# east, south, west and north are rows 0, 2, 4 and 6. Every direction is
 		# drawn, so nothing is mirrored.
-		_row = wrapi(roundi(Vector2(step).angle() / (TAU / Player.HEADINGS)),
-			0, Player.HEADINGS)
+		_step_to(next)
 		return
 	# Boxed in on all four sides. Stand still and try again in a moment rather
 	# than shoving at whatever it is: this is the case where a felled tree has
 	# not grown back yet and the way out will open on its own.
-
-
-func _roam() -> int:
-	return Folk.KINDS[who]["roam"]
 
 
 func _face(row: int) -> void:

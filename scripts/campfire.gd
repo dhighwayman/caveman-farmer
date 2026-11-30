@@ -58,6 +58,11 @@ const GLOW_RINGS := 6
 ## Which cell it stands on. Set it before adding the node to the tree.
 var cell := Vector2i.ZERO
 
+## The hearth in the clearing, `World.HEARTH`: it was burning before you woke
+## and it never goes out, which is what makes it the middle of the place rather
+## than one more camp. Set before adding the node to the tree.
+var everlasting := false
+
 var _nights := NIGHTS
 var _time := 0.0
 
@@ -66,6 +71,9 @@ func _ready() -> void:
 	# Always, so a fire keeps flickering behind the workshop screen. It costs
 	# nothing and a frozen fire under a paused menu looks broken.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Already roaring: nobody saw it catch.
+	if everlasting:
+		_time = float(FRAMES) / FPS
 
 
 func _process(delta: float) -> void:
@@ -93,6 +101,8 @@ func resume(nights: int) -> void:
 ## Burns one night. The fire is what makes sleeping possible, so it is also what
 ## makes sleeping cost something other than the night itself.
 func burn() -> void:
+	if everlasting:
+		return
 	_nights -= 1
 	if _nights <= 0:
 		went_out.emit()

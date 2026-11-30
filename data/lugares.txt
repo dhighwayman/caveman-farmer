@@ -1,0 +1,11 @@
+# Lugares con nombre para las rutinas de los aldeanos.
+#
+# Una línea por lugar: un nombre sin espacios y una casilla x,y del mundo.
+# Lo que va detrás de # no cuenta.
+#
+# Las rutinas entienden además «casa», que es la casa de cada aldeano, y una
+# casilla escrita tal cual, como 96,126. Donde despiertas es 89,178, y la
+# hoguera del claro está en 90,178.
+
+hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+claro-norte  89,170

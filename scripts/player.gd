@@ -8,6 +8,8 @@ signal gather_requested
 ## the wait that follows it - this fires at the end of the last, which is what
 ## makes the fish arrive after the waiting rather than before it.
 signal action_hit
+## Emitted when a walk started by `walk_to` gets where it was going.
+signal arrived
 ## Emitted when a foot lands. The player knows *when* a step happens and nothing
 ## at all about what it happens on, so the noise is chosen by `main.gd`, which
 ## knows which zone you are in.
@@ -76,10 +78,11 @@ const NORTH := 6
 const NORTH_EAST := 7
 const HEADINGS := 8
 
-## The nine actions: three bare-handed, four with a tool in his hands, and two
-## that are not blows at all. Tilling came last and so is last: breaking ground
-## used to borrow the crouch from sowing, which is a man pushing in a seed with
-## his thumb, and the hoe is a tool you swing.
+## The ten actions: three bare-handed, five with a tool in his hands, and two
+## that are not blows at all. Tilling came late and so is near the end: breaking
+## ground used to borrow the crouch from sowing, which is a man pushing in a seed
+## with his thumb, and the hoe is a tool you swing. Waking is last, and is the
+## sleeping played backwards.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
@@ -89,6 +92,9 @@ const CAST := 5
 const REST := 6
 const WAIT := 7
 const TILL := 8
+## Getting up off the ground on the first morning. It has no rows of its own:
+## see `plays`.
+const WAKE := 9
 
 ## The sheet every action is drawn on, from PixelLab through `pixellab.py
 ## actions`: nine frames across, and down it eight rows per action, one per
@@ -130,6 +136,12 @@ const NO_HOLD := 0
 ## `then` is what turns a cast into a cast followed by a wait - one action as far
 ## as everything else is concerned, because exactly one `action_hit` still comes
 ## out of it.
+##
+## Three columns only the waking needs, and so optional: `plays` is another
+## action's rows to borrow, `backwards` runs them from the last frame to the first,
+## and `lead` holds that first frame before anything moves. Waking up is lying
+## down to sleep in reverse, from a man asleep to a man standing, and the
+## sleeping lasts a moment first, so you see him lying there before he stirs.
 const ACTIONS := {
 	SWING: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
@@ -149,6 +161,8 @@ const ACTIONS := {
 		"lands": FRAMES, "then": -1},
 	TILL: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
+	WAKE: {"fps": 6.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": FRAMES, "then": -1, "plays": REST, "backwards": true, "lead": 9},
 }
 
 ## Not doing anything in particular. Also what a tool with no gesture of its own
@@ -173,6 +187,13 @@ const WALKS := 6
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
 @onready var _rod: Rod = $Rod
+
+## Somewhere he is walking to by himself, or `NOWHERE`. While he is, the keys do
+## nothing: building a house is a walk round it that the game takes for you.
+const NOWHERE := Vector2.INF
+var _goal := NOWHERE
+## How much faster than his own pace he goes there.
+var _hurry := 1.0
 
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -206,8 +227,24 @@ func _physics_process(delta: float) -> void:
 	).normalized()
 
 	var pace := speed * (tired_pace if tired else 1.0)
-	velocity = input * pace
-	move_and_slide()
+	var got_there := false
+	if _goal != NOWHERE:
+		pace *= _hurry
+		# Straight there, through whatever is in the way: the way round a house
+		# is clear by the time there is a house, and a walk the game takes for
+		# you must not be able to get stuck on a tree.
+		var way := _goal - position
+		if way.length() <= pace * delta:
+			position = _goal
+			_goal = NOWHERE
+			input = Vector2.ZERO
+			got_there = true
+		else:
+			input = way.normalized()
+			position += input * pace * delta
+	else:
+		velocity = input * pace
+		move_and_slide()
 
 	if input != Vector2.ZERO:
 		_want = wrapi(roundi(input.angle() / (TAU / HEADINGS)), 0, HEADINGS)
@@ -235,6 +272,24 @@ func _physics_process(delta: float) -> void:
 		if step != _last_step and step in FOOTFALLS:
 			stepped.emit()
 		_last_step = step
+	# Last, so that whoever was waiting can start an action straight away without
+	# this frame's walking drawing over it.
+	if got_there:
+		arrived.emit()
+
+
+## Walks him to a point in the world on his own, `hurry` times his usual pace -
+## the cycle speeds up with it, so his feet still land; `arrived` says when he is
+## there.
+func walk_to(point: Vector2, hurry := 1.0) -> void:
+	_goal = point
+	_hurry = hurry
+
+
+## Whether the game is walking him somewhere, which is also whether the keys are
+## his.
+func walking_to() -> bool:
+	return _goal != NOWHERE
 
 
 ## Starts a one-shot action, or returns false if one is already playing.
@@ -257,7 +312,8 @@ static func length_of(action: int) -> float:
 	var total := 0.0
 	while action != NONE:
 		var step: Dictionary = ACTIONS[action]
-		total += ((FRAMES - step["from"]) * step["loops"] + step["holds"]) / step["fps"]
+		total += ((FRAMES - step["from"]) * step["loops"] + step["holds"]
+			+ step.get("lead", 0)) / step["fps"]
 		action = step["then"]
 	return total
 
@@ -270,7 +326,7 @@ func _begin(action: int) -> void:
 	_landed = false
 	_walk.visible = false
 	_act.visible = true
-	_act.frame = _row_of(action) * FRAMES + int(ACTIONS[action]["from"])
+	_act.frame = _frame_of(action, int(ACTIONS[action]["from"]))
 	# The rod is in his hands for the two halves of fishing and nowhere else.
 	# Behind him when he faces away, because then it is in front of him.
 	_rod.visible = action == CAST or action == WAIT
@@ -285,15 +341,24 @@ func _walk_row() -> int:
 	return (holding + 1) * HEADINGS + _heading
 
 
-## Where an action starts on the sheet: its block of eight, then the heading.
+## Where an action starts on the sheet: its block of eight - or the block of the
+## action it borrows - then the heading.
 func _row_of(action: int) -> int:
-	return action * HEADINGS + _heading
+	return int(ACTIONS[action].get("plays", action)) * HEADINGS + _heading
+
+
+## The sheet frame for the `index`th frame of an action's row, the other way
+## round for one played backwards.
+func _frame_of(action: int, index: int) -> int:
+	if ACTIONS[action].get("backwards", false):
+		index = FRAMES - 1 - index
+	return _row_of(action) * FRAMES + index
 
 
 func _animate_action(delta: float) -> void:
 	var step: Dictionary = ACTIONS[_action]
 	_action_time += delta * step["fps"]
-	var frame := int(_action_time)
+	var frame := maxi(0, int(_action_time) - int(step.get("lead", 0)))
 	var first: int = step["from"]
 	var length: int = FRAMES - first
 	var playing: int = length * step["loops"]
@@ -324,8 +389,7 @@ func _animate_action(delta: float) -> void:
 
 	# Clamped first, or the hold would wrap round to the start of the row and he
 	# would stand back up to sleep.
-	_act.frame = _row_of(_action) * FRAMES + first \
-		+ mini(frame, playing - 1) % length
+	_act.frame = _frame_of(_action, first + mini(frame, playing - 1) % length)
 
 
 ## Which way he is looking, as a step to the next cell.
@@ -399,6 +463,8 @@ func _turn(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if walking_to():
+		return
 	if event.is_action_pressed("plant"):
 		plant_requested.emit()
 	elif event.is_action_pressed("gather"):

@@ -45,11 +45,9 @@ const CHUNKS := 2
 ## crossable.
 const BANK := 6.0
 
-## Cells around the very first spot cleared of props, so the game does not begin
-## with a tree drawn on top of you. It is written into `_worked` before anything
-## is streamed in, which makes the clearing the first thing you ever changed about
-## the world rather than a special case in the loop that builds it.
-const CLEARING := 3
+## How much faster than his own pace he walks round a house he is building: it
+## is a busy man's walk, and at a stroll each stage took a quarter of a minute.
+const BUILD_HURRY := 1.7
 
 ## Which noise each gesture makes. A table rather than an `if` on the tool,
 ## because the sound belongs to the *gesture*: chopping with an axe and hitting a
@@ -146,7 +144,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 
 var _crops := {}  # Vector2i -> Node2D
 var _props := {}  # Vector2i -> Harvestable, only the ones standing near you
-## Folk number -> Villager, only the ones whose home is near you.
+## Folk number -> Villager, only the ones whose routine has them near you now.
 ##
 ## Keyed on the person and not on the cell, unlike everything else streamed
 ## here, because a villager is the one thing in the live square that moves: a
@@ -197,6 +195,9 @@ var _fires := {}  # Vector2i -> Campfire
 ## and walkable as far as your feet are, which is the whole of what a bridge is.
 var _decks := {}
 var _resting := false
+## Whether he is walking round the house building it, which nothing else may
+## interrupt.
+var _building := false
 ## What is currently lit up, so it can be put back when you step off it.
 var _lit: Node2D = null
 ## Where the streaming last ran, and where the hints last looked. Both start
@@ -219,12 +220,15 @@ func _ready() -> void:
 	_player.stepped.connect(_on_stepped)
 	_hud.use_sound(_sound)
 	_thought.use_sound(_sound)
-	_clear_start()
 	_limit_camera()
+	# The hearth is there before anything else, saved game or not: it is part of
+	# the place, not something you made.
+	_place_fire(World.HEARTH)
 	_clock.phase_changed.connect(_hud.show_phase)
 	# Every two minutes, and at dawn after a night slept through, which is often
 	# enough for something that takes a day.
 	_clock.phase_changed.connect(func(_phase: int) -> void: _regrow())
+	_clock.phase_changed.connect(_send_folk)
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
@@ -238,6 +242,38 @@ func _ready() -> void:
 	if SaveGame.resume:
 		SaveGame.resume = false
 		_load(SaveGame.read())
+	else:
+		_wake()
+
+
+## How far out the camera is when the opening shot hands over, and how long it
+## takes to come in to where it stays. Out far enough that the clearing reads as
+## a place round the fire the painting closed on.
+const OPENING_ZOOM := 0.5
+const OPENING_IN := 2.8
+
+
+## The first morning: the opening shot, then he is asleep beside the hearth and
+## gets up. Waking is the same nine frames as lying down to sleep, played
+## backwards, so it costs no art and he gets up the way he lies down; its `lead`
+## keeps him lying there while the camera comes in.
+##
+## The game is paused while the painting plays - the clock, the HUD, him - and
+## starts again the moment it begins to fade, so what shows through is already
+## moving.
+func _wake() -> void:
+	_player.face(Vector2.RIGHT)
+	var intro := Intro.new()
+	add_child(intro)
+	get_tree().paused = true
+	await intro.revealing
+	get_tree().paused = false
+	_player.act(Player.WAKE)
+	var camera: Camera2D = _player.get_node("Camera2D")
+	camera.zoom = Vector2.ONE * OPENING_ZOOM
+	camera.reset_smoothing()
+	create_tween().tween_property(camera, "zoom", Vector2.ONE, OPENING_IN) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _process(_delta: float) -> void:
@@ -273,6 +309,10 @@ func _process(_delta: float) -> void:
 ## *not*: it pauses the tree, and a paused node gets no input, so the screen has
 ## to let itself out.
 func _unhandled_input(event: InputEvent) -> void:
+	# Building is a walk the game takes for you, and nothing starts until it is
+	# over - not even the workshop, which would pause him halfway round.
+	if _building:
+		return
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
@@ -307,16 +347,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_sow_with(crop)
 			get_viewport().set_input_as_handled()
 			return
-
-
-## Clears the props off the spot you wake up on, by writing them out of the world
-## before the world is first asked.
-func _clear_start() -> void:
-	for y in range(-CLEARING, CLEARING + 1):
-		for x in range(-CLEARING, CLEARING + 1):
-			var cell := World.START + Vector2i(x, y)
-			if Vector2(Vector2i(x, y)).length() <= CLEARING:
-				_worked[cell] = Harvestable.GONE
 
 
 func _limit_camera() -> void:
@@ -510,18 +540,24 @@ func _stream_props(live: Rect2i) -> void:
 ## the time a villager is forgotten they have been out of sight for a while.
 func _stream_folk(live: Rect2i) -> void:
 	for who in _folk.keys():
-		if not live.has_point(Folk.KINDS[who]["home"]):
+		if not live.has_point(Grid.world_to_cell(_folk[who].position)):
 			_folk[who].queue_free()
 			_folk.erase(who)
 
+	# Where they are is where their routine has them for this part of the day,
+	# not where they live: somebody who spends the afternoon at the hearth is
+	# met at the hearth, already there, however long ago the afternoon began.
+	var phase: int = _clock.moment()[1]
 	for who: int in Folk.KINDS:
-		var home: Vector2i = Folk.KINDS[who]["home"]
-		if _folk.has(who) or not live.has_point(home):
+		var spot: Array = Routine.at(who, phase)
+		if _folk.has(who) or not live.has_point(spot[0]):
 			continue
 		var person := VillagerScene.instantiate()
 		person.who = who
-		person.home = home
-		person.position = Grid.cell_to_world(home)
+		person.home = Folk.KINDS[who]["home"]
+		person.anchor = spot[0]
+		person.reach = spot[1]
+		person.position = Grid.cell_to_world(spot[0])
 		# Handed the question rather than left to answer it: whether a cell can
 		# be stood in depends on the planks you laid and the trees you felled,
 		# and that is this script's to know, not theirs.
@@ -529,6 +565,15 @@ func _stream_folk(live: Rect2i) -> void:
 		_entities.add_child(person)
 		_folk[who] = person
 	_stand_in_front()
+
+
+## A new part of the day: everybody in sight sets off for where their routine
+## says they spend it. The ones out of sight are not moved at all - they are
+## simply met at the new place when they next come into view.
+func _send_folk(phase: int) -> void:
+	for who: int in _folk:
+		var spot: Array = Routine.at(who, phase)
+		_folk[who].go(spot[0], spot[1])
 
 
 ## The walls, as one static body rebuilt from whatever water is nearby.
@@ -1195,6 +1240,7 @@ func _place_fire(cell: Vector2i) -> Campfire:
 	var fire := Campfire.new()
 	fire.cell = cell
 	fire.position = Grid.cell_to_world(cell)
+	fire.everlasting = cell == World.HEARTH
 	fire.went_out.connect(func() -> void: _thought.think(&"hoguera_apagada"))
 	_entities.add_child(fire)
 	_stand_in_front()
@@ -1303,6 +1349,7 @@ func _on_build_requested() -> void:
 			return
 		_found_house(cell)
 		_refresh_craft()
+		_raise()
 		return
 
 	var stage: int = _house.next_stage()
@@ -1313,7 +1360,43 @@ func _on_build_requested() -> void:
 		return
 	if not _pay_for(House.STAGES[stage]):
 		return
+	_refresh_craft()
+	_raise()
+
+
+## Builds the stage that has just been paid for, by walking round the plot and
+## working at each side of it: the stage rises a quarter at a time, with every
+## blow, and goes up for good when he is back where he started.
+##
+## Paid first and built after, like every other job here, so a stage can never
+## be half-paid; saving in the middle of it saves it as built (`_save`), because
+## the price is already out of your bag.
+func _raise() -> void:
+	_building = true
+	var stage: Dictionary = House.STAGES[_house.next_stage()]
+	var home := _player.position
+	var middle := _house.position
+	var works := House.ROUND.filter(func(spot: Array) -> bool: return spot[1]).size()
+	var done := 0
+	for spot: Array in House.ROUND:
+		var at := middle + Vector2(spot[0]) * Grid.TILE_SIZE
+		_player.walk_to(at, BUILD_HURRY)
+		await _player.arrived
+		if not spot[1]:
+			continue
+		_player.face(middle - at)
+		_player.act(stage["acts"])
+		await _player.action_hit
+		_sound.play(ACTION_SOUNDS.get(stage["acts"], &"golpe"))
+		var chips := Puff.of(stage["chips"])
+		chips.position = at.lerp(middle, 0.35)
+		_entities.add_child(chips)
+		done += 1
+		_house.rise(float(done) / works)
+	_player.walk_to(home, BUILD_HURRY)
+	await _player.arrived
 	_house.advance()
+	_building = false
 	_refresh_craft()
 
 
@@ -1516,7 +1599,8 @@ func _save() -> void:
 		"seeds": _seeds, "sowing": _sowing,
 		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
 		"crops": crops, "fires": fires, "bridges": bridges,
-		"house": [_house.origin, _house.built()] if _house else [],
+		"house": [_house.origin, _house.built() + (1 if _building else 0)]
+			if _house else [],
 		"clock": _clock.moment(), "said": _thought.said(), "seen": _seen.keys(),
 	}
 	_quit.say("Partida guardada." if SaveGame.write(data) else "No se ha podido guardar.")
@@ -1550,12 +1634,13 @@ func _load(data: Dictionary) -> void:
 		crop.resume(saved[1], saved[2])
 		_crops[cell] = crop
 	for cell: Vector2i in data["fires"]:
-		_place_fire(cell).resume(data["fires"][cell])
+		var fire: Campfire = _fires[cell] if _fires.has(cell) else _place_fire(cell)
+		fire.resume(data["fires"][cell])
 	for laid: Array in data["bridges"]:
 		_place_bridge(laid[0], laid[1])
 	if not data["house"].is_empty():
 		_found_house(data["house"][0])
-		for i in data["house"][1] - 1:
+		for i in data["house"][1]:
 			_house.advance()
 	for zone: int in data["seen"]:
 		_seen[zone] = true

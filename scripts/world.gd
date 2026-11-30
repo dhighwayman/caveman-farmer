@@ -249,6 +249,18 @@ const CIENAGA_WOBBLE := 0.22
 ## see.
 const START := Vector2i(89, 178)
 
+## The clearing you wake up in: open plain round `START` with nothing standing on
+## it, because it is where the village is going to go, a hut at a time. A radius
+## in cells and not a zone, because it is the plain - same grass, same seed - with
+## the trees and boulders taken off it; and its edge is ragged a cell or two
+## either way, so the woods round it do not stop on a circle.
+const CLEARING := 14.0
+
+## The hearth in the middle of it, the one fire that was there before you were:
+## you wake up beside it. One cell east of where you lie, so the first thing you
+## see is you and it side by side.
+const HEARTH := START + Vector2i(1, 0)
+
 ## Added to a cell before it is hashed. Every scatter in the game is a hash of the
 ## coordinates, and a negative times an odd multiplier does not spread the same
 ## way a positive one does - the old border came out with a quarter as many shoals
@@ -286,16 +298,33 @@ const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0
 ## they have to be low - anything tall enough to cover his feet would be drawn
 ## under them.
 ##
-## `ADORNS` is by zone: which row of `decor.png` it draws from, how many pictures
-## that row holds, and what percentage of its cells get one. A zone that is not
-## here has none yet. The cell is `DECOR_CELL`, and every picture stands on its
-## base `DECOR_BASE` pixels down it, as `pixellab.py objects` prints them.
+## `ADORNS` is by zone: which row of `decor.png` it draws from, and how that row
+## splits into species (`kinds`, a count of pictures per species, in order). The
+## cell is `DECOR_CELL`, and every picture stands on its base `DECOR_BASE` pixels
+## down it, as `pixellab.py objects` prints them. A zone that is not here has none.
+##
+## Flowers do not grow evenly, and a roll per cell spread them as if they did: a
+## plain sprinkled the same everywhere reads as wallpaper. So how thick they grow
+## is a smooth field over the world, the same value noise that lays the rich
+## ground (`MEADOWS`, two octaves): where it is over `meadow` they grow at up to
+## `thick` percent, thinning to nothing across `edge`, and everywhere else only
+## `stray` percent - the odd flower in the open. Each meadow is mostly one species,
+## picked by a coarser field, because a field of daisies is a field of daisies.
 const DECOR := preload("res://assets/decor.png")
 const DECOR_CELL := Vector2(30.0, 30.0)
 const DECOR_BASE := 30.0
 const ADORNS := {
-	LLANADA: {"row": 0, "kinds": 10, "chance": 9},
+	LLANADA: {"row": 0, "kinds": [4, 3, 3], "thick": 55, "stray": 1,
+		"meadow": 0.58, "edge": 0.08},
 }
+
+## The density field: size in cells, weight, salt - as `LUMPS`, but over cells,
+## and coarse enough that a meadow is a place and not a smudge.
+const MEADOWS := [Vector3(11.0, 0.7, 7919.0), Vector3(4.0, 0.3, 6007.0)]
+## How big a stretch is given to one species, in cells.
+const SPECIES_SIZE := 16.0
+## How often a flower in a meadow is not of the meadow's species, as a percentage.
+const MIXED := 15
 
 
 ## Which cells of the sheet a picture is, for the frame `adorn_at` returns.
@@ -310,8 +339,8 @@ static func adorn_region(frame: int) -> Rect2:
 ## the one place in the plain no flower grows - and the same every time, like
 ## everything else here: a clump of daisies you noticed is still there tomorrow.
 ##
-## The roll comes before the zone, because it is the cheap question and it says
-## no nine times in ten - so a screen of flowers costs a millisecond.
+## The roll comes before the zone and the field, because it is the cheap question
+## and it says no to more than half the cells before anything is eased.
 static func adorn_at(cell: Vector2i) -> int:
 	var dice := roll(cell, 86028121)
 	if dice >= _likeliest():
@@ -320,22 +349,39 @@ static func adorn_at(cell: Vector2i) -> int:
 	if not ADORNS.has(zone):
 		return -1
 	var adorn: Dictionary = ADORNS[zone]
-	if dice >= adorn["chance"]:
+	if dice >= _chance(cell, adorn):
 		return -1
 	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0:
 		return -1
+	var kinds: Array = adorn["kinds"]
+	var species := int(_smooth(cell, SPECIES_SIZE, 3011) * 0.999 * kinds.size())
+	if roll(cell, 50331653) < MIXED:
+		species = roll(cell, 25165843) % kinds.size()
+	var first := 0
+	for i in species:
+		first += kinds[i]
 	var columns := int(DECOR.get_width() / DECOR_CELL.x)
-	return int(adorn["row"]) * columns + roll(cell, 104729) % int(adorn["kinds"])
+	return int(adorn["row"]) * columns + first + roll(cell, 104729) % int(kinds[species])
 
 
-## The highest `chance` in `ADORNS`, worked out once.
+## The percentage of cells that flower here: `thick` inside a meadow, `stray`
+## out in the open, and a ramp between so a meadow thins out rather than stops.
+static func _chance(cell: Vector2i, adorn: Dictionary) -> float:
+	var field := 0.0
+	for octave: Vector3 in MEADOWS:
+		field += _smooth(cell, octave.x, int(octave.z)) * octave.y
+	var inside := clampf((field - adorn["meadow"]) / adorn["edge"], 0.0, 1.0)
+	return lerpf(adorn["stray"], adorn["thick"], inside)
+
+
+## The highest `thick` in `ADORNS`, worked out once.
 static var _most := -1
 
 
 static func _likeliest() -> int:
 	if _most < 0:
 		for adorn: Dictionary in ADORNS.values():
-			_most = maxi(_most, adorn["chance"])
+			_most = maxi(_most, adorn["thick"])
 	return _most
 
 
@@ -498,6 +544,8 @@ static func has_shoal(cell: Vector2i) -> bool:
 ## roll for every zone, read against that zone's own scatter, so the forest and
 ## the plain differ by a row in the table and nothing else.
 static func prop_at(cell: Vector2i) -> int:
+	if in_clearing(cell):
+		return Harvestable.GONE
 	var finds: Dictionary = ZONES[zone_at(cell)]["finds"]
 	if finds.is_empty():
 		return Harvestable.GONE
@@ -508,6 +556,11 @@ static func prop_at(cell: Vector2i) -> int:
 		if noise < edge:
 			return kind
 	return Harvestable.GONE
+
+
+## Whether a cell is in the clearing round `START`.
+static func in_clearing(cell: Vector2i) -> bool:
+	return Vector2(cell - START).length() <= CLEARING - roll(cell, 92821) % 3
 
 
 ## How far off its cell centre a prop is shoved, so a stand of trees does not

@@ -1,0 +1,21 @@
+# La rutina de Ameka: adónde va en cada momento del día y qué hace allí.
+#
+#     Momento:   lugar   qué-hace
+#
+# Los momentos son los del reloj: Amanecer, Mediodía, Tarde, Atardecer,
+# Anochecer, Noche, Medianoche, Madrugada (da igual mayúsculas o tildes).
+# Un momento que no aparece sigue con lo del anterior.
+#
+# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y.
+#
+# Qué hace:
+#   pasear   da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
+#   quieto   se queda en el sitio
+#
+# Si no pones qué hace, pasea. Un aldeano sin fichero pasea por su casa todo
+# el día.
+
+Amanecer:   casa       pasear
+Tarde:      hoguera    quieto
+Atardecer:  hoguera    pasear
+Noche:      casa       quieto

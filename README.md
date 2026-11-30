@@ -85,7 +85,8 @@ cannot sleep without: carry it out of the quick bar, press `E`, and it burns whe
 you put it for three nights. Sleep beside one (`R`) and you wake at 60%; sleep
 beside one under a finished roof and you wake restored. The shelter goes up in
 three presses of `B` — a stone floor, log walls, a thatch roof — each stage priced
-in the material it is made of. Dawn on its own gives nothing back, so the day has
+in the material it is made of, and each one built by walking round the plot and
+working at every side of it. Dawn on its own gives nothing back, so the day has
 to be ended rather than merely survived.
 
 Run low enough that the energy bar turns red and you are **tired**: you walk at
@@ -219,9 +220,16 @@ The one thing that has to be remembered is what *you* changed, and that is one
 dictionary: cell -> what is there now, or `GONE`. It needed a `became` signal on
 `Harvestable`, because until then a tree turned into a log without telling anybody
 and walking away and back found it standing again. The clearing you wake up in
-comes out of the same mechanism — `_clear_start` writes `GONE` around the start
-before the world is first asked, which makes the clearing the first thing you ever
-changed rather than a special case in a loop.
+used to come out of the same mechanism — a few cells written as `GONE` before the
+world was first asked. It is the village's ground now, fourteen cells across with a
+ragged edge, and so it moved into `World`: `prop_at` puts nothing inside
+`World.in_clearing`, which is the same answer in a new game and a loaded one
+without anything being written down. In the middle of it is `World.HEARTH`, a
+fire that was burning before you woke (`Campfire.everlasting`: it never burns a
+night), placed before a save is loaded because it is part of the place rather
+than something you made. You wake beside it, and waking is `Player.WAKE` — the
+nine frames of lying down to sleep, played backwards after a moment asleep
+(`plays`, `backwards`, `lead`), so it cost no art.
 
 ### The banks and the boundaries
 
@@ -377,8 +385,21 @@ to do, and fishing is what you fall back on.
 the stage is made of: stones underfoot, logs upright, straw overhead. That is what
 makes the table readable without a legend, and it also makes bushes — the only
 renewable herb — the roof's bottleneck. `_built` counts stages *done* rather than
-pending, so founding the house is laying its floor and the whole state of a
-building is one integer. `footprint()` is static because "is there room here?" has
+pending, so the whole state of a building is one integer; a house starts at zero,
+a plot with nothing on it, and the floor is built the way the other two are.
+
+Building is a walk. `B` charges the stage in full, then `main.gd`'s `_raise` sends
+him round the plot along `House.ROUND` — one step outside it, clockwise from the
+front, through the corners so he goes round rather than through. At the middle of
+each side he faces in and works with the stage's own gesture (`STAGES[…]["acts"]`:
+a crouch to set stones, both fists for logs, a stoop for thatch) and its chips fly
+(`chips`), and the stage rises a quarter: `_draw` cuts the next stage's picture at
+that height from the bottom, so the walls climb out of the floor and the thatch
+goes on from the eaves up. `Player.walk_to` is the one new thing he can do, a walk
+in a straight line that ignores collisions — a walk the game takes for you must not
+be able to stick on a tree — at `BUILD_HURRY` times his pace, with the cycle sped up
+to match so his feet still land. Nothing else is listened to while `_building`, and
+a save in the middle counts the stage as built, because it is already paid for. `footprint()` is static because "is there room here?" has
 to be asked before there is a house to ask it of.
 
 `_pay_for` checks materials *and* energy before spending either. Charging the
@@ -414,6 +435,11 @@ work, which is what having spare tiles is for. The house sits in `Entities`, so
 It carries no collider, like the props and for the same reason. That is the
 weakest part of it, and what makes the house read as a place anyway is the roof
 fading while you are under it — one tween on one float that `_draw` reads.
+
+The house is five cells, PixelLab's second drawing of it: the small hut was handed
+in as the style reference for a 224-pixel one, and its floor and its roofless
+walls are states of that object, so the three line up. Its smoke is drawn
+(`House._smoke`), a few staggered puffs, because PixelLab's came out as sticks.
 
 The hut is drawn **at an angle**, not from straight above, because everything else
 is: the trees show their trunks, the caveman is seen from a high three quarters. A
@@ -510,6 +536,47 @@ worst. And no picture could have aimed the line at the water you actually cast a
 So the sheet's two fishing rows are him gripping nothing, and `rod.gd` puts the
 stick in his fists from a table of where the fists are per heading, swings it over
 during the cast, flies the float in an arc to the shoal and bobs it while you wait.
+
+## The opening shot
+
+A new game opens on a painting, not on the world: a night sky, "Hace 12.000 años,
+en unas tierras muy lejanas...", and the camera coming down past snowy mountains
+to a moor with a fire smoking in the middle of it, then in on the fire. The world
+cannot do that shot itself, because it is seen from above and the shot is seen
+from the side; what the two share is the fire, so the cut is made on it - the
+painting closes on its fire and the game opens zoomed out over the hearth, then
+comes in while he wakes. Two views of one place rather than two places.
+
+It is drawn at the game's own pixel (320x180, scaled by three) so it reads as the
+same art. The mountains and the moor are two PixelLab images made with a crop of
+a screenshot as their style reference, which is what gives them the game's palette
+and outline; everything that is a gradient or moves - the dithered sky, stars,
+clouds, smoke - is drawn in code. Depth is nothing but each layer travelling a
+different distance in the same seconds. The game is paused underneath and starts
+again the moment the painting begins to fade, so what shows through is already
+alive. Any key skips it.
+
+## How villagers' routines work
+
+Every table in this game is a `const` in a script, because whoever changes it is
+whoever writes the code. Routines break that rule on purpose: they are a village's
+life, written and rewritten as people arrive, by someone thinking about Ameka going
+down to the hearth in the afternoon rather than about GDScript. So they are text:
+`data/lugares.txt` names cells, and `data/rutinas/ameka.txt` says, a line per moment
+of the day that changes anything, where she goes and what she does there. A moment
+with no line keeps the one before it, round the clock, so a routine is short.
+
+`Routine` only answers "where should this person be now". Two places ask. The
+stream creates a villager **where their routine has them at this moment**, not at
+home — arriving mid-afternoon you find her already at the hearth, because nothing
+remembers where anyone was and nothing has to: the clock says. And on every phase
+change the ones in sight are sent on with `Villager.go`, a breadth-first search in
+one-cell steps inside a box round both ends (`DETOUR`), so the cost is bounded; with
+no way through the box — the river and no ford near — they stay put. The verbs are
+a table, `Routine.DOES`, with the two that need no new art: wander, stand still.
+
+A bad line is a warning with the file and line number, then skipped, because a
+typo in a villager's afternoon should not stop the game.
 
 ## How the on-screen buttons work
 
