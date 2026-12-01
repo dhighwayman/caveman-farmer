@@ -3,8 +3,9 @@
 En la lección anterior Urko te enseñó el hacha y se fue. Al terminar esta, cuando
 te la enseña ves cómo los materiales vuelan de tus manos a las suyas y el hacha
 vuelve volando a las tuyas. En ese momento marca dónde quiere su carpintería, la
-cámara va a enseñártela y vuelve, y la levantas tú con `B` como levantaste tu
-casa. Cuando está terminada, Urko vive y trabaja dentro, y en su banco te hace
+cámara va a enseñártela y vuelve, y la levantas tú con la tecla de acción como
+levantaste tu casa, viendo cómo los materiales que le das se van metiendo en la
+obra. Cuando está terminada, Urko vive y trabaja dentro, y en su banco te hace
 hachas cuando quieras: la que se te gasta ya no es la última.
 
 Los maestros siguientes reutilizarán casi todo lo de esta lección: su obra, su
@@ -438,9 +439,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if walking_to() or still:
 		return
-	if event.is_action_pressed("plant"):
-		plant_requested.emit()
-	elif event.is_action_pressed("gather"):
+	if event.is_action_pressed("gather"):
 		gather_requested.emit()
 ```
 <!-- /código -->
@@ -1041,15 +1040,18 @@ func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -1089,16 +1091,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
 		get_viewport().set_input_as_handled()
 		return
 	# A slot and a key per tool: a kind's number is its key.
@@ -1351,7 +1343,8 @@ func _show_site(site: House) -> void:
 
 
 ## A teacher's building, staked out where they say - `site` in their row - and
-## waiting for you to put it up: `B` beside it, a stage at a time, like yours.
+## waiting for you to put it up: the action key beside it, a stage at a time,
+## like yours.
 func _found_site(who: int) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_village.lessons[who] = Folk.BUILDING
@@ -1369,6 +1362,14 @@ func _ask_for_a_house(who: int, person: Villager) -> void:
 Cuando el último golpe de `_raise` termina un edificio de un maestro, `_housed`
 lo deja en `HOUSED`: se muda dentro y dice su `says`, ahora que tiene un sitio
 donde serlo.
+
+`_raise` cambia también en otra cosa: los materiales que le diste a la obra se
+ven entrar en ella. Antes de echar a andar, `_pieces` convierte el precio de la
+fase en una lista con una entrada por pieza (tres troncos son tres entradas), y
+en cada golpe `_use`, que va más abajo con el resto, lanza su parte de esa lista
+desde sus manos al centro del suelo con `Handover`. El reparto es por cuentas
+enteras (`done * pieces.size() / works`), así que entre todos los golpes salen
+todas las piezas, ni una más.
 
 <!-- código: scripts/main.gd _housed _raise -->
 **`scripts/main.gd`** (cambios)
@@ -1402,6 +1403,7 @@ func _raise(site: House) -> void:
 	var middle := site.position + House.PLAN.get_center()
 	var works := House.ROUND.filter(func(spot: Array) -> bool: return spot[1]).size()
 	var done := 0
+	var pieces := _pieces(stage["costs"])
 	site.hold_open(true)
 	for spot: Array in House.ROUND:
 		var at: Vector2 = site.position + spot[0]
@@ -1410,6 +1412,7 @@ func _raise(site: House) -> void:
 		if not spot[1]:
 			continue
 		_player.face(middle - at)
+		_use(pieces, done, works, at, middle)
 		_player.act(stage["acts"])
 		await _player.action_hit
 		_sound.play(ACTION_SOUNDS.get(stage["acts"], &"golpe"))
@@ -1429,6 +1432,15 @@ func _raise(site: House) -> void:
 ```
 <!-- /código -->
 
+## Lo que se le da a una obra, a la vista
+
+En `_build`, darle a una obra parte de lo que pide, pero no todo, era agacharse
+y ya está. Ahora es lo mismo que pagar a un maestro: se vuelve hacia el centro
+del solar, extiende los brazos (`Player.GIVE`) y cada pieza vuela hasta la obra
+(`Handover.pay`). Cuando no falta nada, no vuela nada aquí: las piezas se verán
+entrar en la obra golpe a golpe, en `_raise`. `_pieces` y `_use` van justo
+debajo de `_raise`.
+
 ## Hacer herramientas
 
 Por último, el banco. `_open_bench` lo abre con lo que tienes. Al pulsar
@@ -1441,6 +1453,81 @@ banco y deja que lo veas cambiar de manos con el mismo `_exchange`.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
+## The action key at a building that still has something to put up: it hands
+## over what the next stage wants, and once nothing is missing, puts it up.
+## Returns whether there was one at hand - close enough for it to be asking,
+## because a house you can finish from across the field is a menu entry, not a
+## place.
+func _build() -> bool:
+	# Yours, or a teacher's once they have shown you where.
+	var site: House = null
+	for building: House in _all:
+		if not building.finished() and building.near(_player.position):
+			site = building
+			break
+	if not site:
+		return false
+	# Whatever it still wants that you have goes onto it first - the bag, then
+	# the stores - so a stage can want more than a bag holds, and a full store
+	# is a stage built in one go.
+	var handed := {}
+	var wanted := site.needs()
+	for resource: StringName in wanted:
+		var amount := _bag.take_out(resource, wanted[resource])
+		if amount > 0:
+			site.give(resource, amount)
+			_show_stock(resource)
+			handed[resource] = amount
+	var missing := site.needs()
+	if not missing.is_empty():
+		if not handed.is_empty():
+			# Seen going over, the way paying a teacher is: hands out, and each
+			# piece flies to the building that asked for it.
+			var middle := site.position + House.PLAN.get_center()
+			_player.face(middle - _player.position)
+			_player.act(Player.GIVE)
+			Handover.pay(_entities, handed, _player.position, middle)
+			_sound.play(&"recoger")
+			site.ask(true)
+		else:
+			_hud.deny_materials(missing)
+		return true
+	# Everything is there: the work itself, if there is the strength for it.
+	var stage: Dictionary = site.stages()[site.next_stage()]
+	if not _has_energy(stage["energy"]):
+		return true
+	_spend(stage["energy"])
+	_sound.play(&"construir")
+	site.ask(false)
+	_refresh_craft()
+	_raise(site)
+	return true
+
+
+func _raise(site: House) -> void:
+	...
+
+
+## What a stage was paid with, one entry per piece: what he works into it.
+func _pieces(costs: Dictionary) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for resource: StringName in costs:
+		for i in costs[resource]:
+			out.append(resource)
+	return out
+
+
+## Blow `done` of `works` uses up its share of the pieces: each flies from his
+## hands into the middle of the floor (`Handover`) as he swings, so the materials
+## you handed the building are seen going into it rather than just gone.
+func _use(pieces: Array[StringName], done: int, works: int, at: Vector2, spot: Vector2) -> void:
+	var first := done * pieces.size() / works
+	var last := (done + 1) * pieces.size() / works
+	for n in range(first, last):
+		Handover.throw(_entities, Handover.ICONS[pieces[n]], at, spot - Handover.HANDS,
+			(n - first) * Handover.STAGGER)
+
+
 func _wear(kind: int) -> void:
 	...
 
@@ -1489,7 +1576,10 @@ inclina y el hacha vuelve volando; sólo entonces aparece en el hueco `2`. Dibuj
 el hacha, la cámara se va a un solar nuevo a la derecha de tu casa, que late y pide,
 y vuelve. Urko dibuja una casa y se va a esperar allí.
 
-Levanta la carpintería con **B**, fase a fase, entregando lo que pide. Al
+Levanta la carpintería con **E** a su lado, fase a fase. Si le das parte de lo
+que pide, extiendes los brazos y los troncos vuelan hasta el solar; cuando lo
+tiene todo, al rodearla para levantar la fase, en cada golpe ves salir de tus
+manos su parte de los materiales hacia el centro de la obra. Al
 terminarla, Urko dice lo suyo. Entra por delante, bajo el techo: Urko está en su
 banco. Háblale: se abre su banco con el hacha, su precio y «Crear», apagado si
 te falta algo o si tu hacha está nueva. Con el hacha gastada y los materiales,

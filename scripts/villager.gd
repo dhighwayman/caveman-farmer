@@ -25,6 +25,9 @@ extends Node2D
 ## Which frame of each row they stand on: the first, as for the player, because
 ## they walk on the same PixelLab template and it starts every direction at rest.
 const STANDING := Player.STANDING
+## How many frames a row of their sheet has: the template's eight, as the
+## scene's `hframes` says. The map reads it to cut one out.
+const FRAMES := 8
 
 ## A foot has come down: frames 2 and 6 of PixelLab's eight-frame walking
 ## template, which every villager is drawn with - the widest stride, half a

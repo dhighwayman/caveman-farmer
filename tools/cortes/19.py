@@ -47,8 +47,8 @@ func _act_indoors() -> void:
 	if person:
 		_talk(person)
 		return
-	if''', '''## The action key in a room: the hearth.
+	# At the hearth''', '''## The action key in a room: the hearth.
 func _act_indoors() -> void:
-	if'''),
+	# At the hearth'''),
     ],
 }

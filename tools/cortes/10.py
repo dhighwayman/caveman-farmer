@@ -22,8 +22,7 @@ CUTS = {
         lines("	wire.call(prop, cell)"),
     ],
     "scripts/player.gd": [
-        cut('''signal plant_requested
-signal gather_requested
+        cut('''signal gather_requested
 ## Emitted on the frame the hands land, so what the action does happens when it
 ## looks like it should. For an action that runs into another one - a cast into
 ## the wait that follows it - this fires at the end of the last, which is what

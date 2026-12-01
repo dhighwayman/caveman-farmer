@@ -4,7 +4,7 @@ Los conejos y las ardillas de la lección 9 sólo huyen. En esta lección llega 
 el cazador y el último de los maestros, que viene después de Ruma: te enseña la
 lanza y te pide un ahumadero. Con la lanza en la mano, la tecla de recoger la lanza
 hacia el animal más cercano; si acierta, te llevas su carne, un material nuevo que
-va en la bolsa como los demás y que el ahumadero guarda y pide para su techo.
+va en la bolsa como los demás y que el ahumadero guarda.
 
 ## La lanza
 
@@ -762,18 +762,6 @@ layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("2_row")
 
-[node name="Bench" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ShelterHeading" type="Label" parent="Center/Panel/Box/Columns/Bench"]
-layout_mode = 2
-text = "Refugio"
-
-[node name="Shelter" type="Label" parent="Center/Panel/Box/Columns/Bench"]
-layout_mode = 2
-text = "Sin empezar"
-
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -805,8 +793,8 @@ text = "Cerrar"
 ```
 <!-- /código -->
 
-La carne también puede volar de la bolsa a un edificio al entregarla, como los
-demás materiales, así que `Handover` necesita su dibujo:
+`Handover` también necesita su dibujo: su tabla de iconos tiene todos los
+materiales, para que nada de lo que cambie de manos se quede sin el suyo.
 
 <!-- código: scripts/handover.gd -->
 **`scripts/handover.gd`** (cambios)
@@ -825,8 +813,9 @@ const ICONS := {
 <!-- /código -->
 
 Y los bocadillos necesitan dos pictogramas más, `spear` y `meat`, que están al
-final de `assets/ui/glyphs.png`. Dako los usa para decir qué enseña y el ahumadero
-para pedir carne.
+final de `assets/ui/glyphs.png`: Dako dibuja la lanza para decir qué enseña, y la
+carne tiene su pictograma como los demás materiales, para cuando un bocadillo la
+cuente.
 
 <!-- código: scripts/bubble.gd -->
 **`scripts/bubble.gd`** (cambios)
@@ -949,6 +938,10 @@ func _on_gather_requested() -> void:
 			_hunt(prey)
 			return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
@@ -967,14 +960,19 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line and the hoguera goes in the ground -
-		# which is why neither fishing nor lighting a fire needed a key of its
-		# own.
-		if _bag.held == Toolkit.FIRE:
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed and the hoe breaks new ground. One key for all of
+		# it, because what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
 			_light_fire(cell)
 		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
 		elif _bag.held == Toolkit.HOE:
 			_till(cell)
 		return
@@ -1273,9 +1271,10 @@ Noche:      casa       quieto
 <!-- /código -->
 
 El ahumadero es el tercero de los almacenes de una imagen por etapa
-(`smokehouse.png`): postes, armazón y techo. Lo que pide dice de qué vive su dueño:
-el techo pide tres de carne para colgar en las rejillas, así que antes de terminarlo
-tienes que haber cazado. Guarda carne (`stores: &"meat"`).
+(`smokehouse.png`): postes, armazón y techo. Como los otros dos, se hace con lo que
+da la tierra (madera, piedra y, para el techo, ocho de hierba y dos de madera) y
+nunca con lo que cazas o pescas: la carne es para lo que sirve, no de lo que está
+hecho. Guarda carne (`stores: &"meat"`).
 
 <!-- código: scripts/house.gd -->
 **`scripts/house.gd`** (cambios)
@@ -1286,8 +1285,9 @@ tienes que haber cazado. Guarda carne (`stores: &"meat"`).
 ## for when every picture was ten of PixelLab's generations - have the footing,
 ## the frame and the finished thing. Bruk's granary on its stilts, where the
 ## seed is kept; Ameka's fishing hut with its drying racks; the hunter's
-## smokehouse, hung with meat. Each is what its keeper deals in as much as what
-## it is built of: the smokehouse wants meat for its racks.
+## smokehouse, hung with meat. All three are built of what the land gives -
+## wood, stone and thatch - and never of what you hunt or catch: that is what
+## they are for, not what they are made of.
 const GRANARY_STAGES := [
 	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 2}, "energy": 10,
 		"acts": Player.SWING, "chips": Puff.WOOD},
@@ -1305,7 +1305,7 @@ const SMOKEHOUSE_STAGES := [
 		"acts": Player.SWING, "chips": Puff.WOOD},
 	{"name": "Armazón", "costs": {&"wood": 8, &"stone": 2}, "energy": 10,
 		"acts": Player.SWING, "chips": Puff.WOOD},
-	{"name": "Techo", "costs": {&"herb": 6, &"meat": 3}, "energy": 10,
+	{"name": "Techo", "costs": {&"herb": 8, &"wood": 2}, "energy": 10,
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
@@ -1425,5 +1425,5 @@ Cógela (**6**) y busca un conejo en la llanada o una ardilla junto a un árbol.
 Acércate sin llegar a asustarlo y pulsa **E**: se gira, lanza, y la lanza vuela en
 arco hasta el animal. Si acierta, el animal rueda y desaparece y la carne sube; si
 falla, el contador de carne destella en azul. Contra uno que ya corre fallarás
-más. Con carne en la bolsa ya puedes terminar el techo del
-ahumadero.
+más. Cuando el ahumadero esté terminado, entra con carne en la bolsa y déjala en
+sus rejillas con **E**.

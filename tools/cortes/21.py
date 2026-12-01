@@ -80,7 +80,16 @@ func ahead(indoors: bool) -> Villager:'''),
              "const SHOW_GO", "const SHOW_HOLD", "const SHOW_BACK", "func _owner_of",
              "func _exchange", "func _show_site", "func _found_site",
              "func _ask_for_a_house", "func _housed", "func _on_craft_requested",
-             "func _open_bench"),
+             "func _open_bench", "func _pieces", "func _use"),
+        cut('''			# Seen going over, the way paying a teacher is: hands out, and each
+			# piece flies to the building that asked for it.
+			var middle := site.position + House.PLAN.get_center()
+			_player.face(middle - _player.position)
+			_player.act(Player.GIVE)
+			Handover.pay(_entities, handed, _player.position, middle)
+''', "\t\t\t_player.act(Player.PLANT)\n"),
+        cut("	var pieces := _pieces(stage[\"costs\"])\n"),
+        cut("		_use(pieces, done, works, at, middle)\n"),
         lines("	_bench.craft_requested.connect(_on_craft_requested)"),
         cut('''		var host := _village.host
 		if host:

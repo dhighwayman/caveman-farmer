@@ -139,7 +139,7 @@ func key() -> int:
     ],
     "scripts/hud.gd": [
         lines("signal seed_picked(kind: int)"),
-        drop("var _seed", "var _seedbar", "func show_seeds", "func deny_tool",
+        drop("var _seed", "var _seedbar", "func show_seeds",
              "func deny_seed"),
         lines("_seedbar.tool_picked.connect(seed_picked.emit)"),
     ],
@@ -148,9 +148,8 @@ func key() -> int:
         lines("## Which crop the hoe should be set to sow next.", "signal seed_picked",
               "var _seed_rows", "	_build_seeds()"),
         drop("func _build_seeds"),
-        cut('''		energy: int, most: int, day: int, house: House,
-		seeds := {}, sowing := Crop.NONE) -> void:''',
-            '''		energy: int, most: int, day: int, house: House) -> void:'''),
+        cut('''		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE) -> void:''',
+            '''		energy: int, most: int, day: int) -> void:'''),
         cut('''	for kind in _seed_rows:
 		var count: int = seeds.get(kind, 0)
 		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
@@ -167,13 +166,30 @@ func key() -> int:
 ## a building.'''),
     ],
     "scripts/main.gd": [
+        cut('''		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there. Seed has no picture of its own, so only the hands.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
+			return
+		if keeps != Bag.SEEDS:
+			Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+				heap - Handover.HANDS)
+''', '''		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
+			return
+		Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+			heap - Handover.HANDS)
+'''),
         drop("const CropScene", "const TILL_ENERGY", "const PLANT_ENERGY",
              "const HARVEST_ENERGY", "const SEED_CHANCE", "var _plot", "var _crops",
              "var _tilled", "func _mark_plot", "func _sowable", "func _till",
-             "func _on_plant_requested", "func _place_crop", "func _harvest",
+             "func _sow", "func _place_crop", "func _harvest",
              "func _give_seed", "func _sow_with", "func _show_seeds"),
-        lines("	_player.plant_requested.connect(_on_plant_requested)",
-              "	_hud.seed_picked.connect(_sow_with)",
+        lines("	_hud.seed_picked.connect(_sow_with)",
               "	_craft.seed_picked.connect(_sow_with)",
               "	_mark_plot(cell)"),
         cut('''		return _crops.has(cell) or _fires.has(cell) or _covered(cell)''',
@@ -223,14 +239,30 @@ func key() -> int:
 		_harvest(cell, crop)
 		return
 '''),
-        cut('''		if _bag.held == Toolkit.ROD and _water_near(cell):
+        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, an open furrow takes a seed and the hoe
+		# breaks new ground. One key for all of it, because what he can do is
+		# always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
 		elif _bag.held == Toolkit.HOE:
 			_till(cell)
-		return''', '''		if _bag.held == Toolkit.ROD and _water_near(cell):
+		return''', '''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, and the rod casts a line - which is why neither sleeping nor
+		# fishing needed a key of its own.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
 		return'''),
-        cut('''		_house, _bag.all_seeds(), _bag.sowing)''', '''		_house)'''),
+        cut('''	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
+		_bag.all_seeds(), _bag.sowing)''', '''	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day)'''),
         cut('''	_show_tools()
 	_show_seeds()
 ''', '''	_show_tools()

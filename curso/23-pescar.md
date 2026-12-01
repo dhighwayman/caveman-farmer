@@ -763,15 +763,18 @@ func _process(_delta: float) -> void:
 	_aim(cell)
 	_see_through(cell)
 	_mark_reach(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -822,9 +825,12 @@ func _mark_reach(cell: Vector2i) -> void:
 ```
 <!-- /código -->
 
-Ahora la tecla. Pescar no tiene tecla propia: es `gather` (E). Cuando no hay nada
-que trabajar bajo tus pies, lo que tienes en las manos decide qué significa la
-tecla, y con la caña y agua cerca (`_water_near`) significa lanzar.
+Ahora la tecla. Pescar no tiene tecla propia, como no la tiene dormir: es `gather`
+(E). Cuando no hay nada que trabajar bajo tus pies, dónde estás y lo que tienes en
+las manos deciden qué significa la tecla. Junto a un fuego encendido sigue siendo
+dormir, y eso va primero; si no, con la caña y agua cerca (`_water_near`) significa
+lanzar. Quien quiera pescar en la orilla de al lado de su hoguera tiene que
+apartarse un paso del fuego.
 
 `_cast` busca el banco más cercano a tu alcance (`_shoal_by`), para que el sedal
 vaya a las burbujas que tienes delante y no al primero que encontró el recorrido.
@@ -857,14 +863,21 @@ func _on_gather_requested() -> void:
 		_talk(person)
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line - which is why fishing needed no key
-		# of its own.
-		if _bag.held == Toolkit.ROD and _water_near(cell):
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, and the rod casts a line - which is why neither sleeping nor
+		# fishing needed a key of its own.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
 		return
 

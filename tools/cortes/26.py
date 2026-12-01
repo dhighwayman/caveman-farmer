@@ -94,8 +94,9 @@ var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
 ## for when every picture was ten of PixelLab's generations - have the footing,
 ## the frame and the finished thing. Bruk's granary on its stilts, where the
 ## seed is kept; Ameka's fishing hut with its drying racks; the hunter's
-## smokehouse, hung with meat. Each is what its keeper deals in as much as what
-## it is built of: the smokehouse wants meat for its racks.''',
+## smokehouse, hung with meat. All three are built of what the land gives -
+## wood, stone and thatch - and never of what you hunt or catch: that is what
+## they are for, not what they are made of.''',
             '''## The stores the later teachers want, a picture a stage (`blows` 1): the
 ## first teachers' buildings have two pictures a stage, and these - asked for
 ## when every picture was ten of PixelLab's generations - have the footing, the

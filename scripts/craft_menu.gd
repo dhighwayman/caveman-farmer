@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-## The inventory: who you are, what you carry, and what the house will cost you
-## next.
+## The inventory: who you are and what you carry. What a building still wants,
+## it says itself, in a balloon over it.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made
@@ -22,7 +22,6 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
 	&"meat": $Center/Panel/Box/Columns/Bag/Counters/Meat/Count,
 }
-@onready var _shelter: Label = $Center/Panel/Box/Columns/Bench/Shelter
 @onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
 @onready var _bag: VBoxContainer = $Center/Panel/Box/Columns/Bag
 @onready var _day: Label = $Center/Panel/Box/Columns/Who/Day
@@ -67,14 +66,12 @@ func close() -> void:
 ## Everything on the screen at once, because everything on it comes from the same
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, house: House,
-		seeds := {}, sowing := Crop.NONE) -> void:
+		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE) -> void:
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	_shelter.text = _shelter_text(house, carried)
 	for kind in _seed_rows:
 		var count: int = seeds.get(kind, 0)
 		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
@@ -83,26 +80,6 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		# it: the button says both what you can choose and what you chose.
 		_seed_rows[kind][1].disabled = count <= 0 or kind == sowing
 		_seed_rows[kind][1].text = "Puesta" if kind == sowing else "Sembrar"
-
-
-## What building the shelter would cost you next. The workshop is where you come
-## to ask what you can afford, and a house you have to guess the price of is a
-## house nobody builds.
-static func _shelter_text(house: House, carried: Dictionary) -> String:
-	var stage := House.FLOOR if not house else house.next_stage()
-	if stage == House.DONE:
-		return "Terminado. Duerme dentro."
-	return "%s: %s" % [House.STAGES[stage]["name"],
-		_price(House.STAGES[stage]["costs"], carried)]
-
-
-## A price, and what of it you are short: "1 madera + 2 piedra (falta 1
-## piedra)". The greyed button says no; this says how far off you are.
-static func _price(costs: Dictionary, carried: Dictionary) -> String:
-	var missing := Bag.missing(carried, costs)
-	if missing.is_empty():
-		return Bag.bill(costs)
-	return "%s (%s)" % [Bag.bill(costs), Bag.lacking(missing).to_lower()]
 
 
 ## The seed shelf: one row per crop, with what you have of it and a button that

@@ -174,6 +174,20 @@ func next_after(who: int) -> void:
 			send_for(next, NEXT_TEACHER)
 
 
+## Where everybody about is, for the map: whoever is streamed in where they
+## stand, everybody else where their routine has them now. A teacher who has
+## not come yet is nowhere, as in `stream`.
+func whereabouts() -> Dictionary:
+	var out := {}
+	var phase: int = clock.moment()[1]
+	for who: int in Folk.KINDS:
+		if folk.has(who):
+			out[who] = Grid.world_to_cell(folk[who].position)
+		elif not (Folk.KINDS[who].has("teaches") and state(who) < Folk.ASKING):
+			out[who] = _spot_of(who, phase)[0]
+	return out
+
+
 ## The tools somebody has shown him how to make, as a set.
 func taught() -> Dictionary:
 	var out := {}

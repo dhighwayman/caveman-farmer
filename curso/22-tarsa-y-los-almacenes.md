@@ -332,7 +332,8 @@ y cada fila gana `store`: el rectángulo del montón donde se deja lo que traes,
 uno vacío. En la carpintería es la pila de troncos; en la cantería, la de
 bloques.
 
-`at_store` dice si estás bastante cerca del montón (`STORE_REACH`), y
+`at_store` dice si estás bastante cerca del montón (`STORE_REACH`),
+`store_spot` dónde está su centro en el mundo (adonde vuela lo que dejas), y
 `store_lit` lo ilumina. El montón es parte del dibujo de la habitación, así que
 no hay un nodo al que cambiarle el color: se ilumina volviendo a dibujar su
 esquina del dibujo, más clara, con el mismo `Harvestable.LIT` con que se ilumina
@@ -512,6 +513,11 @@ func master_spot() -> Vector2:
 	return position + ROOMS[kind]["master"]
 
 
+## The middle of the store's heap, in the world: where what is put away goes.
+func store_spot() -> Vector2:
+	return position + (ROOMS[kind]["store"] as Rect2).get_center()
+
+
 ## Whether he is close enough to the store to put something in it.
 func at_store(at: Vector2) -> bool:
 	var store: Rect2 = ROOMS[kind]["store"]
@@ -659,9 +665,15 @@ func put_away(keeps: StringName) -> int:
 
 En `main.gd`, `_storable` contesta qué material se llevaría el almacén si
 pulsaras la tecla de acción ahora mismo: el que guarda, si estás junto al montón
-y llevas algo de él. Si no, nada. `_act_indoors` lo pregunta primero: se agacha
-(`PLANT`), y al llegar el golpe vacía en el montón lo que llevas de eso y
-actualiza los contadores.
+y llevas algo de él. Si no, nada. `_act_indoors` lo pregunta primero, y dejar
+algo en el montón se ve como cualquier otra entrega: se vuelve hacia el montón,
+tiende los brazos (`Player.GIVE`, el gesto de pagar a un maestro) y lo que lleva
+vuela hasta él con `Handover.pay`, como los materiales que le das a Urko. `pay`
+lanza desde la altura de las manos (`Handover.HANDS`) en las dos puntas; aquí el
+destino es el propio montón, en el suelo, y por eso se le resta `HANDS` a
+`store_spot()`. Al llegar el golpe de la animación vacía en el montón lo que
+llevas de eso y actualiza los contadores. Si no hay montón, lo demás sigue como
+estaba: el maestro, y si no el hogar, que se enciende o, en tu casa, te acuesta.
 
 <!-- código: scripts/main.gd _storable _act_indoors -->
 **`scripts/main.gd`** (cambios)
@@ -687,8 +699,14 @@ func _storable() -> StringName:
 func _act_indoors() -> void:
 	var keeps := _storable()
 	if keeps != &"":
-		if not _player.act(Player.PLANT):
+		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
 			return
+		Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+			heap - Handover.HANDS)
 		await _player.action_hit
 		_bag.put_away(keeps)
 		_sound.play(&"recoger")
@@ -698,8 +716,13 @@ func _act_indoors() -> void:
 	if person:
 		_talk(person)
 		return
-	if _room.at_hearth(_player.position) and not _room.lit:
-		_light_hearth()
+	# At the hearth: cold, the key lights it; burning, in your own room, you
+	# lie down beside it - the same rule as outside, a fire to sleep by.
+	if _room.at_hearth(_player.position):
+		if not _room.lit:
+			_light_hearth()
+		elif _room.kind == House.HOME:
+			_sleep()
 ```
 <!-- /código -->
 
@@ -738,15 +761,18 @@ func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -800,7 +826,8 @@ el pico, y la cámara se va a enseñarte su solar, a la izquierda de tu casa.
 
 Levanta la carpintería si no lo habías hecho y entra con madera en la bolsa.
 Acércate a la pila de troncos de la izquierda: se ilumina, y Urko no. Pulsa
-**E**: se agacha, la madera de la bolsa pasa al almacén, y el contador de la
-bolsa baja a cero mientras el total de arriba sigue igual. Sal y entrega madera
-a cualquier obra con **B**: sale de la bolsa primero y luego de la pila. Haz lo
+**E**: se vuelve hacia la pila, tiende los brazos, los troncos vuelan hasta ella,
+y el contador de la bolsa baja a cero mientras el total de arriba sigue igual. Sal y entrega madera
+a cualquier obra con **E** a su lado: sale de la bolsa primero y luego de la
+pila. Haz lo
 mismo con piedra en la cantería cuando esté terminada.

@@ -19,7 +19,7 @@ extends Control
 ## Nothing on top of the map is in the picture. You, the house, the fires and the
 ## bridges are placed from world coordinates, so they stay exactly right however
 ## the map is drawn - which is also why the picture fills its square edge to
-## edge, with no frame and no margin of its own.
+## edge, with no margin of its own: the frame round it is drawn by `_draw`.
 
 ## The picture, and the two numbers that place things on it.
 ##
@@ -30,14 +30,18 @@ const MAP := preload("res://assets/ui/map.png")
 const STEP := 2
 const ZOOM := 3
 
-## And the close-up it opens on: `draw_map.gd`'s `DETAIL` pixels a cell, every
-## tree and stone on it, seen through a `WINDOW` that starts on you and pans
-## (`PAN` pixels a second) with the walking keys. `Z`, or the wheel, swaps
-## between it and the whole world.
+## And the close-up: `draw_map.gd`'s `DETAIL` pixels a cell, every tree and stone
+## on it. The map is seen through a `WINDOW` that starts on you and pans (`PAN`
+## window pixels a second) with the walking keys, at one of `LEVELS` - map
+## pixels a cell, from the whole world to close up, opening on `OPENS`. Each
+## level is a whole multiple of one of the two pictures, the whole map below
+## `DETAIL` and the close-up from it, so zooming never resamples a pixel.
 const DETAIL_MAP := preload("res://assets/ui/map_detail.png")
 const DETAIL := 4
 const WINDOW := Vector2(560.0, 420.0)
 const PAN := 260.0
+const LEVELS := [1.5, 3.0, 4.0, 8.0, 12.0]
+const OPENS := 2
 
 ## What you have put on the map yourself, drawn over the terrain, and how far its
 ## dark outline sticks out past it.
@@ -76,6 +80,10 @@ var _you_cell := YOU_SHEET.get_size() / Vector2(Player.WALK_FRAMES, Player.HEADI
 ## the point, because that is where a standing figure goes, so the only thing on
 ## the map that is actually at your cell is this: a dark smudge under his feet.
 const SOLE := Vector2(9.0, 3.0)
+## How big somebody else is on the map, next to you. The one thing on the map
+## drawn smaller than its picture, on purpose: a village of full-size people
+## would hide the village.
+const PERSON := 0.5
 const SHADOW := Color(0.07, 0.06, 0.05, 0.55)
 
 const BACK := Color(0.09, 0.08, 0.06, 0.94)
@@ -112,12 +120,20 @@ const MIST := Color(0.09, 0.08, 0.06, 0.93)
 
 var _fog: ImageTexture = null
 var _fog_detail: ImageTexture = null
-var _whole := false
-var _pan := Vector2.ZERO
+var _level := OPENS
+## The cell in the middle of the window.
+var _view := Vector2.ZERO
 var _you := Vector2i.ZERO
 var _house_at := []
 var _fires := []
 var _decks := []
+## Who -> the cell they are on (`Village.whereabouts`), and their sheets, loaded
+## once, when the map is opened, rather than while it draws.
+var _people := {}
+var _sheets := {}
+## What has been seen, a byte per `FOG` block (empty: everything): nobody is
+## shown under the mist, or the map would give away where people live.
+var _seen := PackedByteArray()
 var _time := 0.0
 
 
@@ -128,15 +144,20 @@ func _ready() -> void:
 ## Everything that is yours, handed over when the map is opened. Nothing is kept
 ## between openings, because `main.gd` is where all of it lives.
 func show_world(you: Vector2i, house: Array, fires: Array, decks: Array,
-		seen := PackedByteArray()) -> void:
+		people: Dictionary, seen := PackedByteArray()) -> void:
 	_fog = _mist(seen, MAP.get_size()) if not seen.is_empty() else null
 	_fog_detail = _mist(seen, DETAIL_MAP.get_size()) if not seen.is_empty() else null
 	_you = you
-	_whole = false
-	_pan = _clamped(Vector2(you) * DETAIL - WINDOW * 0.5)
+	_level = OPENS
+	_view = Vector2(you) + Vector2(0.5, 0.5)
 	_house_at = house
 	_fires = fires
 	_decks = decks
+	_people = people
+	_seen = seen
+	for who: int in people:
+		if not _sheets.has(who):
+			_sheets[who] = Folk.sheet_of(who)
 	set_process(true)
 	queue_redraw()
 
@@ -147,30 +168,47 @@ func rest() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _whole:
-		_pan = _clamped(_pan + Input.get_vector("move_left", "move_right", "move_up",
-			"move_down") * PAN * delta)
+	# The same speed across the window whatever the zoom, so a key held pans a
+	# screenful in the same time close up as far out.
+	_view = (_view + Input.get_vector("move_left", "move_right", "move_up",
+		"move_down") * PAN / _scale() * delta).clamp(Vector2.ZERO, Vector2(World.SIZE))
 	queue_redraw()
 
 
-## Between the close-up and the whole world.
-func toggle_whole() -> void:
-	_whole = not _whole
+## Closer (`by` 1) or further out (-1), keeping the middle of the window where it
+## is.
+func zoom(by: int) -> void:
+	_level = clampi(_level + by, 0, LEVELS.size() - 1)
 	queue_redraw()
 
 
-func _clamped(pan: Vector2) -> Vector2:
-	return pan.clamp(Vector2.ZERO, DETAIL_MAP.get_size() - WINDOW)
-
-
-## How many map pixels a cell is, and which map pixel is at the window's
-## corner, for the view showing.
+## How many map pixels a cell is at this zoom.
 func _scale() -> float:
-	return float(ZOOM) / STEP if _whole else float(DETAIL)
+	return LEVELS[_level]
 
 
+## The picture this zoom is drawn from, and how many of its pixels a cell is.
+func _source() -> Texture2D:
+	return MAP if _scale() < DETAIL else DETAIL_MAP
+
+
+func _native() -> float:
+	return float(ZOOM) / STEP if _scale() < DETAIL else float(DETAIL)
+
+
+## How much of the window the map fills: all of it, unless the whole world is
+## smaller than that.
+func _span() -> Vector2:
+	return (Vector2(World.SIZE) * _scale()).min(WINDOW)
+
+
+## Which zoomed pixel is at the window's corner: the view's middle, kept inside
+## the world, and on a whole pixel of the picture so it is never resampled.
 func _corner() -> Vector2:
-	return Vector2.ZERO if _whole else _pan.round()
+	var most := Vector2(World.SIZE) * _scale() - _span()
+	var corner := (_view * _scale() - _span() * 0.5).clamp(Vector2.ZERO, most)
+	var times := _scale() / _native()
+	return (corner / times).round() * times
 
 
 ## Where a cell's middle is, from the window's corner.
@@ -179,21 +217,20 @@ func _place(cell: Vector2i) -> Vector2:
 
 
 func _draw() -> void:
-	var span := MAP.get_size() if _whole else WINDOW
+	var span := _span()
 	var panel := Rect2(((size - span) * 0.5).round()
 		- Vector2(PAD, PAD), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER))
 	draw_rect(panel, BACK)
 	draw_rect(panel, FRAME, false, 1.0)
 
 	var at := panel.position + Vector2(PAD, PAD)
-	if _whole:
-		draw_texture(MAP, at)
-		if _fog:
-			draw_texture(_fog, at)
-	else:
-		draw_texture_rect_region(DETAIL_MAP, Rect2(at, span), Rect2(_corner(), span))
-		if _fog_detail:
-			draw_texture_rect_region(_fog_detail, Rect2(at, span), Rect2(_corner(), span))
+	var times := _scale() / _native()
+	var region := Rect2(_corner() / times, span / times)
+	var detail := _source() == DETAIL_MAP
+	draw_texture_rect_region(_source(), Rect2(at, span), region)
+	var fog := _fog_detail if detail else _fog
+	if fog:
+		draw_texture_rect_region(fog, Rect2(at, span), region)
 
 	for deck: Vector2i in _decks:
 		_mark(at, deck, BRIDGE)
@@ -201,6 +238,8 @@ func _draw() -> void:
 		_mark(at, fire, FIRE)
 	for cell: Vector2i in _house_at:
 		_mark(at, cell, HOUSE)
+	for who: int in _people:
+		_mark_person(at, who, _people[who])
 	_mark_you(at)
 
 	var font := get_theme_default_font()
@@ -209,8 +248,8 @@ func _draw() -> void:
 	draw_string(font, line, "Estoy en %s"
 		% World.ZONES[World.zone_at(_you)]["name"],
 		HORIZONTAL_ALIGNMENT_LEFT, span.x, font_size, INK)
-	draw_string(font, line, ("Z: de cerca" if _whole else "Flechas: mover  Z: todo")
-		+ "  M: cerrar", HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
+	draw_string(font, line, "Flechas: mover  Z / X: acercar / alejar  M: cerrar",
+		HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
 
 
 ## How many blocks the world is, a side.
@@ -232,7 +271,7 @@ static func _mist(seen: PackedByteArray, to: Vector2i) -> ImageTexture:
 
 func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 	var middle := _place(cell)
-	if not _whole and not Rect2(Vector2.ZERO, WINDOW).has_point(middle):
+	if not Rect2(Vector2.ZERO, _span()).has_point(middle):
 		return
 	var box := Rect2((at + middle - Vector2(MARK, MARK) * 0.5).round(), Vector2(MARK, MARK))
 	draw_rect(box.grow(EDGE), OUTLINE)
@@ -247,8 +286,7 @@ func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 ## frame, while the smudge under him stays on the cell he is really on.
 func _mark_you(at: Vector2) -> void:
 	var middle := (at + _place(_you)).round()
-	var span := MAP.get_size() if _whole else WINDOW
-	if not Rect2(at, span).has_point(middle):
+	if not Rect2(at, _span()).has_point(middle):
 		return
 	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
 
@@ -259,3 +297,23 @@ func _mark_you(at: Vector2) -> void:
 		middle.y - _you_cell.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
 	box.y = maxf(box.y, at.y)
 	draw_texture_rect_region(YOU_SHEET, Rect2(box, _you_cell), cut)
+
+
+## Somebody else, small: their own sheet's front row, standing, at half size
+## with no bob, so the people of the place are on the map without anyone being
+## mistaken for you.
+func _mark_person(at: Vector2, who: int, cell: Vector2i) -> void:
+	var block := cell / FOG
+	if not _seen.is_empty() and not _seen[block.y * blocks().x + block.x]:
+		return
+	var middle := (at + _place(cell)).round()
+	if not Rect2(at, _span()).has_point(middle):
+		return
+	var sheet: Texture2D = _sheets[who]
+	var frame := sheet.get_size() / Vector2(Villager.FRAMES, Player.HEADINGS)
+	var small := (frame * PERSON).round()
+	draw_rect(Rect2(middle - SOLE * 0.25, SOLE * 0.5), SHADOW)
+	var box := Vector2(middle.x - small.x * 0.5, middle.y - small.y).round()
+	box.y = maxf(box.y, at.y)
+	draw_texture_rect_region(sheet, Rect2(box, small),
+		Rect2(Vector2(Villager.STANDING, Player.SOUTH) * frame, frame))

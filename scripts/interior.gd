@@ -186,6 +186,11 @@ func master_spot() -> Vector2:
 	return position + ROOMS[kind]["master"]
 
 
+## The middle of the store's heap, in the world: where what is put away goes.
+func store_spot() -> Vector2:
+	return position + (ROOMS[kind]["store"] as Rect2).get_center()
+
+
 ## Whether he is close enough to the store to put something in it.
 func at_store(at: Vector2) -> bool:
 	var store: Rect2 = ROOMS[kind]["store"]

@@ -5,8 +5,8 @@ despiertas, y fuera de casa sólo se puede dormir junto a un fuego. En esta lecc
 llega Ruma, la que cuida el fuego y la quinta maestra de la cadena: te enseña a
 hacer una hoguera que se lleva en la mano y se planta donde haga falta. Con ella
 puedes trabajar lejos del pueblo y dormir allí. Y como es el primer fuego que
-no es el del claro, es también el primero que se apaga: arde tres noches, y
-luego pide su leña para volver a prender.
+no es el del claro, es también el primero que se apaga: arde una noche, y luego
+pide su leña para volver a prender.
 
 ## Ruma
 
@@ -190,10 +190,9 @@ La hoguera ya era una herramienta desde la lección 20, con una fila rara en
 `acts: Player.PLANT`, porque dejar un fuego en el suelo es el mismo gesto agachado
 que meter una semilla. Faltaba lo que hace la tecla.
 
-Y la tecla es otra vez `gather` (E). Es la misma regla que siguen la caña y la
-azada: cuando no hay nada que trabajar bajo tus pies, lo que llevas en las manos
-decide qué significa. Con la hoguera en las manos, la planta. Ni pescar ni encender
-un fuego han necesitado una tecla propia.
+Y la tecla es otra vez `gather` (E). Es la misma regla que siguen la caña, el
+surco y la azada: cuando no hay nada que trabajar bajo tus pies, lo que llevas en
+las manos decide qué significa. Con la hoguera en las manos, la planta.
 
 `_light_fire` comprueba que la casilla está libre (que se puede pisar y no hay un
 prop, un cultivo ni otro fuego; si no, destellan los materiales), cobra
@@ -240,9 +239,12 @@ func _place_fire(cell: Vector2i) -> Campfire:
 
 Hasta ahora el único fuego de fuera era el del claro, que arde siempre. Una hoguera
 plantada no: es un campamento pequeño, no una dirección permanente. Arde
-`NIGHTS` noches, tres, y cada vez que duermes a su lado `burn()` quema una. Eso
-es lo que hace que dormir cueste algo más que la noche misma. La hoguera del
-claro (`everlasting`) no quema ninguna.
+`NIGHTS` noches, una sola, y cada vez que duermes a su lado `burn()` quema una:
+el fuego es para esta noche, y el de mañana vuelve a querer su leña. Eso es lo que
+hace que dormir cueste algo más que la noche misma, y que un campamento sea algo
+que se mantiene y no algo que se tiene. Es un número y no una regla porque
+podría ser otro: el contador funciona igual con una noche que con tres. La
+hoguera del claro (`everlasting`) no quema ninguna.
 
 Cero noches no es desaparecer: el fuego se apaga y se queda donde está, un
 anillo de piedras ennegrecidas, y un poco de leña lo vuelve a encender
@@ -253,9 +255,10 @@ la madera.
 En `scripts/campfire.gd` todo esto es un solo número, `_nights`, y lo que se
 pregunta sobre él:
 
-- `lit()` es si le queda alguna noche. `_draw` dibuja la fila `OUT` de
-  `campfire.png` (el anillo frío, sin luz ni llamas) si no, y la fila `EMBERS`
-  en su última noche: así avisa de que se acaba sin poner un número encima.
+- `lit()` es si le queda alguna noche. Si no, `_draw` dibuja la fila `OUT` de
+  `campfire.png` (el anillo frío, sin luz ni llamas). La fila `EMBERS` (brasas)
+  sigue en el dibujo pero ya no se usa: con una sola noche no hay una última
+  noche distinta de las demás que avisar.
 - `burn()` quita una noche; con la última, apaga el `_process`, porque en un
   anillo frío no se mueve nada. `relight()` le devuelve las `NIGHTS` noches y
   vuelve a empezar la animación.
@@ -268,10 +271,10 @@ pregunta sobre él:
 **`scripts/campfire.gd`** (cambios)
 
 ```gdscript
-## How many nights one fire lasts. Three, so a fire is a small camp rather than a
-## permanent address: enough to work a corner of the map out and come back, not
-## enough to forget you ever built one.
-const NIGHTS := 3
+## How many nights one fire lasts. One: a fire is for tonight, and tomorrow's
+## wants its wood again - which is what makes a camp something you keep up
+## rather than something you have.
+const NIGHTS := 1
 const ASK_ABOVE := 34.0
 ```
 
@@ -280,21 +283,15 @@ const ASK_ABOVE := 34.0
 ```gdscript
 var _nights := NIGHTS
 var _time := 0.0
-## The balloon over a cold one, asking for its wood, and what it asked last.
-var _asking: Speech
+
+
+var _balloon: Speech
+## What a cold one asked for last, so it only speaks up when that changes.
 var _asked := {}
 
 
-func _ready() -> void:
-	# Always, so a fire keeps flickering behind the workshop screen. It costs
-	# nothing and a frozen fire under a paused menu looks broken.
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Already roaring: nobody saw it catch.
-	if everlasting:
-		_time = float(FRAMES) / FPS
-	_asking = Speech.new()
-	_asking.above = ASK_ABOVE
-	add_child(_asking)
+func say(signs: Array) -> void:
+	...
 
 
 ## Says over itself, cold, what it takes to burn again - `wants`, in pictures -
@@ -306,9 +303,9 @@ func ask(on: bool, wants: Dictionary) -> void:
 		return
 	_asked = wanted
 	if wanted.is_empty():
-		_asking.release()
+		_balloon.release()
 	else:
-		_asking.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
+		_balloon.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
 
 
 func _process(delta: float) -> void:
@@ -331,7 +328,7 @@ func burn() -> void:
 		queue_redraw()
 
 
-## Lights it again with a full stack of nights. From the first frame of catching,
+## Lights it again for its night. From the first frame of catching,
 ## because a fire that comes back already roaring has skipped the part where you
 ## got it going.
 func relight() -> void:
@@ -353,8 +350,6 @@ func _draw() -> void:
 	var frame := int(_time * FPS)
 	if frame < FRAMES:
 		row = CATCHING
-	elif _nights <= 1:
-		row = EMBERS
 	draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
 		Rect2(Vector2(frame % FRAMES, row) * size, size))
 ```
@@ -365,10 +360,10 @@ cerca (a menos de `FIRE_ASKS`, salvo mientras construyes), con el mismo `RELIGHT
 del hogar de la casa. Y el pensamiento `junto_al_fuego` sólo cuenta ya los
 fuegos encendidos: volver a un anillo frío no es volver a un fuego. Por lo mismo,
 `_fire_near` ya no devuelve un fuego apagado, y no se puede dormir junto a él. Y
-`_on_rest_requested` quema una noche del fuego junto al que duermes, en el
-momento en que se queda dormido.
+`_sleep` quema una noche del fuego junto al que duermes (`burn`), en el momento en
+que se queda dormido.
 
-<!-- código: scripts/main.gd _process _fire_near _on_rest_requested -->
+<!-- código: scripts/main.gd _process _fire_near _sleep -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -401,16 +396,20 @@ func _process(_delta: float) -> void:
 	_mark_plot(cell)
 	_mark_reach(cell)
 	# A cold fire near you asks for its wood; a burning one, the first time you
-	# come back to one, is where a night's sleep gives you your strength back.
-	var by_fire := false
+	# come back to one, says over itself what a night beside it is worth - the
+	# fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
 		fire.ask(not _building and near, RELIGHT)
-		by_fire = by_fire or (near and fire.lit())
-	if not by_fire:
+		if near and fire.lit():
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -454,13 +453,14 @@ func _fire_near(cell: Vector2i) -> Campfire:
 ## it burns one of its nights for the trouble, and a roof over the two of you is
 ## what makes the difference between waking up whole and waking up most of the
 ## way there.
-func _on_rest_requested() -> void:
+func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
 	if _resting:
 		return
-	# Indoors needs no fire: it is the room with the roof over it, and the
-	# whole of a night's sleep.
+	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
 	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
 	if not fire and not _indoors:
 		_hud.deny_energy()
@@ -506,10 +506,16 @@ casilla de un fuego no puede haber otra cosa, y antes de lo que llevas en las
 manos porque, con la hoguera nueva en las manos junto a una apagada, plantar otra
 al lado no es lo que nadie quiere decir.
 
-Si no hay ninguna, la tecla sigue la misma regla que con la caña y la azada:
-cuando no hay nada que trabajar bajo tus pies, lo que llevas en las manos decide
-qué significa. Con la hoguera en las manos, `_light_fire` la planta. Ni pescar ni
-encender un fuego han necesitado una tecla propia.
+Si no hay ninguna, la tecla sigue la misma regla que con la caña, el surco y la
+azada: cuando no hay nada que trabajar bajo tus pies, dónde estás y lo que llevas
+en las manos deciden qué significa. La rama de las manos vacías gana una pregunta,
+y el orden queda así: junto a un fuego encendido, duermes (`_sleep`, que sigue
+yendo primero); con la hoguera en las manos, `_light_fire` la planta; con la caña
+junto al agua, lanza; sobre un surco abierto, siembra; con la azada, labra. La
+hoguera va antes que las otras herramientas porque llevarla en las manos no tiene
+otro sentido que ponerla en el suelo; para plantarla, apártate un paso de la que
+ya arde, o la tecla te acostará. Ni dormir, ni pescar, ni sembrar, ni encender un
+fuego han necesitado una tecla propia.
 
 `_relight` es como encender el hogar de la casa (`_light_hearth`): comprueba la
 leña (`RELIGHT`) y la energía **antes** de nada, se agacha, cobra con `_pay` y,
@@ -531,6 +537,10 @@ func _on_gather_requested() -> void:
 		_talk(person)
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
@@ -549,14 +559,19 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line and the hoguera goes in the ground -
-		# which is why neither fishing nor lighting a fire needed a key of its
-		# own.
-		if _bag.held == Toolkit.FIRE:
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed and the hoe breaks new ground. One key for all of
+		# it, because what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
 			_light_fire(cell)
 		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
 		elif _bag.held == Toolkit.HOE:
 			_till(cell)
 		return
@@ -646,12 +661,12 @@ Pulsa **F5**. Ruma llega después de que Bruk te enseñe la azada. Habla con ell
 
 Cógela (**1**), aléjate del claro y pulsa **E** en una casilla libre: se agacha y
 aparece una hoguera que prende, y el hueco de la barra se vacía. Pulsa **E** en
-el agua, en un arbusto o encima de otro fuego y sólo destellan los materiales.
+una casilla que no está libre, por ejemplo encima de un cultivo que todavía no
+ha madurado, y sólo destellan los materiales.
 
-Duerme junto a tu hoguera nueva con **R**. A la mañana siguiente sigue ardiendo;
-después de la segunda noche está en brasas; después de la tercera es un anillo
-de piedras frías, sin luz. Al acercarte, el anillo pide su leña en un bocadillo
-(dos troncos, flecha, fuego), y **R** a su lado sólo hace parpadear la barra de
-energía. Con dos troncos en la bolsa, pulsa **E** junto a él: se agacha, el fuego
-vuelve a prender y el bocadillo desaparece. La hoguera del claro, mientras
+Duerme junto a tu hoguera nueva con **E**. A la mañana siguiente es un anillo de
+piedras frías, sin luz. Al acercarte, el anillo pide su leña en un bocadillo (dos
+troncos, flecha, fuego), y a su lado ya no puedes dormir. Con dos troncos en la
+bolsa, pulsa **E** junto a él: se agacha, el fuego vuelve a prender y el bocadillo
+desaparece; esa noche puedes volver a dormir a su lado. La hoguera del claro, mientras
 tanto, sigue ardiendo como siempre.

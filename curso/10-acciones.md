@@ -85,7 +85,6 @@ position_smoothing_speed = 8.0
 class_name Player
 extends CharacterBody2D
 
-signal plant_requested
 signal gather_requested
 ## Emitted on the frame the hands land, so what the action does happens when it
 ## looks like it should. For an action that runs into another one - a cast into
@@ -486,9 +485,7 @@ func _turn(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("plant"):
-		plant_requested.emit()
-	elif event.is_action_pressed("gather"):
+	if event.is_action_pressed("gather"):
 		gather_requested.emit()
 ```
 <!-- /código -->
@@ -520,9 +517,10 @@ Lo nuevo, por partes:
   pase cuando parece que pasa.
 - **`facing_step()`** dice a qué casilla vecina mira, contando las diagonales como
   de lado (una casilla tiene cuatro lados, no ocho).
-- **`_unhandled_input`** convierte las teclas en señales: `gather` (**E** o **F**)
-  emite `gather_requested` y `plant` (**Espacio**) emite `plant_requested`, que
-  todavía nadie escucha. El jugador no decide qué hacer con la tecla: sólo avisa.
+- **`_unhandled_input`** convierte la tecla en una señal: `gather` (**E** o **F**)
+  emite `gather_requested`. Es la única tecla de acción del juego: golpear, coger
+  y, más adelante, construir y sembrar. El jugador no decide qué hacer con ella:
+  sólo avisa, y `main.gd` mira qué hay delante y qué lleva en las manos.
 
 `length_of` calcula cuánto dura una acción entera, cadena incluida; la usará el
 sueño.

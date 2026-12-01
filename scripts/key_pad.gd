@@ -1,7 +1,7 @@
 class_name KeyPad
 extends BoxContainer
 
-## The on-screen buttons: the two things you do, and the screens you open.
+## The on-screen buttons: the one key you do things with, and the screens you open.
 ##
 ## The whole of this file is one idea, and it is the reason there is no second
 ## copy of anything here. A button does not call `main.gd`, and it does not emit a
@@ -17,7 +17,7 @@ extends BoxContainer
 ## That goes through Godot's own input pipeline, so `_unhandled_input` sees it
 ## exactly as it sees the keyboard and `event.is_action_pressed("craft")` is true
 ## for both. Every rule about what a key does - that `E` means a cast with the rod
-## out, that `B` on a bank lays a bridge, that the workshop closes itself because
+## out and a bridge on a bank, that the workshop closes itself because
 ## it is paused - keeps working without knowing that buttons exist, and there is
 ## no second path to keep in step with the first.
 ##
@@ -35,18 +35,12 @@ const PADS := {
 	&"do": [
 		{"label": "Actuar", "key": "E", "action": &"gather",
 			"icon": preload("res://assets/ui/icon_act.png")},
-		{"label": "Sembrar", "key": "Espacio", "action": &"plant",
-			"icon": preload("res://assets/ui/icon_sow.png")},
 	],
 	&"open": [
 		{"label": "Inventario", "key": "I", "action": &"craft",
 			"icon": preload("res://assets/ui/icon_workshop.png")},
 		{"label": "Mapa", "key": "M", "action": &"map",
 			"icon": preload("res://assets/ui/icon_map.png")},
-		{"label": "Construir", "key": "B", "action": &"build",
-			"icon": preload("res://assets/ui/icon_build.png")},
-		{"label": "Dormir", "key": "R", "action": &"rest",
-			"icon": preload("res://assets/ui/icon_sleep.png")},
 	],
 }
 
@@ -58,11 +52,11 @@ const TALL := {&"do": 30.0, &"open": 30.0}
 
 ## Which of the two runs down the screen instead of across it.
 ##
-## Once the buttons carried pictures they got wide enough that four of them across
-## the bottom left reached into the quick bar, which is centred there. Stacking the
-## four is not a workaround for that - it is the better shape anyway: the two you
-## press all day stay under your right hand, and the four you open things with are
-## a column you scan rather than a row you read.
+## Once the buttons carried pictures they got wide enough that a row of them
+## across the bottom left reached into the quick bar, which is centred there.
+## Stacking them is not a workaround for that - it is the better shape anyway: the
+## one you press all day stays under your right hand, and the ones you open things
+## with are a column you scan rather than a row you read.
 const DOWN := &"open"
 
 ## Which group this row holds. Set it in the scene.

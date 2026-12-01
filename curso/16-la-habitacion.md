@@ -4,8 +4,8 @@ Hasta ahora la casa terminada era un tejado que se desvanecía al pasar por deba
 se veía un suelo de cinco casillas por tres, bastante para estar de pie y poco
 para vivir. Al terminar esta lección la puerta de la casa lleva a una habitación
 de verdad, siete casillas por seis, con un hogar de piedras en el centro que se
-enciende con dos troncos y arde hasta que duermes. Dormir dentro ya no necesita
-hoguera.
+enciende con dos troncos y arde hasta que duermes. Dormir dentro, junto a ese
+hogar, es una noche entera bajo techo.
 
 ## La habitación está en otra parte
 
@@ -111,21 +111,9 @@ distancias distintas, `HEARTH_ASKS` y `HEARTH_REACH`: te lo pide antes de que
 llegues.
 
 El bocadillo del hogar se coloca a la misma altura que el de una hoguera, por
-encima de las piedras, donde irían las llamas. Esa altura es una constante nueva
-de `scripts/campfire.gd`, `ASK_ABOVE`, y la habitación la lee de ahí en vez de
-tener su propio número: así los dos fuegos piden a la misma altura.
-
-<!-- código: scripts/campfire.gd -->
-**`scripts/campfire.gd`** (cambios)
-
-```gdscript
-## How far over its base a cold fire's balloon ends, in pixels: above the
-## stones, about where the flames would be.
-const ASK_ABOVE := 34.0
-
-const SHEET := preload("res://assets/campfire.png")
-```
-<!-- /código -->
+encima de las piedras, donde irían las llamas: la habitación lee
+`Campfire.ASK_ABOVE` (de la lección anterior) en vez de tener su propio número,
+así que los dos fuegos piden a la misma altura.
 
 `_draw` pinta primero un rectángulo oscuro enorme alrededor. La pantalla es más
 grande que la habitación, y así lo que se ve más allá de las paredes es negro y
@@ -340,7 +328,7 @@ techo se duerme y se recupera todo. Es una fila más de `HINTS` en
 ## words to think them in.
 const HINTS := {
 	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
+		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
 	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
 		"text": "No me tengo en pie. Me hace falta una hoguera."},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
@@ -478,15 +466,18 @@ func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -566,93 +557,30 @@ func _frame_camera(room: Rect2) -> void:
 
 ## Las teclas dentro
 
-Dentro no se construye (`B` no hace nada) y sólo se duerme en tu propia
-habitación: más adelante habrá habitaciones de otros. Los pasos
-suenan a piedra en `_on_stepped`, sin preguntarle al mundo qué zona pisa.
+Dentro, la tecla de acción no construye ni trabaja el suelo: `_on_gather_requested`
+manda antes a `_act_indoors`, que se explica abajo. Los pasos suenan a piedra en
+`_on_stepped`, sin preguntarle al mundo qué zona pisa.
 
-Dormir dentro no necesita hoguera: es la habitación con el techo encima, la noche
-entera. `_on_rest_requested` deja `fire` vacío si estás dentro, y cuenta
-`_indoors` como bajo techo. Al despertar, el hogar se ha apagado: arde toda la
-noche y por la mañana es ceniza.
-
-<!-- código: scripts/main.gd _unhandled_input _on_stepped _on_rest_requested -->
+<!-- código: scripts/main.gd _on_stepped -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## Opening the workshop and reaching for a tool live here rather than in the
-## player, because what you own is here. Note that closing the workshop does
-## *not*: it pauses the tree, and a paused node gets no input, so the screen has
-## to let itself out.
-func _unhandled_input(event: InputEvent) -> void:
-	# Building is a walk the game takes for you, and nothing starts until it is
-	# over - not even the workshop, which would pause him halfway round.
-	if _building:
-		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
-		get_viewport().set_input_as_handled()
-		return
-
-
 func _on_stepped() -> void:
 	if _indoors:
 		_sound.play(&"paso_piedra")
 		return
 	_sound.play(World.ZONES[World.zone_at(_player_cell())]["step"])
-
-
-## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
-##
-## This is the one rule the night got: time no longer hands your energy back and
-## neither does lying down on bare ground. A fire has to be burning next to you,
-## it burns one of its nights for the trouble, and a roof over the two of you is
-## what makes the difference between waking up whole and waking up most of the
-## way there.
-func _on_rest_requested() -> void:
-	# The animation and the blink are both awaited, so guard against lying down
-	# twice while they play.
-	if _resting:
-		return
-	# Indoors needs no fire: it is the room with the roof over it, and the
-	# whole of a night's sleep.
-	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
-	if not fire and not _indoors:
-		_hud.deny_energy()
-		return
-	if not _player.act(Player.REST):
-		return
-	_resting = true
-
-	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
-
-	# He sits down, settles, and falls asleep. Only then does the screen go: the
-	# old cut came a third of a second after the key, which read as a teleport.
-	await _player.action_hit
-	await _hud.blink()
-
-	_clock.skip_to_dawn()
-	# The hearth burns through the night and is ash by morning.
-	_rooms[House.HOME].lit = false
-	# Never less than you lay down with. A rough night tops you up to what bare
-	# ground allows; it does not take away what an early night had left you.
-	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
-	_hud.show_energy(_energy, MAX_ENERGY)
-	_player.tired = _tired()
-	_resting = false
 ```
 <!-- /código -->
 
-## Encender el hogar
+## Encender el hogar y dormir junto a él
 
 La tecla de acción (`gather`, E) dentro de una habitación no recoge nada:
-`_on_gather_requested` la manda a `_act_indoors`, que de momento sólo sabe
-encender el hogar. Es el primer fuego que enciendes tú, y trae lo que cuesta:
+`_on_gather_requested` la manda a `_act_indoors`, que de momento sólo sabe hacer
+algo junto al hogar (`at_hearth`), y es la misma regla que fuera: si está frío, lo
+enciende; si arde y la habitación es la tuya (`House.HOME`; más adelante habrá
+habitaciones de otros), te tumbas a dormir. Encenderlo es el primer fuego que
+enciendes tú, y trae lo que cuesta:
 
 - `RELIGHT` es la leña de un fuego, dos troncos. Es el mismo diccionario que
   usa el hogar para pedirla en su bocadillo (en `_process`), así que lo que pide
@@ -666,6 +594,12 @@ encender el hogar. Es el primer fuego que enciendes tú, y trae lo que cuesta:
 - `_pay` es la forma de pagar con la bolsa: la cobra (`Bag.take`) y actualiza
   los contadores de lo que ha cambiado. Hay que haber comprobado antes que
   alcanza.
+
+Y `_sleep` aprende a dormir dentro. El fuego que exige fuera, dentro es el hogar,
+y quien te ha mandado a dormir ya lo ha visto arder, así que no lo busca:
+`fire` queda vacío si estás dentro (`_indoors`), y eso cuenta como bajo techo, la
+noche entera. Al despertar, el hogar se ha apagado (`lit` a falso): arde toda la
+noche y por la mañana es ceniza.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -685,10 +619,18 @@ func _on_gather_requested() -> void:
 		_act_indoors()
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
+		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
 		return
 
 	# Something beside you rather than under you: turn to it, so the blow lands
@@ -726,6 +668,47 @@ func _on_gather_requested() -> void:
 	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
 
 
+## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
+##
+## This is the one rule the night got: time no longer hands your energy back and
+## neither does lying down on bare ground. A fire has to be burning next to you,
+## it burns one of its nights for the trouble, and a roof over the two of you is
+## what makes the difference between waking up whole and waking up most of the
+## way there.
+func _sleep() -> void:
+	# The animation and the blink are both awaited, so guard against lying down
+	# twice while they play.
+	if _resting:
+		return
+	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
+	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
+	if not fire and not _indoors:
+		_hud.deny_energy()
+		return
+	if not _player.act(Player.REST):
+		return
+	_resting = true
+
+	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
+
+	# He sits down, settles, and falls asleep. Only then does the screen go: the
+	# old cut came a third of a second after the key, which read as a teleport.
+	await _player.action_hit
+	await _hud.blink()
+
+	_clock.skip_to_dawn()
+	# The hearth burns through the night and is ash by morning.
+	_rooms[House.HOME].lit = false
+	# Never less than you lay down with. A rough night tops you up to what bare
+	# ground allows; it does not take away what an early night had left you.
+	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_resting = false
+
+
 func _covered(cell: Vector2i) -> bool:
 	...
 
@@ -759,8 +742,13 @@ func _light_hearth() -> void:
 
 ## The action key in a room: the hearth.
 func _act_indoors() -> void:
-	if _room.at_hearth(_player.position) and not _room.lit:
-		_light_hearth()
+	# At the hearth: cold, the key lights it; burning, in your own room, you
+	# lie down beside it - the same rule as outside, a fire to sleep by.
+	if _room.at_hearth(_player.position):
+		if not _room.lit:
+			_light_hearth()
+		elif _room.kind == House.HOME:
+			_sleep()
 ```
 <!-- /código -->
 
@@ -772,5 +760,6 @@ cámara quieta. Choca con las vasijas, las cestas y la leña; la cama no te para
 Acércate al círculo de piedras sin leña y verás el bocadillo que la pide (dos
 troncos, flecha, fuego); pulsa **E** y sólo destella el contador de madera. Con
 dos troncos en la bolsa, pulsa **E**: se agacha y el hogar se enciende. Pulsa
-**R** para dormir sin hoguera: por la mañana el hogar está apagado. Sal por el
+**E** otra vez junto al fuego: se tumba, duerme, y despierta con la barra de
+energía llena y el hogar apagado. Sal por el
 hueco de abajo y apareces delante de la puerta, mirando al camino.

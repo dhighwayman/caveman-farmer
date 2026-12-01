@@ -233,7 +233,6 @@ var _zone := -1
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
-	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
 	_player.stepped.connect(_on_stepped)
@@ -338,6 +337,10 @@ func _wake() -> void:
 	_player.face(Vector2.RIGHT)
 	var intro := Intro.new()
 	add_child(intro)
+	# The place's music starts under the painting, not after it: the jukebox
+	# plays through a pause, and the zone check that would start it waits for
+	# the game. Asking again then for the same piece changes nothing.
+	_jukebox.play(World.ZONES[World.zone_at(_player_cell())]["music"])
 	get_tree().paused = true
 	await intro.revealing
 	get_tree().paused = false
@@ -383,16 +386,20 @@ func _process(_delta: float) -> void:
 	_mark_plot(cell)
 	_mark_reach(cell)
 	# A cold fire near you asks for its wood; a burning one, the first time you
-	# come back to one, is where a night's sleep gives you your strength back.
-	var by_fire := false
+	# come back to one, says over itself what a night beside it is worth - the
+	# fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
 		fire.ask(not _building and near, RELIGHT)
-		by_fire = by_fire or (near and fire.lit())
-	if not by_fire:
+		if near and fire.lit():
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -445,23 +452,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_craft.open()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
-		get_viewport().set_input_as_handled()
-		return
 	if event.is_action_pressed("map") and not _indoors:
 		# Everything the map shows belongs to this file, so it is handed over
 		# rather than looked up: the screen keeps nothing between openings.
 		_map.open(_player_cell(),
 			_all.reduce(func(cells: Array, b: House) -> Array:
 				return cells + House.footprint(b.origin), []),
-			_fires.keys(), _decks.keys(), _seen_map)
+			_fires.keys(), _decks.keys(), _village.whereabouts(), _seen_map)
 		get_viewport().set_input_as_handled()
 		return
 	# Nine slots and nine keys, out of two tables. A kind's number is still its
@@ -696,8 +693,9 @@ func _on_stepped() -> void:
 
 ## A footprint where someone has just put a foot down, unless it is on planks.
 func _footprint(walker: Node2D) -> void:
-	if not _decks.has(Grid.world_to_cell(walker.position)):
-		_tracks.press(walker)
+	var cell := Grid.world_to_cell(walker.position)
+	if not _decks.has(cell):
+		_tracks.press(walker, World.print_of(cell))
 
 
 func _chunk_of(cell: Vector2i) -> Vector2i:
@@ -857,7 +855,8 @@ func _show_site(site: House) -> void:
 
 
 ## A teacher's building, staked out where they say - `site` in their row - and
-## waiting for you to put it up: `B` beside it, a stage at a time, like yours.
+## waiting for you to put it up: the action key beside it, a stage at a time,
+## like yours.
 func _found_site(who: int) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_village.lessons[who] = Folk.BUILDING
@@ -1066,20 +1065,10 @@ func _till(cell: Vector2i) -> void:
 	_tilled[cell] = true
 
 
-## Drops a seed into an open furrow. Everything it needs has somewhere to say so.
-func _on_plant_requested() -> void:
-	if _indoors:
-		return
-	var cell := _player_cell()
-	if not _sowable(cell):
-		return
-	# Unbroken ground. The quick bar is what flashes either way, because the quick
-	# bar is where the answer is: the hoe you have not made, or the hoe you have
-	# not picked up.
-	if not _tilled.has(cell):
-		_hud.deny_tool()
-		return
-	# And the seed has to be in a slot you have chosen, which is what the four
+## Drops a seed into the open furrow underfoot. Everything it needs has
+## somewhere to say so.
+func _sow(cell: Vector2i) -> void:
+	# The seed has to be in a slot you have chosen, which is what the four
 	# boxes at the end of the quick bar are for. It used to be a setting in the
 	# workshop and a line of text in a corner, and a choice you make while working
 	# does not belong three keys deep in a menu.
@@ -1129,6 +1118,10 @@ func _on_gather_requested() -> void:
 			_hunt(prey)
 			return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
@@ -1147,16 +1140,24 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line and the hoguera goes in the ground -
-		# which is why neither fishing nor lighting a fire needed a key of its
-		# own.
-		if _bag.held == Toolkit.FIRE:
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed, the hoe breaks new ground, and on a bank with
+		# nothing else to do it lays a bridge. One key for all of it, because
+		# what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
 			_light_fire(cell)
 		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
 		elif _bag.held == Toolkit.HOE:
 			_till(cell)
+		else:
+			_lay_bridge(cell)
 		return
 
 	# Something beside you rather than under you: turn to it, so the blow lands
@@ -1486,13 +1487,14 @@ func _relight(fire: Campfire) -> void:
 ## it burns one of its nights for the trouble, and a roof over the two of you is
 ## what makes the difference between waking up whole and waking up most of the
 ## way there.
-func _on_rest_requested() -> void:
+func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
 	if _resting:
 		return
-	# Indoors needs no fire: it is the room with the roof over it, and the
-	# whole of a night's sleep.
+	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
 	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
 	if not fire and not _indoors:
 		_hud.deny_energy()
@@ -1528,59 +1530,55 @@ func _on_rest_requested() -> void:
 				_village.send_for(who)
 
 
-## Puts up the next stage of the building at hand - or lays a bridge, if you are
-## standing on a bank with water in front of you. One key, because they are the
-## same intention: make this place somewhere you can be.
-func _on_build_requested() -> void:
-	var cell := _player_cell()
-
-	# Whichever building you are at that still has something to put up: yours,
-	# or Urko's once he has shown you where. Wherever its balloon is up.
+## The action key at a building that still has something to put up: it hands
+## over what the next stage wants, and once nothing is missing, puts it up.
+## Returns whether there was one at hand - close enough for it to be asking,
+## because a house you can finish from across the field is a menu entry, not a
+## place.
+func _build() -> bool:
+	# Yours, or a teacher's once they have shown you where.
 	var site: House = null
 	for building: House in _all:
 		if not building.finished() and building.near(_player.position):
 			site = building
 			break
-
-	# The bank goes first. A house on the water's edge was never going to happen,
-	# and a bridge from anywhere else cannot, so there is nothing to be ambiguous
-	# about.
-	if not site and _lay_bridge(cell):
-		return
-	# You have to be at it, close enough for it to be asking. A house you can
-	# finish from across the field is a menu entry, not a place.
 	if not site:
-		_hud.deny_materials()
-		return
+		return false
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
-	var handed := false
+	var handed := {}
 	var wanted := site.needs()
 	for resource: StringName in wanted:
 		var amount := _bag.take_out(resource, wanted[resource])
 		if amount > 0:
 			site.give(resource, amount)
 			_show_stock(resource)
-			handed = true
+			handed[resource] = amount
 	var missing := site.needs()
 	if not missing.is_empty():
-		if handed:
-			_player.act(Player.PLANT)
+		if not handed.is_empty():
+			# Seen going over, the way paying a teacher is: hands out, and each
+			# piece flies to the building that asked for it.
+			var middle := site.position + House.PLAN.get_center()
+			_player.face(middle - _player.position)
+			_player.act(Player.GIVE)
+			Handover.pay(_entities, handed, _player.position, middle)
 			_sound.play(&"recoger")
 			site.ask(true)
 		else:
 			_hud.deny_materials(missing)
-		return
+		return true
 	# Everything is there: the work itself, if there is the strength for it.
 	var stage: Dictionary = site.stages()[site.next_stage()]
 	if not _has_energy(stage["energy"]):
-		return
+		return true
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	site.ask(false)
 	_refresh_craft()
 	_raise(site)
+	return true
 
 
 ## Builds the stage that has just been given everything it wanted, by walking round the house and
@@ -1598,6 +1596,7 @@ func _raise(site: House) -> void:
 	var middle := site.position + House.PLAN.get_center()
 	var works := House.ROUND.filter(func(spot: Array) -> bool: return spot[1]).size()
 	var done := 0
+	var pieces := _pieces(stage["costs"])
 	site.hold_open(true)
 	for spot: Array in House.ROUND:
 		var at: Vector2 = site.position + spot[0]
@@ -1606,6 +1605,7 @@ func _raise(site: House) -> void:
 		if not spot[1]:
 			continue
 		_player.face(middle - at)
+		_use(pieces, done, works, at, middle)
 		_player.act(stage["acts"])
 		await _player.action_hit
 		_sound.play(ACTION_SOUNDS.get(stage["acts"], &"golpe"))
@@ -1624,24 +1624,40 @@ func _raise(site: House) -> void:
 		_housed(who)
 
 
-## Lays planks over the water in front of you, and says whether that is what the
-## key was for. Whichever of the four sides has water with land beyond it wins;
-## on a bank there is only ever one.
-func _lay_bridge(cell: Vector2i) -> bool:
+## What a stage was paid with, one entry per piece: what he works into it.
+func _pieces(costs: Dictionary) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for resource: StringName in costs:
+		for i in costs[resource]:
+			out.append(resource)
+	return out
+
+
+## Blow `done` of `works` uses up its share of the pieces: each flies from his
+## hands into the middle of the floor (`Handover`) as he swings, so the materials
+## you handed the building are seen going into it rather than just gone.
+func _use(pieces: Array[StringName], done: int, works: int, at: Vector2, spot: Vector2) -> void:
+	var first := done * pieces.size() / works
+	var last := (done + 1) * pieces.size() / works
+	for n in range(first, last):
+		Handover.throw(_entities, Handover.ICONS[pieces[n]], at, spot - Handover.HANDS,
+			(n - first) * Handover.STAGGER)
+
+
+## Lays planks over the water in front of you, if there is water with land
+## beyond it on one of the four sides - on a bank there is only ever one - and
+## you can pay for them; `_pay_for` says so if you cannot.
+func _lay_bridge(cell: Vector2i) -> void:
 	for step: Vector2i in World.AROUND:
 		var span := Bridge.span(cell, step)
 		if span.is_empty():
 			continue
 		if not _pay_for(Bridge.price(span)):
-			# It was a bridge you were asking for, and you could not afford it.
-			# Saying so is the answer; falling through to found a house on the
-			# bank would not be.
-			return true
+			return
 		_place_bridge(span, step)
 		# The walls were built when those cells were still water.
 		_stream()
-		return true
-	return false
+		return
 
 
 ## Planks over a span. Shared by laying a bridge and by loading a game that had
@@ -1758,8 +1774,15 @@ func _storable() -> StringName:
 func _act_indoors() -> void:
 	var keeps := _storable()
 	if keeps != &"":
-		if not _player.act(Player.PLANT):
+		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there. Seed has no picture of its own, so only the hands.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
 			return
+		if keeps != Bag.SEEDS:
+			Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+				heap - Handover.HANDS)
 		await _player.action_hit
 		_bag.put_away(keeps)
 		_sound.play(&"recoger")
@@ -1772,13 +1795,18 @@ func _act_indoors() -> void:
 	if person:
 		_talk(person)
 		return
-	if _room.at_hearth(_player.position) and not _room.lit:
-		_light_hearth()
+	# At the hearth: cold, the key lights it; burning, in your own room, you
+	# lie down beside it - the same rule as outside, a fire to sleep by.
+	if _room.at_hearth(_player.position):
+		if not _room.lit:
+			_light_hearth()
+		elif _room.kind == House.HOME:
+			_sleep()
 
 
-## Charges a building stage, in materials and in effort, or refuses without taking
-## anything. Both halves are checked before either is spent, so a stage can never
-## half-happen and leave you paying twice for it.
+## Charges a price - a bridge's - in materials and in effort, or refuses without
+## taking anything. Both halves are checked before either is spent, so a bridge
+## can never half-happen and leave you paying twice for it.
 func _pay_for(stage: Dictionary) -> bool:
 	var costs: Dictionary = stage["costs"]
 	if not _bag.can_pay(costs):
@@ -1845,7 +1873,7 @@ func _show_tools() -> void:
 
 func _refresh_craft() -> void:
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_house, _bag.all_seeds(), _bag.sowing)
+		_bag.all_seeds(), _bag.sowing)
 
 
 ## Opens `who`'s bench: what they make, and nothing of yours but what it costs.

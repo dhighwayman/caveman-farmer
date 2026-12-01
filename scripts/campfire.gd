@@ -12,9 +12,9 @@ extends Node2D
 ## the drawing did that a sprite cannot is still drawn: the **light** it throws,
 ## which breathes on a beat of its own, so the two never come back into step.
 ##
-## Four rows, each a moment of a fire's life: catching, burning, down to the
-## embers on its last night - so a fire tells you it is nearly out without a
-## number over it - and out: a ring of blackened stones round the ash.
+## Four rows, each a moment of a fire's life: catching, burning, embers and out:
+## a ring of blackened stones round the ash. The embers are drawn but not used:
+## a fire burns one night, so it is never on its last of several.
 ##
 ## It is a node in `Entities` like the hut and the props, so the Y sort puts you
 ## behind it when you are north of it, and it holds one number: how many more
@@ -26,12 +26,12 @@ extends Node2D
 ## is why lighting it again costs less than a new one: the ring is already there,
 ## and what has burned away is the wood.
 
-## How many nights one fire lasts. Three, so a fire is a small camp rather than a
-## permanent address: enough to work a corner of the map out and come back, not
-## enough to forget you ever built one.
-const NIGHTS := 3
-## How far over its base a cold fire's balloon ends, in pixels: above the
-## stones, about where the flames would be.
+## How many nights one fire lasts. One: a fire is for tonight, and tomorrow's
+## wants its wood again - which is what makes a camp something you keep up
+## rather than something you have.
+const NIGHTS := 1
+## How far over its base its balloon ends, in pixels: above the stones, about
+## where the flames would be.
 const ASK_ABOVE := 34.0
 
 ## The fire, from PixelLab through `pixellab.py objects`: catching, burning and
@@ -77,8 +77,9 @@ var everlasting := false
 
 var _nights := NIGHTS
 var _time := 0.0
-## The balloon over a cold one, asking for its wood, and what it asked last.
-var _asking: Speech
+## The balloon over it.
+var _balloon: Speech
+## What a cold one asked for last, so it only speaks up when that changes.
 var _asked := {}
 
 
@@ -89,9 +90,14 @@ func _ready() -> void:
 	# Already roaring: nobody saw it catch.
 	if everlasting:
 		_time = float(FRAMES) / FPS
-	_asking = Speech.new()
-	_asking.above = ASK_ABOVE
-	add_child(_asking)
+	_balloon = Speech.new()
+	_balloon.above = ASK_ABOVE
+	add_child(_balloon)
+
+
+## Says something over itself, once: a row of pictograms.
+func say(signs: Array) -> void:
+	_balloon.say([signs])
 
 
 ## Says over itself, cold, what it takes to burn again - `wants`, in pictures -
@@ -103,9 +109,9 @@ func ask(on: bool, wants: Dictionary) -> void:
 		return
 	_asked = wanted
 	if wanted.is_empty():
-		_asking.release()
+		_balloon.release()
 	else:
-		_asking.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
+		_balloon.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
 
 
 func _process(delta: float) -> void:
@@ -142,7 +148,7 @@ func burn() -> void:
 		queue_redraw()
 
 
-## Lights it again with a full stack of nights. From the first frame of catching,
+## Lights it again for its night. From the first frame of catching,
 ## because a fire that comes back already roaring has skipped the part where you
 ## got it going.
 func relight() -> void:
@@ -164,8 +170,6 @@ func _draw() -> void:
 	var frame := int(_time * FPS)
 	if frame < FRAMES:
 		row = CATCHING
-	elif _nights <= 1:
-		row = EMBERS
 	draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
 		Rect2(Vector2(frame % FRAMES, row) * size, size))
 

@@ -98,13 +98,18 @@ const GAIN'''),
 # Fishing
 # --------------------------------------------------------------------------
 '''),
-        cut('''	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line - which is why fishing needed no key
-		# of its own.
-		if _bag.held == Toolkit.ROD and _water_near(cell):
+        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, and the rod casts a line - which is why neither sleeping nor
+		# fishing needed a key of its own.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
-		return''', '''	if not prop or not prop.workable():
+		return''', '''		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
 		return'''),
     ],
 }

@@ -7,6 +7,7 @@ CUTS = {
     "scripts/routine.gd": [gone()],
     "scripts/village.gd": [gone()],
     "scripts/tracks.gd": [gone()],
+    "scripts/world.gd": [drop("func print_of")],
     "data/lugares.txt": [gone()],
     "data/rutinas/ameka.txt": [gone()],
     "scripts/main.gd": [

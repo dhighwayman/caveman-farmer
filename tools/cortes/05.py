@@ -2,7 +2,14 @@
 # todo, arroyos que se vadean, y el claro donde despiertas y donde irá el pueblo.
 CUTS = {
     "scripts/world.gd": [
-        drop("const CLEARING", "const HEARTH", "const PLOT", "const VILLAGE", "const ROADS",
+        cut('''
+	# The village is all grass: a square people live round is kept, not worn
+	# through to earth. Eased in over `KEPT` cells past the clearing rather than
+	# cut at it, so the bare ground outside thins away instead of stopping in a
+	# straight line.
+	var away := Vector2(patch * 2 + Vector2i.ONE - START).length() - CLEARING
+	sum *= clampf(away / KEPT, 0.0, 1.0)'''),
+        drop("const CLEARING", "const KEPT", "const HEARTH", "const PLOT", "const VILLAGE", "const ROADS",
              "const ROAD_HALF", "const ROAD_WANDER", "const ROAD_BEND", "const ROAD_ON",
              "const STREAMS", "const STREAM_HALF", "var _roads", "func on_road",
              "func _near_road", "func _near_line", "func in_clearing", "const ROADED",
@@ -28,6 +35,9 @@ CUTS = {
 '''),
     ],
     "scripts/ground.gd": [
+        cut('''		if theirs == World.ROADED:
+			lip = PATH_LIP
+		elif mine == World.BANKED:''', '''		if mine == World.BANKED:'''),
         cut("	if theirs == mine or theirs == World.BANKED or mine == World.ROADED:",
             "	if theirs == mine or theirs == World.BANKED:"),
         cut('''	# A path is trodden into whatever it runs through, and nothing grows back

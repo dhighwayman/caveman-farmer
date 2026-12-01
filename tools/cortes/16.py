@@ -1,7 +1,6 @@
 # 16 - La puerta y la habitación: una casa terminada tiene dentro una
 # habitación de verdad, con su hogar, que se enciende con leña.
 CUTS = {
-    "scripts/campfire.gd": [drop("const ASK_ABOVE")],
     "scripts/interior.gd": [gone()],
     "scripts/thought.gd": [
         cut('''
@@ -40,14 +39,6 @@ CUTS = {
 				_go_in(building)
 				return
 '''),
-        cut('''	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()''', '''	if event.is_action_pressed("build"):
-		_on_build_requested()'''),
-        cut('''	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()''', '''	if event.is_action_pressed("rest"):
-		_on_rest_requested()'''),
         cut('''func _on_stepped() -> void:
 	if _indoors:
 		_sound.play(&"paso_piedra")
@@ -60,8 +51,9 @@ CUTS = {
 		return
 ''', '''func _on_gather_requested() -> void:
 '''),
-        cut('''	# Indoors needs no fire: it is the room with the roof over it, and the
-	# whole of a night's sleep.
+        cut('''	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
 	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
 	if not fire and not _indoors:''', '''	var fire := _fire_near(_player_cell())
 	if not fire:'''),

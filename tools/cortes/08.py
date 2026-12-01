@@ -5,7 +5,7 @@ CUTS = {
     "scripts/world.gd": [
         drop("const DECOR", "const DECOR_CELL", "const DECOR_BASE", "const DECOR_FRAMES",
              "const ADORNS", "const MEADOWS", "const MIXED", "func adorn_at",
-             "func _chance", "func _species", "func _on_earth", "var _most",
+             "func _chance", "func _on_plot", "const PLOT_CLEAR", "func _species", "func _on_earth", "var _most",
              "func _likeliest"),
     ],
     "scripts/ground.gd": [

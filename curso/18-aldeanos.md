@@ -692,18 +692,60 @@ func _face(row: int) -> void:
 
 ## Huellas
 
-Crea `scripts/tracks.gd`. Cada huella es talón, planta y dedos, tres cuadraditos
-de dos píxeles a lo largo de la dirección en que iba quien la dejó y a un lado
-de ella, izquierda y derecha por turnos. A este tamaño eso es todo lo que es una
-huella. Se dibujan alineadas a píxeles enteros: rotadas quedarían como una
-mancha borrosa fuera de la rejilla.
+Una huella depende del suelo que la recibe: la hierba se levanta enseguida, un
+camino guarda la marca, la arena y la nieve guardan un hueco con el borde claro
+mucho rato, y la roca casi nada. Quien sabe qué suelo hay en una casilla es
+`World`, así que la pregunta va allí: `print_of` dice qué deja un pie en una
+casilla, leído de cómo se dibuja esa casilla. Tierra en los caminos, arena en
+las orillas y en las playas, nieve o piedra en las cumbres (según la casilla sea
+de la cara rica o de la pobre de su suelo), piedra en la roca, y en el resto
+hierba o tierra, otra vez según la cara. Va justo antes de `ground_zone`:
 
-`press` recuerda por cada caminante dónde dejó la última huella y con qué pie,
-para saber la dirección y alternar el lado. Las huellas se desvanecen en `LIFE`
-segundos y no hay más de `MOST`: en un paseo largo se olvida primero el
-principio. No se guardan ni son parte del mundo; son lo que acaba de pasar.
-`forget` olvida a un caminante que se va, para que el siguiente no empiece a
-andar desde sus huellas.
+<!-- código: scripts/world.gd -->
+**`scripts/world.gd`** (cambios)
+
+```gdscript
+static var _grounds := {}
+
+
+## What a foot leaves on a cell, for `Tracks`: read off what the cell is drawn
+## as, so a print is the ground's own - a dent in a path, a hollow in sand or
+## snow, a flattened patch of grass, next to nothing on rock.
+static func print_of(cell: Vector2i) -> StringName:
+	if on_road(cell):
+		return &"earth"
+	var zone := ground_zone(cell)
+	if _water_ring(cell) != 0 or ZONES[zone]["step"] == &"paso_arena":
+		return &"sand"
+	var rich := _rich(Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0)), zone)
+	if zone == CUMBRES:
+		return &"snow" if rich else &"stone"
+	if ZONES[zone]["step"] == &"paso_piedra":
+		return &"stone"
+	return &"grass" if rich else &"earth"
+```
+<!-- /código -->
+
+Crea `scripts/tracks.gd`. Cada huella es un talón pequeño y una planta más
+ancha, con el arco como un hueco entre los dos, a lo largo de la dirección en
+que iba quien la dejó y a un lado de ella, izquierda y derecha por turnos. A
+este tamaño eso es todo lo que es una huella. Se dibujan alineadas a píxeles
+enteros: rotadas quedarían como una mancha borrosa fuera de la rejilla.
+
+`KINDS` es la tabla de suelos, una fila por cada respuesta de `print_of`: el
+color del hundimiento (`ink`), el del reborde de tierra apartada (`rim`) y
+cuántos segundos dura (`life`). El reborde se dibuja primero, un píxel abajo y a
+la derecha, y el hundimiento encima: lo que queda a la vista del reborde es el
+filo claro donde da la luz.
+
+`press(walker, kind)` recuerda por cada caminante dónde dejó la última huella y
+con qué pie, para saber la dirección y alternar el lado, y guarda con la huella
+su clase de suelo. Como la arena dura más que la hierba, las huellas ya no
+mueren en el orden en que se hicieron: `_process` las barre todas en vez de
+quitar sólo las primeras. Nunca hay más de `MOST`: en un paseo largo se olvida
+primero el principio. No se guardan ni son parte del mundo; son lo que acaba de
+pasar. `forget` olvida a un caminante que se va, para que el siguiente no
+empiece a andar desde sus huellas.
 
 <!-- código: scripts/tracks.gd -->
 **`scripts/tracks.gd`**
@@ -715,28 +757,46 @@ extends Node2D
 ## Footprints: where anyone has walked, pressed into the ground and fading.
 ##
 ## A child of the ground, so it is drawn over the grass and under everything
-## standing on it. Each print is heel, sole and toes, a couple of pixels each, laid
-## along the way its walker was going and to one side of it, left and right in
-## turn - which is all a footprint is at this size. They are not saved and not
-## part of the world: they are what just happened, and `LIFE` seconds later they
+## standing on it. Each print is a heel and a forefoot with the arch between,
+## laid along the way its walker was going and to one side of it, left and right
+## in turn - which is all a footprint is at this size. They are not saved and not
+## part of the world: they are what just happened, and a few seconds later they
 ## are gone. `MOST` caps them, so a long walk forgets its far end first.
 
-## How long a print lasts, in seconds, and how dark it starts.
-const LIFE := 24.0
-const INK := Color(0.16, 0.11, 0.06, 0.42)
+## What each ground keeps of a foot (`World.print_of`): the dent (`ink`), the
+## lip of what was pushed aside, a pixel down and to the right of it where the
+## light catches (`rim`), and how many seconds it lasts. Grass springs back, a
+## path keeps a dent, sand and snow keep a hollow with a bright edge for a long
+## while, and rock keeps next to nothing.
+const KINDS := {
+	&"grass": {"ink": Color(0.11, 0.20, 0.05, 0.40), "rim": Color(0.72, 0.86, 0.45, 0.18),
+		"life": 14.0},
+	&"earth": {"ink": Color(0.24, 0.13, 0.05, 0.50), "rim": Color(0.95, 0.76, 0.50, 0.30),
+		"life": 30.0},
+	&"sand": {"ink": Color(0.50, 0.35, 0.17, 0.55), "rim": Color(1.00, 0.95, 0.80, 0.55),
+		"life": 45.0},
+	&"snow": {"ink": Color(0.42, 0.52, 0.72, 0.60), "rim": Color(1.00, 1.00, 1.00, 0.70),
+		"life": 60.0},
+	&"stone": {"ink": Color(0.20, 0.18, 0.15, 0.20), "rim": Color(0.0, 0.0, 0.0, 0.0),
+		"life": 6.0},
+}
 const MOST := 400
-## How far each foot is from the line walked, in pixels.
+## How far each foot is from the line walked, in pixels, and where the heel and
+## the forefoot are along it.
 const STANCE := 3.0
+const HEEL := -2.5
+const BALL := 1.5
 
-## Each print: where, which way, and when it was made.
+## Each print: where, which way, when it was made, and which of `KINDS`.
 var _prints: Array[Array] = []
 ## Walker -> `[where its last print was, which foot comes next]`.
 var _walkers := {}
 var _time := 0.0
 
 
-## A foot has just come down under `walker`.
-func press(walker: Node2D) -> void:
+## A foot has just come down under `walker`, on ground that keeps a print of
+## `kind`.
+func press(walker: Node2D, kind: StringName) -> void:
 	var at := walker.position
 	var last: Array = _walkers.get(walker, [at - Vector2(0.0, 1.0), 1.0])
 	var way: Vector2 = at - last[0]
@@ -745,7 +805,7 @@ func press(walker: Node2D) -> void:
 	way = way.normalized()
 	var side: float = last[1]
 	_walkers[walker] = [at, -side]
-	_prints.append([at + way.orthogonal() * STANCE * side, way, _time])
+	_prints.append([at + way.orthogonal() * STANCE * side, way, _time, kind])
 	if _prints.size() > MOST:
 		_prints.pop_front()
 
@@ -757,24 +817,32 @@ func forget(walker: Node2D) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	while not _prints.is_empty() and _time - _prints[0][2] > LIFE:
-		_prints.pop_front()
+	# Not in order of dying any more - sand outlasts grass - so swept rather
+	# than popped off the front.
+	_prints = _prints.filter(func(print: Array) -> bool:
+		return _time - print[2] < KINDS[print[3]]["life"])
 	if not _prints.is_empty():
 		queue_redraw()
 
 
 func _draw() -> void:
 	for print: Array in _prints:
-		var fade: float = 1.0 - (_time - print[2]) / LIFE
-		var ink := Color(INK, INK.a * fade)
+		var kind: Dictionary = KINDS[print[3]]
+		var fade: float = 1.0 - (_time - print[2]) / kind["life"]
 		var at: Vector2 = print[0]
 		var way: Vector2 = print[1]
-		# Heel, sole and toes, each a pixel-aligned square along the way he
-		# went, so a print is a short dab of pixels and not a blurred smear
-		# rotated off the grid. They overlap, so the middle is darker.
-		for along: float in [-2.0, 0.0, 2.0]:
-			draw_rect(Rect2((at + way * along).round() - Vector2.ONE,
-				Vector2(2, 2)), ink)
+		# The lip first, a pixel down and right, then the dent over it: what is
+		# left showing of the lip is the bright edge on the far side.
+		for layer in 2:
+			var tone: Color = kind["rim"] if layer == 0 else kind["ink"]
+			var shift := Vector2.ONE if layer == 0 else Vector2.ZERO
+			tone.a *= fade
+			# A small heel and a wider forefoot, pixel-aligned, with the arch
+			# a gap between them.
+			draw_rect(Rect2((at + way * HEEL + shift).round() - Vector2.ONE,
+				Vector2(2, 2)), tone)
+			draw_rect(Rect2((at + way * BALL + shift).round() - Vector2(1.5, 1.5).round(),
+				Vector2(3, 3)), tone)
 ```
 <!-- /código -->
 
@@ -996,8 +1064,10 @@ func _on_stepped() -> void:
 ```
 <!-- /código -->
 
-`_footprint` va justo debajo de `_on_stepped`; es una línea, pero la aldea
-también la usa para las huellas de los aldeanos, así que tiene nombre propio.
+`_footprint` va justo debajo de `_on_stepped`; es una línea (pregunta a
+`World.print_of` por la casilla bajo los pies y se lo pasa a `press`), pero la
+aldea también la usa para las huellas de los aldeanos, así que tiene nombre
+propio.
 
 <!-- código: scripts/main.gd _footprint _stream -->
 **`scripts/main.gd`** (cambios)
@@ -1009,7 +1079,7 @@ func _on_stepped() -> void:
 
 ## A footprint where someone has just put a foot down.
 func _footprint(walker: Node2D) -> void:
-	_tracks.press(walker)
+	_tracks.press(walker, World.print_of(Grid.world_to_cell(walker.position)))
 
 
 ## Brings the square of world around you into being, and lets the rest go: the
@@ -1089,7 +1159,9 @@ Pulsa **F5** y camina hacia el suroeste de la hoguera, unas ocho casillas a la
 izquierda y once hacia abajo: ahí está la casa de Ameka, y ella paseando
 alrededor. Ponte en su camino: no te empuja, espera a que te apartes, y si
 chocas con ella no la atraviesas. Mira detrás de los dos: las huellas aparecen
-al andar y se borran poco a poco.
+al andar y se borran poco a poco. Sigue el camino que sale del claro y luego
+pisa hierba: en la tierra del camino las huellas son más oscuras y duran el
+doble; en una orilla de arena, más todavía.
 
 Espera a la tarde: Ameka va andando hasta la hoguera del claro y se queda allí
 quieta; al atardecer pasea alrededor, y de noche vuelve a casa. Cierra el juego,

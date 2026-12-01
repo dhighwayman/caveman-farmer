@@ -74,6 +74,14 @@ const REACH := Vector2(3.0, 13.0)
 ## point every `STEP` pixels and a straight line between, so the edge is a line
 ## drawn in pixels rather than a curve smoothed by the GPU.
 const STEP := 2
+## The line drawn along a ragged edge where it is a border and not just a change
+## of ground: the trodden lip of a path, and the turf's edge where it drops to a
+## river's or a lake's sand. Without it a path was a lighter patch of the plain
+## and a bank a smudge; with it both read as edges. Nowhere else - two meadows
+## meeting have no line between them.
+const PATH_LIP := Color(0.27, 0.16, 0.07, 0.75)
+const BANK_LIP := Color(0.13, 0.20, 0.07, 0.80)
+const LIP := 2.0
 const WOBBLE := 6
 
 
@@ -188,6 +196,8 @@ func _draw() -> void:
 				_edges[cell] = edges
 			for edge: Array in edges:
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
+				if edge[3].a > 0.0 and edge[4].size() > 1:
+					draw_polyline(edge[4], edge[3], LIP)
 
 
 ## Brings the flowers in view into being and lets the ones out of view go.
@@ -238,7 +248,8 @@ func _pick(cell: Vector2i) -> void:
 
 
 ## The pieces of neighbouring ground that reach into a cell, each as
-## `[texture, points, uvs]`, ready to draw.
+## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
+## colour of the lip to draw along its ragged `line`, clear if it has none.
 ##
 ## A frontier used to be a dither: cells near the line swapped their whole tile
 ## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
@@ -272,7 +283,20 @@ func _frontier(cell: Vector2i) -> Array:
 			var at := point - corner
 			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
 				/ texture.get_size())
-		out.append([texture, points, uvs])
+		var lip := Color.TRANSPARENT
+		if theirs == World.ROADED:
+			lip = PATH_LIP
+		elif mine == World.BANKED:
+			lip = BANK_LIP
+		# Only where it has reached in: a lip run back onto the shared edge where
+		# the piece tapers away is a hook at the cell's corner.
+		var axis := Vector2(absi(side.x), absi(side.y))
+		var edge := points[0].dot(axis)
+		var line := PackedVector2Array()
+		for point in points:
+			if point.dot(axis) != edge:
+				line.append(point)
+		out.append([texture, points, uvs, lip, line])
 	return out
 
 

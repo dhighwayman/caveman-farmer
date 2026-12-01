@@ -3,7 +3,8 @@
 El río es el único muro de verdad del mapa: separa la llanada en la que empiezas
 del bosque y la cantera, y hasta ahora sólo los dos vados (`World.FORDS`) dejaban
 cruzarlo. En esta lección aprendes a tender un puente propio. Plantado en la orilla
-con el agua delante, `B` pone tablones casilla a casilla hasta la otra orilla. Se
+con el agua delante, la tecla de acción (E) pone tablones casilla a casilla hasta la
+otra orilla. Se
 paga por casilla, así que el río estrecho cerca del nacimiento sale barato y la
 desembocadura no, y elegir *dónde* cruzar pasa a ser una decisión.
 
@@ -155,7 +156,6 @@ var _resting := false
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
-	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
 	_player.stepped.connect(_on_stepped)
@@ -250,8 +250,9 @@ func _mark_reach(cell: Vector2i) -> void:
 
 ## A footprint where someone has just put a foot down, unless it is on planks.
 func _footprint(walker: Node2D) -> void:
-	if not _decks.has(Grid.world_to_cell(walker.position)):
-		_tracks.press(walker)
+	var cell := Grid.world_to_cell(walker.position)
+	if not _decks.has(cell):
+		_tracks.press(walker, World.print_of(cell))
 
 
 ## Whether your feet can be somewhere. `World` says what the ground is; this adds
@@ -369,19 +370,23 @@ func stream(live: Rect2i) -> void:
 ```
 <!-- /código -->
 
-## Tender un puente con B
+## Tender un puente con E
 
-Construir y tender un puente son la misma tecla, `build` (B), porque son la misma
-intención: convertir este sitio en uno donde se pueda estar. En
-`_on_build_requested` la orilla va primero, si no estás junto a una obra a medias. Una casa al
-borde del agua no iba a pasar, y un puente desde otro sitio no puede, así que no hay
-ambigüedad.
+Tender un puente no tiene tecla propia: es otra vez `gather` (E), como construir,
+pescar o sembrar. En `_on_gather_requested` va en el último sitio posible: el
+`else` final de la rama de las manos vacías, cuando no hay nada que trabajar bajo
+los pies, no hay un fuego encendido al lado (que sería dormir), no llevas la
+hoguera, no pescas, no hay surco y no llevas la azada. Es
+lo que queda cuando la tecla no significa ninguna otra cosa, y en una orilla de
+cara al agua casi nunca significa otra cosa. Una obra a medio levantar a tu lado
+gana antes (`_build`), como gana a todo lo demás.
 
 `_lay_bridge` prueba los cuatro lados; en una orilla sólo uno tiene agua con tierra
-detrás. Si no puedes pagarlo, la respuesta es el rechazo y la función devuelve
-`true` igualmente: era un puente lo que pedías, y seguir adelante para fundar algo
-en la orilla no sería contestar. Si puedes, `_place_bridge` lo pone como hijo de
-`Ground`, por encima del suelo y por debajo de las entidades, que es justo donde va
+detrás. Si no hay ninguno, no hace nada: la tecla, lejos del agua y con las manos
+vacías, sigue sin significar nada. Si no puedes pagarlo, la respuesta es el
+rechazo. La función devuelve si había un puente que tender, aunque ahora que es
+la última pregunta de la tecla nadie mira la respuesta. Si puedes, `_place_bridge`
+lo pone como hijo de `Ground`, por encima del suelo y por debajo de las entidades, que es justo donde va
 un tablero: lo pisas y nunca te tapa. Después hay que volver a pasar el `Streamer`
 (`_stream`), porque los muros del río se levantaron cuando esas casillas aún eran
 agua.
@@ -393,83 +398,130 @@ ninguna. Si cobrara una y fallara la otra, pagarías dos veces lo mismo.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## Puts up the next stage of the building at hand - or lays a bridge, if you are
-## standing on a bank with water in front of you. One key, because they are the
-## same intention: make this place somewhere you can be.
-func _on_build_requested() -> void:
+func _on_gather_requested() -> void:
+	if _indoors:
+		_act_indoors()
+		return
+	# Somebody in front of you: the key is for them. Before anything on the
+	# ground, because you would not pick a pebble up while somebody is talking
+	# to you.
+	var person := _village.ahead(false)
+	if person:
+		_talk(person)
+		return
+	# With a spear in your hands, an animal in range is what the key is for.
+	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
+		var prey := _prey()
+		if prey:
+			_hunt(prey)
+			return
 	var cell := _player_cell()
-
-	# Whichever building you are at that still has something to put up: yours,
-	# or Urko's once he has shown you where. Wherever its balloon is up.
-	var site: House = null
-	for building: House in _all:
-		if not building.finished() and building.near(_player.position):
-			site = building
-			break
-
-	# The bank goes first. A house on the water's edge was never going to happen,
-	# and a bridge from anywhere else cannot, so there is nothing to be ambiguous
-	# about.
-	if not site and _lay_bridge(cell):
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
 		return
-	# You have to be at it, close enough for it to be asking. A house you can
-	# finish from across the field is a menu entry, not a place.
-	if not site:
-		_hud.deny_materials()
+	# A ripe plant comes first: it is standing on a cell nothing else can be on,
+	# so there is nothing to be ambiguous about.
+	var crop: Crop = _crops.get(cell)
+	if crop and crop.ripe():
+		_harvest(cell, crop)
 		return
-	# Whatever it still wants that you have goes onto it first - the bag, then
-	# the stores - so a stage can want more than a bag holds, and a full store
-	# is a stage built in one go.
-	var handed := false
-	var wanted := site.needs()
-	for resource: StringName in wanted:
-		var amount := _bag.take_out(resource, wanted[resource])
-		if amount > 0:
-			site.give(resource, amount)
-			_show_stock(resource)
-			handed = true
-	var missing := site.needs()
-	if not missing.is_empty():
-		if handed:
-			_player.act(Player.PLANT)
-			_sound.play(&"recoger")
-			site.ask(true)
+	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
+	# on a cell nothing else can be on, and before the tool in your hands, because
+	# lighting a new fire beside a dead one is not what anybody means.
+	var cold := _cold_fire(cell)
+	if cold:
+		_relight(cold)
+		return
+
+	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	# Asked before paying: a stripped bush must not cost anything to poke at.
+	if not prop or not prop.workable():
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed, the hoe breaks new ground, and on a bank with
+		# nothing else to do it lays a bridge. One key for all of it, because
+		# what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
+			_light_fire(cell)
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
+			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
+		elif _bag.held == Toolkit.HOE:
+			_till(cell)
 		else:
-			_hud.deny_materials(missing)
+			_lay_bridge(cell)
 		return
-	# Everything is there: the work itself, if there is the strength for it.
-	var stage: Dictionary = site.stages()[site.next_stage()]
-	if not _has_energy(stage["energy"]):
+
+	# Something beside you rather than under you: turn to it, so the blow lands
+	# where he is looking.
+	if at != cell:
+		_player.face(Grid.cell_to_world(at) - _player.position)
+	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
+	# A bag full of what this gives: he reaches for it and cannot. Before the
+	# energy, which a refusal must not cost.
+	if _full(recipe["gives"]):
 		return
-	_spend(stage["energy"])
-	_sound.play(&"construir")
-	site.ask(false)
-	_refresh_craft()
-	_raise(site)
+	# Too worn out to swing at anything. Picking things up, planting and fishing
+	# still work, which is what stops being tired from being a dead end.
+	if recipe["action"] == Player.SWING and _tired():
+		_hud.deny_energy()
+		return
+	# Priced with whatever is in your hands, and the tool wears the moment the
+	# swing is paid for rather than when it lands - the same instant the energy
+	# goes, so one refusal covers both. The right tool also changes how he goes
+	# about it, so what you are holding is finally something you can see rather
+	# than a number you have to remember.
+	var helping := _bag.helping(prop.kind)
+	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if helping != Toolkit.NONE:
+		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
+		action = Toolkit.KINDS[helping]["acts"]
+	if not _has_energy(cost) or not _player.act(action):
+		return
+	_spend(cost)
+	if helping != Toolkit.NONE:
+		_wear(helping)
+
+	# Wait for the hands to actually arrive. `act` refused a second action, so
+	# exactly one `action_hit` is coming and this cannot be left waiting.
+	await _player.action_hit
+
+	# Look the prop up again rather than trusting the one from before the wait:
+	# a tree that ran out of hits freed itself while the arms were in the air.
+	var still: Harvestable = _streamer.props.get(at)
+	if still:
+		still.hit()
+	# Whatever the swing was, the noise it makes is the gesture's rather than the
+	# tool's - the axe and the bare fists both hit a tree, and they hit it
+	# differently.
+	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
 
 
-func _raise(site: House) -> void:
+func _use(pieces: Array[StringName], done: int, works: int, at: Vector2, spot: Vector2) -> void:
 	...
 
 
-## Lays planks over the water in front of you, and says whether that is what the
-## key was for. Whichever of the four sides has water with land beyond it wins;
-## on a bank there is only ever one.
-func _lay_bridge(cell: Vector2i) -> bool:
+## Lays planks over the water in front of you, if there is water with land
+## beyond it on one of the four sides - on a bank there is only ever one - and
+## you can pay for them; `_pay_for` says so if you cannot.
+func _lay_bridge(cell: Vector2i) -> void:
 	for step: Vector2i in World.AROUND:
 		var span := Bridge.span(cell, step)
 		if span.is_empty():
 			continue
 		if not _pay_for(Bridge.price(span)):
-			# It was a bridge you were asking for, and you could not afford it.
-			# Saying so is the answer; falling through to found a house on the
-			# bank would not be.
-			return true
+			return
 		_place_bridge(span, step)
 		# The walls were built when those cells were still water.
 		_stream()
-		return true
-	return false
+		return
 
 
 ## Planks over a span. Shared by laying a bridge and by loading a game that had
@@ -490,9 +542,9 @@ func _act_indoors() -> void:
 	...
 
 
-## Charges a building stage, in materials and in effort, or refuses without taking
-## anything. Both halves are checked before either is spent, so a stage can never
-## half-happen and leave you paying twice for it.
+## Charges a price - a bridge's - in materials and in effort, or refuses without
+## taking anything. Both halves are checked before either is spent, so a bridge
+## can never half-happen and leave you paying twice for it.
 func _pay_for(stage: Dictionary) -> bool:
 	var costs: Dictionary = stage["costs"]
 	if not _bag.can_pay(costs):
@@ -511,8 +563,9 @@ func _pay_for(stage: Dictionary) -> bool:
 
 Pulsa **F5**. Junta madera: cada casilla de puente cuesta `Bridge.WOOD_PER_CELL`
 (3) de madera y 2 de energía. Busca un tramo estrecho del río y ponte en la orilla,
-de cara al agua. Pulsa **B**: si te llega, aparecen los tablones de una orilla a la
+de cara al agua, sin la caña ni la azada en las manos (con la caña, **E** junto
+al agua es lanzar). Pulsa **E**: si te llega, aparecen los tablones de una orilla a la
 otra y puedes cruzar andando, sin huellas sobre la madera. Si no te llega,
 destellan los contadores que faltan y debajo se ve cuánto. En la parte más ancha
-del río, más de catorce casillas, **B** sólo da el destello de rechazo: toca
+del río, más de catorce casillas, **E** no tiende nada: toca
 buscar un vado.

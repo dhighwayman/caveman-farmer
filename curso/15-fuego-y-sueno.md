@@ -1,13 +1,13 @@
 # 15. Fuego y sueño
 
 Al terminar esta lección, en el claro arde una hoguera que nunca se apaga, la
-misma junto a la que despiertas. Con **R** a su lado, el cavernícola se tumba, se
+misma junto a la que despiertas. Con **E** a su lado, el cavernícola se tumba, se
 duerme, la pantalla se funde a negro y vuelve con el amanecer del día siguiente
 y la energía recuperada: entera si duermes bajo el techo de tu casa, un 60 % si
-duermes al raso. Sin fuego al lado no hay manera de dormir. Y piensa dos cosas
-nuevas: cuando se queda sin fuerzas, que le hace falta una hoguera; y la primera
-vez que vuelve a un fuego encendido después de alejarse del primero, que
-durmiendo junto a él recupera fuerzas.
+duermes al raso. Sin fuego al lado no hay manera de dormir. Cuando se queda sin
+fuerzas, piensa que le hace falta una hoguera; y la primera vez que vuelve a un
+fuego encendido después de alejarse del primero, es el fuego el que le dice, en
+un bocadillo sobre las llamas, que durmiendo junto a él se recuperan fuerzas.
 
 ## La hoguera
 
@@ -38,9 +38,9 @@ extends Node2D
 ## the drawing did that a sprite cannot is still drawn: the **light** it throws,
 ## which breathes on a beat of its own, so the two never come back into step.
 ##
-## Four rows, each a moment of a fire's life: catching, burning, down to the
-## embers on its last night - so a fire tells you it is nearly out without a
-## number over it - and out: a ring of blackened stones round the ash.
+## Four rows, each a moment of a fire's life: catching, burning, embers and out:
+## a ring of blackened stones round the ash. The embers are drawn but not used:
+## a fire burns one night, so it is never on its last of several.
 ##
 ## It is a node in `Entities` like the hut and the props, so the Y sort puts you
 ## behind it when you are north of it, and it holds one number: how many more
@@ -51,6 +51,10 @@ extends Node2D
 ## A fire is a place you made, and the stones are the part that took making. That
 ## is why lighting it again costs less than a new one: the ring is already there,
 ## and what has burned away is the wood.
+
+## How far over its base its balloon ends, in pixels: above the stones, about
+## where the flames would be.
+const ASK_ABOVE := 34.0
 
 ## The fire, from PixelLab through `pixellab.py objects`: catching, burning and
 ## embers, nine frames each, and the cold hearth, one; all standing on their base
@@ -94,6 +98,8 @@ var cell := Vector2i.ZERO
 var everlasting := false
 
 var _time := 0.0
+## The balloon over it.
+var _balloon: Speech
 
 
 func _ready() -> void:
@@ -103,6 +109,14 @@ func _ready() -> void:
 	# Already roaring: nobody saw it catch.
 	if everlasting:
 		_time = float(FRAMES) / FPS
+	_balloon = Speech.new()
+	_balloon.above = ASK_ABOVE
+	add_child(_balloon)
+
+
+## Says something over itself, once: a row of pictograms.
+func say(signs: Array) -> void:
+	_balloon.say([signs])
 
 
 func _process(delta: float) -> void:
@@ -142,6 +156,10 @@ func _glow(breath: float) -> void:
   como el círculo visto desde arriba, que llega un poco por delante de las
   piedras de delante para que no se te cuelen los pies entre ellas y el cuerpo
   atraviese las llamas.
+- **Habla.** En `_ready` se hace un `Speech` (el bocadillo de la lección 13),
+  `_balloon`, que acaba `ASK_ABOVE` píxeles sobre su base, a la altura de las
+  llamas; `say(signs)` dice una fila de pictogramas una vez. Un fuego que explica
+  para qué sirve lo explica él, sobre sí mismo.
 - `process_mode` es *Always* para que siga titilando detrás de los menús que
   pausan el juego.
 
@@ -493,12 +511,20 @@ func blink() -> void:
 ```
 <!-- /código -->
 
-## Dos pensamientos más
+## Un pensamiento y lo que dice el fuego
 
 Dos filas nuevas en `HINTS` de `scripts/thought.gd`: `cansado` (cansado, flecha,
 fuego) y `junto_al_fuego` (fuego, más, sueño, flecha, energía). El rayo del final
 es el mismo que lleva la barra de energía desde la lección 13: lo que el fuego
 devuelve es eso.
+
+`cansado` se piensa, como todo lo de la lección anterior. `junto_al_fuego` no:
+lo dice la hoguera en su bocadillo, porque para qué sirve un fuego es cosa del
+fuego, no algo que él note. Pero tiene que seguir diciéndose una sola vez en toda
+la partida, y es `thought.gd` quien lleva esa cuenta. Por eso llega `learn(id)`:
+apunta la línea como sabida sin pensarla, y devuelve sus pictogramas si era nueva
+o una lista vacía si no. Quien la dice es otro; la cuenta sigue en un solo sitio
+y se guarda con las demás.
 
 <!-- código: scripts/thought.gd -->
 **`scripts/thought.gd`** (cambios)
@@ -511,12 +537,26 @@ devuelve es eso.
 ## words to think them in.
 const HINTS := {
 	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
+		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
 	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
 		"text": "No me tengo en pie. Me hace falta una hoguera."},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
 		"text": "Durmiendo junto al fuego recupero fuerzas."},
 }
+
+
+func think(id: StringName) -> bool:
+	...
+
+
+## Marks a line as known without thinking it, for one said by something else - a
+## fire saying what it is for, over itself. Returns its pictograms if it was
+## news and nothing if not, so it is still said once ever and saved with the rest.
+func learn(id: StringName) -> Array:
+	if _said.has(id) or not HINTS.has(id):
+		return []
+	_said[id] = true
+	return HINTS[id]["draws"]
 ```
 <!-- /código -->
 
@@ -529,9 +569,10 @@ guardada o no: es parte del lugar, no algo que hayas hecho tú. `_fires` es casi
 `_place_fire` la crea, aparta las flores y, si el `Streamer` ya ha empezado, le
 pone la pared al momento.
 
-En `_process` está el pensamiento `junto_al_fuego`. `_left_fire` se pone a cierto
-en cuanto no tienes ninguna hoguera a menos de `FIRE_ASKS` píxeles, y lo piensa la
-primera vez que vuelves a una. Despiertas junto a la hoguera, así que el momento
+En `_process` está `junto_al_fuego`. `_left_fire` se pone a cierto en cuanto no
+tienes ninguna hoguera a menos de `FIRE_ASKS` píxeles; cuando vuelves a una,
+`_thought.learn` dice si la línea es nueva, y si lo es, esa hoguera (`beside`) la
+dice con `say`. Despiertas junto a la hoguera, así que el momento
 de entender para qué sirve un fuego es volver a él, no abrir los ojos.
 
 <!-- código: scripts/main.gd FIRE_ASKS _left_fire _fires _ready _process _place_fire -->
@@ -603,15 +644,18 @@ func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -683,11 +727,18 @@ func _spend(amount: int) -> void:
 
 ## Dormir
 
-**R** es la acción `rest`, y la atiende `_unhandled_input`. `_on_rest_requested`
-es la única regla de la noche: el tiempo ya no devuelve la energía, ni tumbarse
-en el suelo pelado. Hace falta un fuego a una casilla como mucho (`FIRE_REACH`:
-`_fire_near` mira las casillas de `_around`); si no lo hay, la barra de energía
-parpadea. Si lo hay:
+Dormir no tiene tecla propia: es la de acción, `gather` (**E**). En
+`_on_gather_requested`, cuando no hay nada que trabajar delante, la rama que antes
+sólo volvía ahora mira si hay un fuego al lado (`_fire_near`) y, si lo hay, llama a
+`_sleep`. Como todo lo demás que hace la tecla va antes, junto a un arbusto o un
+árbol la tecla sigue trabajándolos; sólo con las manos libres de tarea te tumbas.
+Un fuego cuenta si está a una casilla como mucho (`FIRE_REACH`: `_fire_near` mira
+las casillas de `_around`).
+
+`_sleep` es la única regla de la noche: el tiempo ya no devuelve la energía, ni
+tumbarse en el suelo pelado. Vuelve a comprobar el fuego y hace parpadear la barra
+de energía si no lo hay; desde la tecla de acción eso no pasa, porque sólo se llama
+con un fuego al lado, pero así la regla está entera en un sitio. Con fuego:
 
 1. Hace la acción `REST`, que se tumba, se acomoda y se duerme, y se queda en el
    último fotograma (`holds` en la tabla de acciones). `_resting` impide tumbarse
@@ -728,25 +779,6 @@ var _resting := false
 var _building := false
 
 
-## Opening the workshop and reaching for a tool live here rather than in the
-## player, because what you own is here. Note that closing the workshop does
-## *not*: it pauses the tree, and a paused node gets no input, so the screen has
-## to let itself out.
-func _unhandled_input(event: InputEvent) -> void:
-	# Building is a walk the game takes for you, and nothing starts until it is
-	# over - not even the workshop, which would pause him halfway round.
-	if _building:
-		return
-	if event.is_action_pressed("build"):
-		_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		_on_rest_requested()
-		get_viewport().set_input_as_handled()
-		return
-
-
 func _carries_any(wanted: Dictionary) -> bool:
 	...
 
@@ -759,6 +791,60 @@ func _around(reach: int) -> Array:
 		for x in range(-reach, reach + 1):
 			steps.append(Vector2i(x, y))
 	return steps
+```
+
+**`scripts/main.gd`** (cambios)
+
+```gdscript
+func _on_gather_requested() -> void:
+	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
+	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	# Asked before paying: a stripped bush must not cost anything to poke at.
+	if not prop or not prop.workable():
+		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
+		return
+
+	# Something beside you rather than under you: turn to it, so the blow lands
+	# where he is looking.
+	if at != cell:
+		_player.face(Grid.cell_to_world(at) - _player.position)
+	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
+	# A bag full of what this gives: he reaches for it and cannot. Before the
+	# energy, which a refusal must not cost.
+	if _full(recipe["gives"]):
+		return
+	# Too worn out to swing at anything. Picking things up, planting and fishing
+	# still work, which is what stops being tired from being a dead end.
+	if recipe["action"] == Player.SWING and _tired():
+		_hud.deny_energy()
+		return
+	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if not _has_energy(cost) or not _player.act(action):
+		return
+	_spend(cost)
+
+	# Wait for the hands to actually arrive. `act` refused a second action, so
+	# exactly one `action_hit` is coming and this cannot be left waiting.
+	await _player.action_hit
+
+	# Look the prop up again rather than trusting the one from before the wait:
+	# a tree that ran out of hits freed itself while the arms were in the air.
+	var still: Harvestable = _streamer.props.get(at)
+	if still:
+		still.hit()
+	# Whatever the swing was, the noise it makes is the gesture's rather than the
+	# tool's - the axe and the bare fists both hit a tree, and they hit it
+	# differently.
+	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
 
 
 func _place_fire(cell: Vector2i) -> Campfire:
@@ -781,7 +867,7 @@ func _fire_near(cell: Vector2i) -> Campfire:
 ## it burns one of its nights for the trouble, and a roof over the two of you is
 ## what makes the difference between waking up whole and waking up most of the
 ## way there.
-func _on_rest_requested() -> void:
+func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
 	if _resting:
@@ -810,7 +896,7 @@ func _on_rest_requested() -> void:
 	_resting = false
 
 
-func _on_build_requested() -> void:
+func _build() -> bool:
 	...
 ```
 <!-- /código -->
@@ -818,12 +904,12 @@ func _on_build_requested() -> void:
 ## Pruébalo
 
 Pulsa **F5**. Junto a ti arde la hoguera del claro, con su luz respirando. Pulsa
-**R** lejos de ella: la barra de energía parpadea y no pasa nada.
+**E** lejos de ella, sin nada delante: no pasa nada.
 
 Trabaja hasta cansarte: cuando la barra se pone roja, piensa cansado, flecha,
-fuego. Vuelve a la hoguera; al acercarte piensa fuego, más, sueño, flecha,
-energía. Pulsa **R** a su lado: se tumba, se duerme, la pantalla se funde a negro
-y vuelve en el amanecer del día siguiente, con la barra al 60 %. Duerme otra
+fuego. Vuelve a la hoguera; al acercarte, la hoguera dice en un bocadillo sobre
+las llamas fuego, más, sueño, flecha, energía. Aléjate y vuelve: ya no lo repite. Pulsa **E** a su lado: se tumba, se duerme,
+la pantalla se funde a negro y vuelve en el amanecer del día siguiente, con la barra al 60 %. Duerme otra
 noche y otra: la hoguera del claro sigue ardiendo igual.
 
 La barra llena queda para más adelante: hace falta dormir dentro de la casa

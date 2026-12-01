@@ -1,5 +1,7 @@
 # 28 - El mapa: el mundo dibujado desde el mundo, con relieve, detalle y niebla.
 CUTS = {
+    "scripts/village.gd": [drop("func whereabouts")],
+    "scripts/villager.gd": [drop("const FRAMES")],
     "scripts/chart.gd": [gone()],
     "scripts/map_screen.gd": [gone()],
     "scenes/map_screen.tscn": [gone()],
@@ -15,7 +17,7 @@ CUTS = {
 		_map.open(_player_cell(),
 			_all.reduce(func(cells: Array, b: House) -> Array:
 				return cells + House.footprint(b.origin), []),
-			_fires.keys(), _decks.keys(), _seen_map)
+			_fires.keys(), _decks.keys(), _village.whereabouts(), _seen_map)
 		get_viewport().set_input_as_handled()
 		return
 '''),

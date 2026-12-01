@@ -82,17 +82,15 @@ para asignarle teclas (pulsa la tecla en el diálogo y acepta).
 | `move_right` | `D` y `→` | andar |
 | `move_up` | `W` y `↑` | andar |
 | `move_down` | `S` y `↓` | andar |
-| `gather` | `E` y `F` | la tecla de acción: golpear, coger, hablar |
-| `plant` | `Espacio` e `Intro` | sembrar |
-| `build` | `B` | construir y entregar materiales |
-| `rest` | `R` | dormir |
+| `gather` | `E` y `F` | la tecla de acción: golpear, coger, hablar, construir, sembrar, tender puentes, dormir |
 | `craft` | `I` y `C` | el inventario |
 | `map` | `M` | el mapa |
 | `slot_1` … `slot_9` | `1` … `9` | la barra rápida |
 | `slot_10` | `0` | la última casilla de la barra |
 
 Son todas las del juego terminado. Las metemos ya para no tener que volver aquí:
-cada lección dirá cuál empieza a usar.
+cada lección dirá cuál empieza a usar. No hay tecla de construir, ni de sembrar, ni de dormir:
+la de acción hace lo que pide el sitio donde estás y lo que llevas en las manos.
 
 > Godot guarda estas teclas como *physical keycode*, por posición en el teclado y
 > no por la letra impresa. En un teclado AZERTY, `WASD` sigue siendo el mismo

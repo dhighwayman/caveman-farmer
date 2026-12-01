@@ -25,6 +25,7 @@ python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sp
 python3 tools/make_font.py                # redraw the pixel font atlas
 python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
 python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod, hoe)
+godot --headless --script res://tools/share_icons.gd   # one picture per material: after glyphs, make_icons or import_art icons
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
 python3 tools/pixellab.py art_src/pixellab/caveman                       # what a PixelLab export holds
 python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
@@ -327,7 +328,7 @@ the ground cannot know about, which is the planks a `Bridge` has laid over it.
 
 The river is the map's one real wall, and it has two kinds of door: `World.FORDS`,
 two stretches where it runs shallow, and a bridge you lay yourself from the bank
-with `B`, priced per cell and capped at `MAX_SPAN` so the fords stay worth knowing.
+with `E` (the last thing the action key tries), priced per cell and capped at `MAX_SPAN` so the fords stay worth knowing.
 
 **Ground is two-faced.** Every walkable zone's `ground` is a PixelLab tileset in
 Godot's blob layout (12x4 tiles of 64 px): a poor face and a rich one, and every
@@ -349,7 +350,9 @@ itself is that tileset's poor face (`lush` 0). Every other frontier is **drawn**
 not tiled: each cell stays its own zone, and `ground.gd`'s `_frontier` lays a
 ragged polygon of the neighbour's ground a few pixels into it (`draw_polygon`, the
 neighbour's own tile mirrored across the shared edge so there is no seam). Land
-reaches into water (round ponds) and half as far into a bank; between two lands the
+reaches into water (round ponds) and half as far into a bank, with a dark
+turf lip along the ragged line (`BANK_LIP`), as a path has along its own
+(`PATH_LIP`): those two are borders, other frontiers just a change of ground; between two lands the
 higher zone number reaches into the lower. `World.look_of` is what "different"
 means (zone, or `BANKED`). Two traps: `draw_polygon` silently draws nothing for a
 polygon with a repeated point, and its `uvs` are normalised, not pixels. The deep
@@ -361,12 +364,17 @@ forest's fringe against water is the one old 24-frame strip left.
 geography; it is the only loop over the whole world, and it is offline.
 
 **The clearing, the hearth and building.** `World.in_clearing` (radius
-`World.CLEARING` round `START`) has no props: it is where the village goes.
+`World.CLEARING` round `START`) has no props: it is where the village goes. It
+is all grass (`_bareness` eased to nothing within `World.KEPT` cells of it),
+has only the odd flower and none on a plot (`_on_plot`), and a main street
+(the last of `World.ROADS`) runs through it to the pond.
 `World.HEARTH` is a `Campfire` with `everlasting`, placed in `_ready` before any
 load; a new game starts with `Player.WAKE` beside it. **The house comes first**:
 it exists from the start (`_found_house(World.PLOT)` in `_ready`, so `_house` is
-never null) as a staked-out plot, and the only place `B` builds is standing in
-it, or near enough that its balloon is up (`House.near`). `B` pays for a stage and `_raise` walks
+never null) as a staked-out plot. **There is one action key**: `E` builds
+(`_build`, tried first in `_on_gather_requested`) when a building is near
+enough that its balloon is up (`House.near`), sows an open furrow underfoot
+(`_sow`), and lays a bridge on a bank; there is no build, plant or sleep key. `E` pays for a stage and `_raise` walks
 him round `House.ROUND` - pixels round `House.PLAN`, the floor it really stands
 on (the front three rows of its square; the roof covers the two behind) - with
 `Player.walk_to`, ending at the door; every blow puts up the next of
@@ -379,10 +387,12 @@ door) stops you, held open while building (`hold_open`); villagers treat
 worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
 **Buildings ask for their own materials**: near one (`House.near`) its balloon
 (`House.ask`, a `Speech`) shows what the next stage still `needs()` - its costs
-less what it has been `given`. `B` beside it hands over whatever of that you
+less what it has been `given`. `E` beside it hands over whatever of that you
 have (`Bag.take_out`: the bag first, then the stores), so a stage may cost
-more than `Bag.CARRY`; once nothing is missing the same `B` spends the
-energy and `_raise`s it. `given` is saved per building. The roof does not fade
+more than `Bag.CARRY` (a partial hand-over is `Player.GIVE` with the pieces
+flying to it); once nothing is missing the same `E` spends the
+energy and `_raise`s it, each blow throwing its share of the stage's materials
+into the floor (`_pieces`, `_use`). `given` is saved per building. The roof does not fade
 while he walks round building (`show_inside` is off during `_building`).
 **Tools are learnt from people**: every tool has a teacher (`teaches` in
 `Folk.KINDS`), `Village.taught()` is what he knows, and the workshop screen only
@@ -400,8 +410,9 @@ disable `Ground`, and hold the camera on the room (`_frame_camera`); `_room` and
 `_inside_of` say where he is. A teacher's room gets its teacher, `Village.host`, a
 `Villager` made on entering at the row's `master` spot and freed on leaving.
 While `_indoors`, `_process` only watches the way out and lights the host;
-the action key is `_act_indoors` (the host, else the `store`); plant/build/map
-are ignored; `R` sleeps a full night with no fire only in your own room; and a
+the action key is `_act_indoors` (the `store`, else the host, else the hearth:
+cold it lights, burning in your own room it sleeps a full night); the map is
+ignored; and a
 save puts him at `_inside_of`'s `House.OUTSIDE`. Never ask `World` about his
 position while `_indoors`.
 
@@ -416,7 +427,8 @@ of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.S
 is both arms held out, for paying a teacher and taking the tool back. The HUD
 counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
 `_show_stock` updates both. Stores are filled with `E` beside the heap in the
-finished room (`_act_indoors`, within `Interior.STORE_REACH`), which lights up
+finished room (`_act_indoors`, within `Interior.STORE_REACH`; `Player.GIVE`
+and the pieces flying to `Interior.store_spot`), which lights up
 (`Interior.store_lit`, its corner of the picture redrawn at `Harvestable.LIT`)
 whenever the key would put something on it, and spend like the bag everywhere, buildings
 included.
@@ -440,7 +452,8 @@ never see it.
 (`main.gd`'s `_room_for_folk` is their `can_stand`) and, blocked on a path, wait
 `Villager.BLOCKED` seconds and re-plan. Footprints are `Tracks` (a child of the
 ground): anyone who emits `stepped` on `Player.FOOTFALLS` frames leaves one,
-fading over `Tracks.LIFE`, none on planks.
+none on planks. What it looks like and how long it lasts is the ground's
+(`World.print_of` -> a row of `Tracks.KINDS`: grass, earth, sand, snow, stone).
 
 **Crops grow in game days.** `Crop.KINDS`' `days` is sowing-to-ripe in
 `Clock.DAY`s; a crop holds the `clock` and the `sown` time and works its stage
@@ -570,8 +583,8 @@ axe's `costs` = pay, get the axe, `TAUGHT` (so `Village.taught()` has it); in
 the same instant - **before** the speech, so a save made
 while he talks is whole - `_found_site` stakes out `House.WORKSHOP` at his `site`
 in `_sites[who]`, `BUILDING`; after the speech `_ask_for_a_house` only points at
-it - the building asks for its own materials. `B` beside
-it builds it like the house (`_on_build_requested` picks the unfinished building
+it - the building asks for its own materials. `E` beside
+it builds it like the house (`_build` picks the unfinished building
 at hand, `_raise` takes it, `_site` is the one going up). Finished = `HOUSED`.
 **Changing hands is shown**: `_exchange` (from `_learn`, and from a craft at a
 teacher's bench, which closes the screen for it) plays `Player.GIVE`, throws
@@ -607,14 +620,19 @@ in `seeds`; the granary's store is `Bag.SEEDS`, every crop at once, into
 `seed_store`. Sowing and the seed slots count both (`seeds_of`, `all_seeds`); a
 harvest with a full bag of that crop is refused like a full bag of logs.
 
-**Fires ask, and the hut has a hearth.** A cold `Campfire` within `FIRE_ASKS`
+**Fires ask, and the hut has a hearth.** A fire burns one night
+(`Campfire.NIGHTS`), and **sleeping is `E` beside a burning one** (`_sleep`,
+first in the empty-handed branch of `_on_gather_requested`; there is no sleep
+key). A cold `Campfire` within `FIRE_ASKS`
 shows `RELIGHT` over itself (`Campfire.ask`); `E` relights it. The hut's room
 has a `hearth` (`Interior.ROOMS`): `E` beside it lights it for `RELIGHT`
 (`_light_hearth`), PixelLab flames (`hearth.png`, `pixellab.py objects ...
 "hearth_flames@burning"`) and a glow, until the next sleep; `lit` is saved.
 The rest thoughts: `cansado` the first time he is tired (from `_spend`),
 `junto_al_fuego` the first time he comes back to a burning fire after leaving
-the one he woke by (`_left_fire`), `bajo_techo` the first time he walks into his
+the one he woke by (`_left_fire`) - said by the fire over itself
+(`Campfire.say`, recorded with `Thought.learn`), because it is the fire's to
+explain - `bajo_techo` the first time he walks into his
 finished house. Their pictograms `sleep`, `energy`, `full`, `tired` are in
 `glyphs.png` after the first twelve.
 
@@ -634,8 +652,10 @@ edges. `World.STREAMS` are wadeable `ARROYO` lines (`_near_line`, shared with
 the paths); `quiet` zones do not change the music and the banks reach into them.
 
 **The map screen** opens on `map_detail.png` (4 px a cell, every prop) through
-`Chart.WINDOW`, panned with the move keys; `Z`/wheel toggles the 420 px whole
-map. `draw_map.gd` adds relief (`RISE`, `LIGHT`) and water depth to both. Fog:
+`Chart.WINDOW`, panned with the move keys; `Z`/`X` and the wheel step through
+`Chart.LEVELS` (map pixels a cell, each a whole multiple of `map.png` or
+`map_detail.png`, so nothing is resampled). The villagers are on it, small
+(`Village.whereabouts`, `Chart._mark_person`). `draw_map.gd` adds relief (`RISE`, `LIGHT`) and water depth to both. Fog:
 `main.gd`'s `_seen_map`, a byte per `Chart.FOG` block, set by `_look_around`
 within `Chart.SIGHT`, saved, drawn smoothed (`Chart._mist`).
 

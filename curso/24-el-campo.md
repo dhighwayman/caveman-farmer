@@ -947,10 +947,9 @@ color = Color(0, 0, 0, 0)
 
 El HUD dice lo mismo dos veces a propósito: las cuatro casillas responden «qué
 tecla» y la línea `Seed` responde «cuál es ése», porque cuatro montoncitos de color
-se distinguen pero no se pueden nombrar. Hay también dos rechazos nuevos:
-`deny_tool` hace destellar la barra rápida cuando intentas sembrar en tierra sin
-labrar, y `deny_seed` hace destellar las semillas cuando no tienes del cultivo
-elegido. Un rechazo señala lo que falta.
+se distinguen pero no se pueden nombrar. Hay también un rechazo nuevo:
+`deny_seed` hace destellar las semillas cuando vas a sembrar y no tienes del
+cultivo elegido. Un rechazo señala lo que falta.
 
 <!-- código: scripts/hud.gd -->
 **`scripts/hud.gd`** (cambios)
@@ -995,17 +994,6 @@ func show_seeds(seeds: Dictionary, sowing: int) -> void:
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
 
 
-## No hoe in your hands. The quick bar is what was wrong, so the quick bar is what
-## flashes - the same rule the material counters follow, which is that a refusal
-## has to point at the thing that was missing.
-func deny_tool() -> void:
-	if _sound:
-		_sound.play(&"negar")
-	var tween := create_tween()
-	tween.tween_property(_hotbar, "modulate", Color.WHITE, 0.35) \
-		.from(Color(2.0, 0.6, 0.5))
-
-
 ## Nothing in the bag to put in the furrow. The slots flash as well as the line,
 ## because the slots are where you would go to fix it.
 func deny_seed() -> void:
@@ -1018,10 +1006,11 @@ func deny_seed() -> void:
 ```
 <!-- /código -->
 
-El taller también enseña las semillas: una estantería con una fila por cultivo,
-cuántos granos tienes y un botón para ponerla en la azada. Se construye en código
-desde `Crop.KINDS`, igual que las recetas, para que un quinto cultivo sea sólo una
-fila más en la tabla.
+El inventario también enseña las semillas: bajo la mochila, una estantería con una
+fila por cultivo, cuántos granos tienes y un botón para ponerla en la azada. Se
+construye en código desde `Crop.KINDS`, igual que las recetas del banco, para que
+un quinto cultivo sea sólo una fila más en la tabla. `show_state` recibe dos
+argumentos más, las semillas y el cultivo elegido, con valores por defecto.
 
 <!-- código: scripts/craft_menu.gd -->
 **`scripts/craft_menu.gd`** (cambios)
@@ -1049,14 +1038,12 @@ func _ready() -> void:
 ## Everything on the screen at once, because everything on it comes from the same
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, house: House,
-		seeds := {}, sowing := Crop.NONE) -> void:
+		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE) -> void:
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	_shelter.text = _shelter_text(house, carried)
 	for kind in _seed_rows:
 		var count: int = seeds.get(kind, 0)
 		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
@@ -1065,10 +1052,6 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		# it: the button says both what you can choose and what you chose.
 		_seed_rows[kind][1].disabled = count <= 0 or kind == sowing
 		_seed_rows[kind][1].text = "Puesta" if kind == sowing else "Sembrar"
-
-
-static func _price(costs: Dictionary, carried: Dictionary) -> String:
-	...
 
 
 ## The seed shelf: one row per crop, with what you have of it and a button that
@@ -1180,6 +1163,8 @@ func _draw() -> void:
 				_edges[cell] = edges
 			for edge: Array in edges:
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
+				if edge[3].a > 0.0 and edge[4].size() > 1:
+					draw_polyline(edge[4], edge[3], LIP)
 
 
 ## Brings the flowers in view into being and lets the ones out of view go.
@@ -1376,8 +1361,8 @@ vive la regla, y en `ground.gd` sólo el aspecto. `SEED_CHANCE` es la probabilid
 de que un arbusto dé una semilla además de hierba, que es de donde salen todas al
 principio.
 
-En `_ready` se conecta `plant_requested` (la acción `plant`, Espacio), se le dice
-al `Streamer` que no ponga props donde hay un cultivo ni donde has labrado, y se
+En `_ready` se conectan las señales `seed_picked` del HUD y del inventario a
+`_sow_with`, se le dice al `Streamer` que no ponga props donde hay un cultivo ni donde has labrado, y se
 pinta la fila de semillas. `_process` llama a `_mark_plot`, que pregunta lo mismo
 que preguntarán labrar y sembrar (`_sowable`), para que el color no prometa lo que
 la tecla niega. Y `_walkable` deja pasar por encima de un cultivo.
@@ -1443,7 +1428,6 @@ var _tilled := {}
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
-	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
 	_player.stepped.connect(_on_stepped)
@@ -1545,15 +1529,18 @@ func _process(_delta: float) -> void:
 	_see_through(cell)
 	_mark_plot(cell)
 	_mark_reach(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -1621,15 +1608,20 @@ func _walkable(cell: Vector2i) -> bool:
 <!-- /código -->
 
 Ahora, labrar y sembrar. `_sowable` es la pregunta común: que la zona lo admita y
-que no haya nada encima, ni un prop, ni un fuego, ni el suelo de una casa. Labrar
-(`_till`) no tiene tecla propia: es `gather` (E) con la azada en la mano cuando no
-hay nada que trabajar bajo los pies, la misma regla que ya siguen la caña y la
-hoguera. Lo que llevas en las manos decide qué significa la tecla. Sembrar sí es
-otra tecla, `plant`: `_on_plant_requested` pide surco abierto (si no, destella la
-barra), semilla del cultivo elegido (si no, destellan las semillas) y energía, y
-después de la acción `_place_crop` pone la planta con la hora del reloj.
+que no haya nada encima, ni un prop, ni un fuego, ni el suelo de una casa.
+Ninguna de las dos tiene tecla propia: las dos son `gather` (E) cuando no hay
+nada que trabajar bajo los pies, la misma regla que ya sigue la caña. Lo que
+llevas en las manos y lo que pisas deciden qué significa la tecla: junto a un
+fuego encendido, primero que nada, duermes; con la caña junto al agua, lanza; sobre un surco abierto sin nada plantado, siembra
+(`_sow`); con la azada en la mano, labra (`_till`). El surco va antes que la
+azada para que, con la azada todavía en las manos, la segunda pulsación sobre el
+surco que acabas de abrir siembre en vez de no hacer nada.
 
-<!-- código: scripts/main.gd _sowable _till _on_plant_requested _place_crop _on_gather_requested -->
+`_sow` pide semilla del cultivo elegido (si no, destellan las semillas) y
+energía, y después de la acción `_place_crop` pone la planta con la hora del
+reloj.
+
+<!-- código: scripts/main.gd _sowable _till _sow _place_crop _on_gather_requested -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -1676,20 +1668,10 @@ func _till(cell: Vector2i) -> void:
 	_tilled[cell] = true
 
 
-## Drops a seed into an open furrow. Everything it needs has somewhere to say so.
-func _on_plant_requested() -> void:
-	if _indoors:
-		return
-	var cell := _player_cell()
-	if not _sowable(cell):
-		return
-	# Unbroken ground. The quick bar is what flashes either way, because the quick
-	# bar is where the answer is: the hoe you have not made, or the hoe you have
-	# not picked up.
-	if not _tilled.has(cell):
-		_hud.deny_tool()
-		return
-	# And the seed has to be in a slot you have chosen, which is what the four
+## Drops a seed into the open furrow underfoot. Everything it needs has
+## somewhere to say so.
+func _sow(cell: Vector2i) -> void:
+	# The seed has to be in a slot you have chosen, which is what the four
 	# boxes at the end of the quick bar are for. It used to be a setting in the
 	# workshop and a line of text in a corner, and a choice you make while working
 	# does not belong three keys deep in a menu.
@@ -1733,6 +1715,10 @@ func _on_gather_requested() -> void:
 		_talk(person)
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
@@ -1743,11 +1729,17 @@ func _on_gather_requested() -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line - which is why fishing needed no key
-		# of its own.
-		if _bag.held == Toolkit.ROD and _water_near(cell):
+		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, an open furrow takes a seed and the hoe
+		# breaks new ground. One key for all of it, because what he can do is
+		# always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
 			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
 		elif _bag.held == Toolkit.HOE:
 			_till(cell)
 		return
@@ -1827,16 +1819,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
 		get_viewport().set_input_as_handled()
 		return
 	# Nine slots and nine keys, out of two tables. A kind's number is still its
@@ -1949,7 +1931,7 @@ func _show_seeds() -> void:
 
 func _refresh_craft() -> void:
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_house, _bag.all_seeds(), _bag.sowing)
+		_bag.all_seeds(), _bag.sowing)
 
 
 ## Into the bag, as much as fits: what does not is left where it fell. The
@@ -1967,7 +1949,10 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 <!-- /código -->
 
 Por último, el granero como almacén: dentro, junto a las tinajas, `E` vacía en ellas
-todos los granos de la bolsa.
+todos los granos de la bolsa (`Bag.SEEDS`). Se entrega como en los otros almacenes,
+con los brazos tendidos hacia el montón (`Player.GIVE`), pero las semillas no tienen
+dibujo propio, así que no vuela nada: sólo se ven las manos. Lo demás de
+`_act_indoors` (el maestro, el hogar) sigue igual.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -1989,8 +1974,15 @@ func _storable() -> StringName:
 func _act_indoors() -> void:
 	var keeps := _storable()
 	if keeps != &"":
-		if not _player.act(Player.PLANT):
+		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there. Seed has no picture of its own, so only the hands.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
 			return
+		if keeps != Bag.SEEDS:
+			Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+				heap - Handover.HANDS)
 		await _player.action_hit
 		_bag.put_away(keeps)
 		_sound.play(&"recoger")
@@ -2003,8 +1995,13 @@ func _act_indoors() -> void:
 	if person:
 		_talk(person)
 		return
-	if _room.at_hearth(_player.position) and not _room.lit:
-		_light_hearth()
+	# At the hearth: cold, the key lights it; burning, in your own room, you
+	# lie down beside it - the same rule as outside, a fire to sleep by.
+	if _room.at_hearth(_player.position):
+		if not _room.lit:
+			_light_hearth()
+		elif _room.kind == House.HOME:
+			_sleep()
 ```
 <!-- /código -->
 
@@ -2545,9 +2542,10 @@ func inside(at: Vector2) -> bool:
 
 
 ## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for `B` to give it to it. One question for both:
-## when the reach for `B` was a step and the balloon's was a few, the balloon
-## asked from where the key could not answer, and the stone stayed in the bag.
+## from where it stands - and so for the action key to give it to it. One
+## question for both: when the key's reach was a step and the balloon's was a
+## few, the balloon asked from where the key could not answer, and the stone
+## stayed in the bag.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
@@ -2775,10 +2773,12 @@ número debajo. La línea del panel dice cuál está elegida.
 
 Bruk llega cuando Ameka te ha enseñado la caña. Cuando tengas la azada, cógela
 (**5**) y camina por la llanada: la casilla bajo tus pies se marca en verde, y en
-el bosque o la playa en rojo. **E** labra la casilla; **Espacio** siembra en ella el
-cultivo elegido. Sin surco, la barra destella; sin semilla, destellan las semillas.
-Cambia de cultivo con **6**-**9**.
+el bosque o la playa en rojo. **E** labra la casilla; otra **E** encima del surco
+siembra en él el cultivo elegido, lleves lo que lleves en las manos. Sin semilla,
+destellan las semillas. Cambia de cultivo con **6**-**9**.
 
 Duerme una noche y vuelve: las plantas habrán crecido. Las maduras se mecen y se
 iluminan al acercarte; **E** las cosecha y devuelve varios granos. Con diez de un
-cultivo en la bolsa ya no cabe más: llévalos al granero.
+cultivo en la bolsa ya no cabe más: llévalos al granero. Dentro, junto a las
+tinajas, **E** tiende los brazos hacia ellas y los granos pasan de la bolsa al
+almacén.

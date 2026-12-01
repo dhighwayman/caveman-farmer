@@ -28,12 +28,14 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var zoom: bool = (event is InputEventKey and event.pressed and not event.echo
-		and event.physical_keycode == KEY_Z) or (event is InputEventMouseButton
-		and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,
-			MOUSE_BUTTON_WHEEL_DOWN])
-	if zoom:
-		_chart.toggle_whole()
+	# `Z` and the wheel up go closer, `X` and the wheel down further out.
+	var by := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		by = {KEY_Z: 1, KEY_X: -1}.get(event.physical_keycode, 0)
+	elif event is InputEventMouseButton and event.pressed:
+		by = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
+	if by != 0:
+		_chart.zoom(by)
 		get_viewport().set_input_as_handled()
 		return
 	if not (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
@@ -42,17 +44,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func open(you: Vector2i, house: Array, fires: Array, decks: Array,
+func open(you: Vector2i, house: Array, fires: Array, decks: Array, people: Dictionary,
 		seen := PackedByteArray()) -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_chart.show_world(you, house, fires, decks, seen)
+	_chart.show_world(you, house, fires, decks, people, seen)
 	visible = true
 	get_tree().paused = true
 
 
 func close() -> void:
 	visible = false
-	# Stop the blink from ticking behind a screen nobody is looking at.
+	# Stop him bobbing behind a screen nobody is looking at.
 	_chart.rest()
 	get_tree().paused = false
 	if _was_focused:

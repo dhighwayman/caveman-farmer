@@ -1,10 +1,11 @@
 # 28. El mapa
 
 El mundo mide 280×280 casillas y la pantalla enseña unas treinta de ancho. En esta
-lección la tecla `map` (M) abre un mapa: primero de cerca, con cada árbol y cada
-piedra, desplazable con las teclas de andar; con `Z` o la rueda, el mundo entero.
-Encima van tu casa, tus hogueras, tus puentes y tú mismo, y lo que aún no has visto
-queda bajo una niebla.
+lección la tecla `map` (M) abre un mapa: de cerca, con cada árbol y cada piedra,
+desplazable con las teclas de andar; con `Z` y `X` o la rueda del ratón se acerca y
+se aleja, desde el mundo entero hasta casi casilla a casilla.
+Encima van tu casa, tus hogueras, tus puentes, la gente del pueblo y tú mismo, y lo
+que aún no has visto queda bajo una niebla.
 
 ## Un mapa dibujado desde el mundo
 
@@ -36,10 +37,25 @@ godot --headless --script res://tools/draw_map.gd
 `Chart` es un `Control` que dibuja el mapa en `_draw`. Nada de lo que va encima
 está en el dibujo: tú, la casa, las hogueras y los puentes se colocan desde sus
 coordenadas en el mundo, así que siempre están en su sitio se dibuje como se dibuje
-el mapa. `_place` convierte una casilla en un punto del mapa con la escala de la
-vista: `ZOOM / STEP` (1,5 píxeles por casilla) en el mapa entero, `DETAIL` (4) en
-el de cerca. El de cerca se ve por una ventana (`WINDOW`) que empieza centrada en ti
-y se desplaza con `move_left`, `move_right`, `move_up` y `move_down`.
+el mapa.
+
+El mapa se ve por una ventana (`WINDOW`, 560×420) y a uno de cinco niveles de zoom,
+`LEVELS`: cuántos píxeles de mapa mide una casilla, 1,5, 3, 4, 8 y 12. Se abre en
+el nivel `OPENS` (4 píxeles por casilla). `_view` es la casilla que queda en el
+centro de la ventana: empieza en ti, se desplaza con `move_left`, `move_right`,
+`move_up` y `move_down` (en `_process`, a `PAN` píxeles de ventana por segundo sea
+cual sea el zoom) y `zoom(by)` sube o baja un nivel sin moverla.
+
+Lo importante es que **ningún nivel reescala un píxel a medias**. Cada uno es un
+múltiplo entero de uno de los dos dibujos: `_source` elige `map.png` por debajo de
+`DETAIL` y `map_detail.png` desde ahí, y `_native` dice cuántos píxeles mide una
+casilla en ese dibujo (`ZOOM / STEP`, 1,5, en el entero; `DETAIL`, 4, en el de
+cerca). Así 1,5 es `map.png` tal cual y 3 es al doble; 4 es `map_detail.png` tal
+cual, y 8 y 12 al doble y al triple. `_span` es cuánto de la ventana ocupa el
+mapa (toda, salvo que el mundo entero quepa con sitio de sobra, como a 1,5), y
+`_corner` qué píxel ampliado queda en la esquina: el centro de la vista, sin
+salirse del mundo y redondeado a un píxel entero del dibujo. `_place` convierte
+una casilla en un punto de la ventana a partir de esos dos.
 
 Las marcas son cuadrados con un contorno oscuro (`MARK`, `EDGE`). En el mapa de
 colores planos bastaba un cuadradito marrón de tres píxeles; sobre la hierba con
@@ -53,6 +69,14 @@ quedó viejo una vez, cuando la hoja se redibujó más ancha. Debajo de los pies
 una sombra, que es lo único que está exactamente en tu casilla, y sube y baja un
 píxel (`BOB`): con tanto detalle detrás, lo único que se encuentra solo es lo que se
 mueve.
+
+Los demás también salen, más pequeños. `_mark_person` dibuja a cada aldeano con la
+fila de frente de su propia hoja, quieto, a la mitad de tamaño (`PERSON`) y sin
+subir y bajar, sobre una sombra también a la mitad: así se ve quién anda por ahí
+sin que nadie se confunda contigo. Cada hoja se carga una vez, la primera vez que
+abres el mapa con esa persona en él (`_sheets`, con `Folk.sheet_of`), y el tamaño de
+un fotograma vuelve a medirse de la hoja: `Villager.FRAMES` columnas por
+`Player.HEADINGS` filas.
 
 La niebla es lo que no has visto. El mundo se divide en bloques de `FOG` casillas,
 y `main.gd` guarda un byte por bloque. `_mist` hace con ellos una imagen de un píxel
@@ -86,7 +110,7 @@ extends Control
 ## Nothing on top of the map is in the picture. You, the house, the fires and the
 ## bridges are placed from world coordinates, so they stay exactly right however
 ## the map is drawn - which is also why the picture fills its square edge to
-## edge, with no frame and no margin of its own.
+## edge, with no margin of its own: the frame round it is drawn by `_draw`.
 
 ## The picture, and the two numbers that place things on it.
 ##
@@ -97,14 +121,18 @@ const MAP := preload("res://assets/ui/map.png")
 const STEP := 2
 const ZOOM := 3
 
-## And the close-up it opens on: `draw_map.gd`'s `DETAIL` pixels a cell, every
-## tree and stone on it, seen through a `WINDOW` that starts on you and pans
-## (`PAN` pixels a second) with the walking keys. `Z`, or the wheel, swaps
-## between it and the whole world.
+## And the close-up: `draw_map.gd`'s `DETAIL` pixels a cell, every tree and stone
+## on it. The map is seen through a `WINDOW` that starts on you and pans (`PAN`
+## window pixels a second) with the walking keys, at one of `LEVELS` - map
+## pixels a cell, from the whole world to close up, opening on `OPENS`. Each
+## level is a whole multiple of one of the two pictures, the whole map below
+## `DETAIL` and the close-up from it, so zooming never resamples a pixel.
 const DETAIL_MAP := preload("res://assets/ui/map_detail.png")
 const DETAIL := 4
 const WINDOW := Vector2(560.0, 420.0)
 const PAN := 260.0
+const LEVELS := [1.5, 3.0, 4.0, 8.0, 12.0]
+const OPENS := 2
 
 ## What you have put on the map yourself, drawn over the terrain, and how far its
 ## dark outline sticks out past it.
@@ -143,6 +171,10 @@ var _you_cell := YOU_SHEET.get_size() / Vector2(Player.WALK_FRAMES, Player.HEADI
 ## the point, because that is where a standing figure goes, so the only thing on
 ## the map that is actually at your cell is this: a dark smudge under his feet.
 const SOLE := Vector2(9.0, 3.0)
+## How big somebody else is on the map, next to you. The one thing on the map
+## drawn smaller than its picture, on purpose: a village of full-size people
+## would hide the village.
+const PERSON := 0.5
 const SHADOW := Color(0.07, 0.06, 0.05, 0.55)
 
 const BACK := Color(0.09, 0.08, 0.06, 0.94)
@@ -179,12 +211,20 @@ const MIST := Color(0.09, 0.08, 0.06, 0.93)
 
 var _fog: ImageTexture = null
 var _fog_detail: ImageTexture = null
-var _whole := false
-var _pan := Vector2.ZERO
+var _level := OPENS
+## The cell in the middle of the window.
+var _view := Vector2.ZERO
 var _you := Vector2i.ZERO
 var _house_at := []
 var _fires := []
 var _decks := []
+## Who -> the cell they are on (`Village.whereabouts`), and their sheets, loaded
+## once, when the map is opened, rather than while it draws.
+var _people := {}
+var _sheets := {}
+## What has been seen, a byte per `FOG` block (empty: everything): nobody is
+## shown under the mist, or the map would give away where people live.
+var _seen := PackedByteArray()
 var _time := 0.0
 
 
@@ -195,15 +235,20 @@ func _ready() -> void:
 ## Everything that is yours, handed over when the map is opened. Nothing is kept
 ## between openings, because `main.gd` is where all of it lives.
 func show_world(you: Vector2i, house: Array, fires: Array, decks: Array,
-		seen := PackedByteArray()) -> void:
+		people: Dictionary, seen := PackedByteArray()) -> void:
 	_fog = _mist(seen, MAP.get_size()) if not seen.is_empty() else null
 	_fog_detail = _mist(seen, DETAIL_MAP.get_size()) if not seen.is_empty() else null
 	_you = you
-	_whole = false
-	_pan = _clamped(Vector2(you) * DETAIL - WINDOW * 0.5)
+	_level = OPENS
+	_view = Vector2(you) + Vector2(0.5, 0.5)
 	_house_at = house
 	_fires = fires
 	_decks = decks
+	_people = people
+	_seen = seen
+	for who: int in people:
+		if not _sheets.has(who):
+			_sheets[who] = Folk.sheet_of(who)
 	set_process(true)
 	queue_redraw()
 
@@ -214,30 +259,47 @@ func rest() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _whole:
-		_pan = _clamped(_pan + Input.get_vector("move_left", "move_right", "move_up",
-			"move_down") * PAN * delta)
+	# The same speed across the window whatever the zoom, so a key held pans a
+	# screenful in the same time close up as far out.
+	_view = (_view + Input.get_vector("move_left", "move_right", "move_up",
+		"move_down") * PAN / _scale() * delta).clamp(Vector2.ZERO, Vector2(World.SIZE))
 	queue_redraw()
 
 
-## Between the close-up and the whole world.
-func toggle_whole() -> void:
-	_whole = not _whole
+## Closer (`by` 1) or further out (-1), keeping the middle of the window where it
+## is.
+func zoom(by: int) -> void:
+	_level = clampi(_level + by, 0, LEVELS.size() - 1)
 	queue_redraw()
 
 
-func _clamped(pan: Vector2) -> Vector2:
-	return pan.clamp(Vector2.ZERO, DETAIL_MAP.get_size() - WINDOW)
-
-
-## How many map pixels a cell is, and which map pixel is at the window's
-## corner, for the view showing.
+## How many map pixels a cell is at this zoom.
 func _scale() -> float:
-	return float(ZOOM) / STEP if _whole else float(DETAIL)
+	return LEVELS[_level]
 
 
+## The picture this zoom is drawn from, and how many of its pixels a cell is.
+func _source() -> Texture2D:
+	return MAP if _scale() < DETAIL else DETAIL_MAP
+
+
+func _native() -> float:
+	return float(ZOOM) / STEP if _scale() < DETAIL else float(DETAIL)
+
+
+## How much of the window the map fills: all of it, unless the whole world is
+## smaller than that.
+func _span() -> Vector2:
+	return (Vector2(World.SIZE) * _scale()).min(WINDOW)
+
+
+## Which zoomed pixel is at the window's corner: the view's middle, kept inside
+## the world, and on a whole pixel of the picture so it is never resampled.
 func _corner() -> Vector2:
-	return Vector2.ZERO if _whole else _pan.round()
+	var most := Vector2(World.SIZE) * _scale() - _span()
+	var corner := (_view * _scale() - _span() * 0.5).clamp(Vector2.ZERO, most)
+	var times := _scale() / _native()
+	return (corner / times).round() * times
 
 
 ## Where a cell's middle is, from the window's corner.
@@ -246,21 +308,20 @@ func _place(cell: Vector2i) -> Vector2:
 
 
 func _draw() -> void:
-	var span := MAP.get_size() if _whole else WINDOW
+	var span := _span()
 	var panel := Rect2(((size - span) * 0.5).round()
 		- Vector2(PAD, PAD), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER))
 	draw_rect(panel, BACK)
 	draw_rect(panel, FRAME, false, 1.0)
 
 	var at := panel.position + Vector2(PAD, PAD)
-	if _whole:
-		draw_texture(MAP, at)
-		if _fog:
-			draw_texture(_fog, at)
-	else:
-		draw_texture_rect_region(DETAIL_MAP, Rect2(at, span), Rect2(_corner(), span))
-		if _fog_detail:
-			draw_texture_rect_region(_fog_detail, Rect2(at, span), Rect2(_corner(), span))
+	var times := _scale() / _native()
+	var region := Rect2(_corner() / times, span / times)
+	var detail := _source() == DETAIL_MAP
+	draw_texture_rect_region(_source(), Rect2(at, span), region)
+	var fog := _fog_detail if detail else _fog
+	if fog:
+		draw_texture_rect_region(fog, Rect2(at, span), region)
 
 	for deck: Vector2i in _decks:
 		_mark(at, deck, BRIDGE)
@@ -268,6 +329,8 @@ func _draw() -> void:
 		_mark(at, fire, FIRE)
 	for cell: Vector2i in _house_at:
 		_mark(at, cell, HOUSE)
+	for who: int in _people:
+		_mark_person(at, who, _people[who])
 	_mark_you(at)
 
 	var font := get_theme_default_font()
@@ -276,8 +339,8 @@ func _draw() -> void:
 	draw_string(font, line, "Estoy en %s"
 		% World.ZONES[World.zone_at(_you)]["name"],
 		HORIZONTAL_ALIGNMENT_LEFT, span.x, font_size, INK)
-	draw_string(font, line, ("Z: de cerca" if _whole else "Flechas: mover  Z: todo")
-		+ "  M: cerrar", HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
+	draw_string(font, line, "Flechas: mover  Z / X: acercar / alejar  M: cerrar",
+		HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
 
 
 ## How many blocks the world is, a side.
@@ -299,7 +362,7 @@ static func _mist(seen: PackedByteArray, to: Vector2i) -> ImageTexture:
 
 func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 	var middle := _place(cell)
-	if not _whole and not Rect2(Vector2.ZERO, WINDOW).has_point(middle):
+	if not Rect2(Vector2.ZERO, _span()).has_point(middle):
 		return
 	var box := Rect2((at + middle - Vector2(MARK, MARK) * 0.5).round(), Vector2(MARK, MARK))
 	draw_rect(box.grow(EDGE), OUTLINE)
@@ -314,8 +377,7 @@ func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 ## frame, while the smudge under him stays on the cell he is really on.
 func _mark_you(at: Vector2) -> void:
 	var middle := (at + _place(_you)).round()
-	var span := MAP.get_size() if _whole else WINDOW
-	if not Rect2(at, span).has_point(middle):
+	if not Rect2(at, _span()).has_point(middle):
 		return
 	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
 
@@ -326,6 +388,26 @@ func _mark_you(at: Vector2) -> void:
 		middle.y - _you_cell.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
 	box.y = maxf(box.y, at.y)
 	draw_texture_rect_region(YOU_SHEET, Rect2(box, _you_cell), cut)
+
+
+## Somebody else, small: their own sheet's front row, standing, at half size
+## with no bob, so the people of the place are on the map without anyone being
+## mistaken for you.
+func _mark_person(at: Vector2, who: int, cell: Vector2i) -> void:
+	var block := cell / FOG
+	if not _seen.is_empty() and not _seen[block.y * blocks().x + block.x]:
+		return
+	var middle := (at + _place(cell)).round()
+	if not Rect2(at, _span()).has_point(middle):
+		return
+	var sheet: Texture2D = _sheets[who]
+	var frame := sheet.get_size() / Vector2(Villager.FRAMES, Player.HEADINGS)
+	var small := (frame * PERSON).round()
+	draw_rect(Rect2(middle - SOLE * 0.25, SOLE * 0.5), SHADOW)
+	var box := Vector2(middle.x - small.x * 0.5, middle.y - small.y).round()
+	box.y = maxf(box.y, at.y)
+	draw_texture_rect_region(sheet, Rect2(box, small),
+		Rect2(Vector2(Villager.STANDING, Player.SOUTH) * frame, frame))
 ```
 <!-- /código -->
 
@@ -337,7 +419,12 @@ porque leer un mapa no es algo que se haga mientras corre el día. Por eso tiene
 cerrarse *él mismo*: un nodo en pausa no recibe teclado, así que lleva
 `PROCESS_MODE_ALWAYS`, y la apertura vive en `main.gd` y el cierre aquí. Consume
 la tecla que lo cierra (`set_input_as_handled`) y, al cerrar, devuelve el foco a
-quien lo tenía. La cabecera ya habla de las otras capas y del diálogo de salir, que
+quien lo tenía.
+
+El zoom también lo oye aquí: `Z` o la rueda hacia arriba acercan, `X` o la rueda
+hacia abajo alejan, y las dos cosas llaman a `zoom` del `Chart`. Son teclas
+físicas leídas directamente, no acciones del Input Map, porque sólo significan
+algo con el mapa abierto. La cabecera ya habla de las otras capas y del diálogo de salir, que
 llegan en la lección 30.
 
 No guarda nada entre aperturas: todo lo que sale en el mapa es de `main.gd`, que se
@@ -379,12 +466,14 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var zoom: bool = (event is InputEventKey and event.pressed and not event.echo
-		and event.physical_keycode == KEY_Z) or (event is InputEventMouseButton
-		and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,
-			MOUSE_BUTTON_WHEEL_DOWN])
-	if zoom:
-		_chart.toggle_whole()
+	# `Z` and the wheel up go closer, `X` and the wheel down further out.
+	var by := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		by = {KEY_Z: 1, KEY_X: -1}.get(event.physical_keycode, 0)
+	elif event is InputEventMouseButton and event.pressed:
+		by = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
+	if by != 0:
+		_chart.zoom(by)
 		get_viewport().set_input_as_handled()
 		return
 	if not (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
@@ -393,17 +482,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func open(you: Vector2i, house: Array, fires: Array, decks: Array,
+func open(you: Vector2i, house: Array, fires: Array, decks: Array, people: Dictionary,
 		seen := PackedByteArray()) -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_chart.show_world(you, house, fires, decks, seen)
+	_chart.show_world(you, house, fires, decks, people, seen)
 	visible = true
 	get_tree().paused = true
 
 
 func close() -> void:
 	visible = false
-	# Stop the blink from ticking behind a screen nobody is looking at.
+	# Stop him bobbing behind a screen nobody is looking at.
 	_chart.rest()
 	get_tree().paused = false
 	if _was_focused:
@@ -556,16 +645,20 @@ func _process(_delta: float) -> void:
 	_mark_plot(cell)
 	_mark_reach(cell)
 	# A cold fire near you asks for its wood; a burning one, the first time you
-	# come back to one, is where a night's sleep gives you your strength back.
-	var by_fire := false
+	# come back to one, says over itself what a night beside it is worth - the
+	# fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
 		fire.ask(not _building and near, RELIGHT)
-		by_fire = by_fire or (near and fire.lit())
-	if not by_fire:
+		if near and fire.lit():
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -612,9 +705,57 @@ func _look_around(cell: Vector2i) -> void:
 ```
 <!-- /código -->
 
+## Dónde está cada uno
+
+El mapa no sabe dónde está nadie; se lo dice `Village.whereabouts()`, un diccionario
+de quién → casilla. Quien está cargado cerca de ti sale donde está de verdad; quien
+no, donde su rutina dice que está a esta hora del día (`_spot_of` con la fase del
+reloj), que es justo donde aparecería si fueras a buscarlo. Un maestro que todavía
+no ha llegado al pueblo (por debajo de `Folk.ASKING`) no sale: no puedes saber dónde
+está alguien a quien no conoces.
+
+<!-- código: scripts/village.gd -->
+**`scripts/village.gd`** (cambios)
+
+```gdscript
+func next_after(who: int) -> void:
+	...
+
+
+## Where everybody about is, for the map: whoever is streamed in where they
+## stand, everybody else where their routine has them now. A teacher who has
+## not come yet is nowhere, as in `stream`.
+func whereabouts() -> Dictionary:
+	var out := {}
+	var phase: int = clock.moment()[1]
+	for who: int in Folk.KINDS:
+		if folk.has(who):
+			out[who] = Grid.world_to_cell(folk[who].position)
+		elif not (Folk.KINDS[who].has("teaches") and state(who) < Folk.ASKING):
+			out[who] = _spot_of(who, phase)[0]
+	return out
+```
+<!-- /código -->
+
+Para cortar un fotograma de la hoja de un aldeano, el mapa necesita saber cuántas
+columnas tiene. Es el `hframes` de `villager.tscn`, ocho, y se escribe como
+constante en `Villager` para que el mapa la lea de ahí:
+
+<!-- código: scripts/villager.gd -->
+**`scripts/villager.gd`** (cambios)
+
+```gdscript
+const STANDING := Player.STANDING
+## How many frames a row of their sheet has: the template's eight, as the
+## scene's `hframes` says. The map reads it to cut one out.
+const FRAMES := 8
+```
+<!-- /código -->
+
 Y la tecla. Con `map` pulsada (y fuera de casa), `main.gd` abre la pantalla con todo
 lo que va encima: tu casilla, las casillas de todos los edificios (`House.footprint`
-de cada uno), las hogueras, los tablones de los puentes y la niebla.
+de cada uno), las hogueras, los tablones de los puentes, dónde está la gente
+(`_village.whereabouts()`) y la niebla.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -634,23 +775,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_craft.open()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
-		get_viewport().set_input_as_handled()
-		return
 	if event.is_action_pressed("map") and not _indoors:
 		# Everything the map shows belongs to this file, so it is handed over
 		# rather than looked up: the screen keeps nothing between openings.
 		_map.open(_player_cell(),
 			_all.reduce(func(cells: Array, b: House) -> Array:
 				return cells + House.footprint(b.origin), []),
-			_fires.keys(), _decks.keys(), _seen_map)
+			_fires.keys(), _decks.keys(), _village.whereabouts(), _seen_map)
 		get_viewport().set_input_as_handled()
 		return
 	# Nine slots and nine keys, out of two tables. A kind's number is still its
@@ -673,10 +804,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 Pulsa **F5** y pulsa **M**. Se abre el mapa de cerca, centrado en ti: el
 cavernícola respira de pie sobre su sombra, y alrededor sólo se ve lo que tenías en
-pantalla; el resto está bajo la niebla. Muévete con las flechas o WASD y pulsa **Z**
-para ver el mundo entero. Abajo pone en qué zona estás. Cierra con **M** o **Esc**:
+pantalla; el resto está bajo la niebla. Muévete con las flechas o WASD. Pulsa **X**
+(o baja la rueda) dos veces para ver el mundo entero, y **Z** (o sube la rueda)
+para volver a acercarte, hasta ver cada árbol grande; el centro de la ventana se
+queda donde estaba y el dibujo nunca se ve borroso. Abajo pone en qué zona estás. Cierra con **M** o **Esc**:
 mientras estaba abierto, el reloj no ha avanzado.
 
 Camina un rato y vuelve a abrirlo: la zona que has recorrido se ha despejado, con
 los bordes suaves. Si tienes una hoguera o un puente, aparecen como cuadrados
-naranja y marrón.
+naranja y marrón. Los aldeanos que conoces salen pequeños, de frente, donde están o
+donde les toca estar a esta hora.

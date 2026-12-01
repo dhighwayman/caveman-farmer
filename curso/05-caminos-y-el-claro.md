@@ -21,7 +21,14 @@ son filas: `HEARTH`, la hoguera junto a la que despiertas, una casilla al este d
 parcelas en dos filas de tres a ambos lados de la plaza. Ninguna se usa todavía,
 pero los caminos se trazan desde ellas.
 
-<!-- código: scripts/world.gd CLEARING HEARTH PLOT VILLAGE in_clearing -->
+Y el pueblo es todo hierba. En la lección 3 la llanura se pelaba a parches de
+tierra donde el ruido de `_bareness` pasaba de `lush`; una plaza donde vive gente
+se cuida, no se gasta hasta la tierra. Así que `_bareness` multiplica lo pelado de
+cada parche por lo lejos que está del claro: cero dentro, y subiendo poco a poco
+durante `KEPT` casillas más allá. Con un corte seco en el borde del claro, la
+tierra de fuera acabaría en una línea recta; así se va aclarando.
+
+<!-- código: scripts/world.gd CLEARING HEARTH PLOT KEPT VILLAGE in_clearing _bareness -->
 **`scripts/world.gd`** (cambios)
 
 ```gdscript
@@ -46,6 +53,9 @@ const HEARTH := START + Vector2i(1, 0)
 ## start, because the first thing he wants is a roof and the first thing the
 ## player needs is to know where it will stand.
 const PLOT := START + Vector2i(0, -7)
+## How many cells past the clearing the ground takes to go from all grass to as
+## bare as the plain is anywhere else.
+const KEPT := 8.0
 
 ## The village: two rows of three plots either side of the square the hearth is
 ## in, every building facing south as PixelLab drew them. The north row looks
@@ -67,6 +77,24 @@ static func walkable(cell: Vector2i) -> bool:
 ## Whether a cell is in the clearing round `START`.
 static func in_clearing(cell: Vector2i) -> bool:
 	return Vector2(cell - START).length() <= CLEARING - roll(cell, 92821) % 3
+
+
+## How bare a patch's ground is, from 0 to 1: the three lumps added up. A patch
+## wears the rich face when this is under the zone's `lush`.
+static func _bareness(patch: Vector2i) -> float:
+	if _bare.has(patch):
+		return _bare[patch]
+	var sum := 0.0
+	for lump: Vector3 in LUMPS:
+		sum += _smooth(patch, lump.x, int(lump.z)) * lump.y
+	# The village is all grass: a square people live round is kept, not worn
+	# through to earth. Eased in over `KEPT` cells past the clearing rather than
+	# cut at it, so the bare ground outside thins away instead of stopping in a
+	# straight line.
+	var away := Vector2(patch * 2 + Vector2i.ONE - START).length() - CLEARING
+	sum *= clampf(away / KEPT, 0.0, 1.0)
+	_bare[patch] = sum
+	return sum
 ```
 <!-- /código -->
 
@@ -78,7 +106,9 @@ Lo que cambia es el aspecto del suelo y, más adelante, que en él no crece nada
 
 `ROADS` es una lista de polilíneas, cada una una lista de casillas: al norte por el
 vado del oeste hasta el bosque, al este por el vado del este hasta la cantera, al
-sur por el páramo hasta la playa, y un ramal hacia la marisma. Una casilla está en
+sur por el páramo hasta la playa, un ramal hacia la marisma, y la calle mayor del
+pueblo: desde donde salen los caminos, al oeste por la plaza entre la hoguera y la
+fila sur, y abajo hasta el lago pequeño del suroeste. Una casilla está en
 el camino si queda a menos de `ROAD_HALF` de alguno de sus tramos, medido desde un
 punto empujado por ruido (`ROAD_WANDER`, a escala `ROAD_BEND`). Así el camino se
 tuerce sin motivo aparente, como hacen los caminos. Eso es `_near_line`; antes de
@@ -131,6 +161,9 @@ const ROADS := [
 		Vector2i(180, 236), Vector2i(215, 239), Vector2i(238, 237)],
 	# A branch off the east road into the marsh.
 	[Vector2i(178, 139), Vector2i(196, 141), Vector2i(206, 149), Vector2i(212, 158)],
+	# The main street: from where the paths leave, west along the square between
+	# the hearth and the south row, and down to the pond.
+	[Vector2i(102, 178), Vector2i(99, 181), Vector2i(76, 181), Vector2i(74, 190)],
 ]
 const ROAD_HALF := 0.9
 const ROAD_WANDER := 1.6
@@ -440,10 +473,69 @@ static func _zone_of(cell: Vector2i) -> int:
 - Un arroyo se vadea, pero sigue siendo agua: la tierra de las orillas entra en
   él, no él en ellas, o se extendería como una marisma.
 
+Y en `_frontier`, el borde de un camino lleva su raya, como la orilla en la lección
+anterior: `PATH_LIP`, un marrón oscuro, el filo pisado donde el camino entra en la
+hierba. Sin ella, un camino por la llanura era una mancha más clara; con ella se
+lee como un camino. Entre dos tierras cualesquiera, dos prados que se tocan, no hay
+raya.
+
 <!-- código: scripts/ground.gd -->
 **`scripts/ground.gd`** (cambios)
 
 ```gdscript
+## The pieces of neighbouring ground that reach into a cell, each as
+## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
+## colour of the lip to draw along its ragged `line`, clear if it has none.
+##
+## A frontier used to be a dither: cells near the line swapped their whole tile
+## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
+## squares. Now each zone stays inside its own cells and the line is drawn: where
+## a cell meets a different ground on one of its four sides, that ground reaches
+## a few pixels into it along a ragged edge. Which one reaches into which is the
+## zone with the higher number into the lower - any order would do, so long as
+## it is always the same - and land always into water and into sand bank, which
+## rounds the ponds and roughens the line where the grass meets the beach. A
+## path reaches into everything it runs through.
+func _frontier(cell: Vector2i) -> Array:
+	var mine := World.look_of(cell)
+	var out := []
+	for side: Vector2i in World.SIDES:
+		var theirs := World.look_of(cell + side)
+		if not _reaches(theirs, mine):
+			continue
+		var reach := REACH * (0.5 if mine == World.BANKED else 1.0)
+		var points := _ragged(cell, side, reach)
+		# The neighbour's own tile, folded back over the edge the two cells
+		# share: the pixel just inside this cell is the one just inside that
+		# one. Asking what this cell would be as that zone was the first try,
+		# and the tile that comes back can be one with the tileset's dark
+		# rim on it, which drew a black line round every pond.
+		var tile: Array = World.ground_of(cell + side)
+		var texture: Texture2D = tile[0]
+		var region: Rect2 = tile[1]
+		var corner := Grid.cell_to_world(cell + side) - Grid.TILE_SIZE * 0.5
+		var uvs := PackedVector2Array()
+		for point in points:
+			var at := point - corner
+			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
+				/ texture.get_size())
+		var lip := Color.TRANSPARENT
+		if theirs == World.ROADED:
+			lip = PATH_LIP
+		elif mine == World.BANKED:
+			lip = BANK_LIP
+		# Only where it has reached in: a lip run back onto the shared edge where
+		# the piece tapers away is a hook at the cell's corner.
+		var axis := Vector2(absi(side.x), absi(side.y))
+		var edge := points[0].dot(axis)
+		var line := PackedVector2Array()
+		for point in points:
+			if point.dot(axis) != edge:
+				line.append(point)
+		out.append([texture, points, uvs, lip, line])
+	return out
+
+
 ## Whether ground that looks like `theirs` reaches into a cell that looks like
 ## `mine`. Only land reaches, and never a bank: sand is drawn against the water
 ## it faces and has nothing to say to the cell beside it.
@@ -473,8 +565,10 @@ func _reaches(theirs: int, mine: int) -> bool:
 
 Pulsa **F5**. Despiertas en medio de un claro de hierba. Un camino de tierra clara
 sale por el este de la plaza y se divide: uno sube hacia el norte y cruza el río
-por el vado, otro sigue hacia el este. Otro baja al sur. Sus bordes entran
-mellados en la hierba.
+por el vado, otro sigue hacia el este. Otro baja al sur, y la calle mayor cruza
+la plaza hacia el oeste y baja hacia el lago pequeño. Sus bordes entran mellados en la
+hierba, con una raya oscura. En el pueblo no hay calvas de tierra: los parches
+pelados de la llanura empiezan a aparecer a unas casillas del claro.
 
 Camina hacia el oeste para encontrar el primer arroyo, que baja del páramo hasta el
 río: se cruza andando, sin muros. El tercer arroyo, al este, corta los caminos

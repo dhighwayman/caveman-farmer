@@ -24,6 +24,25 @@ static func look_of(cell: Vector2i) -> int:
 	return ground_zone(cell)'''),
     ],
     "scripts/ground.gd": [
+        drop("const PATH_LIP", "const BANK_LIP", "const LIP"),
+        cut('''## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
+## colour of the lip to draw along its ragged `line`, clear if it has none.''',
+            '''## `[texture, points, uvs]`, ready to draw.'''),
+        cut('''
+				if edge[3].a > 0.0 and edge[4].size() > 1:
+					draw_polyline(edge[4], edge[3], LIP)'''),
+        cut('''		var lip := Color.TRANSPARENT
+		if mine == World.BANKED:
+			lip = BANK_LIP
+		# Only where it has reached in: a lip run back onto the shared edge where
+		# the piece tapers away is a hook at the cell's corner.
+		var axis := Vector2(absi(side.x), absi(side.y))
+		var edge := points[0].dot(axis)
+		var line := PackedVector2Array()
+		for point in points:
+			if point.dot(axis) != edge:
+				line.append(point)
+		out.append([texture, points, uvs, lip, line])''', '''		out.append([texture, points, uvs])'''),
         cut("		var reach := REACH * (0.5 if mine == World.BANKED else 1.0)",
             "		var reach := REACH"),
         cut('''## `mine`. Only land reaches, and never a bank: sand is drawn against the water

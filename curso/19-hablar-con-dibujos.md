@@ -310,10 +310,18 @@ func _on_gather_requested() -> void:
 		_talk(person)
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
+		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
 		return
 
 	# Something beside you rather than under you: turn to it, so the blow lands
@@ -358,8 +366,13 @@ func _act_indoors() -> void:
 	if person:
 		_talk(person)
 		return
-	if _room.at_hearth(_player.position) and not _room.lit:
-		_light_hearth()
+	# At the hearth: cold, the key lights it; burning, in your own room, you
+	# lie down beside it - the same rule as outside, a fire to sleep by.
+	if _room.at_hearth(_player.position):
+		if not _room.lit:
+			_light_hearth()
+		elif _room.kind == House.HOME:
+			_sleep()
 ```
 <!-- /código -->
 

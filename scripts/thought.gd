@@ -25,7 +25,7 @@ extends CanvasLayer
 ## words to think them in.
 const HINTS := {
 	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
+		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
 	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
 		"text": "No me tengo en pie. Me hace falta una hoguera."},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
@@ -100,6 +100,16 @@ func think(id: StringName) -> bool:
 	if not _busy:
 		_speak()
 	return true
+
+
+## Marks a line as known without thinking it, for one said by something else - a
+## fire saying what it is for, over itself. Returns its pictograms if it was
+## news and nothing if not, so it is still said once ever and saved with the rest.
+func learn(id: StringName) -> Array:
+	if _said.has(id) or not HINTS.has(id):
+		return []
+	_said[id] = true
+	return HINTS[id]["draws"]
 
 
 ## Everything thought so far, for a saved game to carry. Only the names: the lines

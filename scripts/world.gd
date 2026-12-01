@@ -337,6 +337,12 @@ const HEARTH := START + Vector2i(1, 0)
 ## start, because the first thing he wants is a roof and the first thing the
 ## player needs is to know where it will stand.
 const PLOT := START + Vector2i(0, -7)
+## How many cells either side of a plot's middle are kept clear of flowers: its
+## five-cell square and one more.
+const PLOT_CLEAR := 3
+## How many cells past the clearing the ground takes to go from all grass to as
+## bare as the plain is anywhere else.
+const KEPT := 8.0
 
 ## The village: two rows of three plots either side of the square the hearth is
 ## in, every building facing south as PixelLab drew them. The north row looks
@@ -378,6 +384,9 @@ const ROADS := [
 		Vector2i(180, 236), Vector2i(215, 239), Vector2i(238, 237)],
 	# A branch off the east road into the marsh.
 	[Vector2i(178, 139), Vector2i(196, 141), Vector2i(206, 149), Vector2i(212, 158)],
+	# The main street: from where the paths leave, west along the square between
+	# the hearth and the south row, and down to the pond.
+	[Vector2i(102, 178), Vector2i(99, 181), Vector2i(76, 181), Vector2i(74, 190)],
 ]
 const ROAD_HALF := 0.9
 const ROAD_WANDER := 1.6
@@ -510,7 +519,12 @@ static func adorn_at(cell: Vector2i) -> int:
 	if not ADORNS.has(zone):
 		return -1
 	var adorn: Dictionary = ADORNS[zone]
-	if dice >= _chance(cell, adorn):
+	# The village is not a meadow: the odd flower, and none where a building is
+	# to go.
+	if in_clearing(cell):
+		if dice >= adorn["stray"] or _on_plot(cell):
+			return -1
+	elif dice >= _chance(cell, adorn):
 		return -1
 	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0 or on_road(cell):
 		return -1
@@ -524,6 +538,15 @@ static func adorn_at(cell: Vector2i) -> int:
 	for i in species:
 		first += kinds[i]
 	return int(adorn["from"]) + first + roll(cell, 104729) % int(kinds[species])
+
+
+## Whether a cell is on one of the village's plots, or a cell round it.
+static func _on_plot(cell: Vector2i) -> bool:
+	for plot: Vector2i in VILLAGE.values():
+		var off := (cell - plot).abs()
+		if maxi(off.x, off.y) <= PLOT_CLEAR:
+			return true
+	return false
 
 
 ## The percentage of cells that flower here: `thick` inside a meadow, `stray`
@@ -877,6 +900,23 @@ static func ground_of(cell: Vector2i) -> Array:
 static var _grounds := {}
 
 
+## What a foot leaves on a cell, for `Tracks`: read off what the cell is drawn
+## as, so a print is the ground's own - a dent in a path, a hollow in sand or
+## snow, a flattened patch of grass, next to nothing on rock.
+static func print_of(cell: Vector2i) -> StringName:
+	if on_road(cell):
+		return &"earth"
+	var zone := ground_zone(cell)
+	if _water_ring(cell) != 0 or ZONES[zone]["step"] == &"paso_arena":
+		return &"sand"
+	var rich := _rich(Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0)), zone)
+	if zone == CUMBRES:
+		return &"snow" if rich else &"stone"
+	if ZONES[zone]["step"] == &"paso_piedra":
+		return &"stone"
+	return &"grass" if rich else &"earth"
+
+
 ## Which land's ground a cell is drawn with: near a frontier, often the one
 ## across it. The point looked at is shoved by up to `BLEND` cells of noise at
 ## the scale of a patch or two, so the two grounds meet as islands and inlets of
@@ -1034,6 +1074,12 @@ static func _bareness(patch: Vector2i) -> float:
 	var sum := 0.0
 	for lump: Vector3 in LUMPS:
 		sum += _smooth(patch, lump.x, int(lump.z)) * lump.y
+	# The village is all grass: a square people live round is kept, not worn
+	# through to earth. Eased in over `KEPT` cells past the clearing rather than
+	# cut at it, so the bare ground outside thins away instead of stopping in a
+	# straight line.
+	var away := Vector2(patch * 2 + Vector2i.ONE - START).length() - CLEARING
+	sum *= clampf(away / KEPT, 0.0, 1.0)
 	_bare[patch] = sum
 	return sum
 

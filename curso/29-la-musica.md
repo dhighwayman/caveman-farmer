@@ -332,10 +332,17 @@ y_sort_enabled = true
 ## Cambiar de pieza al cambiar de zona
 
 En `main.gd`, `_zone` es la zona en la que estás, para su música; empieza en `-1`,
-ninguna, para que al despertar arranque la de la llanada. En `_process`, cada vez
+ninguna, para que el primer fotograma pida la pieza del sitio donde estés. En
+`_process`, cada vez
 que cambias de casilla se mira la zona. Si es `quiet` (un arroyo), cuenta como la
-zona de la que venías. Si es otra distinta, se le pide al tocadiscos su pieza. El
-bloque de cambios trae `_process` entero, para sustituirlo.
+zona de la que venías. Si es otra distinta, se le pide al tocadiscos su pieza.
+
+Pero `_process` no corre mientras el juego está en pausa, y la cinemática del
+principio lo pausa entero. Para que la música de la llanada empiece con el cuadro
+y no cuando se disuelve, `_wake` se la pide al tocadiscos antes de pausar: el
+tocadiscos suena también en pausa (`PROCESS_MODE_ALWAYS`), y cuando `_process`
+vuelva a pedir la misma pieza, no pasará nada. El bloque de cambios trae `_wake`
+y `_process` enteros, para sustituirlos.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -349,6 +356,40 @@ var _look := Vector2i.ZERO
 ## Which zone you are in, for its music. `-1` is no zone at all, so waking up
 ## starts the plain's.
 var _zone := -1
+
+
+## The first morning: the opening shot, then he is asleep beside the hearth and
+## gets up. Waking is the same nine frames as lying down to sleep, played
+## backwards, so it costs no art and he gets up the way he lies down; its `lead`
+## keeps him lying there through the dissolve.
+##
+## The game is paused while the painting plays - the clock, the HUD, him - and
+## starts again the moment it begins to dissolve. The camera starts where the
+## painting left off, its fire the same size (`Intro.handover_zoom`) in the same
+## spot (`Intro.landing`, reached with the camera's `offset`), holds still for the
+## dissolve and then pulls back and re-centres on him.
+func _wake() -> void:
+	_player.face(Vector2.RIGHT)
+	var intro := Intro.new()
+	add_child(intro)
+	# The place's music starts under the painting, not after it: the jukebox
+	# plays through a pause, and the zone check that would start it waits for
+	# the game. Asking again then for the same piece changes nothing.
+	_jukebox.play(World.ZONES[World.zone_at(_player_cell())]["music"])
+	get_tree().paused = true
+	await intro.revealing
+	get_tree().paused = false
+	_player.act(Player.WAKE)
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var zoom := intro.handover_zoom()
+	var fire := Grid.cell_to_world(World.HEARTH) + Campfire.RING - _player.position
+	camera.zoom = Vector2.ONE * zoom
+	camera.offset = fire - intro.landing() / zoom
+	camera.reset_smoothing()
+	var tween := create_tween().set_parallel()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
+	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
 
 
 func _process(_delta: float) -> void:
@@ -380,16 +421,20 @@ func _process(_delta: float) -> void:
 	_mark_plot(cell)
 	_mark_reach(cell)
 	# A cold fire near you asks for its wood; a burning one, the first time you
-	# come back to one, is where a night's sleep gives you your strength back.
-	var by_fire := false
+	# come back to one, says over itself what a night beside it is worth - the
+	# fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
 		fire.ask(not _building and near, RELIGHT)
-		by_fire = by_fire or (near and fire.lit())
-	if not by_fire:
+		if near and fire.lit():
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -431,7 +476,7 @@ func _process(_delta: float) -> void:
 
 ## Pruébalo
 
-Pulsa **F5**. Al despertar entra poco a poco la música de la llanada. Camina hasta
-el bosque: al cruzar la frontera una pieza se apaga mientras sube la otra, sin
+Pulsa **F5**. La música de la llanada entra poco a poco con la cinemática, y
+sigue sonando cuando despiertas. Camina hasta el bosque: al cruzar la frontera una pieza se apaga mientras sube la otra, sin
 cortes. Ve hasta el río y sonará la del agua; vadea un arroyo y la música no
 cambia. Abre el taller o el mapa: el juego se para, pero la música sigue sonando.

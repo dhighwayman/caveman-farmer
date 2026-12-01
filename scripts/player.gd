@@ -1,7 +1,6 @@
 class_name Player
 extends CharacterBody2D
 
-signal plant_requested
 signal gather_requested
 ## Emitted on the frame the hands land, so what the action does happens when it
 ## looks like it should. For an action that runs into another one - a cast into
@@ -507,7 +506,5 @@ func _turn(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if walking_to() or still:
 		return
-	if event.is_action_pressed("plant"):
-		plant_requested.emit()
-	elif event.is_action_pressed("gather"):
+	if event.is_action_pressed("gather"):
 		gather_requested.emit()

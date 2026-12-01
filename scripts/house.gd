@@ -175,8 +175,9 @@ const STONEYARD_STAGES := [
 ## for when every picture was ten of PixelLab's generations - have the footing,
 ## the frame and the finished thing. Bruk's granary on its stilts, where the
 ## seed is kept; Ameka's fishing hut with its drying racks; the hunter's
-## smokehouse, hung with meat. Each is what its keeper deals in as much as what
-## it is built of: the smokehouse wants meat for its racks.
+## smokehouse, hung with meat. All three are built of what the land gives -
+## wood, stone and thatch - and never of what you hunt or catch: that is what
+## they are for, not what they are made of.
 const GRANARY_STAGES := [
 	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 2}, "energy": 10,
 		"acts": Player.SWING, "chips": Puff.WOOD},
@@ -198,7 +199,7 @@ const SMOKEHOUSE_STAGES := [
 		"acts": Player.SWING, "chips": Puff.WOOD},
 	{"name": "Armazón", "costs": {&"wood": 8, &"stone": 2}, "energy": 10,
 		"acts": Player.SWING, "chips": Puff.WOOD},
-	{"name": "Techo", "costs": {&"herb": 6, &"meat": 3}, "energy": 10,
+	{"name": "Techo", "costs": {&"herb": 8, &"wood": 2}, "energy": 10,
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
@@ -361,9 +362,10 @@ func inside(at: Vector2) -> bool:
 
 
 ## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for `B` to give it to it. One question for both:
-## when the reach for `B` was a step and the balloon's was a few, the balloon
-## asked from where the key could not answer, and the stone stayed in the bag.
+## from where it stands - and so for the action key to give it to it. One
+## question for both: when the key's reach was a step and the balloon's was a
+## few, the balloon asked from where the key could not answer, and the stone
+## stayed in the bag.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 

@@ -3,6 +3,7 @@
 CUTS = {
     "scripts/campfire.gd": [gone()],
     "scripts/thought.gd": [
+        drop("func learn"),
         cut('''
 	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
 		"text": "No me tengo en pie. Me hace falta una hoguera."},
@@ -25,7 +26,7 @@ CUTS = {
     "scripts/main.gd": [
         drop("const FIRE_ASKS", "const ROUGH_SLEEP",
              "const FIRE_REACH", "var _left_fire", "var _fires", "var _resting",
-             "func _place_fire", "func _fire_near", "func _on_rest_requested", "func _around"),
+             "func _place_fire", "func _fire_near", "func _sleep", "func _around"),
         cut('''	# The hearth is there before anything else, saved game or not: it is part of
 	# the place, not something you made. So is the plot the house goes on, staked
 	# out and waiting: a house with nothing built is that.
@@ -37,21 +38,26 @@ CUTS = {
         cut('''		return not (_worked.has(cell) or _fires.has(cell) or _covered(cell))''',
             '''		return not (_worked.has(cell) or _covered(cell))'''),
         lines("	_streamer.fires = func() -> Array: return _fires.values()"),
-        cut('''	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+        cut('''	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 '''),
-        cut('''	if event.is_action_pressed("rest"):
-		_on_rest_requested()
-		get_viewport().set_input_as_handled()
-		return
-'''),
+        cut('''	if not prop or not prop.workable():
+		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
+		return''', '''	if not prop or not prop.workable():
+		return'''),
         cut('''	_player.tired = _tired()
 	# The one place energy leaves is the one place that can notice you are spent.
 	if _tired():

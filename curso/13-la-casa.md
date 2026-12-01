@@ -3,8 +3,8 @@
 Al terminar esta lección, en el claro hay una parcela marcada con cuatro
 estacas: el sitio de la casa. Cuando te acercas, un bocadillo encima te dice con
 dibujos lo que le falta a la siguiente etapa (tantas piedras y tantos troncos).
-Con **B** le entregas lo que lleves de eso en la bolsa, una bolsa cada vez; cuando
-ya no le falta nada, el mismo **B** gasta la energía y el cavernícola da la
+Con la tecla de acción (**E**) le entregas lo que lleves de eso en la bolsa, una
+bolsa cada vez; cuando ya no le falta nada, la misma tecla gasta la energía y el cavernícola da la
 vuelta a la casa trabajando en cada lado, y la etapa sube golpe a golpe: el
 suelo, las paredes, el tejado. Acabada, sale humo y el tejado se vuelve
 transparente cuando estás dentro.
@@ -551,14 +551,18 @@ const FRAME := Color(0.20, 0.15, 0.10)
 ## row of cave painting, not a label beside a picture. Red ochre (`PAINT`), a
 ## duller rim just inside its top and left (`RIM`), a shadow just inside its
 ## bottom and right (`SHADE`), and a charcoal outline round it all (`EDGE`).
-## Digits are three dabs by five and the "x" three by three, so it sits lower
-## and smaller between the number and the thing, the way a "times" does.
+## Digits are three dabs by five. The "x" is seven by seven in finer dabs
+## (`X_DAB`), because a diagonal of big square dabs is a row of dots: so it is
+## nearly as tall as a digit and lighter, a sign between the number and the thing
+## rather than one more digit, with `APART` more room before it.
 const PAINT := Color("8c2c1d")
 const RIM := Color("842d21")
 const SHADE := Color("441c16")
 const EDGE := Color("0b0302")
 const DAB := 3.0
+const X_DAB := 2.0
 const KERN := 2.0
+const APART := 4.0
 const DIGITS := {
 	"0": ["###", "#.#", "#.#", "#.#", "###"],
 	"1": [".#.", "##.", ".#.", ".#.", "###"],
@@ -570,7 +574,7 @@ const DIGITS := {
 	"7": ["###", "..#", ".#.", ".#.", ".#."],
 	"8": ["###", "#.#", "###", "#.#", "###"],
 	"9": ["###", "#.#", "###", "..#", "###"],
-	"x": ["#.#", ".#.", "#.#"],
+	"x": ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"],
 }
 
 ## Character -> its painted picture, made the first time it is needed.
@@ -703,11 +707,13 @@ func _count(amount: int) -> String:
 func _paint(text: String, at: Vector2) -> void:
 	var x := at.x
 	for letter in text:
+		if letter == "x":
+			x += APART
 		var picture := _picture(letter)
 		var top := at.y + roundf((Bubble.GLYPH.y - picture.get_height()) * 0.5)
 		# The picture carries its one-pixel outline on every side.
 		draw_texture(picture, Vector2(x - 1.0, top))
-		x += DIGITS[letter][0].length() * DAB + KERN
+		x += _wide(letter) + KERN
 
 
 ## One character as a picture, pixel by pixel, because the rim and the shadow
@@ -717,7 +723,7 @@ static func _picture(letter: String) -> Texture2D:
 	if _painted.has(letter):
 		return _painted[letter]
 	var rows: Array = DIGITS[letter]
-	var dab := int(DAB)
+	var dab := int(X_DAB if letter == "x" else DAB)
 	var inner := Vector2i(rows[0].length() * dab, rows.size() * dab)
 	var image := Image.create_empty(inner.x + 2, inner.y + 2, false, Image.FORMAT_RGBA8)
 	var paint := func(x: int, y: int) -> bool:
@@ -749,8 +755,12 @@ func _width(item: Variant) -> float:
 		return Bubble.GLYPH.x
 	var width := -KERN
 	for letter in _count(item):
-		width += DIGITS[letter][0].length() * DAB + KERN
+		width += _wide(letter) + KERN + (APART if letter == "x" else 0.0)
 	return width
+
+
+static func _wide(letter: String) -> float:
+	return DIGITS[letter][0].length() * (X_DAB if letter == "x" else DAB)
 ```
 <!-- /código -->
 
@@ -761,7 +771,12 @@ func _width(item: Variant) -> float:
   en una rejilla de tres por cinco manchas, y `_picture` la convierte en imagen
   píxel a píxel, con borde de carbón, un brillo arriba a la izquierda y una
   sombra abajo a la derecha, como los pictogramas. Así «3x [madera]» es una sola
-  pintura y no una etiqueta al lado de un dibujo.
+  pintura y no una etiqueta al lado de un dibujo. La «x» es distinta: siete por
+  siete manchas más finas (`X_DAB` en vez de `DAB`), porque una diagonal de
+  manchas grandes y cuadradas se lee como una fila de puntos. Así sale casi tan
+  alta como una cifra pero más ligera, un signo entre el número y la cosa y no
+  una cifra más, y lleva `APART` píxeles de aire delante. `_wide` dice lo ancho
+  que es cada carácter con su propio tamaño de mancha.
 - **`say(lines)`** dice varias filas una tras otra, cada una el tiempo que tarda
   en leerse. **`hold(line)`** deja una fila puesta hasta `release()`: es lo que
   usa un edificio, que sigue pidiendo mientras estás cerca; una fila nueva
@@ -1031,9 +1046,10 @@ func inside(at: Vector2) -> bool:
 
 
 ## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for `B` to give it to it. One question for both:
-## when the reach for `B` was a step and the balloon's was a few, the balloon
-## asked from where the key could not answer, and the stone stayed in the bag.
+## from where it stands - and so for the action key to give it to it. One
+## question for both: when the key's reach was a step and the balloon's was a
+## few, the balloon asked from where the key could not answer, and the stone
+## stayed in the bag.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
@@ -1233,7 +1249,7 @@ Las ideas que hay que entender:
   `StaticBody2D`. Mientras construye se abren (`hold_open`), porque la vuelta
   puede empezar desde dentro.
 - **`near(at)`** responde a dos preguntas a la vez: si está lo bastante cerca para
-  que la casa le pida, y si **B** le llega. Cuando eran dos distancias distintas,
+  que la casa le pida, y si la tecla de acción le llega. Cuando eran dos distancias distintas,
   la casa pedía desde donde la tecla no alcanzaba.
 - **`beckon(on)`** hace latir la parcela vacía, con el mismo pulso que un objeto
   apuntado, mientras llevas algo que le sirve.
@@ -1423,9 +1439,7 @@ func walking_to() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if walking_to():
 		return
-	if event.is_action_pressed("plant"):
-		plant_requested.emit()
-	elif event.is_action_pressed("gather"):
+	if event.is_action_pressed("gather"):
 		gather_requested.emit()
 ```
 <!-- /código -->
@@ -1554,36 +1568,70 @@ func _carries_any(wanted: Dictionary) -> bool:
 ```
 <!-- /código -->
 
-**B** es la acción `build`. `main.gd` la atiende en `_unhandled_input` (no en el
-jugador, porque lo que llevas está aquí), y no hace nada mientras construye.
-`_on_build_requested` busca el edificio sin acabar que tienes cerca; si no hay
-ninguno, la negativa. Si lo hay, le entrega de la bolsa lo que pide
-(`Bag.take_out`). Si aún le falta algo: si has entregado algo, se agacha a
-dejarlo y el bocadillo se encoge; si no tenías nada, la negativa con lo que
-falta. Y si ya no le falta nada, comprueba y gasta la energía de la etapa y la
-levanta. El comentario habla de los almacenes y de Urko, que aún no existen.
+Construir no tiene tecla propia: es la misma tecla de acción, `gather` (**E**),
+que ya golpea y recoge. `_on_gather_requested` empieza preguntando a `_build` si
+hay a mano un edificio con algo por levantar, y si lo hay, la tecla es suya y no
+llega a los objetos. «A mano» es lo bastante cerca para que el edificio esté
+pidiendo (`near`): una casa que se pudiese acabar desde la otra punta del campo
+sería una opción de menú, no un sitio.
 
-<!-- código: scripts/main.gd _unhandled_input _on_build_requested -->
+`_build` devuelve si había edificio, haga lo que haga con él. Primero le entrega
+de la bolsa lo que pide (`Bag.take_out`). Si aún le falta algo: si has entregado
+algo, se agacha a dejarlo y el bocadillo se encoge; si no tenías nada, la
+negativa con lo que falta. Y si ya no le falta nada, comprueba y gasta la energía
+de la etapa y la levanta. Mientras da la vuelta construyendo, la tecla no hace
+nada: el jugador anda solo (`walking_to`) y no emite `gather_requested`. Los
+comentarios hablan de los almacenes y de los maestros, que aún no existen.
+
+<!-- código: scripts/main.gd _on_gather_requested _build -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _process(_delta: float) -> void:
-	...
-
-
-## Opening the workshop and reaching for a tool live here rather than in the
-## player, because what you own is here. Note that closing the workshop does
-## *not*: it pauses the tree, and a paused node gets no input, so the screen has
-## to let itself out.
-func _unhandled_input(event: InputEvent) -> void:
-	# Building is a walk the game takes for you, and nothing starts until it is
-	# over - not even the workshop, which would pause him halfway round.
-	if _building:
+func _on_gather_requested() -> void:
+	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
 		return
-	if event.is_action_pressed("build"):
-		_on_build_requested()
-		get_viewport().set_input_as_handled()
+	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	# Asked before paying: a stripped bush must not cost anything to poke at.
+	if not prop or not prop.workable():
 		return
+
+	# Something beside you rather than under you: turn to it, so the blow lands
+	# where he is looking.
+	if at != cell:
+		_player.face(Grid.cell_to_world(at) - _player.position)
+	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
+	# A bag full of what this gives: he reaches for it and cannot. Before the
+	# energy, which a refusal must not cost.
+	if _full(recipe["gives"]):
+		return
+	# Too worn out to swing at anything. Picking things up, planting and fishing
+	# still work, which is what stops being tired from being a dead end.
+	if recipe["action"] == Player.SWING and _tired():
+		_hud.deny_energy()
+		return
+	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if not _has_energy(cost) or not _player.act(action):
+		return
+	_spend(cost)
+
+	# Wait for the hands to actually arrive. `act` refused a second action, so
+	# exactly one `action_hit` is coming and this cannot be left waiting.
+	await _player.action_hit
+
+	# Look the prop up again rather than trusting the one from before the wait:
+	# a tree that ran out of hits freed itself while the arms were in the air.
+	var still: Harvestable = _streamer.props.get(at)
+	if still:
+		still.hit()
+	# Whatever the swing was, the noise it makes is the gesture's rather than the
+	# tool's - the axe and the bare fists both hit a tree, and they hit it
+	# differently.
+	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
 
 
 func _tired() -> bool:
@@ -1594,49 +1642,49 @@ func _tired() -> bool:
 # Fire, shelter and sleep
 # --------------------------------------------------------------------------
 
-## Puts up the next stage of whichever building you are at.
-func _on_build_requested() -> void:
-	# Whichever building you are at that still has something to put up: yours,
-	# or Urko's once he has shown you where. Wherever its balloon is up.
+## The action key at a building that still has something to put up: it hands
+## over what the next stage wants, and once nothing is missing, puts it up.
+## Returns whether there was one at hand - close enough for it to be asking,
+## because a house you can finish from across the field is a menu entry, not a
+## place.
+func _build() -> bool:
+	# Yours, or a teacher's once they have shown you where.
 	var site: House = null
 	for building: House in _all:
 		if not building.finished() and building.near(_player.position):
 			site = building
 			break
-
-	# You have to be at it, close enough for it to be asking. A house you can
-	# finish from across the field is a menu entry, not a place.
 	if not site:
-		_hud.deny_materials()
-		return
+		return false
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
-	var handed := false
+	var handed := {}
 	var wanted := site.needs()
 	for resource: StringName in wanted:
 		var amount := _bag.take_out(resource, wanted[resource])
 		if amount > 0:
 			site.give(resource, amount)
 			_show_stock(resource)
-			handed = true
+			handed[resource] = amount
 	var missing := site.needs()
 	if not missing.is_empty():
-		if handed:
+		if not handed.is_empty():
 			_player.act(Player.PLANT)
 			_sound.play(&"recoger")
 			site.ask(true)
 		else:
 			_hud.deny_materials(missing)
-		return
+		return true
 	# Everything is there: the work itself, if there is the strength for it.
 	var stage: Dictionary = site.stages()[site.next_stage()]
 	if not _has_energy(stage["energy"]):
-		return
+		return true
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	site.ask(false)
 	_raise(site)
+	return true
 ```
 <!-- /código -->
 
@@ -1651,7 +1699,7 @@ etapa nunca queda pagada a medias.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_build_requested() -> void:
+func _build() -> bool:
 	...
 
 
@@ -1737,12 +1785,12 @@ func _covered(cell: Vector2i) -> bool:
 
 Pulsa **F5**. En el claro está la parcela con sus estacas, y a la izquierda
 de la barra de energía, el rayo. Acércate: encima de la parcela aparece un
-bocadillo con «8x [piedra] + 2x [madera] [flecha] [casa]». Pulsa **B** con la bolsa
-vacía: suena la negativa, destellan los contadores y debajo pone lo que falta.
+bocadillo con «8x [piedra] + 2x [madera] [flecha] [casa]». Pulsa **E** junto a ella con la
+bolsa vacía: suena la negativa, destellan los contadores y debajo pone lo que falta.
 
-Ve a buscar piedras y madera. Con la bolsa cargada la parcela late. Pulsa **B**
+Ve a buscar piedras y madera. Con la bolsa cargada la parcela late. Pulsa **E**
 junto a ella: lo que llevas se entrega y el bocadillo pide sólo lo que queda.
-Cuando lo tenga todo, otro **B**: el cavernícola da la vuelta a la parcela a paso
+Cuando lo tenga todo, otra **E**: el cavernícola da la vuelta a la parcela a paso
 rápido, trabajando en cada lado, y el suelo sube a trozos. Haz lo mismo con las
 paredes, que piden más de lo que cabe en la bolsa (tendrás que entregarlas en
 dos viajes) y que luego no te dejan pasar más que por la puerta, y con el tejado.

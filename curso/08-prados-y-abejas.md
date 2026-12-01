@@ -88,7 +88,12 @@ fuera de los prados sólo un `stray` por ciento, la flor suelta. Eso es `_chance
 1. La tirada de la casilla contra el `thick` más alto de toda la tabla
    (`_likeliest`, calculado una vez). Eso dice que no a más de la mitad de las
    casillas antes de calcular ningún ruido.
-2. La zona, y luego el campo de densidad.
+2. La zona, y luego el campo de densidad. Salvo en el claro: el pueblo no es un
+   prado, así que dentro de él sólo crece la flor suelta, a la tasa `stray`, y
+   ninguna sobre una parcela del pueblo ni en la casilla de alrededor (`_on_plot`:
+   a `PLOT_CLEAR` casillas o menos del centro de alguna de `VILLAGE`, que es el
+   cuadrado de cinco casillas y una más). Donde va a levantarse un edificio no
+   tiene que haber flores que quitar.
 3. Nada donde ya hay un accesorio, en la arena de una orilla ni en un camino.
 4. Nada en tierra pelada (`_on_earth`): la casilla no puede ser cara pobre ni tocar
    cara pobre por su esquina, que es donde menos esperarías una flor.
@@ -103,6 +108,12 @@ fuera de los prados sólo un `stray` por ciento, la flor suelta. Eso es `_chance
 **`scripts/world.gd`** (cambios)
 
 ```gdscript
+const PLOT := START + Vector2i(0, -7)
+## How many cells either side of a plot's middle are kept clear of flowers: its
+## five-cell square and one more.
+const PLOT_CLEAR := 3
+
+
 static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
 	...
 
@@ -123,7 +134,12 @@ static func adorn_at(cell: Vector2i) -> int:
 	if not ADORNS.has(zone):
 		return -1
 	var adorn: Dictionary = ADORNS[zone]
-	if dice >= _chance(cell, adorn):
+	# The village is not a meadow: the odd flower, and none where a building is
+	# to go.
+	if in_clearing(cell):
+		if dice >= adorn["stray"] or _on_plot(cell):
+			return -1
+	elif dice >= _chance(cell, adorn):
 		return -1
 	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0 or on_road(cell):
 		return -1
@@ -137,6 +153,15 @@ static func adorn_at(cell: Vector2i) -> int:
 	for i in species:
 		first += kinds[i]
 	return int(adorn["from"]) + first + roll(cell, 104729) % int(kinds[species])
+
+
+## Whether a cell is on one of the village's plots, or a cell round it.
+static func _on_plot(cell: Vector2i) -> bool:
+	for plot: Vector2i in VILLAGE.values():
+		var off := (cell - plot).abs()
+		if maxi(off.x, off.y) <= PLOT_CLEAR:
+			return true
+	return false
 
 
 ## The percentage of cells that flower here: `thick` inside a meadow, `stray`
@@ -387,6 +412,14 @@ const REACH := Vector2(3.0, 13.0)
 ## point every `STEP` pixels and a straight line between, so the edge is a line
 ## drawn in pixels rather than a curve smoothed by the GPU.
 const STEP := 2
+## The line drawn along a ragged edge where it is a border and not just a change
+## of ground: the trodden lip of a path, and the turf's edge where it drops to a
+## river's or a lake's sand. Without it a path was a lighter patch of the plain
+## and a bank a smudge; with it both read as edges. Nowhere else - two meadows
+## meeting have no line between them.
+const PATH_LIP := Color(0.27, 0.16, 0.07, 0.75)
+const BANK_LIP := Color(0.13, 0.20, 0.07, 0.80)
+const LIP := 2.0
 const WOBBLE := 6
 
 
@@ -473,6 +506,8 @@ func _draw() -> void:
 				_edges[cell] = edges
 			for edge: Array in edges:
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
+				if edge[3].a > 0.0 and edge[4].size() > 1:
+					draw_polyline(edge[4], edge[3], LIP)
 
 
 ## Brings the flowers in view into being and lets the ones out of view go.
@@ -523,7 +558,8 @@ func _pick(cell: Vector2i) -> void:
 
 
 ## The pieces of neighbouring ground that reach into a cell, each as
-## `[texture, points, uvs]`, ready to draw.
+## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
+## colour of the lip to draw along its ragged `line`, clear if it has none.
 ##
 ## A frontier used to be a dither: cells near the line swapped their whole tile
 ## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
@@ -557,7 +593,20 @@ func _frontier(cell: Vector2i) -> Array:
 			var at := point - corner
 			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
 				/ texture.get_size())
-		out.append([texture, points, uvs])
+		var lip := Color.TRANSPARENT
+		if theirs == World.ROADED:
+			lip = PATH_LIP
+		elif mine == World.BANKED:
+			lip = BANK_LIP
+		# Only where it has reached in: a lip run back onto the shared edge where
+		# the piece tapers away is a hook at the cell's corner.
+		var axis := Vector2(absi(side.x), absi(side.y))
+		var edge := points[0].dot(axis)
+		var line := PackedVector2Array()
+		for point in points:
+			if point.dot(axis) != edge:
+				line.append(point)
+		out.append([texture, points, uvs, lip, line])
 	return out
 
 
@@ -721,7 +770,8 @@ func _ready() -> void:
 
 ## Pruébalo
 
-Pulsa **F5** y sal del claro por la llanura. Aparecen manchas de flores: un prado
+Pulsa **F5**. En el claro hay pocas flores, sueltas, y ninguna en el cuadrado de
+la parcela de tu casa, al norte. Sal del claro por la llanura. Aparecen manchas de flores: un prado
 de margaritas, más allá uno de dientes de león, con alguna flor suelta entre medias
 y ninguna en las calvas de tierra ni en los caminos. Quédate quieto mirando un
 prado: cada pocos segundos pasa una racha que lo cruza de izquierda a derecha.

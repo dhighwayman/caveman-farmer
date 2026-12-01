@@ -534,8 +534,14 @@ leaves_to = "res://scenes/menu.tscn"
 La pantalla de instrucciones es la lista de teclas, para consultarla desde el menú.
 Ya no es donde se aprenden (eso lo hacen los pensamientos, en el momento en que una
 tecla sirve para algo); es la referencia a la que se vuelve. Por eso puede repetir
-la misma tecla tres veces: `E` significa una cosa con las manos vacías, otra con la
-caña y otra con la hoguera. La tabla `KEYS` son datos: añadir una tecla es una línea
+la misma tecla muchas veces: `E` es casi todo el juego. Con las manos vacías tala,
+rompe, recoge, cosecha, habla y construye junto a una obra; en un surco siembra; con
+la azada labra, con la caña pesca, con la hoguera la deja en el suelo, con la lanza
+caza; en la orilla tiende un puente; y junto a una hoguera encendida, o junto al
+hogar encendido de tu casa, duerme hasta el amanecer. Ya no hay tecla de
+construir, ni de sembrar, ni de dormir (ni acciones `build`, `plant` y `rest` en
+el Input Map): la misma tecla hace lo que tiene
+sentido donde estás. La tabla `KEYS` son datos: añadir una tecla es una línea
 y nada más. Las etiquetas se crean en `_ready`, dos por fila, dentro de un
 `GridContainer` de dos columnas.
 
@@ -561,16 +567,16 @@ extends CanvasLayer
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["E / F", "Talar, romper, recoger o cosechar lo que pisas"],
+	["E / F", "Talar, romper, recoger o cosechar lo que pisas, hablar, construir"],
 	["1 - 6", "Coger o dejar una herramienta de la barra"],
 	["7 - 0", "Elegir de qué grano sale la próxima semilla"],
 	["E / F", "Con la azada, abrir un surco en la tierra"],
-	["Espacio / Intro", "Sembrar en el surco, del grano que tengas elegido"],
+	["E / F", "En un surco, sembrar del grano que tengas elegido"],
 	["E / F", "Con la caña, pescar donde el agua burbujea"],
 	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
 	["E / F", "Con la lanza, tirarla al animal que tengas más cerca"],
-	["B", "Levantar la casa en su sitio, o tender un puente desde la orilla"],
-	["R", "Dormir hasta el amanecer, al lado de una hoguera"],
+	["E / F", "En la orilla, tender un puente"],
+	["E / F", "Junto a una hoguera encendida, dormir hasta el amanecer"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
 	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
@@ -859,16 +865,17 @@ script = ExtResource("6_jukebox")
 
 ## Botones en pantalla
 
-Quien juega con el ratón necesita botones: dos para lo que se hace todo el rato
-(actuar y sembrar), abajo a la derecha, y cuatro para lo que se abre (inventario,
-mapa, construir y dormir), en columna abajo a la izquierda.
+Quien juega con el ratón necesita botones: uno para lo que se hace todo el rato
+(«Actuar», la tecla E), abajo a la derecha, y dos más (inventario y mapa), en
+columna abajo a la izquierda. No hay botón de sembrar, ni de construir, ni de
+dormir, porque no hay tecla: las tres cosas son «Actuar».
 
 Todo `KeyPad` es una sola idea: **un botón pulsa la tecla**. No llama a `main.gd`
 ni emite una señal que haya que conectar. Crea un `InputEventAction` y lo mete en la
 tubería de entrada de Godot con `Input.parse_input_event`, así que
 `_unhandled_input` lo ve exactamente igual que el teclado. Todas las reglas sobre
-qué hace una tecla (que `E` lanza la caña si la llevas, que `B` en la orilla tiende
-un puente, que el taller se cierra solo porque está en pausa) siguen funcionando
+qué hace una tecla (que `E` lanza la caña si la llevas, que en la orilla tiende un
+puente, que junto al fuego te acuesta, que el taller se cierra solo porque está en pausa) siguen funcionando
 sin saber que existen botones, y no hay un segundo camino que mantener a la par.
 `Input.action_press()` parece lo mismo pero no lo es: cambia el estado que se
 consulta con `Input.get_axis`, pero no despacha ningún evento, y nada de lo que
@@ -878,8 +885,8 @@ escucha en `_unhandled_input` se enteraría.
 soltar, la acción se quedaría pulsada para siempre.
 
 Los botones se construyen desde la tabla `PADS`, con la palabra, la tecla y un
-icono de 24 píxeles (`icon_act.png`, `icon_sow.png`, `icon_workshop.png`,
-`icon_map.png`, `icon_build.png`, `icon_sleep.png`). Nunca cogen el foco
+icono de 24 píxeles (`icon_act.png`, `icon_workshop.png`, `icon_map.png`). Nunca
+cogen el foco
 (`FOCUS_NONE`): un botón con foco se tragaría la misma tecla que representa, y
 después de pulsar «Actuar» una vez con el ratón cada `E` sería «activar el botón»
 en vez de «golpear».
@@ -893,7 +900,7 @@ Crea `scripts/key_pad.gd`:
 class_name KeyPad
 extends BoxContainer
 
-## The on-screen buttons: the two things you do, and the screens you open.
+## The on-screen buttons: the one key you do things with, and the screens you open.
 ##
 ## The whole of this file is one idea, and it is the reason there is no second
 ## copy of anything here. A button does not call `main.gd`, and it does not emit a
@@ -909,7 +916,7 @@ extends BoxContainer
 ## That goes through Godot's own input pipeline, so `_unhandled_input` sees it
 ## exactly as it sees the keyboard and `event.is_action_pressed("craft")` is true
 ## for both. Every rule about what a key does - that `E` means a cast with the rod
-## out, that `B` on a bank lays a bridge, that the workshop closes itself because
+## out and a bridge on a bank, that the workshop closes itself because
 ## it is paused - keeps working without knowing that buttons exist, and there is
 ## no second path to keep in step with the first.
 ##
@@ -927,18 +934,12 @@ const PADS := {
 	&"do": [
 		{"label": "Actuar", "key": "E", "action": &"gather",
 			"icon": preload("res://assets/ui/icon_act.png")},
-		{"label": "Sembrar", "key": "Espacio", "action": &"plant",
-			"icon": preload("res://assets/ui/icon_sow.png")},
 	],
 	&"open": [
 		{"label": "Inventario", "key": "I", "action": &"craft",
 			"icon": preload("res://assets/ui/icon_workshop.png")},
 		{"label": "Mapa", "key": "M", "action": &"map",
 			"icon": preload("res://assets/ui/icon_map.png")},
-		{"label": "Construir", "key": "B", "action": &"build",
-			"icon": preload("res://assets/ui/icon_build.png")},
-		{"label": "Dormir", "key": "R", "action": &"rest",
-			"icon": preload("res://assets/ui/icon_sleep.png")},
 	],
 }
 
@@ -950,11 +951,11 @@ const TALL := {&"do": 30.0, &"open": 30.0}
 
 ## Which of the two runs down the screen instead of across it.
 ##
-## Once the buttons carried pictures they got wide enough that four of them across
-## the bottom left reached into the quick bar, which is centred there. Stacking the
-## four is not a workaround for that - it is the better shape anyway: the two you
-## press all day stay under your right hand, and the four you open things with are
-## a column you scan rather than a row you read.
+## Once the buttons carried pictures they got wide enough that a row of them
+## across the bottom left reached into the quick bar, which is centred there.
+## Stacking them is not a workaround for that - it is the better shape anyway: the
+## one you press all day stays under your right hand, and the ones you open things
+## with are a column you scan rather than a row you read.
 const DOWN := &"open"
 
 ## Which group this row holds. Set it in the scene.
@@ -1328,7 +1329,6 @@ entero, para sustituirlo.
 
 func _ready() -> void:
 	_player.position = Grid.cell_to_world(World.START)
-	_player.plant_requested.connect(_on_plant_requested)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
 	_player.stepped.connect(_on_stepped)

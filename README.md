@@ -1553,3 +1553,40 @@ nothing had called or read since the map started being drawn from the world,
 are gone. And a fire's going out moved to where it can first happen: the
 hearth in the clearing never does, so nights, embers and relighting arrive
 with Ruma's fire you carry.
+
+## One key, and the village kept
+
+**One key does everything.** `B` built and `Space` sowed, and a player had to
+remember three keys for what is one intention: do the thing here. `E` now
+builds at a building that is asking, sows an open furrow underfoot, and lays a
+bridge on a bank when there is nothing else to do there - the rod still casts
+first, and the hoe still breaks new ground. The two keys and their buttons are
+gone.
+
+**What is used is seen.** The materials you hand a building fly to it from your
+hands, a partial delivery included, and when he builds each blow throws its
+share of them into the floor. The fire, not he, says what a night beside it is
+worth, in a balloon over the fire. The music of the place starts under the
+opening painting rather than after it.
+
+**One picture per material.** The balloons and the HUD had drawn the same log
+and the same meat twice, differently; `tools/share_icons.gd` copies the chosen
+one over the other (the wood and the meat from the pictograms, the herb from
+the icons). The times sign in a count is bigger, finer and set apart from the
+number. Buildings never ask for meat or fish: they are built of what the land
+gives.
+
+**The village is kept.** All grass, the odd flower and none where a building is
+to go, and a main street from where the paths leave down to the pond. Paths
+and banks have a dark lip along their ragged edge, so they read as edges.
+Footprints are a heel and a forefoot and belong to the ground: a dent in a
+path, a long-lasting hollow in sand or snow, flattened grass that springs back,
+next to nothing on rock. The map zooms in five steps, each a whole multiple of
+one of its two pictures.
+
+**And sleeping too.** `R` went the way of `B` and `Space`: beside a burning
+fire, `E` lies him down, and indoors the hearth is the fire - lit with `E`, then
+slept beside with `E`. A fire burns one night, so a camp is something you keep
+up. The inventory no longer says what the house costs, because the house says
+so itself; putting things in a store is a hand-over like any other, the pieces
+flying onto the heap; and the map shows the villagers, small, where they are.

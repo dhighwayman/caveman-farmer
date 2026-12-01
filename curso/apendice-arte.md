@@ -113,8 +113,13 @@ python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
 Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpiar:
 
 - **La fuente**: `python3 tools/make_font.py` dibuja las letras de `assets/ui/font.png`.
-- **Algunos iconos** (el pez, la carne, la caña, la azada, la lanza):
+- **Algunos iconos** (el pez, la caña, la azada, la lanza):
   `python3 tools/make_icons.py`, una fila de texto por fila de píxeles.
+- **Un dibujo por material**: los bocadillos usan los pictogramas y el marcador
+  los iconos, y cada material tiene que ser el mismo dibujo en los dos sitios.
+  `godot --headless --script res://tools/share_icons.gd` copia el elegido sobre
+  el otro (la madera y la carne, de los pictogramas; la hierba, de los iconos).
+  Hay que repetirlo después de regenerar cualquiera de los dos.
 - **El mapa**: `godot --headless --script res://tools/draw_map.gd` lo dibuja desde el
   propio mundo (lección 28). Hay que repetirlo cada vez que cambia la geografía.
 

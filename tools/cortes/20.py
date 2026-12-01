@@ -112,21 +112,7 @@ func _talk(person: Villager) -> void:
 				_village.send_for(who)''', '''	_resting = false'''),
         lines("	_hud.tool_picked.connect(_hold)", "	_craft.tool_picked.connect(_hold)",
               "	_show_tools()"),
-        cut('''	if event.is_action_pressed("craft"):
-		_refresh_craft()
-		_craft.open()
-		get_viewport().set_input_as_handled()
-		return
-'''),
-        cut('''		get_viewport().set_input_as_handled()
-		return
-	# A slot and a key per tool: a kind's number is its key.
-	for kind in Toolkit.KINDS:
-		if event.is_action_pressed("slot_%d" % (kind + 1)):
-			_hold(kind)
-			get_viewport().set_input_as_handled()
-			return''', '''		get_viewport().set_input_as_handled()
-		return'''),
+        drop("func _unhandled_input"),
         cut('''##
 ## One thing is kept from the old rule. With a hoe, a fire or a rod in your hands,
 ## the key means something about the ground you are on, so only what you could

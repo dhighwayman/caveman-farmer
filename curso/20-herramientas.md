@@ -678,8 +678,8 @@ func show_tools(tools: Dictionary, held: int) -> void:
 
 ## El inventario
 
-Una pantalla para quién eres, qué llevas y cuánto te costará lo siguiente de la
-casa. Es una sola, y no una hoja de personaje y otra de inventario, porque las
+Una pantalla para quién eres y qué llevas. Lo que un edificio todavía quiere no
+está aquí: lo dice él mismo, en su bocadillo. Es una sola, y no una hoja de personaje y otra de inventario, porque las
 dos contestan a lo mismo: qué tengo. Fabricar no está aquí: las herramientas las
 hace quien sabe hacerlas.
 
@@ -691,10 +691,12 @@ oiría la tecla que la cierra. Por eso su `process_mode` es *Always*. Al cerrar
 devuelve el foco a quien lo tenía, y consume la tecla `Esc` para que no siga
 hasta el diálogo de salir.
 
-Crea `scripts/craft_menu.gd`. `show_state` lo rellena todo de una vez, porque
-todo sale del mismo sitio y no tiene sentido dejar que las mitades se separen.
-`_shelter_text` dice cuánto cuesta la siguiente fase de la casa y cuánto te
-falta: una casa cuyo precio hay que adivinar es una casa que nadie construye.
+Crea `scripts/craft_menu.gd`. `show_state` lo rellena todo de una vez (lo que
+tienes, las herramientas, la que llevas en las manos, la energía y el día),
+porque todo sale del mismo sitio y no tiene sentido dejar que las mitades se
+separen. El `Bench` que nombra la cabecera no es parte de esta escena: es otra
+pantalla, la del banco del maestro, donde se fabrica, y llega con Urko en la
+lección siguiente.
 
 <!-- código: scripts/craft_menu.gd -->
 **`scripts/craft_menu.gd`**
@@ -702,8 +704,8 @@ falta: una casa cuyo precio hay que adivinar es una casa que nadie construye.
 ```gdscript
 extends CanvasLayer
 
-## The inventory: who you are, what you carry, and what the house will cost you
-## next.
+## The inventory: who you are and what you carry. What a building still wants,
+## it says itself, in a balloon over it.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made
@@ -721,7 +723,6 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
 	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
 }
-@onready var _shelter: Label = $Center/Panel/Box/Columns/Bench/Shelter
 @onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
 @onready var _bag: VBoxContainer = $Center/Panel/Box/Columns/Bag
 @onready var _day: Label = $Center/Panel/Box/Columns/Who/Day
@@ -764,33 +765,12 @@ func close() -> void:
 ## Everything on the screen at once, because everything on it comes from the same
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, house: House) -> void:
+		energy: int, most: int, day: int) -> void:
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	_shelter.text = _shelter_text(house, carried)
-
-
-## What building the shelter would cost you next. The workshop is where you come
-## to ask what you can afford, and a house you have to guess the price of is a
-## house nobody builds.
-static func _shelter_text(house: House, carried: Dictionary) -> String:
-	var stage := House.FLOOR if not house else house.next_stage()
-	if stage == House.DONE:
-		return "Terminado. Duerme dentro."
-	return "%s: %s" % [House.STAGES[stage]["name"],
-		_price(House.STAGES[stage]["costs"], carried)]
-
-
-## A price, and what of it you are short: "1 madera + 2 piedra (falta 1
-## piedra)". The greyed button says no; this says how far off you are.
-static func _price(costs: Dictionary, carried: Dictionary) -> String:
-	var missing := Bag.missing(carried, costs)
-	if missing.is_empty():
-		return Bag.bill(costs)
-	return "%s (%s)" % [Bag.bill(costs), Bag.lacking(missing).to_lower()]
 ```
 <!-- /código -->
 
@@ -803,7 +783,7 @@ crearla a mano o pegar el bloque:
 - `Center` (`CenterContainer` a pantalla completa) → `Panel`
   (`PanelContainer`) → `Box` (`VBoxContainer`, separación 8) con:
   - `Title`, una `Label` «Inventario».
-  - `Columns`, un `HBoxContainer` con tres columnas (`VBoxContainer`):
+  - `Columns`, un `HBoxContainer` con dos columnas (`VBoxContainer`):
     - `Who`: «Cavernícola», un retrato (`TextureRect` con un `AtlasTexture` de
       `player_walk.png`, región `0, 96, 46, 48`: el primer fotograma mirando al
       sur), el día y una barra de energía (un `Control` con
@@ -811,7 +791,6 @@ crearla a mano o pegar el bloque:
     - `Bag`: «Mochila», `Counters` con una fila por material (icono, `Count`,
       nombre), «Herramientas» y `Tools`, un `HBoxContainer` con
       `scripts/tool_row.gd`.
-    - `Bench`: «Refugio» y `Shelter`, la `Label` con el precio.
   - `Footer`: una pista de las teclas y el botón `Close`, «Cerrar».
 
 <!-- código: scenes/craft_menu.tscn -->
@@ -999,18 +978,6 @@ text = "Herramientas"
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("2_row")
-
-[node name="Bench" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ShelterHeading" type="Label" parent="Center/Panel/Box/Columns/Bench"]
-layout_mode = 2
-text = "Refugio"
-
-[node name="Shelter" type="Label" parent="Center/Panel/Box/Columns/Bench"]
-layout_mode = 2
-text = "Sin empezar"
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
@@ -1500,9 +1467,13 @@ existe se sustituye entero y lo nuevo va junto a lo que tiene encima.
 `_craft` es el inventario. En `_ready` la aldea recibe `open` (una casilla
 donde se puede estar y que no tapa ningún edificio) y `door` (la casilla delante
 de tu puerta), se conectan las dos señales `tool_picked` (la de la barra y la del
-inventario) a `_hold`, y se enseña la barra. En `_unhandled_input`, `craft` abre
-el inventario y las teclas `slot_1` a `slot_5` cogen la herramienta de su
-número: `"slot_%d" % (kind + 1)`, sin tabla.
+inventario) a `_hold`, y se enseña la barra.
+
+`_unhandled_input` llega ahora a `main.gd`, entero, y no al jugador: lo que tienes
+está aquí. No atiende nada mientras construyes (`_building`), porque la vuelta a la
+casa no debe pararse a medias por abrir una pantalla. `craft` (**I**) abre el
+inventario y las teclas `slot_1` a `slot_5` cogen la herramienta de su número:
+`"slot_%d" % (kind + 1)`, sin tabla.
 
 <!-- código: scripts/main.gd _craft _ready _unhandled_input -->
 **`scripts/main.gd`** (cambios)
@@ -1581,6 +1552,10 @@ func _ready() -> void:
 	_wake()
 
 
+func _process(_delta: float) -> void:
+	...
+
+
 ## Opening the workshop and reaching for a tool live here rather than in the
 ## player, because what you own is here. Note that closing the workshop does
 ## *not*: it pauses the tree, and a paused node gets no input, so the screen has
@@ -1593,16 +1568,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("build"):
-		if not _indoors:
-			_on_build_requested()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("rest"):
-		if not _indoors or _room.kind == House.HOME:
-			_on_rest_requested()
 		get_viewport().set_input_as_handled()
 		return
 	# A slot and a key per tool: a kind's number is its key.
@@ -1651,8 +1616,7 @@ func _show_tools() -> void:
 
 
 func _refresh_craft() -> void:
-	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_house)
+	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day)
 
 
 func _on_day_changed(day: int) -> void:
@@ -1734,10 +1698,18 @@ func _on_gather_requested() -> void:
 		_talk(person)
 		return
 	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
+		# Nothing to work underfoot: beside a burning fire, the key lies you
+		# down to sleep - which is why sleeping needed no key of its own.
+		if _fire_near(cell):
+			_sleep()
 		return
 
 	# Something beside you rather than under you: turn to it, so the blow lands
@@ -1789,15 +1761,15 @@ func _on_gather_requested() -> void:
 
 ## Urko se pone en camino
 
-Lo que lo hace salir es dormir bajo techo por primera vez. En
-`_on_rest_requested`, si la noche es bajo techo, cualquier maestro cuya columna
+Lo que lo hace salir es dormir bajo techo por primera vez. Al final de `_sleep`,
+si la noche ha sido bajo techo, cualquier maestro cuya columna
 `comes` sea `cama` y que todavía no haya empezado se manda a buscar
 (`send_for`). Ha visto levantarse la casa, y viene por la mañana, cuando sales.
 
 Y para que ande, `_process` llama a `tend` en cada fotograma fuera de casa,
 pasándole `_building`: mientras levantas una fase, nadie viene a interrumpirte.
 
-<!-- código: scripts/main.gd _on_rest_requested _process -->
+<!-- código: scripts/main.gd _sleep _process -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -1819,15 +1791,18 @@ func _process(_delta: float) -> void:
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
-	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
-	if not by_fire:
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
 		_left_fire = true
 	elif _left_fire:
-		_thought.think(&"junto_al_fuego")
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
 	for building: House in _all:
 		# Not while building it: walking round it is walking behind it, and the
 		# roof fading in and out on the way round is not something to watch.
@@ -1860,13 +1835,14 @@ func _process(_delta: float) -> void:
 ## it burns one of its nights for the trouble, and a roof over the two of you is
 ## what makes the difference between waking up whole and waking up most of the
 ## way there.
-func _on_rest_requested() -> void:
+func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
 	if _resting:
 		return
-	# Indoors needs no fire: it is the room with the roof over it, and the
-	# whole of a night's sleep.
+	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
 	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
 	if not fire and not _indoors:
 		_hud.deny_energy()
@@ -1982,56 +1958,56 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 <!-- /código -->
 
 Por último, construir gasta materiales, y el inventario enseña cuánto te queda:
-`_on_build_requested` y `_raise` lo refrescan.
+`_build` (la tecla de acción junto a una obra) y `_raise` lo refrescan.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## Puts up the next stage of whichever building you are at.
-func _on_build_requested() -> void:
-	# Whichever building you are at that still has something to put up: yours,
-	# or Urko's once he has shown you where. Wherever its balloon is up.
+## The action key at a building that still has something to put up: it hands
+## over what the next stage wants, and once nothing is missing, puts it up.
+## Returns whether there was one at hand - close enough for it to be asking,
+## because a house you can finish from across the field is a menu entry, not a
+## place.
+func _build() -> bool:
+	# Yours, or a teacher's once they have shown you where.
 	var site: House = null
 	for building: House in _all:
 		if not building.finished() and building.near(_player.position):
 			site = building
 			break
-
-	# You have to be at it, close enough for it to be asking. A house you can
-	# finish from across the field is a menu entry, not a place.
 	if not site:
-		_hud.deny_materials()
-		return
+		return false
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
-	var handed := false
+	var handed := {}
 	var wanted := site.needs()
 	for resource: StringName in wanted:
 		var amount := _bag.take_out(resource, wanted[resource])
 		if amount > 0:
 			site.give(resource, amount)
 			_show_stock(resource)
-			handed = true
+			handed[resource] = amount
 	var missing := site.needs()
 	if not missing.is_empty():
-		if handed:
+		if not handed.is_empty():
 			_player.act(Player.PLANT)
 			_sound.play(&"recoger")
 			site.ask(true)
 		else:
 			_hud.deny_materials(missing)
-		return
+		return true
 	# Everything is there: the work itself, if there is the strength for it.
 	var stage: Dictionary = site.stages()[site.next_stage()]
 	if not _has_energy(stage["energy"]):
-		return
+		return true
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	site.ask(false)
 	_refresh_craft()
 	_raise(site)
+	return true
 
 
 ## Builds the stage that has just been given everything it wanted, by walking round the house and
@@ -2077,11 +2053,11 @@ func _raise(site: House) -> void:
 
 Pulsa **F5**. Abajo, bajo la fila de la bolsa, hay cinco huecos numerados del 1
 al 5, con el dibujo de cada herramienta en fantasma. Pulsa **I**: se abre el
-inventario con el día, la energía, lo que llevas, los cinco huecos y el precio de
-la siguiente fase de la casa; el mundo se para. **Esc** lo cierra sin abrir el
+inventario con el día, la energía, lo que llevas y los cinco huecos; el mundo se
+para. **Esc** lo cierra sin abrir el
 diálogo de salir.
 
-Termina tu casa, entra y duerme (**R**). Al salir por la mañana, Urko aparece por
+Termina tu casa, entra, enciende el hogar y duerme a su lado (**E**). Al salir por la mañana, Urko aparece por
 un lado de la pantalla y viene andando deprisa hasta tu puerta; si te alejas, te
 sigue. Háblale (**E**): dibuja un hacha, y luego un tronco, dos piedras, una
 flecha y el hacha. Sin eso en la bolsa, te dibuja lo que te falta y el HUD lo

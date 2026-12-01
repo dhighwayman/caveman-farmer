@@ -4,6 +4,11 @@ CUTS = {
     "scenes/main.tscn": [node("Jukebox"), ext("12_jukebox")],
     "scripts/main.gd": [
         drop("var _jukebox", "var _zone"),
+        cut('''	# The place's music starts under the painting, not after it: the jukebox
+	# plays through a pause, and the zone check that would start it waits for
+	# the game. Asking again then for the same piece changes nothing.
+	_jukebox.play(World.ZONES[World.zone_at(_player_cell())]["music"])
+'''),
         cut('''	var zone := World.zone_at(cell)
 	# Somewhere too small to be a place - a brook - is the place either side.
 	if World.ZONES[zone].get("quiet", false) and _zone >= 0:

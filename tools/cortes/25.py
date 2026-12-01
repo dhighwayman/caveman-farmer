@@ -15,36 +15,31 @@ CUTS = {
         lines("const FIREKEEPER := 22"),
     ],
     "scripts/campfire.gd": [
-        drop("const NIGHTS", "var _nights", "var _asking", "var _asked",
+        drop("const NIGHTS", "var _nights", "var _asked",
              "func ask", "func lit", "func burn", "func relight"),
-        cut('''
-	_asking = Speech.new()
-	_asking.above = ASK_ABOVE
-	add_child(_asking)
-''', "\n"),
         cut('''	if not lit():
 		draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
 			Rect2(Vector2(0, OUT) * size, size))
 		return
 '''),
-        cut('''
-	elif _nights <= 1:
-		row = EMBERS'''),
     ],
     "scripts/main.gd": [
         drop("func _light_fire", "func _cold_fire", "func _relight"),
         cut('''	# A cold fire near you asks for its wood; a burning one, the first time you
-	# come back to one, is where a night's sleep gives you your strength back.
-	var by_fire := false
+	# come back to one, says over itself what a night beside it is worth - the
+	# fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
 		fire.ask(not _building and near, RELIGHT)
-		by_fire = by_fire or (near and fire.lit())
-''', '''	# A burning fire, the first time you come back to one, is where a night's
-	# sleep gives you your strength back.
-	var by_fire := false
+		if near and fire.lit():
+			beside = fire
+''', '''	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
-		by_fire = by_fire or fire.position.distance_to(_player.position) < FIRE_ASKS
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
 '''),
         cut('''	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
 	# on a cell nothing else can be on, and before the tool in your hands, because
@@ -61,15 +56,34 @@ CUTS = {
         cut('''	if fire:
 		fire.burn()
 '''),
-        cut('''		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line and the hoguera goes in the ground -
-		# which is why neither fishing nor lighting a fire needed a key of its
-		# own.
-		if _bag.held == Toolkit.FIRE:
+        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed and the hoe breaks new ground. One key for all of
+		# it, because what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
 			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):''', '''		# Nothing to work underfoot, so what is in your hands decides what that
-		# key means. The rod casts a line - which is why fishing needed no key
-		# of its own.
-		if _bag.held == Toolkit.ROD and _water_near(cell):'''),
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
+			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
+		elif _bag.held == Toolkit.HOE:
+			_till(cell)
+		return''', '''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, an open furrow takes a seed and the hoe
+		# breaks new ground. One key for all of it, because what he can do is
+		# always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
+			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
+		elif _bag.held == Toolkit.HOE:
+			_till(cell)
+		return'''),
     ],
 }

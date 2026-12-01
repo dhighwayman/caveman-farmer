@@ -152,17 +152,6 @@ func show_seeds(seeds: Dictionary, sowing: int) -> void:
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
 
 
-## No hoe in your hands. The quick bar is what was wrong, so the quick bar is what
-## flashes - the same rule the material counters follow, which is that a refusal
-## has to point at the thing that was missing.
-func deny_tool() -> void:
-	if _sound:
-		_sound.play(&"negar")
-	var tween := create_tween()
-	tween.tween_property(_hotbar, "modulate", Color.WHITE, 0.35) \
-		.from(Color(2.0, 0.6, 0.5))
-
-
 ## Nothing in the bag to put in the furrow. The slots flash as well as the line,
 ## because the slots are where you would go to fix it.
 func deny_seed() -> void:

@@ -1,4 +1,4 @@
-# 27 - Puentes: tablones sobre el agua, tendidos desde la orilla con B.
+# 27 - Puentes: tablones sobre el agua, tendidos desde la orilla con la tecla de acción.
 CUTS = {
     "scripts/bridge.gd": [gone()],
     "scripts/streamer.gd": [
@@ -19,10 +19,11 @@ CUTS = {
             '''		if World.has_shoal(cell + step) and step.length_squared() < near:'''),
         cut('''## A footprint where someone has just put a foot down, unless it is on planks.
 func _footprint(walker: Node2D) -> void:
-	if not _decks.has(Grid.world_to_cell(walker.position)):
-		_tracks.press(walker)''', '''## A footprint where someone has just put a foot down.
+	var cell := Grid.world_to_cell(walker.position)
+	if not _decks.has(cell):
+		_tracks.press(walker, World.print_of(cell))''', '''## A footprint where someone has just put a foot down.
 func _footprint(walker: Node2D) -> void:
-	_tracks.press(walker)'''),
+	_tracks.press(walker, World.print_of(Grid.world_to_cell(walker.position)))'''),
         cut('''## Whether your feet can be somewhere. `World` says what the ground is; this adds
 ## the one thing the ground does not know about, which is the planks you have laid
 ## over it.
@@ -33,18 +34,39 @@ func _walkable(cell: Vector2i) -> bool:
 ## what you put on it.
 func _walkable(cell: Vector2i) -> bool:
 	if not World.walkable(cell):'''),
-        cut('''## Puts up the next stage of the building at hand - or lays a bridge, if you are
-## standing on a bank with water in front of you. One key, because they are the
-## same intention: make this place somewhere you can be.''', '''## Puts up the next stage of whichever building you are at.'''),
-        cut('''func _on_build_requested() -> void:
-	var cell := _player_cell()
-
-''', "func _on_build_requested() -> void:\n"),
-        cut('''
-	# The bank goes first. A house on the water's edge was never going to happen,
-	# and a bridge from anywhere else cannot, so there is nothing to be ambiguous
-	# about.
-	if not site and _lay_bridge(cell):
+        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed, the hoe breaks new ground, and on a bank with
+		# nothing else to do it lays a bridge. One key for all of it, because
+		# what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
+			_light_fire(cell)
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
+			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
+		elif _bag.held == Toolkit.HOE:
+			_till(cell)
+		else:
+			_lay_bridge(cell)
+		return''', '''		# Nothing to work underfoot, so where you are and what is in your hands
+		# decide what that key means: beside a burning fire you lie down to
+		# sleep, the rod casts a line, the hoguera goes in the ground, an open
+		# furrow takes a seed and the hoe breaks new ground. One key for all of
+		# it, because what he can do is always plain from where he is.
+		if _fire_near(cell):
+			_sleep()
+		elif _bag.held == Toolkit.FIRE:
+			_light_fire(cell)
+		elif _bag.held == Toolkit.ROD and _water_near(cell):
+			_cast(cell)
+		elif _tilled.has(cell) and not _crops.has(cell):
+			_sow(cell)
+		elif _bag.held == Toolkit.HOE:
+			_till(cell)
 		return'''),
     ],
 }

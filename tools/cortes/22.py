@@ -41,6 +41,7 @@ CUTS = {
 ## works.'''),
     ],
     "scripts/interior.gd": [
+        drop("func store_spot"),
         cut('''
 	House.STONEYARD: {"picture": preload("res://assets/interior/stoneyard.png"),
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
@@ -134,8 +135,14 @@ func take_out(resource: StringName, most: int) -> int:
 func _act_indoors() -> void:
 	var keeps := _storable()
 	if keeps != &"":
-		if not _player.act(Player.PLANT):
+		# Handed over like anything else: hands out to the heap, and what goes
+		# on it flies there.
+		var heap := _room.store_spot()
+		_player.face(heap - _player.position)
+		if not _player.act(Player.GIVE):
 			return
+		Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
+			heap - Handover.HANDS)
 		await _player.action_hit
 		_bag.put_away(keeps)
 		_sound.play(&"recoger")

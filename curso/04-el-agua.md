@@ -125,12 +125,66 @@ tiene nada que decirle a la casilla de al lado); en cambio, la tierra sí entra 
 la orilla, pero la mitad de lejos, porque la arena sólo tiene unos píxeles antes
 del agua y la hierba sobre el agua queda peor que una línea recta.
 
+Y donde la hierba entra en la arena, el borde dentado lleva una raya oscura: el
+filo del césped donde cae a la orilla. Sin ella, la orilla parecía una mancha más
+del suelo; con ella se lee como un borde. Por eso `_frontier` devuelve ahora cinco
+cosas por trozo, `[texture, points, uvs, lip, line]`: además del polígono, el
+color de la raya (`BANK_LIP` si la casilla es orilla, transparente si no) y la
+línea dentada que dibujarla. Esa línea son sólo los puntos que de verdad se han
+metido en la casilla: los que quedan sobre el lado compartido se quitan, porque
+una raya que volviese por ese lado haría un gancho en la esquina. `_draw` la traza
+con `draw_polyline`, `LIP` píxeles de gruesa, justo después del polígono. En el
+mismo grupo de constantes llega `PATH_LIP`, la raya de los caminos, que no se usa
+hasta la lección siguiente. (El comentario de `_frontier` todavía habla de
+`[texture, points, uvs]`: los dos últimos son la raya.)
+
 <!-- código: scripts/ground.gd -->
 **`scripts/ground.gd`** (cambios)
 
 ```gdscript
+const STEP := 2
+## The line drawn along a ragged edge where it is a border and not just a change
+## of ground: the trodden lip of a path, and the turf's edge where it drops to a
+## river's or a lake's sand. Without it a path was a lighter patch of the plain
+## and a bank a smudge; with it both read as edges. Nowhere else - two meadows
+## meeting have no line between them.
+const PATH_LIP := Color(0.27, 0.16, 0.07, 0.75)
+const BANK_LIP := Color(0.13, 0.20, 0.07, 0.80)
+const LIP := 2.0
+
+
+func _draw() -> void:
+	var half := Grid.TILE_SIZE * 0.5
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			var at := Grid.cell_to_world(cell) - half
+			var ground: Array = _tiles.get(cell, [])
+			if ground.is_empty():
+				ground = World.ground_of(cell)
+				_tiles[cell] = ground
+			draw_texture_rect_region(ground[0],
+				Rect2(at, Grid.TILE_SIZE), ground[1])
+
+	# The frontiers, in a pass of their own for the same reason as the flowers:
+	# a neighbour's ground reaching into this cell would be drawn over by the
+	# cell's own tile if it came first.
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			var edges: Array = _edges.get(cell, [])
+			if not _edges.has(cell):
+				edges = _frontier(cell)
+				_edges[cell] = edges
+			for edge: Array in edges:
+				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
+				if edge[3].a > 0.0 and edge[4].size() > 1:
+					draw_polyline(edge[4], edge[3], LIP)
+
+
 ## The pieces of neighbouring ground that reach into a cell, each as
-## `[texture, points, uvs]`, ready to draw.
+## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
+## colour of the lip to draw along its ragged `line`, clear if it has none.
 ##
 ## A frontier used to be a dither: cells near the line swapped their whole tile
 ## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
@@ -164,7 +218,18 @@ func _frontier(cell: Vector2i) -> Array:
 			var at := point - corner
 			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
 				/ texture.get_size())
-		out.append([texture, points, uvs])
+		var lip := Color.TRANSPARENT
+		if mine == World.BANKED:
+			lip = BANK_LIP
+		# Only where it has reached in: a lip run back onto the shared edge where
+		# the piece tapers away is a hook at the cell's corner.
+		var axis := Vector2(absi(side.x), absi(side.y))
+		var edge := points[0].dot(axis)
+		var line := PackedVector2Array()
+		for point in points:
+			if point.dot(axis) != edge:
+				line.append(point)
+		out.append([texture, points, uvs, lip, line])
 	return out
 
 
@@ -440,7 +505,7 @@ cueste: sólo pone en el mundo lo que el mundo dice que hay.
 ## Pruébalo
 
 Pulsa **F5** y camina hacia el norte. El río tiene ahora una orilla de arena a
-ambos lados, y ya no puedes entrar en él: te frenas un poco antes del agua
+ambos lados, separada de la hierba por una raya oscura, y ya no puedes entrar en él: te frenas un poco antes del agua
 dibujada. El vado que queda justo al norte de donde empiezas sí se cruza. Lo mismo
 con los lagos y el mar, al este. Las pozas de la marisma también son muros, pero
 sin arena alrededor.

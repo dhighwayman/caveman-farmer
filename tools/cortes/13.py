@@ -67,7 +67,7 @@ signal arrived
     ],
     "scripts/main.gd": [
         drop("const BUILD_HURRY", "var _house", "var _all", "var _site", "var _building",
-             "func _carries_any", "func _on_build_requested", "func _raise",
+             "func _carries_any", "func _build", "func _raise",
              "func _found_house", "func _found", "func _covered"),
         cut('''
 # --------------------------------------------------------------------------
@@ -95,7 +95,11 @@ signal arrived
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
 '''),
-        drop("func _unhandled_input"),
+        cut('''	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it.
+	if _build():
+		return
+'''),
         cut('''
 # --------------------------------------------------------------------------
 # What he notices

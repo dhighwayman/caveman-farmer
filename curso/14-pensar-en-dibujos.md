@@ -55,7 +55,7 @@ extends CanvasLayer
 ## words to think them in.
 const HINTS := {
 	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
+		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
 }
 
 ## How long a thought stays up: a little to notice it, and a second a picture to
