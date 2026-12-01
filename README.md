@@ -1476,3 +1476,16 @@ stays as pale at midnight as the thought at the top of the screen. The bolt the
 rest thoughts use for strength now sits at the end of the energy bar, so the
 picture points at something. And he no longer wakes thinking of wood, stone and
 grass: the plot says that itself.
+
+**Things change hands where you can see them.** Paying a teacher was a counter
+going down and a tool appearing in a slot. Now he holds out both hands (a new
+PixelLab animation, `offer`), the logs and stones fly to the teacher one at a
+time, the teacher leans in and the tool flies back into his hands - the HUD's
+own icons, so what flies is what is counted. A teacher who builds then has the
+camera go over to the plot they have just staked out, pulsing and asking, and
+come back. And `B` now reaches a building from wherever its balloon shows: it
+used to need you a step away while the balloon asked from three, which left the
+stone in the bag and no clue why.
+Buildings now take from the stores too, after the bag: what you put on the log
+stack counts for every price, a building's included, instead of only for tools
+and bridges.

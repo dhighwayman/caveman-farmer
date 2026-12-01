@@ -77,6 +77,10 @@ const DETOUR := 12
 ## another way round, in seconds.
 const BLOCKED := 1.5
 
+## How far, in pixels, and how quickly they lean in to hand something over.
+const LEAN := 4.0
+const LEAN_TIME := 0.18
+
 ## The cells still to walk to get to `anchor`, nearest first.
 var _path: Array[Vector2i] = []
 
@@ -231,6 +235,16 @@ func _pick() -> void:
 ## when it would work it.
 func highlight(on: bool) -> void:
 	_sprite.modulate = Color(1.3, 1.3, 1.25) if on else Color.WHITE
+
+
+## Leans towards a point and back: handing something over. Villagers have only
+## their walk drawn, so the giving is the body going with the arm, a few whole
+## pixels there and back, and the thing itself (`Handover`) says the rest.
+func reach_out(toward: Vector2) -> void:
+	var lean := ((toward - position).normalized() * LEAN).round()
+	var tween := create_tween()
+	tween.tween_property(_sprite, "position", lean, LEAN_TIME).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(_sprite, "position", Vector2.ZERO, LEAN_TIME).set_trans(Tween.TRANS_SINE)
 
 
 ## Says these rows of pictures over their head, one after another.

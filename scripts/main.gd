@@ -201,6 +201,10 @@ var _resting := false
 ## Whether he is walking round the house building it, which nothing else may
 ## interrupt.
 var _building := false
+## Whether something is being shown rather than played - a tool changing hands
+## (`_exchange`), the camera off at a new site (`_show_site`) - and which site.
+var _handing := false
+var _showing: House = null
 ## Where everybody has walked lately; see `Tracks`.
 var _tracks: Tracks
 ## What is currently lit up, so it can be put back when you step off it.
@@ -298,6 +302,12 @@ func _ready() -> void:
 		_wake()
 
 
+## How long the camera takes to go over to a new building site, how long it
+## stays there, and how long it takes to come back.
+const SHOW_GO := 1.2
+const SHOW_HOLD := 2.0
+const SHOW_BACK := 0.9
+
 ## How long the camera takes to pull back from the opening shot's fire to where
 ## it stays.
 const OPENING_OUT := 3.0
@@ -372,9 +382,11 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
-		# The plot nobody has started on pulses while you carry something for it.
-		building.beckon(building.next_stage() == 0 and building.given.is_empty()
+		var shown := building == _showing
+		building.ask(shown or not _building and building.near(_player.position))
+		# The plot nobody has started on pulses while you carry something for it,
+		# and while the camera has gone over to show it to you.
+		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
 
 	# Turning on the spot changes what the key would act on, so it counts as
@@ -410,7 +422,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Building is a walk the game takes for you, and nothing starts until it is
 	# over - not even the workshop, which would pause him halfway round.
-	if _building:
+	if _building or _handing:
 		return
 	if event.is_action_pressed("craft"):
 		_open_bench(-1)
@@ -761,22 +773,70 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	_pay(costs)
 	_bag.make(kind)
 	_village.lessons[who] = Folk.TAUGHT
-	_sound.play(&"craftear")
-	_show_tools()
-	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	person.say([Folk.signs(costs) + [&"arrow", tool], [tool]])
 	_village.next_after(who)
 	var builds: bool = Folk.KINDS[who].has("builds")
 	if builds:
 		_found_site(who)
 	_refresh_craft()
+	await _exchange(person, costs, kind)
+	if not is_instance_valid(person):
+		return
+	# The price was the exchange itself; what is left to say is what it was for.
+	person.say([[Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if not is_instance_valid(person):
 		return
 	if builds:
-		_ask_for_a_house(who, person)
+		await _show_site(_sites[who])
+		if is_instance_valid(person):
+			_ask_for_a_house(who, person)
 	else:
 		_village.send_home(who)
+
+
+## The exchange, played out (`Handover`): he holds his hands out, what he pays
+## flies to them a piece at a time, they lean in with what they made and it
+## flies back into his hands. All of it has already happened in the bag; this is
+## only the seeing of it, and nothing else starts until it is over.
+func _exchange(person: Villager, costs: Dictionary, kind: int) -> void:
+	_handing = true
+	_player.still = true
+	_player.face(person.position - _player.position)
+	_player.act(Player.GIVE)
+	var paid := Handover.pay(_entities, costs, _player.position, person.position)
+	if paid:
+		await paid.landed
+	if is_instance_valid(person):
+		person.reach_out(_player.position)
+		var made := Handover.throw(_entities, Toolkit.KINDS[kind]["icon"],
+			person.position, _player.position)
+		# Hands out again to take it, unless they never went down.
+		_player.act(Player.GIVE)
+		await made.landed
+	_sound.play(&"craftear")
+	_show_tools()
+	_player.still = false
+	_handing = false
+
+
+## A building just staked out is somewhere you have not looked yet: the camera
+## goes over to it, lets it pulse and ask for a moment, and comes back. He stands
+## and waits meanwhile, so you are looking at the plot and not at him.
+func _show_site(site: House) -> void:
+	_handing = true
+	_player.still = true
+	_showing = site
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera, "offset",
+		site.position + House.PLAN.get_center() - _player.position, SHOW_GO)
+	tween.tween_interval(SHOW_HOLD)
+	tween.tween_property(camera, "offset", Vector2.ZERO, SHOW_BACK)
+	await tween.finished
+	_showing = null
+	_player.still = false
+	_handing = false
 
 
 ## A teacher's building, staked out where they say - `site` in their row - and
@@ -1395,10 +1455,10 @@ func _on_build_requested() -> void:
 	var cell := _player_cell()
 
 	# Whichever building you are at that still has something to put up: yours,
-	# or Urko's once he has shown you where.
+	# or Urko's once he has shown you where. Wherever its balloon is up.
 	var site: House = null
 	for building: House in _all:
-		if not building.finished() and building.at_hand(cell, _player.position):
+		if not building.finished() and building.near(_player.position):
 			site = building
 			break
 
@@ -1407,14 +1467,14 @@ func _on_build_requested() -> void:
 	# about.
 	if not site and _lay_bridge(cell):
 		return
-	# You have to be at it, in it or a step from it. A house you can finish from
-	# across the field is a menu entry, not a place.
+	# You have to be at it, close enough for it to be asking. A house you can
+	# finish from across the field is a menu entry, not a place.
 	if not site:
 		_hud.deny_materials()
 		return
-	# Whatever it still wants that you carry goes onto it first, a bagful at a
-	# time, so a stage can want more than a bag holds. Only from the bag: a
-	# building is built with what you bring to it.
+	# Whatever it still wants that you have goes onto it first - the bag, then
+	# the stores - so a stage can want more than a bag holds, and a full store
+	# is a stage built in one go.
 	var handed := false
 	var wanted := site.needs()
 	for resource: StringName in wanted:
@@ -1672,10 +1732,17 @@ func _on_craft_requested(kind: int) -> void:
 	_pay(Toolkit.KINDS[kind]["costs"])
 	# One you already carry comes back as good as new, and a first one goes
 	# straight into empty hands, ready to use (`Bag.make`).
-	_sound.play(&"craftear")
 	_bag.make(kind)
-	_show_tools()
 	_refresh_craft()
+	# Made by somebody, so handed over by them: the screen closes on it and you
+	# watch it change hands.
+	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
+	if maker:
+		_craft.close()
+		_exchange(maker, Toolkit.KINDS[kind]["costs"], kind)
+	else:
+		_sound.play(&"craftear")
+		_show_tools()
 
 
 func _show_tools() -> void:

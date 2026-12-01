@@ -53,7 +53,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_fl
 python3 tools/pixellab.py art_src/pixellab/ruma48 Walking villager_22.png east south-east south south-west west north-west north north-east  # Ruma
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4 player_walk.png \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
-python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
 godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png and map_detail.png from the world (after changing geography)
@@ -336,7 +336,7 @@ geography; it is the only loop over the whole world, and it is offline.
 load; a new game starts with `Player.WAKE` beside it. **The house comes first**:
 it exists from the start (`_found_house(World.PLOT)` in `_ready`, so `_house` is
 never null) as a staked-out plot, and the only place `B` builds is standing in
-it, or a step from it (`House.at_hand`). `B` pays for a stage and `_raise` walks
+it, or near enough that its balloon is up (`House.near`). `B` pays for a stage and `_raise` walks
 him round `House.ROUND` - pixels round `House.PLAN`, the floor it really stands
 on (the front three rows of its square; the roof covers the two behind) - with
 `Player.walk_to`, ending at the door; every blow puts up the next of
@@ -349,9 +349,9 @@ door) stops you, held open while building (`hold_open`); villagers treat
 worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
 **Buildings ask for their own materials**: near one (`House.near`) its balloon
 (`House.ask`, a `Speech`) shows what the next stage still `needs()` - its costs
-less what it has been `given`. `B` beside it hands over whatever of that is in
-the **bag** (`Bag.take_out`, not the stores), a bagful at a time, so a stage may
-cost more than `Bag.CARRY`; once nothing is missing the same `B` spends the
+less what it has been `given`. `B` beside it hands over whatever of that you
+have (`Bag.take_out`: the bag first, then the stores), so a stage may cost
+more than `Bag.CARRY`; once nothing is missing the same `B` spends the
 energy and `_raise`s it. `given` is saved per building. The roof does not fade
 while he walks round building (`show_inside` is off during `_building`).
 **Tools are learnt from people**: every tool has a teacher (`teaches` in
@@ -381,10 +381,13 @@ stoneyard's blocks (stone), `House.KINDS`' `stores`. Every price is checked
 against `Bag.stock()` (bag + stores) and paid by `_pay` (`Bag.take`: bag first, then store), so
 stored wood is spendable anywhere. Reaching for more of something the bag is full
 of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.STRAIN` (PixelLab
-`v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes. The HUD
+`v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes.
+`Player.GIVE` (PixelLab `offer`, rows 80-87; `WAKE` is 11 and borrows `REST`)
+is both arms held out, for paying a teacher and taking the tool back. The HUD
 counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
-`_show_stock` updates both. No stage of any building costs more than `CARRY` of
-one thing, because the house goes up before there is any store.
+`_show_stock` updates both. Stores are filled with `E` beside the heap in the
+finished room (`_act_indoors`), and spend like the bag everywhere, buildings
+included.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it
@@ -538,6 +541,14 @@ in `_sites[who]`, `BUILDING`; after the speech `_ask_for_a_house` only points at
 it - the building asks for its own materials. `B` beside
 it builds it like the house (`_on_build_requested` picks the unfinished building
 at hand, `_raise` takes it, `_site` is the one going up). Finished = `HOUSED`.
+**Changing hands is shown**: `_exchange` (from `_learn`, and from a craft at a
+teacher's bench, which closes the screen for it) plays `Player.GIVE`, throws
+each piece of the price to them and the tool back (`Handover`, a self-freeing
+`Node2D` flying the HUD's material icons and `Toolkit`'s tool icon in an arc;
+`Villager.reach_out` leans them in), all after the bag is already settled.
+Then, if they build, `_show_site` tweens the camera's `offset` to the new
+site, holds it pulsing and asking (`_showing`), and back. Both set `_handing`
+(input off in `main.gd`) and `Player.still` (keys off in the player).
 `_all` (every `House`, appended by `_found`), `_covered` and `_blocked` are how
 everything else asks about them all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
 (set `COMING` by `Village.next_after` when that one teaches, fetched once `due`,

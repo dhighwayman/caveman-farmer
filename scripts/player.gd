@@ -85,7 +85,9 @@ const HEADINGS := 8
 ## breaking ground used to borrow the crouch from sowing, which is a man pushing
 ## in a seed with his thumb, and the hoe is a tool you swing. Straining is him
 ## bent double with a full load, wiping his brow: what reaching for one more
-## log does when he cannot carry another. Waking is last, and is the sleeping
+## log does when he cannot carry another. Giving is both arms held out, palms
+## up: what he does handing materials over and taking a tool back, because at
+## this size the two are the same picture. Waking is last, and is the sleeping
 ## played backwards, so it is the one with no rows of its own.
 const SWING := 0
 const PICK := 1
@@ -97,9 +99,10 @@ const REST := 6
 const WAIT := 7
 const TILL := 8
 const STRAIN := 9
+const GIVE := 10
 ## Getting up off the ground on the first morning. It has no rows of its own:
 ## see `plays`.
-const WAKE := 10
+const WAKE := 11
 
 ## The sheet every action is drawn on, from PixelLab through `pixellab.py
 ## actions`: nine frames across, and down it eight rows per action, one per
@@ -171,6 +174,8 @@ const ACTIONS := {
 		"lands": 5, "then": -1},
 	STRAIN: {"fps": 10.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": -1},
+	GIVE: {"fps": 10.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 4, "then": -1},
 	WAKE: {"fps": 6.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": -1, "plays": REST, "backwards": true, "lead": 9},
 }
@@ -204,6 +209,9 @@ const NOWHERE := Vector2.INF
 var _goal := NOWHERE
 ## How much faster than his own pace he goes there.
 var _hurry := 1.0
+## Whether the keys are off for a moment while the game shows him something -
+## a tool changing hands, a new building site. He stands, breathing.
+var still := false
 
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -235,6 +243,8 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
 	).normalized()
+	if still:
+		input = Vector2.ZERO
 
 	var pace := speed * (tired_pace if tired else 1.0)
 	var got_there := false
@@ -491,7 +501,7 @@ func _turn(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if walking_to():
+	if walking_to() or still:
 		return
 	if event.is_action_pressed("plant"):
 		plant_requested.emit()

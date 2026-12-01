@@ -73,11 +73,19 @@ func add(resource: StringName, amount: int) -> void:
 	carried[resource] = mini(carried[resource] + amount, CARRY)
 
 
-## Takes up to `most` of a material out of the bag, and says how many came.
+## Takes up to `most` of a material, out of the bag first and then the store,
+## and says how many came. What a building is handed: the store is yours
+## wherever you are (`stock`), so a log stack in the carpentry builds the house
+## as well as anything on your back does.
 func take_out(resource: StringName, most: int) -> int:
-	var amount := mini(most, carried[resource])
-	carried[resource] -= amount
-	return amount
+	var from_bag := mini(most, carried[resource])
+	carried[resource] -= from_bag
+	var from_store := mini(most - from_bag, stored.get(resource, 0))
+	if from_store > 0:
+		stored[resource] -= from_store
+		if stored[resource] <= 0:
+			stored.erase(resource)
+	return from_bag + from_store
 
 
 ## Empties the bag's `resource` into its store, and says how much went.

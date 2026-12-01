@@ -36,15 +36,19 @@ const FADE := 0.25
 
 const FRAME := Color(0.20, 0.15, 0.10)
 
-## The counts, painted in the plus's own red ochre with its charcoal edge (read
-## off `glyphs.png`) rather than written in the interface's font: "3x [wood]"
-## is one row of cave painting, not a label beside a picture. Digits are three
-## dabs by five; the "x" is a smaller cross of finer dabs, so it reads as the
-## word between the number and the thing.
+## The counts, painted the way the plus and the arrow are (colours read off
+## `glyphs.png`) rather than written in the interface's font: "3x [wood]" is one
+## row of cave painting, not a label beside a picture. Red ochre (`PAINT`), a
+## duller rim just inside its top and left (`RIM`), a shadow just inside its
+## bottom and right (`SHADE`), and a charcoal outline round it all (`EDGE`).
+## Digits are three dabs by five; the "x" is a smaller cross of finer dabs, so it
+## reads as the word between the number and the thing.
 const PAINT := Color("8c2c1d")
+const RIM := Color("842d21")
+const SHADE := Color("441c16")
 const EDGE := Color("0b0302")
-const DAB := 4.0
-const TIMES_DAB := 3.0
+const DAB := 5.0
+const TIMES_DAB := 4.0
 const KERN := 3.0
 const DIGITS := {
 	"0": ["###", "#.#", "#.#", "#.#", "###"],
@@ -59,6 +63,9 @@ const DIGITS := {
 	"9": ["###", "#.#", "###", "..#", "###"],
 	"x": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
 }
+
+## Character -> its painted picture, made the first time it is needed.
+static var _painted := {}
 
 var above := ABOVE
 var _fade: Tween
@@ -168,28 +175,51 @@ func _count(amount: int) -> String:
 	return "%dx" % amount
 
 
-## Paints a count from `at`, each character on the glyphs' middle line: every
-## edge first and then every dab, so the strokes of one character join up.
+## Paints a count from `at`, each character on the glyphs' middle line.
 func _paint(text: String, at: Vector2) -> void:
-	for edge in [true, false]:
-		var x := at.x
-		for letter in text:
-			var rows: Array = DIGITS[letter]
-			var dab := _dab(letter)
-			var top := at.y + roundf((Bubble.GLYPH.y - rows.size() * dab) * 0.5)
-			for row in rows.size():
-				for column in rows[row].length():
-					if rows[row][column] != "#":
-						continue
-					var cell := Rect2(x + column * dab, top + row * dab, dab, dab)
-					if edge:
-						draw_rect(cell.grow(1.0), EDGE)
-					else:
-						draw_rect(cell, PAINT)
-			x += rows[0].length() * dab + KERN
+	var x := at.x
+	for letter in text:
+		var picture := _picture(letter)
+		var top := at.y + roundf((Bubble.GLYPH.y - picture.get_height()) * 0.5)
+		# The picture carries its one-pixel outline on every side.
+		draw_texture(picture, Vector2(x - 1.0, top))
+		x += DIGITS[letter][0].length() * _dab(letter) + KERN
 
 
-func _dab(letter: String) -> float:
+## One character as a picture, pixel by pixel, because the rim and the shadow
+## depend on which neighbours are paint - which is what makes a stroke read as
+## daubed rather than stamped.
+static func _picture(letter: String) -> Texture2D:
+	if _painted.has(letter):
+		return _painted[letter]
+	var rows: Array = DIGITS[letter]
+	var dab := int(_dab(letter))
+	var inner := Vector2i(rows[0].length() * dab, rows.size() * dab)
+	var image := Image.create_empty(inner.x + 2, inner.y + 2, false, Image.FORMAT_RGBA8)
+	var paint := func(x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < inner.x and y < inner.y \
+			and rows[y / dab][x / dab] == "#"
+	for y in range(-1, inner.y + 1):
+		for x in range(-1, inner.x + 1):
+			var colour := Color.TRANSPARENT
+			if paint.call(x, y):
+				if not paint.call(x + 1, y) or not paint.call(x, y + 1):
+					colour = SHADE
+				elif not paint.call(x - 1, y) or not paint.call(x, y - 1):
+					colour = RIM
+				else:
+					colour = PAINT
+			else:
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						if paint.call(x + dx, y + dy):
+							colour = EDGE
+			image.set_pixel(x + 1, y + 1, colour)
+	_painted[letter] = ImageTexture.create_from_image(image)
+	return _painted[letter]
+
+
+static func _dab(letter: String) -> float:
 	return TIMES_DAB if letter == "x" else DAB
 
 

@@ -312,14 +312,10 @@ func inside(at: Vector2) -> bool:
 	return row()["inside"].has_point(at - position)
 
 
-## Whether he is at the house, for building it: on its square, or within a step
-## of where it stands - which is where every walk round it ends.
-func at_hand(cell: Vector2i, at: Vector2) -> bool:
-	return covers(cell) or PLAN.grow(Grid.TILE_SIZE.x).has_point(at - position)
-
-
-## Whether he is close enough for it to tell him what it wants: a few steps
-## from where it stands.
+## Whether he is close enough for it to tell him what it wants - a few steps
+## from where it stands - and so for `B` to give it to it. One question for both:
+## when the reach for `B` was a step and the balloon's was a few, the balloon
+## asked from where the key could not answer, and the stone stayed in the bag.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
