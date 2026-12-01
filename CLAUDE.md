@@ -386,7 +386,9 @@ of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.S
 is both arms held out, for paying a teacher and taking the tool back. The HUD
 counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
 `_show_stock` updates both. Stores are filled with `E` beside the heap in the
-finished room (`_act_indoors`), and spend like the bag everywhere, buildings
+finished room (`_act_indoors`, within `Interior.STORE_REACH`), which lights up
+(`Interior.store_lit`, its corner of the picture redrawn at `Harvestable.LIT`)
+whenever the key would put something on it, and spend like the bag everywhere, buildings
 included.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a

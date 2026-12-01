@@ -268,4 +268,3 @@ func look_at_cell(cell: Vector2i) -> void:
 func _face(row: int) -> void:
 	_row = row
 	_sprite.frame = _row * _sprite.hframes + STANDING
-

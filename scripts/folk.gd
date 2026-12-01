@@ -9,13 +9,12 @@ extends RefCounted
 ## has with its place in the quick bar, so there is nothing to keep in sync
 ## between this table and a directory listing.
 ##
-## There are two rows for now, and that is on purpose. Twenty placeholders drawn
-## by a script are twenty people who all move like the same person; the real
-## sheets are commissioned one at a time, from PixelLab at the player's own
+## There are five rows, every one of them a teacher, and that is on purpose:
+## the sheets are commissioned one at a time, from PixelLab at the player's own
 ## 48-pixel canvas so that a grown villager stands as tall as he does, and a
-## villager joins the table when the art for that villager exists. The other nineteen are written out below
-## rather than deleted, because the one column that had to be *measured* is
-## already right in them.
+## villager joins the table when the art for that villager exists. Eighteen more
+## are written out below, waiting, because the one column that had to be
+## *measured* is already right in them.
 ##
 ## `home` is that column. A cell picked off the map by eye is a cell that turns
 ## out to be in the river, or inside a tree, or on top of a neighbour: each of
@@ -65,7 +64,7 @@ extends RefCounted
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
-## person is not about until they come to you (`main.gd`'s `_lessons`, which is
+## person is not about until they come to you (`Village.lessons`, which is
 ## also where you can read when), and when you talk to them they draw what the
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
@@ -100,8 +99,9 @@ const FISHER := 0
 const FARMER := 1
 const FIREKEEPER := 22
 
-## The old man who lives at the edge of the clearing. Twenty, past the nineteen
-## waiting for their art, so his sheet (`villager_20.png`) takes nobody's number.
+## The old man who lives at the edge of the clearing. Twenty, past the numbers
+## kept for those waiting on their art, so his sheet (`villager_20.png`) takes
+## nobody's.
 const ELDER := 20
 ## The stonemason, who comes once Urko has taught you the axe, teaches the pick
 ## and wants a stoneyard: a workshop and a store for cut stone.

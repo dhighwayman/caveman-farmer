@@ -351,8 +351,15 @@ func _process(_delta: float) -> void:
 			_go_out()
 			return
 		var host := _village.host
+		var facing := host and _village.ahead(true) == host
 		if host:
-			host.highlight(_village.ahead(true) == host)
+			host.highlight(facing)
+		# The heap lights up when the key would put what you carry on it, the way
+		# a tree lights up when it would fell it: otherwise a store is a corner of
+		# a picture you would have to be told about.
+		var keeps: StringName = _inside_of.row()["stores"]
+		_room.store_lit = keeps != &"" and not facing and _bag.carried[keeps] > 0 \
+			and _room.at_store(_player.position)
 		_room.ask(_room.near_hearth(_player.position), RELIGHT)
 		return
 	if not _building:

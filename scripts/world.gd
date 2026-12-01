@@ -346,8 +346,8 @@ const PLOT := START + Vector2i(0, -6)
 ## does. Where they meet the river they meet it at a ford.
 ##
 ## A path is not a zone. It is drawn over whatever zone it crosses and asks
-## nothing of it: walking along one does not change the music or put up a
-## notice, the woods are still the woods. What it does change is what grows on it
+## nothing of it: walking along one does not change the music, the woods are
+## still the woods. What it does change is what grows on it
 ## - nothing, no tree, no flower, no crop - and what the ground looks like:
 ## `ROAD`, trodden earth of its own, with its edges reaching ragged into the grass
 ## the way every frontier does (`ROADED`).

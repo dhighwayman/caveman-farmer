@@ -70,7 +70,7 @@ const ARRIVE := Vector2(128, 224)
 
 ## How close to the store his feet have to be for the action key to reach it,
 ## and to the hearth.
-const STORE_REACH := 24.0
+const STORE_REACH := 40.0
 const HEARTH_REACH := 48.0
 const HEARTH_ASKS := 90.0
 
@@ -100,6 +100,16 @@ var lit := false:
 			_flames.visible = lit
 		set_process(lit)
 		queue_redraw()
+
+## Whether the store is lit up: the action key would put what you carry on it.
+## The heap is part of the room's picture, so it is lit by drawing its corner of
+## the picture again brighter - the same `Harvestable.LIT` a prop is lit with,
+## because it is the same promise.
+var store_lit := false:
+	set(value):
+		if value != store_lit:
+			store_lit = value
+			queue_redraw()
 
 var _flames: Sprite2D
 var _time := 0.0
@@ -204,6 +214,9 @@ func _draw() -> void:
 	var room := picture.get_size()
 	draw_rect(Rect2(-room * 4.0, room * 9.0), OUTSIDE)
 	draw_texture(picture, Vector2.ZERO)
+	if store_lit:
+		var store: Rect2 = ROOMS[kind]["store"]
+		draw_texture_rect_region(picture, store, store, Harvestable.LIT)
 	if lit:
 		var at: Vector2 = ROOMS[kind]["hearth"] + Vector2(0, -8)
 		for ring in GLOW_RINGS:

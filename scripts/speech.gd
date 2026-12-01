@@ -41,15 +41,14 @@ const FRAME := Color(0.20, 0.15, 0.10)
 ## row of cave painting, not a label beside a picture. Red ochre (`PAINT`), a
 ## duller rim just inside its top and left (`RIM`), a shadow just inside its
 ## bottom and right (`SHADE`), and a charcoal outline round it all (`EDGE`).
-## Digits are three dabs by five; the "x" is a smaller cross of finer dabs, so it
-## reads as the word between the number and the thing.
+## Digits are three dabs by five and the "x" three by three, so it sits lower
+## and smaller between the number and the thing, the way a "times" does.
 const PAINT := Color("8c2c1d")
 const RIM := Color("842d21")
 const SHADE := Color("441c16")
 const EDGE := Color("0b0302")
-const DAB := 5.0
-const TIMES_DAB := 4.0
-const KERN := 3.0
+const DAB := 3.0
+const KERN := 2.0
 const DIGITS := {
 	"0": ["###", "#.#", "#.#", "#.#", "###"],
 	"1": [".#.", "##.", ".#.", ".#.", "###"],
@@ -61,7 +60,7 @@ const DIGITS := {
 	"7": ["###", "..#", ".#.", ".#.", ".#."],
 	"8": ["###", "#.#", "###", "#.#", "###"],
 	"9": ["###", "#.#", "###", "..#", "###"],
-	"x": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
+	"x": ["#.#", ".#.", "#.#"],
 }
 
 ## Character -> its painted picture, made the first time it is needed.
@@ -183,7 +182,7 @@ func _paint(text: String, at: Vector2) -> void:
 		var top := at.y + roundf((Bubble.GLYPH.y - picture.get_height()) * 0.5)
 		# The picture carries its one-pixel outline on every side.
 		draw_texture(picture, Vector2(x - 1.0, top))
-		x += DIGITS[letter][0].length() * _dab(letter) + KERN
+		x += DIGITS[letter][0].length() * DAB + KERN
 
 
 ## One character as a picture, pixel by pixel, because the rim and the shadow
@@ -193,7 +192,7 @@ static func _picture(letter: String) -> Texture2D:
 	if _painted.has(letter):
 		return _painted[letter]
 	var rows: Array = DIGITS[letter]
-	var dab := int(_dab(letter))
+	var dab := int(DAB)
 	var inner := Vector2i(rows[0].length() * dab, rows.size() * dab)
 	var image := Image.create_empty(inner.x + 2, inner.y + 2, false, Image.FORMAT_RGBA8)
 	var paint := func(x: int, y: int) -> bool:
@@ -219,9 +218,6 @@ static func _picture(letter: String) -> Texture2D:
 	return _painted[letter]
 
 
-static func _dab(letter: String) -> float:
-	return TIMES_DAB if letter == "x" else DAB
-
 
 ## How wide an item of a row is: a glyph's cell, or the painted count.
 func _width(item: Variant) -> float:
@@ -229,5 +225,5 @@ func _width(item: Variant) -> float:
 		return Bubble.GLYPH.x
 	var width := -KERN
 	for letter in _count(item):
-		width += DIGITS[letter][0].length() * _dab(letter) + KERN
+		width += DIGITS[letter][0].length() * DAB + KERN
 	return width
