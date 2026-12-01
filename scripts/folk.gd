@@ -107,10 +107,6 @@ const TAUGHT := 2
 const BUILDING := 3
 const HOUSED := 4
 
-## Each tool's pictogram.
-const TOOL_SIGNS := {Toolkit.FIRE: &"fire", Toolkit.AXE: &"axe", Toolkit.PICK: &"pick",
-	Toolkit.ROD: &"rod", Toolkit.HOE: &"hoe"}
-
 
 ## Materials as pictures: each kind once, with how many in front of it as a
 ## number and a multiplier (`Speech` draws an int as "12x"), and `plus` between
@@ -131,7 +127,7 @@ static func signs(amounts: Dictionary) -> Array:
 ## is made of making it. The bill is the tool's own row, so the pictures and the
 ## price cannot disagree.
 static func asking(kind: int) -> Array:
-	var tool: StringName = TOOL_SIGNS[kind]
+	var tool: StringName = Toolkit.KINDS[kind]["sign"]
 	return [[tool], signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
 
 

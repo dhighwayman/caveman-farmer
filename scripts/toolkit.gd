@@ -44,6 +44,8 @@ const UNTAUGHT := House.DONE
 ## and `Player` owns what that looks like. `Player.NONE` is the same "matches
 ## nothing" value `helps` uses, for the one tool with no job of its own yet.
 ##
+## `sign` is its pictogram (`Bubble.GLYPHS`), for when somebody draws it.
+##
 ## `learnt` is the `House` stage after which he knows how to make it, and `idea`
 ## the thought in which he works it out. He starts knowing none of them: the
 ## first thing he wants is a roof, and building it is how he learns - splitting
@@ -64,23 +66,28 @@ const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_hoguera"},
+		"learnt": UNTAUGHT, "idea": &"idea_hoguera",
+		"sign": &"fire"},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
 		"icon": preload("res://assets/ui/icon_axe.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_hacha"},
+		"learnt": UNTAUGHT, "idea": &"idea_hacha",
+		"sign": &"axe"},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
 		"icon": preload("res://assets/ui/icon_pick.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_pico"},
+		"learnt": UNTAUGHT, "idea": &"idea_pico",
+		"sign": &"pick"},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_cana"},
+		"learnt": UNTAUGHT, "idea": &"idea_cana",
+		"sign": &"rod"},
 	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_azada"},
+		"learnt": UNTAUGHT, "idea": &"idea_azada",
+		"sign": &"hoe"},
 }
 
 ## What to call each resource when a recipe is read out.

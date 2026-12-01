@@ -49,9 +49,8 @@ const CRAG := preload("res://assets/tileset_crag.png")
 const CANOPY := preload("res://assets/tile_forest.png")
 const FOREST_EDGE := preload("res://assets/tile_forest_edge.png")
 
-## How many frames that strip holds: four straight edges and four corners, each
-## drawn three ways so a long edge does not repeat every 32 pixels.
-const EDGE_FRAMES := 24
+## That strip holds four straight edges and four corners, each drawn this many
+## ways so a long edge does not repeat every 32 pixels.
 const EDGE_VARIANTS := 3
 
 const LLANADA := 0
@@ -399,12 +398,9 @@ const SHIFT := 1024
 ## Which frame of a transition strip faces which way, for all sixteen ways water
 ## can surround a cell. The strips hold four straight edges and four corners, so a
 ## spit of land with water on three sides borrows the corner that turns its back
-## on the open side. Index is the mask below; the frame is the group, and the
-## wandering within it is picked per cell.
-const TOP := 1
-const RIGHT := 2
-const BOTTOM := 4
-const LEFT := 8
+## on the open side. Index is the mask - 1 top, 2 right, 4 bottom, 8 left, which
+## is `AROUND`'s order; the frame is the group, and the wandering within it is
+## picked per cell.
 ## The four orthogonal steps. `AROUND` is the eight, and the two are not
 ## interchangeable: a mask of which sides have a bank wants all eight, and a
 ## distance to a frontier wants only the four that are actually one cell away.
@@ -1100,24 +1096,28 @@ static func _bits(mask: int) -> int:
 ## pond in the middle of a marsh, that draws a little beach. A bank belongs to
 ## something with two sides.
 static func _water_ring(cell: Vector2i) -> int:
-	var mask := 0
-	for i in RING.size():
-		var zone := zone_at(cell + RING[i])
-		if zone == RIO or zone == MAR or zone == LAGO:
-			mask |= 1 << i
-	return mask
+	return _water_mask(cell, RING)
 
 
 ## Which sides of a deep-forest cell have water against them, for the canopy
 ## fringe.
 static func _water_around(cell: Vector2i) -> int:
+	return _water_mask(cell, AROUND)
+
+
+## A bit per step, in the steps' order, for each that lands in deep water.
+static func _water_mask(cell: Vector2i, steps: Array) -> int:
 	var mask := 0
-	for i in AROUND.size():
-		var step: Vector2i = AROUND[i]
-		var zone := zone_at(cell + step)
-		if zone == RIO or zone == MAR or zone == LAGO:
+	for i in steps.size():
+		if deep(zone_at(cell + steps[i])):
 			mask |= 1 << i
 	return mask
+
+
+## Whether a zone is water with two sides to it - river, sea or lake - and so
+## something with a sandy bank; the marsh's ponds are not.
+static func deep(zone: int) -> bool:
+	return zone == RIO or zone == MAR or zone == LAGO
 
 
 ## A cell's own number from 0 to 99, for whichever scatter `salt` stands for.

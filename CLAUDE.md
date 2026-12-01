@@ -16,7 +16,9 @@ worth reading before changing anything they cover.
 
 ```bash
 godot --headless --import                 # (re)import assets after adding art
-godot --headless --quit-after 200         # boot the game; clean output == no errors
+godot --headless --quit-after 200         # boot to the menu; clean output == no errors
+godot --headless --quit-after 200 res://scenes/main.tscn   # ...and the game itself: the plain boot never loads main.gd
+godot --headless --import                 # also after adding a script with a new class_name, or the class is "not declared"
 python3 curso/verificar.py                # rebuild the course lesson by lesson and run Godot at each checkpoint
 python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sprite
 python3 tools/make_font.py                # redraw the pixel font atlas
@@ -178,6 +180,18 @@ emits `became` — without it, walking away from a felled tree and back found it
 standing again. Everything else reports upwards by signal: a prop emits `gathered`,
 the HUD forwards `tool_picked`. Nothing reaches down into another node's children.
 
+`main.gd` has three helpers it creates and alone calls, which do bookkeeping for
+it and decide nothing that costs you: **`Bag`** (`scripts/bag.gd`, RefCounted:
+`carried`, `stored`, `tools`, `held`, `seeds`, `sowing`, the sums - `stock`,
+`take`, `full`, `make`, `wear` - and its own save/restore), **`Village`**
+(`scripts/village.gd`, a child Node: `folk`, `host`, `lessons`, `due`; streaming
+people, fetching and tending teachers, `ahead`, `welcome`/`dismiss`), and
+**`Streamer`** (`scripts/streamer.gd`, a child Node: `props`, `critters`,
+`fled`, `trunks`; one sweep of the live square for props, animals, water walls
+and shoals). They ask `main.gd` what they cannot know through Callables handed
+in at `_ready` (`kind_at`, `taken`, `room_for`, `wire`...), the `can_stand`
+pattern. What spends - `_talk`/`_learn`, `_pay`, building - stays in `main.gd`.
+
 **Variants are rows in a table, not branches.** Ten tables carry almost all of
 the game's content, and they are the pattern to follow for an eleventh:
 
@@ -185,7 +199,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | --- | --- |
 | `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, which house stage teaches it (`learnt`) and the pictogram thought that does (`idea`) |
+| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, which house stage teaches it (`learnt`), the pictogram thought that does (`idea`) and its own pictogram (`sign`) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
 | `House.KINDS` | the buildings - your house, Urko's workshop and Tarsa's stoneyard: stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
@@ -276,7 +290,7 @@ what keeps tool actions — tilling, casting, banking a fire — on the cell you
 standing on. Three things fall out of that and all three bit: turning on the spot
 counts as arriving somewhere (pressed against a tree your cell never changes
 again), felling has to rebuild the walls (`became`), and `_walkable` must make the
-same exclusions `_stream_props` does or there is an invisible tree in your hut. Depth is `y_sort_enabled` on
+same exclusions the `Streamer`'s `taken` does or there is an invisible tree in your hut. Depth is `y_sort_enabled` on
 `Entities`, and because working something means standing *in* it, the two sprites
 tie on `y`; a Y sort breaks ties by child order, so `_stand_in_front()` keeps the
 player last. Call it after adding anything to `Entities`.
@@ -286,8 +300,9 @@ now three columns. `World.walkable` is where your feet can be, `World.sowable` i
 where seed takes — the plain and the marsh, and nowhere else, because the world got
 fifty times bigger and the farm is still the farm — and a zone's `fish` percentage
 is where you can cast. Water gets colliders rather than the field getting a fence:
-`_stream_walls` sweeps each row of the live square into **runs** of unwalkable
-cells, one rectangle per run, so the river is a handful of long boxes instead of a
+`Streamer.stream` sweeps each row of the live square into **runs** of unwalkable
+cells, one rectangle per run (`Grid.box`; trunks are `Grid.disc`s kept in
+`trunks`, so felling one removes one - `retrunk`), so the river is a handful of long boxes instead of a
 thousand little ones. `main.gd`'s `_walkable` is `World.walkable` plus the one thing
 the ground cannot know about, which is the planks a `Bridge` has laid over it.
 
@@ -358,7 +373,7 @@ floor) leads to its `Interior`: one PixelLab `create_room` picture per
 outside the world, walled by `WALLS` plus the row's furniture `blocks`.
 `main.gd`'s `_go_in(building)`/`_go_out` move him behind `Hud.blink`, hide and
 disable `Ground`, and hold the camera on the room (`_frame_camera`); `_room` and
-`_inside_of` say where he is. A teacher's room gets its teacher, `_host`, a
+`_inside_of` say where he is. A teacher's room gets its teacher, `Village.host`, a
 `Villager` made on entering at the row's `master` spot and freed on leaving.
 While `_indoors`, `_process` only watches the way out and lights the host;
 the action key is `_act_indoors` (the host, else the `store`); plant/build/map
@@ -366,12 +381,12 @@ are ignored; `R` sleeps a full night with no fire only in your own room; and a
 save puts him at `_inside_of`'s `House.OUTSIDE`. Never ask `World` about his
 position while `_indoors`.
 
-**The bag and the stores.** `_carried` is the bag, at most `CARRY` (10) of each
-material; `_stored` is what was put on the carpentry's log stack (wood) or the
+**The bag and the stores.** `Bag.carried` is the bag, at most `Bag.CARRY` (10) of each
+material; `Bag.stored` is what was put on the carpentry's log stack (wood) or the
 stoneyard's blocks (stone), `House.KINDS`' `stores`. Every price is checked
-against `_stock()` (bag + stores) and paid by `_take` (bag first, then store), so
+against `Bag.stock()` (bag + stores) and paid by `_pay` (`Bag.take`: bag first, then store), so
 stored wood is spendable anywhere. Reaching for more of something the bag is full
-of is refused before any energy is spent (`_full`): `Player.STRAIN` (PixelLab
+of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.STRAIN` (PixelLab
 `v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes. The HUD
 counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
 `_show_stock` updates both. No stage of any building costs more than `CARRY` of
@@ -388,7 +403,7 @@ images (`assets/intro/`, originals in `art_src/pixellab/intro/`, used as-is),
 asked for with a native-scale crop of a game screenshot as the style image.
 Depth is each layer's own `*_TRAVEL`; the push-in is one `draw_set_transform`
 round `Intro.FIRE`. Fires block the way with a box, `Campfire.FOOTPRINT`, added in
-`_stream_walls` (and on `_place_fire`); `_walkable` is false on a fire cell. Any key skips to the reveal and is swallowed. Loaded games
+`Streamer.stream` (and `add_fire_wall` on `_place_fire`); `_walkable` is false on a fire cell. Any key skips to the reveal and is swallowed. Loaded games
 never see it.
 
 **Bodies and tracks.** Villagers carry a `StaticBody2D` disc at the feet
@@ -411,7 +426,7 @@ per `Clock.PHASES` moment that changes anything; unlisted moments inherit the on
 before, round the clock). They are meant to be edited by hand, in Spanish, as
 villagers are added. `Routine.DOES` is the verb table (`pasear`, `quieto`). A
 villager is streamed in at its routine's place for the current phase (not at
-`home`), and `_send_folk` (on `phase_changed`) calls `Villager.go`, a BFS bounded
+`home`), and `Village.send` (on `phase_changed`) calls `Villager.go`, a BFS bounded
 by `DETOUR`. Bad lines `push_warning` with file:line and are skipped. When the
 game is first exported, `data/*.txt` must be added to the export's include filter
 — they are not resources.
@@ -444,7 +459,7 @@ A row with `draws` is thought **in pictures**: `Bubble.show_signs` lays PixelLab
 pictograms (`assets/ui/glyphs.png`, names in `Bubble.GLYPHS`) on a slab of rock,
 because he has no words; its `text` is only the meaning, for the table's reader.
 
-**Dictionaries are the answer.** `_props`, `_crops`, `_tools` and `_seeds` hold only what
+**Dictionaries are the answer.** `Streamer.props`, `_crops`, `Bag.tools` and `Bag.seeds` hold only what
 exists; an exhausted entry is *erased* rather than left at zero, so `has()` is the
 question and there is no "or is it zero" to remember at each call site.
 
@@ -500,8 +515,8 @@ for `STAY` of every `VISIT`, never at night (`Bees.out`, set by `main.gd` on
 
 **Animals** (`Critter`) live where `World.critter_at` says - a roll in ten
 thousand against `Critter.KINDS`' `share`, their zones, open ground only; a
-squirrel needs a tree beside it (`World.refuge`). `main.gd`'s `_stream_critters`
-streams them with the live square like props, and `_fled` (home -> when, not
+squirrel needs a tree beside it (`World.refuge`). the `Streamer`
+streams them with the live square like props, and its `fled` (home -> when, not
 saved) keeps one that bolted away for `Critter.HIDES`. Within `SCARE` pixels of
 `watch` (the player) a rabbit hops away in `HOP`-long bounds (one pass of its
 `v3` hop, moving and lifted by `lift` only in the row's `air` span, a ground
@@ -510,24 +525,28 @@ to `SWERVE`, until it is off the screen (`OFFSTAGE`); a squirrel scampers up
 its tree. No body, ever.
 
 **Talking.** Nobody has words: people answer the action key with a `Speech`
-balloon of `Bubble.GLYPHS` over their head (`Villager.say`). `_person_ahead`
-(within `TALK`, roughly in front) wins over props in `_on_gather_requested` and
+balloon of `Bubble.GLYPHS` over their head (`Villager.say`). `Village.ahead`
+(within `Village.TALK`, roughly in front - `Player.AHEAD`, shared with `_target`) wins over props in `_on_gather_requested` and
 `_aim` lights them. Materials are shown as a count and one picture
 (`Folk.signs` puts an int before the glyph; `Speech` writes it "10x" in the theme
 font at `COUNT_SCALE`).
-**Teachers** (`teaches` in `Folk.KINDS`) are not streamed until `_lessons[who]`
-reaches `Folk.ASKING`; Urko (`Folk.ELDER`, sheet `villager_20.png`) is set
-`COMING` by the first night slept indoors and fetched on `_go_out` (or load):
-he walks in and follows you (`_tend_teachers`) until you talk to him. Talk =
-ask; talk with the axe's `costs` = pay, get the axe, `TAUGHT` (so `_taught()`
-feeds `Toolkit.known`); then `_ask_for_a_house` founds `_workshop`
-(`House.WORKSHOP` at his `site`) in `_sites[who]`, `BUILDING`, and `B` beside
+**Teachers** (`teaches` in `Folk.KINDS`) are not streamed until
+`Village.lessons[who]` reaches `Folk.ASKING`; Urko (`Folk.ELDER`, sheet
+`villager_20.png`) is set `COMING` (`Village.send_for`) by the first night slept
+indoors and fetched by `Village.tend` on the next outdoor frame once `due`:
+he walks in and follows you until you talk to him. Talk = ask; talk with the
+axe's `costs` = pay, get the axe, `TAUGHT` (so `Village.taught()` feeds
+`Toolkit.known`); in the same instant - **before** the speech, so a save made
+while he talks is whole - `_found_site` stakes out `House.WORKSHOP` at his `site`
+in `_sites[who]`, `BUILDING`; after the speech `_ask_for_a_house` only says so.
+`_load`'s `_mend_lessons` repairs saves from before (taught with no site, or
+finished but not housed). `B` beside
 it builds it like the house (`_on_build_requested` picks the unfinished building
 at hand, `_raise` takes it, `_site` is the one going up). Finished = `HOUSED`.
-`_buildings`, `_covered` and `_blocked` are how everything else asks about them
-all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
-(set `COMING` when that one teaches, fetched by `_tend_teachers` once `_due`,
-`NEXT_TEACHER` ms later). Tarsa (`Folk.MASON`, `villager_21.png`) comes after
+`_all` (every `House`, appended by `_found`), `_covered` and `_blocked` are how
+everything else asks about them all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
+(set `COMING` by `Village.next_after` when that one teaches, fetched once `due`,
+`Village.NEXT_TEACHER` ms later). Tarsa (`Folk.MASON`, `villager_21.png`) comes after
 Urko, teaches the pick and wants `House.STONEYARD`.
 
 **Reach.** `_target` is underfoot first, else the nearest workable prop in

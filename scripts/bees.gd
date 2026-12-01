@@ -43,11 +43,17 @@ var salt := 0.0
 var count := 1
 
 var _time := 0.0
+var _was_showing := true
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	# Redrawn only while there is a bee to draw, or on the frame the last one
+	# leaves: most of a visit, and all night, there is nothing here.
+	var showing := out and fmod(_time / VISIT + salt, 1.0) <= STAY
+	if showing or _was_showing:
+		queue_redraw()
+	_was_showing = showing
 
 
 func _draw() -> void:

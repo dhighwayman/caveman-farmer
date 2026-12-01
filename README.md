@@ -1372,3 +1372,54 @@ that nobody needed to have invented numbers. At ten logs that was a row too long
 to read. `Folk.signs` now puts the count before a single picture, and `Speech`
 writes it - `10x` - in the game's pixel font at twice its size, so it stands as
 tall as the glyphs beside it.
+
+## Tidying up: three helpers for `main.gd`, and three ways to lose a teacher
+
+**`main.gd` had grown to 2,300 lines**, and most of it was not rules. Three
+helpers now do its bookkeeping, and the rule that one script owns state still
+holds, because they decide nothing that costs you: `main.gd` creates them, is the
+only thing that calls them, and still does every spending itself.
+
+- **`Bag`** is the arithmetic of what you have: the bag and the stores, tools,
+  seeds, and its own save and restore. Restore *merges* the bag rather than
+  replacing it, so a save from before a material existed no longer crashes the
+  first time you pick that material up.
+- **`Village`** is where people are: streaming them, fetching teachers and
+  keeping them following you, who is in front of you, who is at home in the room.
+  How far each lesson has got lives there too.
+- **`Streamer`** is the live square: props, animals, water walls, shoals. It
+  sweeps the square once where there used to be four sweeps, and it keeps each
+  trunk's disc by cell, so felling a tree removes one disc instead of rebuilding
+  every wall within twenty-five cells.
+
+They ask `main.gd` what they cannot know through Callables handed in at the
+start, the same pattern villagers already used for `can_stand`.
+
+**Three bugs, all about teachers, all fixed:**
+
+- *Saved while he was still talking.* The lesson was recorded at once, but the
+  building was staked out only when the speech ended. A game saved in between
+  came back taught with no site, and so with no bench, ever. The site is now
+  founded in the same instant as the lesson, and only the telling waits.
+- *Saved during the last stage.* A stage being built counts as built in a save,
+  but loading never moved the teacher in, so their room stayed empty. Loading now
+  mends both cases (`_mend_lessons`).
+- *Fetched too early.* Stepping out of the house, or choosing a seed while
+  indoors, called every teacher on their way at once, ignoring the half minute
+  Tarsa waits. Indoors, it put her in the void beside the room. That shortcut is
+  gone: the per-frame check that already knew the rules does the fetching.
+
+A villager whose last step was onto your cell used to walk into you, because a
+path's goal is exempt from the check. Now they wait for you to move.
+
+**Smaller things:**
+
+- Collision boxes are built in one place (`Grid.box`, `Grid.disc`), not five.
+- Plants and props share one highlight pulse (`Harvestable.glow`).
+- The heading arithmetic everybody did is `Player.heading_of`.
+- A tool's pictogram is a column of `Toolkit.KINDS` instead of a second table.
+- Bees stop redrawing when there is no bee.
+- The ground's caches forget cells far from the view.
+- What stands on a cell (`_prop_kind`) no longer works out the world's answer
+  when your own is already written down. It is asked from inside every
+  villager's path search.

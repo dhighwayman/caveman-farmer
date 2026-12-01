@@ -79,21 +79,6 @@ const GRAINS := [
 const GRAIN := Vector2(5.0, 7.0)
 const CREASE := 0.62
 
-## What a thing looks like when the action key is aimed at it, at the top and the
-## bottom of its pulse.
-##
-## Warm rather than white: white washes the colour out of a sprite this small, and
-## the point is to say "this one", not "this one, faded".
-##
-## And it pulses, because a steady tint on a tree in a wood full of trees is a
-## tree that is slightly the wrong colour. The same reasoning the ripples on the
-## water and the cross on the map were built on: at this size, movement is found
-## before colour is.
-const LIT := Color(1.55, 1.45, 1.10)
-const LIT_LOW := Color(1.12, 1.08, 0.96)
-
-## How long one breath of that pulse takes, one way.
-const PULSE := 0.75
 
 ## Which of the four this is. Set it before adding the node to the tree.
 @export var kind := TRIGO
@@ -135,20 +120,9 @@ func _process(delta: float) -> void:
 ## Brightens it, or puts it back. What `E` is about to work is the one thing on
 ## screen worth pointing at, and the cell box used to point at the ground instead.
 ##
-## A tint on the sprite rather than an outline behind it: `modulate` multiplies,
-## so lightening is the one thing it can do well and flattening to a silhouette is
-## the one thing it cannot.
+## The same warm pulse a prop gets (`Harvestable.glow`): one look for "this one".
 func highlight(on: bool) -> void:
-	if _pulse:
-		_pulse.kill()
-		_pulse = null
-	if not on:
-		_sprite.modulate = Color.WHITE
-		return
-	_sprite.modulate = LIT
-	_pulse = create_tween().set_loops()
-	_pulse.tween_property(_sprite, "modulate", LIT_LOW, PULSE)
-	_pulse.tween_property(_sprite, "modulate", LIT, PULSE)
+	_pulse = Harvestable.glow(_sprite, _pulse, on)
 
 
 ## Whether there is anything to pull up. The field asks this before it charges

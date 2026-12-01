@@ -77,13 +77,33 @@ const STEP := 2
 const WOBBLE := 6
 
 
+## How many cells the caches may hold before the ones far from the view are
+## dropped, and how far is far, in cells. A screen is about six hundred cells,
+## and the caches are only worth having for the ones you might walk back over;
+## without a bound they held every cell ever seen, polygons and all.
+const KEEP := 6000
+const KEEP_NEAR := 24
+
+
 func _process(delta: float) -> void:
 	var wanted := _in_view()
 	if wanted != _shown:
 		_shown = wanted
 		queue_redraw()
 		_show_flowers()
+		if _tiles.size() > KEEP:
+			_forget_far()
 	_breeze(delta)
+
+
+## Lets go of what the caches hold for cells well out of view. Asking again gives
+## the same answer, which is what makes them caches.
+func _forget_far() -> void:
+	var near := _shown.grow(KEEP_NEAR)
+	for cache: Dictionary in [_tiles, _adorns, _edges]:
+		for cell: Vector2i in cache.keys():
+			if not near.has_point(cell):
+				cache.erase(cell)
 
 
 ## The breeze through the flowers: a gust every `GUST` beats, blowing from the
@@ -322,9 +342,9 @@ func _ragged(cell: Vector2i, side: Vector2i, reach: Vector2) -> PackedVector2Arr
 	return points
 
 
-## A coordinate outside a 32-pixel tile, mirrored back into it. Uvs are in
-## pixels of the texture: this is a polygon drawn with `draw_polygon`, which
-## does not normalise them.
+## A coordinate outside a 32-pixel tile, mirrored back into it, in pixels of the
+## tile. The caller divides by the texture's size, because `draw_polygon`'s uvs
+## are normalised - pixels draw nothing recognisable.
 func _fold(v: float) -> float:
 	var size := Grid.TILE_SIZE.x
 	if v < 0.0:

@@ -35,10 +35,10 @@ const FOOTFALLS := [2, 6]
 ## They have finished saying what they were saying (`say`).
 signal finished_speaking
 
-## The four cells a step can go to. Diagonals are left out on purpose: a
-## villager that can move diagonally cuts corners round a pond, and the whole
-## reason this never needs a path is that every step is one cell it has checked.
-const STEPS := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+## A step goes to one of the four cells beside them, `World.SIDES`. Diagonals
+## are left out on purpose: a villager that can move diagonally cuts corners round
+## a pond, and the whole reason this never needs a path is that every step is one
+## cell it has checked.
 
 ## Slower than the player, and not by a little. They are not going anywhere, and
 ## anything close to his pace reads as twenty people with an errand.
@@ -137,10 +137,12 @@ func _stand(delta: float) -> void:
 	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	if not _path.is_empty():
 		# Someone in the way - you, usually. Wait for the cell to clear, and if
-		# it does not, look for another way round.
-		if can_stand.is_valid() and not can_stand.call(_path[0]) and _path.size() > 1:
+		# it does not, look for another way round - unless it is the last step,
+		# where there is no way round: then they wait for you to move. They used
+		# to walk into you there, because the goal is exempt from `_find`'s check.
+		if can_stand.is_valid() and not can_stand.call(_path[0]):
 			_rest -= delta
-			if _rest <= -BLOCKED:
+			if _rest <= -BLOCKED and _path.size() > 1:
 				_rest = 0.0
 				_path = _find(_cell, anchor)
 			return
@@ -179,7 +181,7 @@ func _find(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 				found.push_front(at)
 				at = came[at]
 			return found
-		for step: Vector2i in STEPS:
+		for step: Vector2i in World.SIDES:
 			var next: Vector2i = at + step
 			if came.has(next) or not box.has_point(next):
 				continue
@@ -195,8 +197,7 @@ func _step_to(next: Vector2i) -> void:
 	_cell = next
 	_rest = 0.0
 	_breath_time = 0.0
-	_row = wrapi(roundi(Vector2(step).angle() / (TAU / Player.HEADINGS)),
-		0, Player.HEADINGS)
+	_row = Player.heading_of(Vector2(step))
 
 
 ## Where to put a foot next, or nowhere.
@@ -208,7 +209,7 @@ func _pick() -> void:
 	_rest = randf_range(rest_min, rest_max)
 	if randi() % 100 < SETTLES:
 		return
-	var ways := STEPS.duplicate()
+	var ways := World.SIDES.duplicate()
 	ways.shuffle()
 	for step: Vector2i in ways:
 		var next: Vector2i = _cell + step
@@ -246,8 +247,7 @@ func settled() -> bool:
 func look_at_cell(cell: Vector2i) -> void:
 	if cell == _cell:
 		return
-	_face(wrapi(roundi(Vector2(cell - _cell).angle() / (TAU / Player.HEADINGS)),
-		0, Player.HEADINGS))
+	_face(Player.heading_of(Vector2(cell - _cell)))
 	_rest = maxf(_rest, rest_max)
 
 
@@ -255,8 +255,3 @@ func _face(row: int) -> void:
 	_row = row
 	_sprite.frame = _row * _sprite.hframes + STANDING
 
-
-## What this one is called. The roles are not written yet; when they are, this
-## is what a bubble over their head will start with.
-func who_is() -> String:
-	return Folk.KINDS[who]["name"]

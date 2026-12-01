@@ -90,12 +90,7 @@ static func build_all() -> Dictionary:
 func _ready() -> void:
 	var body := StaticBody2D.new()
 	for block: Rect2 in WALLS + ROOMS[kind]["blocks"]:
-		var shape := RectangleShape2D.new()
-		shape.size = block.size
-		var hold := CollisionShape2D.new()
-		hold.shape = shape
-		hold.position = block.get_center()
-		body.add_child(hold)
+		body.add_child(Grid.box(block))
 	add_child(body)
 
 

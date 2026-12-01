@@ -275,16 +275,23 @@ func _wear() -> int:
 ## so lightening is the one thing it can do well and flattening to a silhouette is
 ## the one thing it cannot.
 func highlight(on: bool) -> void:
-	if _pulse:
-		_pulse.kill()
-		_pulse = null
+	_pulse = glow(_sprite, _pulse, on)
+
+
+## Lights a sprite with the pulse, or puts it back, and returns the pulse to keep
+## (null when off) - stopping `old`, the one it had. A crop is lit the same way,
+## and calls this rather than keeping a copy of the colours.
+static func glow(sprite: CanvasItem, old: Tween, on: bool) -> Tween:
+	if old:
+		old.kill()
 	if not on:
-		_sprite.modulate = Color.WHITE
-		return
-	_sprite.modulate = LIT
-	_pulse = create_tween().set_loops()
-	_pulse.tween_property(_sprite, "modulate", LIT_LOW, PULSE)
-	_pulse.tween_property(_sprite, "modulate", LIT, PULSE)
+		sprite.modulate = Color.WHITE
+		return null
+	sprite.modulate = LIT
+	var pulse := sprite.create_tween().set_loops()
+	pulse.tween_property(sprite, "modulate", LIT_LOW, PULSE)
+	pulse.tween_property(sprite, "modulate", LIT, PULSE)
+	return pulse
 
 
 ## Whether this drawing, as it is right now, has paint at a point in the world.

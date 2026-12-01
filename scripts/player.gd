@@ -257,7 +257,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 
 	if input != Vector2.ZERO:
-		_want = wrapi(roundi(input.angle() / (TAU / HEADINGS)), 0, HEADINGS)
+		_want = heading_of(input)
 	_turn(delta)
 
 	if input == Vector2.ZERO:
@@ -435,13 +435,31 @@ func fish_at(point: Vector2) -> void:
 	_rod.target = (point - global_position).round()
 
 
+## How far round from straight ahead something can be and still count as in
+## front of him, as a dot product: -0.2 is a little past side on. What the action
+## key reaches (`main.gd`'s `_target`) and who it talks to (`Village.ahead`).
+const AHEAD := -0.2
+
+
+## Which of the eight headings a direction on screen is closest to. Everybody's
+## sprite rows are in this order - him, the villagers, the animals - so it is the
+## one sum all of them do.
+static func heading_of(way: Vector2) -> int:
+	return wrapi(roundi(way.angle() / (TAU / HEADINGS)), 0, HEADINGS)
+
+
+## The direction he is facing, as a unit vector.
+func facing() -> Vector2:
+	return Vector2.from_angle(_heading * TAU / HEADINGS)
+
+
 ## Turns him at once to face a direction on screen, for the things he does at
 ## something rather than where the keys point: casting at a shoal. Both where he
 ## faces and where he wants to, or `_turn` would swing him straight back.
 func face(toward: Vector2) -> void:
 	if toward == Vector2.ZERO:
 		return
-	_heading = wrapi(roundi(toward.angle() / (TAU / HEADINGS)), 0, HEADINGS)
+	_heading = heading_of(toward)
 	_want = _heading
 	if toward.x != 0.0:
 		_facing_left = toward.x < 0.0

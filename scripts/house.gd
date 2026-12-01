@@ -52,7 +52,6 @@ const SIZE := 5
 
 const FLOOR := 0
 const WALLS := 1
-const ROOF := 2
 ## Nothing left to build.
 const DONE := 3
 
@@ -171,6 +170,8 @@ const STONEYARD_STAGES := [
 		"acts": Player.SWING, "chips": Puff.STONE},
 ]
 
+## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.
+const SHED_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2]]
 ## The way into a shed: the front middle of its floor.
 const SHED_DOOR := Rect2(-24.0, 44.0, 48.0, 30.0)
 
@@ -197,14 +198,12 @@ const KINDS := {
 	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
-		"walls": [Rect2(-77.0, -14.0, 155.0, 16.0), Rect2(-77.0, -14.0, 17.0, 95.0),
-			Rect2(60.0, -14.0, 18.0, 95.0)],
+		"walls": SHED_WALLS,
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
-		"walls": [Rect2(-77.0, -14.0, 155.0, 16.0), Rect2(-77.0, -14.0, 17.0, 95.0),
-			Rect2(60.0, -14.0, 18.0, 95.0)],
+		"walls": SHED_WALLS,
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
 }
 
@@ -253,12 +252,7 @@ func _ready() -> void:
 	set_process(false)
 	_body = StaticBody2D.new()
 	for wall: Rect2 in row()["walls"]:
-		var shape := RectangleShape2D.new()
-		shape.size = wall.size
-		var hold := CollisionShape2D.new()
-		hold.shape = shape
-		hold.position = wall.get_center()
-		_body.add_child(hold)
+		_body.add_child(Grid.box(wall))
 	add_child(_body)
 	_solidify()
 

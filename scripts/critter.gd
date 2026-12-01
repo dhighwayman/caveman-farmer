@@ -151,7 +151,7 @@ func _hop() -> void:
 
 func _head(way: Vector2) -> void:
 	_away = way
-	_heading = wrapi(roundi(_away.angle() / (TAU / Player.HEADINGS)), 0, Player.HEADINGS)
+	_heading = Player.heading_of(_away)
 	_show()
 
 

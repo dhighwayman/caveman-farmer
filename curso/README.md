@@ -71,6 +71,7 @@ interesa cómo se generaron, está el apéndice al final.
 | [55](55-tarsa-y-la-canteria.md) | Tarsa y la cantería | La segunda maestra llega tras el hacha, enseña el pico y pide su cantería, taller y almacén de piedra |
 | [56](56-un-conejo-que-salta.md) | Un conejo que salta | Un salto dibujado con PixelLab, lienzos centrados, moverse solo en el aire y una sombra en el suelo |
 | [57](57-la-bolsa-y-los-almacenes.md) | La bolsa y los almacenes | Diez de cada cosa en la bolsa, agotarse al no poder más, habitaciones con almacén para la carpintería y la cantería, herramientas en el taller de quien te enseñó y números en los bocadillos |
+| [58](58-poner-orden.md) | Poner orden | Bolsa, aldea y entorno salen de `main.gd`, tres fallos con los maestros arreglados, lo repetido en un sitio y menos trabajo por fotograma |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito
