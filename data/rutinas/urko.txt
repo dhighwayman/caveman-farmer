@@ -1,0 +1,11 @@
+# La rutina de Urko, el viejo que vive al borde del claro y enseña a hacer
+# hachas. No aparece hasta que ha venido a verte (ver scripts/folk.gd).
+#
+#     Momento:   lugar   qué-hace
+#
+# Mira data/rutinas/ameka.txt para lo que significa cada cosa.
+
+Amanecer:   casa       pasear
+Mediodía:   hoguera    pasear
+Atardecer:  hoguera    quieto
+Noche:      casa       quieto

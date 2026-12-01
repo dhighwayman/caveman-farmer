@@ -49,7 +49,23 @@ const INK := Color(0.97, 0.94, 0.86)
 const FLARE := Color(1.00, 0.93, 0.70)
 const RISE := 5.0
 
+## Pictures instead of words. He cannot write and has nobody to talk to, so the
+## things he works out that are not keys - that he wants a roof, what it takes,
+## where it goes, a stone tied to a stick - are thought in the drawings of his
+## time: ochre and charcoal on a slab of rock, the way they were painted on cave
+## walls. The drawings are PixelLab's (`assets/ui/glyphs.png`, through
+## `pixellab.py objects`, one column each in `GLYPHS` order), drawn at their own
+## size like every other picture in the game. `arrow` reads as "makes" and
+## `plus` as "and".
+const SIGNS := preload("res://assets/ui/glyphs.png")
+const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
+	&"axe", &"pick", &"hoe", &"rod", &"fire"]
+const GLYPH := Vector2(28.0, 30.0)
+const GLYPH_GAP := 6.0
+const ROCK := Color(0.80, 0.71, 0.55, 0.96)
+
 var _text := ""
+var _signs: Array = []
 
 ## How far into its arrival the bubble is: 0 the instant it is given something to
 ## say, 1 once it has settled. `thought.gd` tweens it.
@@ -61,10 +77,21 @@ var pop := 1.0:
 
 func show_text(text: String) -> void:
 	_text = text
+	_signs = []
+	queue_redraw()
+
+
+## Thinks in pictures instead: names from `GLYPHS`, left to right.
+func show_signs(signs: Array) -> void:
+	_signs = signs
+	_text = ""
 	queue_redraw()
 
 
 func _draw() -> void:
+	if not _signs.is_empty():
+		_draw_signs()
+		return
 	if _text.is_empty():
 		return
 
@@ -88,15 +115,31 @@ func _draw() -> void:
 	_dots(box)
 
 
+## A row of glyphs on a slab of rock, with the same frame and dots as words.
+func _draw_signs() -> void:
+	var row := Vector2(_signs.size() * GLYPH.x + (_signs.size() - 1) * GLYPH_GAP, GLYPH.y)
+	var box := Rect2(
+		Vector2(roundf((size.x - row.x) * 0.5 - PAD.x),
+			FROM_TOP + roundf((1.0 - pop) * RISE)),
+		(row + PAD * 2.0).ceil())
+	_panel(box, ROCK)
+	var at := box.position + PAD
+	for name: StringName in _signs:
+		draw_texture_rect_region(SIGNS, Rect2(at, GLYPH),
+			Rect2(Vector2(GLYPHS.find(name) * GLYPH.x, 0.0), GLYPH))
+		at.x += GLYPH.x + GLYPH_GAP
+	_dots(box, ROCK)
+
+
 ## The panel: a rectangle with its four corner pixels taken off. Rounding a
 ## corner at this scale is not a curve, it is a missing pixel, and drawing three
 ## rectangles instead of one is the cheapest way to say so.
-func _panel(box: Rect2) -> void:
+func _panel(box: Rect2, back := BACK) -> void:
 	var frame := FRAME.lerp(FLARE, 1.0 - pop)
 	draw_rect(Rect2(box.position + Vector2(0.0, NOTCH),
-		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), BACK)
+		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), back)
 	draw_rect(Rect2(box.position + Vector2(NOTCH, 0.0),
-		Vector2(box.size.x - NOTCH * 2.0, box.size.y)), BACK)
+		Vector2(box.size.x - NOTCH * 2.0, box.size.y)), back)
 	# The frame, as four lines rather than an outlined rect, so it follows the
 	# notches instead of squaring them off again.
 	var left := box.position.x
@@ -119,7 +162,7 @@ func _panel(box: Rect2) -> void:
 ## the order that reads as a thought travelling rather than as a panel switching
 ## on. `DOTS + 1` steps rather than `DOTS`, so the last dot lands before the pop
 ## is over instead of exactly on it.
-func _dots(box: Rect2) -> void:
+func _dots(box: Rect2, back := BACK) -> void:
 	for i in DOTS:
 		if pop * (DOTS + 1) < DOTS - i:
 			continue
@@ -127,4 +170,4 @@ func _dots(box: Rect2) -> void:
 		var at := Vector2(box.get_center().x - 14.0,
 			box.end.y + 4.0 + i * DOT_STEP)
 		draw_circle(at, radius + 1.0, FRAME.lerp(FLARE, 1.0 - pop))
-		draw_circle(at, radius, BACK)
+		draw_circle(at, radius, back)

@@ -69,7 +69,26 @@ extends CanvasLayer
 const TEACHING := false
 
 ## Every thought the game has, in roughly the order you meet them.
+##
+## A row with `draws` is thought in pictures - `Bubble.GLYPHS`, left to right -
+## and its `text` is only what the pictures mean, for whoever reads this table.
+## Those are the things he works out about his life rather than about a key: he
+## has no words to think them in.
 const HINTS := {
+	&"casa": {"press": &"", "key": "", "draws": [&"wood", &"stone", &"herb", &"arrow", &"house"],
+		"text": "Quiero un techo. Para levantarlo hace falta madera, piedra y hierba."},
+	&"cimientos": {"press": &"", "key": "", "draws": [&"stone", &"wood", &"arrow", &"plot"],
+		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
+	&"idea_hacha": {"press": &"", "key": "", "draws": [&"stone", &"plus", &"wood", &"arrow", &"axe"],
+		"text": "Una piedra atada a un palo corta. Un hacha, en el taller."},
+	&"idea_pico": {"press": &"", "key": "", "draws": [&"stone", &"plus", &"wood", &"arrow", &"pick"],
+		"text": "Y con la punta hacia abajo, rompe piedra. Un pico."},
+	&"idea_hoguera": {"press": &"", "key": "", "draws": [&"wood", &"plus", &"herb", &"arrow", &"fire"],
+		"text": "El fuego se puede llevar: madera y hierba, y donde la deje, arde."},
+	&"idea_cana": {"press": &"", "key": "", "draws": [&"wood", &"plus", &"herb", &"arrow", &"rod"],
+		"text": "Un palo y una hebra de hierba: una caña para sacar peces."},
+	&"idea_azada": {"press": &"", "key": "", "draws": [&"stone", &"plus", &"wood", &"arrow", &"hoe"],
+		"text": "Con techo puedo quedarme. Una piedra plana en un palo abre la tierra."},
 	&"labrar": {"press": &"gather", "key": "E",
 		"text": "Tierra blanda, y llevo grano encima. Con la azada en la mano y la E le abro un surco."},
 	&"sembrar": {"press": &"plant", "key": "Espacio",
@@ -78,12 +97,6 @@ const HINTS := {
 		"text": "Tengo grano, pero la tierra no se abre con las manos: necesito una azada, y llevarla puesta. 2 madera y 2 piedra en el taller."},
 	&"semillas": {"press": &"gather", "key": "E",
 		"text": "Tengo la azada pero nada que meter en el surco. Las semillas salen de los arbustos, más o menos una de cada dos."},
-	&"semilla_hallada": {"press": &"", "key": "",
-		"text": "Entre las hojas había grano. Esto sí se puede sembrar: lo llevo en los huecos del 6 al 9."},
-	&"gente": {"press": &"", "key": "",
-		"text": "Hay alguien ahí. No estoy solo en toda esta tierra."},
-	&"cosecha": {"press": &"", "key": "",
-		"text": "De un grano han salido varios. Si sigo así, esto no se acaba nunca."},
 	&"talar": {"press": &"gather", "key": "E",
 		"text": "Un árbol. Si me pongo justo debajo y pulso E, lo tiro a golpes."},
 	&"recoger": {"press": &"gather", "key": "E",
@@ -122,8 +135,6 @@ const HINTS := {
 		"text": "Esto es mucho más grande de lo que pensaba. Con la M puedo hacerme una idea de por dónde ando."},
 	&"puente": {"press": &"build", "key": "B",
 		"text": "Si junto madera puedo tender un puente desde la orilla con la B, y cruzar por donde me convenga."},
-	&"refugio": {"press": &"build", "key": "B",
-		"text": "Con piedra y madera de sobra, aquí mismo podría levantar un refugio con la B."},
 }
 
 ## The shortest gap between one lesson finishing and the next being allowed to
@@ -302,7 +313,11 @@ func _speak() -> void:
 		_teach(next)
 		return
 	var words: String = next["text"]
-	_bubble.show_text(words)
+	var signs: Array = next.get("draws", [])
+	if signs.is_empty():
+		_bubble.show_text(words)
+	else:
+		_bubble.show_signs(signs)
 	_bubble.pop = 0.0
 
 	if _sound:
@@ -317,7 +332,10 @@ func _speak() -> void:
 	up.parallel().tween_property(_bubble, "pop", 1.0, POP) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-	await _real(LINGER + words.length() * PER_LETTER).timeout
+	# A picture is read at a glance, but a row of them is a sentence: a second a
+	# glyph on top of the words' own time.
+	var reading := words.length() * PER_LETTER if signs.is_empty() else signs.size() * 1.0
+	await _real(LINGER + reading).timeout
 	var down := create_tween()
 	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)

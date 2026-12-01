@@ -93,6 +93,11 @@ custom_minimum_size = Vector2(0, 7)
 layout_mode = 2
 script = ExtResource("5_energy")
 
+[node name="Short" type="Label" parent="Panel/Box"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.62, 0.5, 1)
+
 [node name="Clock" type="PanelContainer" parent="."]
 anchors_preset = 1
 anchor_left = 1.0
@@ -136,16 +141,81 @@ offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="Bar" type="HBoxContainer" parent="Hotbar"]
+[node name="Rows" type="VBoxContainer" parent="Hotbar"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
+layout_mode = 2
+texture = ExtResource("2_wood")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
+layout_mode = 2
+texture = ExtResource("3_stone")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
+layout_mode = 2
+texture = ExtResource("4_herb")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
+layout_mode = 2
+texture = ExtResource("8_fish")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Bar" type="HBoxContainer" parent="Hotbar/Rows"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Slots" type="HBoxContainer" parent="Hotbar/Bar"]
+[node name="Slots" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("7_row")
 
-[node name="Seeds" type="HBoxContainer" parent="Hotbar/Bar"]
+[node name="Seeds" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("7_row")

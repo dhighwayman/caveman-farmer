@@ -23,12 +23,13 @@ signal stepped
 ## man moonwalking or a man running on the spot. That distance is a stride, so it
 ## shrinks with him: drawn at 48 instead of 64 he covers the same ground on
 ## shorter legs, and the cycle runs faster to keep his feet planted - about eight
-## pixels a frame instead of nine.
-@export var speed := 84.0
+## pixels a frame instead of nine. And then a quarter quicker again, both
+## together, because crossing the plain had become a wait.
+@export var speed := 105.0
 ## What is left of that pace once you are worn out.
 @export var tired_pace := 0.6
 ## Walk cycle frames per second.
-@export var walk_fps := 11.0
+@export var walk_fps := 13.75
 ## Seconds per eighth of a turn. Turning round is four of them, so he comes about
 ## through the directions in between instead of snapping from one to its opposite.
 @export var turn_step := 0.05
@@ -79,11 +80,13 @@ const NORTH := 6
 const NORTH_EAST := 7
 const HEADINGS := 8
 
-## The ten actions: three bare-handed, five with a tool in his hands, and two
-## that are not blows at all. Tilling came late and so is near the end: breaking
-## ground used to borrow the crouch from sowing, which is a man pushing in a seed
-## with his thumb, and the hoe is a tool you swing. Waking is last, and is the
-## sleeping played backwards.
+## The eleven actions: three bare-handed, five with a tool in his hands, and
+## three that are not blows at all. Tilling came late and so is near the end:
+## breaking ground used to borrow the crouch from sowing, which is a man pushing
+## in a seed with his thumb, and the hoe is a tool you swing. Straining is him
+## bent double with a full load, wiping his brow: what reaching for one more
+## log does when he cannot carry another. Waking is last, and is the sleeping
+## played backwards, so it is the one with no rows of its own.
 const SWING := 0
 const PICK := 1
 const PLANT := 2
@@ -93,9 +96,10 @@ const CAST := 5
 const REST := 6
 const WAIT := 7
 const TILL := 8
+const STRAIN := 9
 ## Getting up off the ground on the first morning. It has no rows of its own:
 ## see `plays`.
-const WAKE := 9
+const WAKE := 10
 
 ## The sheet every action is drawn on, from PixelLab through `pixellab.py
 ## actions`: nine frames across, and down it eight rows per action, one per
@@ -103,7 +107,10 @@ const WAKE := 9
 ## number times eight plus where he is facing, and nothing is ever flipped. The
 ## three sheets there used to be were drawn sideways only and mirrored for the
 ## left; PixelLab drew every action from all eight sides, which is what lets him
-## swing at a tree that is above him and be seen to.
+## swing at a tree that is above him and be seen to. The three tool blows - axe,
+## pick, hoe - are animated from the character holding that tool, the same one
+## he walks with, so the tool he swings is the tool he carries; asked of the
+## bare-handed character, each blow drew a tool of its own.
 const FRAMES := 9
 
 ## No hold: the action ends on the last frame of its last loop.
@@ -118,8 +125,8 @@ const NO_HOLD := 0
 ##
 ## `lands` was the same for every blow when every row was four frames - the
 ## third. PixelLab's are nine and each one is paced its own way: the fists are
-## up by the third frame and come down on the sixth, the axe is wound up over the
-## shoulder for four and bites on the eighth. So it is a column, read off the frames, and it is
+## up by the third frame and come down on the sixth, the axe is lifted for five and
+## bites on the seventh, the pick on the fifth. So it is a column, read off the frames, and it is
 ## the frame the hands or the blade **arrive** rather than the one they start
 ## down on, because that is the frame the chip should fly off.
 ##
@@ -151,9 +158,9 @@ const ACTIONS := {
 	PLANT: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
 	CHOP: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
-		"lands": 7, "then": -1},
+		"lands": 6, "then": -1},
 	MINE: {"fps": 16.0, "from": 0, "loops": 1, "holds": NO_HOLD,
-		"lands": 7, "then": -1},
+		"lands": 4, "then": -1},
 	CAST: {"fps": 12.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": WAIT},
 	REST: {"fps": 6.0, "from": 0, "loops": 1, "holds": 6,
@@ -162,6 +169,8 @@ const ACTIONS := {
 		"lands": FRAMES, "then": -1},
 	TILL: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
+	STRAIN: {"fps": 10.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": FRAMES, "then": -1},
 	WAKE: {"fps": 6.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": -1, "plays": REST, "backwards": true, "lead": 9},
 }

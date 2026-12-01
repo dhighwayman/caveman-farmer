@@ -553,6 +553,136 @@ A few frames came back with a stray dash of outline beside him; `pixellab.py`
 now clears any patch of under a dozen pixels that touches nothing, on character
 sheets only, because an object's sparks are exactly such patches.
 
+## The house first
+
+The game used to open on a field and a workshop full of recipes: an axe, a pick,
+a rod, a hoe, a fire, any of them yours for the materials. Now he wakes knowing
+how to make nothing and wanting one thing, a roof, and the first thing he
+thinks - in pictures, because he has no words - is wood, stone and grass making
+a house. The house is no longer founded wherever you press `B`: its plot is
+there from the start, staked out a few steps north of where you wake
+(`World.PLOT`), so the game has somewhere to point. When the bag holds a floor's
+worth the plot pulses and he thinks where it goes.
+
+Tools are learnt by building, and the knowledge is not stored: `Toolkit.KINDS`
+says which stage of the house teaches each one (`learnt`), so what he knows is
+read off how far the house has got, exactly as the costs are read off the table.
+Walls gave him the fire he can carry and the rod; a roof over his head, the
+hoe; the floor, the axe and the pick. That had him wanting tools the moment the
+first stones were down, in pictograms after every stage, so all five are
+`Toolkit.UNTAUGHT` now - taught by no stage - until it is decided how he comes by
+them. The machinery stays: one column per tool, and nothing he knows is saved. Each arrives as a thought
+in pictures - stone and stick make an axe - and the workshop shows only what he
+knows. Every hint about making a tool now waits until he could make it.
+
+**Thinking in pictures.** A row of `Thought.HINTS` with `draws` is shown as
+PixelLab pictograms on a slab of rock (`Bubble.show_signs`, `assets/ui/glyphs.png`)
+instead of words. They were asked for as one batch of 32-pixel "cave painting
+pictogram" objects, one item each, which is what keeps them one hand.
+
+**The house was redrawn to fit its square.** The five-cell house was a diagonal
+drawing in a game seen from the front: it filled the bottom of its square and
+left the back two rows empty, so it looked smaller than the ground it took. It
+is drawn square on now, as wide as five cells and as tall. Seen from above at
+an angle, a house stands on the front of its square and its roof covers the
+back, so the square stays what it covers and `House.PLAN` - the floor, three
+rows deep - is what it stands on: the walk round it to build it goes round the
+plan, half a step out, rather than a step outside the whole square, which had
+him laying the back of the floor from two cells away; and once the walls are up
+the bottoms of the walls are a body, with a gap at the door. And it goes up a
+picture per blow instead of the finished drawing cut off at a height: thirteen
+pictures, the plot and four per stage, each a PixelLab *state* of the finished
+house asked for backwards - the thatch two thirds laid, a third, bare rafters,
+no roof, and so on down - so they are all one house on one canvas. The floor was
+the exception: asked for as states, PixelLab kept drawing it deeper than the
+finished floor, so the footing is the finished floor with its inside inpainted
+to earth, the stakes are that again, and the third and two thirds of a floor are
+composited from the two along a ragged line.
+
+**And then it stopped being a terrace.** That roof was a long ridge between two
+tall plank gables, which from above is what a house looks like with its
+neighbours taken away. The walls and roof - pictures 5 to 12 - were asked for
+again as states of a hipped version: thatch down all four sides, four walls of
+one low height. The floor stages kept their pictures, because states share the
+canvas and the base. The first "walls two thirds up" came back taller than the
+finished walls; asking for "take off the top log" instead of a fraction is what
+worked.
+
+**A door he fits through, and a room behind it.** The door was a hatch half his
+height. The finished house was asked for again with a doorway as tall as he is
+and the thatch lifted in an arch over it; the other stages, asked the same,
+each drew a door of their own width, so that door is copied into them instead,
+straw filtered out where there is no roof yet and the dark of the opening
+replaced by the stone floor where there is nothing over it to cast it.
+
+Through it, once the house is finished, is a room of its own (`Interior`): one
+PixelLab `create_room`, seven cells by six, about three times the floor the
+house really stands on - every game's lie about houses, and the one that makes
+going in worth it. It is not on the map. It stands at `Interior.AT`, far outside
+the world, and stepping into `House.DOOR` moves him there behind a blink; the
+ground is hidden and stops drawing, the camera is held still on the room
+(`_frame_camera`), and `_process` stops asking the world where he is. The
+furniture is painted into the picture, so its feet are in `Interior.BLOCKS`
+beside the walls. Inside, `R` sleeps the whole night with no fire; the keys that
+act on the world do nothing; and a game saved there is saved at the door,
+because indoors is not a place in the world.
+
+**Paths of their own, and a quicker walk.** A path was drawn with the plain's
+bare face, so a path across the plain was a patch of the plain with the grass
+worn off. It has a tileset of its own now (`tileset_road.png`, a standard
+PixelLab set of trodden pale earth against the plain's own grass), of which only
+the bare face is used: the ragged edge is `ground.gd`'s, as before. And he walks
+a quarter faster, `speed` and `walk_fps` together so his feet still land.
+
+## Tools in hand, meadows and paths
+
+The axe, pick and hoe blows were animated from the bare-handed character, and
+each drew a tool of its own - a different axe from the one he walked with. They
+are animated now from the same tool-holding states as the walks, and where a
+direction came back wrong (a halberd going north) it was asked again in plainer
+words.
+
+A meadow is now one flower. Species used to come from a field of its own, whose
+frontiers ran wherever its noise crossed a third, through the middle of meadows;
+now each meadow takes the species of the peak of the density field that makes
+it. And nothing flowers on bare earth.
+
+**Paths** run from the village to both fords, the wood, the quarry, the marsh and
+the beach. They are not a zone - walking along one must not change the music or
+announce itself - but a property of the cell, `World.on_road`, that draws the
+plain's bare earth, reaches ragged into whatever it crosses through the same
+frontier code as everything else, and lets nothing grow on it. A path is a
+polyline of cells measured from a point nudged by value noise, which is what
+makes it bend.
+
+## Stumps and worn rock
+
+A felled tree left a stump that belonged to no tree - one small picture for all
+three, a different brown, on a 32 canvas - so a broad oak went down and a
+sapling's stump came up out of its roots. The stump is now its own kind,
+`STUMP`, with one look per tree in the trees' order, so the `look` that chose the
+tree chooses its stump. And the stumps are not drawn apart from the trees: each is
+the tree's first frame with everything above the trunk cleared, and only the
+sawn top was asked of PixelLab (`inpaint_image`, a band across the cut), so every
+root is the tree's own pixel for pixel. Loose logs stay `WOOD`.
+
+A boulder took four blows that all looked alike and then was stones. It now
+wears down a picture per blow - cracked, crumbling, a low heap - before the last
+leaves the stones. They are PixelLab object *states*, each made from the one
+before, so they stay the same rock; `Harvestable.LOOKS` has a `worn` column for
+how many there are, and they are spread over the kind's `hits`. A state is drawn
+on its source's canvas, and `pixellab.py objects` joins it with `&` to keep that
+registration rather than lining it up on its own lowest pixel - the chips a
+cracked rock drops lie lower than the whole rock stood, and lined up on those it
+would have jumped.
+
+The axe walk had two axes in three directions. The fault was not the animation
+but the character's own turnarounds south-east, south-west and west, which held
+an axe and had a second one drawn hanging beside it; the walk copied them. Those
+three views were fixed (PixelLab's `edit_image`, and three columns of pixels
+erased by hand where it left one), saved back into the character, and only those
+three walks animated again.
+
 ## Bodies, flowers and footprints
 
 Three things that used to be painted on the world are now in it. **Villagers have
@@ -1072,3 +1202,173 @@ The source art is drawn with outlines too, but they average away at these
 reductions, so `outline()` redraws a one-pixel border in a darkened tone from the
 sprite's own palette. Tiles are quantised but never outlined - a border around
 every tile is exactly the dark grid `strip_border` exists to remove.
+
+## A world that moves: flowers, bees, animals, lakes and crags
+
+**Flowers sway.** Each of the ten flower pictures got a PixelLab sway
+(`animate_object`, nine frames with the still first), so `decor.png` is now a
+row per picture and a column per frame. They do not each loop on a beat of
+their own - a meadow doing that shivers. One clock in `ground.gd` sends a gust
+every few seconds from the west, reaching each cell a little later than the one
+to its left, so the wind crosses a meadow as a wave and the flowers stand still
+between gusts. One of the animations set a speck floating over its clump, so
+`pixellab.py` learnt a `!` that clears a single piece's specks, the same cleaning
+the characters get.
+
+**Bees** are drawn, like every small thing here: a few pixels of amber with two
+dark bands and a blur of wing. A tenth of the flowers ever get them, a bee or
+two at a time, for part of every visit - they fly in from one side, wander over
+the flower heads and fly off - and never at night. Over the heads and not on
+them, because an amber bee on a dandelion is a bee nobody sees.
+
+**Rabbits and squirrels** live where the world says, the way trees grow there:
+`World.critter_at` is a roll per cell against each kind's share, in its zones,
+on open ground. They come and go with the live square like the props. Get close
+and a rabbit is off in fits and starts - a bound, a sit, a bound a different
+way, always more or less away from you - until it is off the edge of the
+screen; a squirrel lives beside a tree and scampers up it. One that has run off stays away for half a day. They have
+no body - an animal that stopped you would be one you walked round - and each is
+a PixelLab character: a sitting sprite drawn front-on, turned into eight
+directions as a four-legged character. The squirrel has the template run. The
+rabbit had it too, and it read as a small animal running, not hopping: the cat
+template's gallop is a low crouch, a head shorter than the rabbit sitting, so it
+shrank every time it moved. Its bound is now a `v3` animation described as one
+hop - gather, push off, stretched out in the air, land, sit up - and it only
+travels during the airborne half (`air` in the row), with an arc over that half.
+The arc alone does not read from above: a body that rises looks like one that
+moved up the screen. What says *off the ground* is a shadow that stays where the
+feet were and shrinks. The `v3` frames come on a 44-pixel canvas round the
+32-pixel stills, so `pixellab.py` centres every frame on the largest canvas
+(`centred`), which is exactly where PixelLab put the character.
+
+**Places you cannot go.** Lakes and crags are blobs like the bog, a centre and a
+size each, none near the clearing or across a path. A lake is water with the
+river's sand bank and fish in it. A crag is unwalkable scree with boulders heaped
+on it: the PixelLab tileset on its own read as paving, and it is the boulders that
+make it a massif.
+
+## Urko, the workshop, and a world with frontiers
+
+**Saying how much is missing.** A refusal for want of materials used to flash
+every counter. It now flashes only the short ones and puts a line under them -
+"Faltan 2 madera y 1 piedra" - from `Toolkit.shortfall`, which is `can_pay` said
+the other way round and written beside it. The workshop shows the same under
+each price.
+
+**Reaching things.** The action key used to act on the cell under your feet or
+the one square ahead, so you stood *on* a pebble to pick it up. It now takes the
+nearest workable prop within reach that you are more or less facing, and turns
+you to it. With a hoe, a fire or a rod in hand it keeps the old caution - only
+solid things are reached for from beside them - because the key then means the
+ground you are on.
+
+**People, and talking to them.** Nobody has words yet, so people speak the way
+he thinks: pictograms on a slab of rock (`Speech`), in a balloon over their own
+head. You talk to anyone with the action key when they are in front of you;
+they light up when it would. Ameka draws a rod, Bruk a pick and a stone. The
+"there is somebody there" thought is gone.
+
+**Urko** is the first who has something to teach (`Folk.KINDS`' `teaches`). The
+morning after your first night in your own bed, he walks in from the edge of the
+screen and comes to wherever you are. Talk to him and he draws an axe, and what
+it is made of - one picture per piece, so two stones are two stones and nobody
+needs numbers. Talk to him again with that in your bag and you hand it over: he
+makes the axe, it is yours, and you know how (`Toolkit.known`'s `taught`). How
+far each teacher has got is `main.gd`'s `_lessons`, and it is saved.
+
+**His workshop** is what he asks for next (`builds`, `site`). Its plot appears
+where he lives, and you build it with `B` like your own house, but it is a
+different building: an open shed - frame, then thatch, then a bench, a sawhorse
+and a woodpile. `House` became a table for it (`House.KINDS`): the two differ in
+their stages, their pictures, which walls stop you, whether there is a door and
+whether there is smoke, and nothing else. The pictures are PixelLab states of
+the finished workshop, which is itself a state of the finished house, so all of
+them share the house's canvas and floor.
+
+**Frontiers.** The land zones are decided at a point shoved about by two layers
+of smooth noise, so the snowline, the edge of the wood and the marsh are coasts
+with headlands rather than lines; the river, sea, beach and fords stay put
+because the paths were laid out on them. Then the frontiers blur, three ways.
+The ground of a cell near another land is drawn from somewhere up to four cells
+off (`ground_zone`), so the two meet as islands of each other. Trees and rocks
+are rolled from a neighbour's scatter as often as not (`MINGLE`), so the wood
+thins out rather than stopping. And each zone's `lush` moves towards an `edge`
+value as another land gets near - the plain going bald to earth, the moor
+growing tufts - which is the part that does most of it, because each tileset's
+two faces are already a step towards the next land.
+
+**Brooks** (`World.STREAMS`) run off the moor and the snow into the river: bent
+lines like the paths, a zone you can wade (`ARROYO`) so they are not fences, and
+`quiet`, so crossing one does not put up a notice. A path stops at the water
+either side, which is a ford.
+
+**The map** got relief, detail and a fog. `draw_map.gd` invents heights for it
+alone - noise plus how high each land sits - and lights them from the north-west;
+water darkens with distance from its shore. It also draws a second map at four
+pixels a cell with every tree, rock, bush and log on it, which is what the map
+screen opens on, centred on you; the walking keys pan it and `Z` or the wheel
+shows the whole world. What you have not been near is under a mist: the world
+is cut into four-cell blocks and one byte each is set once a block has been on
+screen, saved with the game, smoothed up to the map's size so the edge is soft.
+
+## Tarsa and the stoneyard
+
+**A second teacher.** Tarsa the stonemason (`Folk.MASON`) is the first teacher
+who is sent for by another: her row's `after` names Urko, so the moment he has
+taught you the axe she is `COMING`, and she sets off half a minute later
+(`NEXT_TEACHER`, `_due`) - not on his heels. She finds you the way he did, draws
+a pick and what it takes, and makes you one for it. Then she wants her
+**stoneyard** (`House.STONEYARD`), on the west side of the clearing: dry-stone
+walls, a roof of stone slabs on posts, then a stone worktable with mallet and
+chisels and a stack of cut blocks, which is what makes it a store of stone as
+much as a workshop. Mostly stone to build, as it should be.
+
+Two teachers meant taking Urko's name out of the code. The first night in bed
+now sends for whoever's row `comes` on `cama`, the buildings are `_sites`
+(teacher -> `House`, saved as `sites`), and `_buildings`, `_covered` and
+`_blocked` ask all of them. A third teacher is a row in `Folk.KINDS`, a row in
+`House.KINDS` and a routine file.
+
+## A bag that fills up, and stores to empty it into
+
+**What you carry is not what you have.** The bag (`_carried`) holds at most ten
+of each material (`CARRY`). Everything else was always unlimited, which made the
+world one big pocket and the buildings nothing but scenery. Now the carpentry
+and the stoneyard have rooms, and in each room is a heap - Urko's log stack,
+Tarsa's stacked blocks - that you empty the bag onto with the action key
+(`_stored`). What is in a store still counts as yours wherever you stand: every
+price is checked against the stock, bag plus stores (`_stock`), and paid from
+the bag first and the store after (`_take`). A store is somewhere to put things,
+not a second wallet you have to walk back to - the walk is for emptying the
+bag, which is the only thing that fills up. So the HUD says both: the counters
+in the corner are the stock, and a row over the quick bar is the bag, `7/10`.
+
+Reaching for more of something the bag is full of - a tree with ten logs on your
+back, a pebble, a fish - is refused before any energy is spent: he bends double
+with his hands on his knees and wipes his brow (`Player.STRAIN`, a PixelLab `v3`
+animation added to the action sheet as rows 72-79), sweat flies off (`Sweat`,
+drawn, because drops have to leave him and a sprite's frames cannot), and the
+bag's count flashes. A tree that gives three logs with two places left gives two.
+
+Ten is low enough that the house, built before any store exists, could not cost
+more of anything: the walls went from fourteen logs to ten, the workshop frame
+and the stoneyard walls from twelve. Bridges are still priced by the plank, so a
+long one waits for a store.
+
+**Every building has a room.** `Interior` was the hut's; it is now a table,
+`ROOMS`, one PixelLab `create_room` per building kind, each far from the world
+and from each other (`AT`, `SPACING`). The sheds have no front wall, so their
+door (`House.SHED_DOOR`) is the middle of the open front: walk in under the roof
+and you are in. A teacher's room has its teacher in it, at their bench
+(`master`), every time you come in - a `Villager` made on entering and dropped on
+leaving, not the one walking round outside, because whoever's house it is should
+be at home when you call. And the bench is where tools are made: the workshop
+screen offers only what the host of the room you are in teaches (`_bench`), so
+the axe is made at Urko's and the pick at Tarsa's, and out in the field the
+screen says where to go instead of listing recipes.
+
+**Counts, not piles.** People said what they wanted one picture per piece, so
+that nobody needed to have invented numbers. At ten logs that was a row too long
+to read. `Folk.signs` now puts the count before a single picture, and `Speech`
+writes it - `10x` - in the game's pixel font at twice its size, so it stands as
+tall as the glyphs beside it.

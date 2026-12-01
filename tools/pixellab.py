@@ -53,11 +53,16 @@ one row per look, and a row is pieces joined with `+`:
     tree_pine@swaying+tree_pine@shaking+tree_pine@tips   # three animations, end to end
     grass_cut@grows#0                                    # one frame of one
     stump                                                # the picture itself
+    boulder&boulder_worn_1                               # a state, on its source's canvas
+    plain_small_purple_wildflowers@noddin!               # specks cleared, see below
 
 `@` picks an animation by any word of its name - PixelLab cuts the folder names
 at fifty characters and once spelled "leaves" as "leves", so a word is what
 survives - and `#` one frame of it. What the frames *are* is the game's to say,
 in `Harvestable.LOOKS`; this prints how many each piece gave, to copy there.
+A `!` at the end clears that piece's specks (`despeck`), for the one animation
+that set a stray pixel floating over a clump of grass: never the whole sheet,
+because an object's sparks and smoke are made of exactly such specks.
 
 Every piece is lined up on its **base**, the lowest drawn row of its own first
 frame, rather than on its canvas: a stump on a 48 canvas and a tree on a 96 one
@@ -65,7 +70,11 @@ have to stand on the same line, and that line is what the node's origin is. Per
 piece and not per row, because a row can be three separate pictures - a sprout,
 a stalk, a ripe ear - that PixelLab stood at three different heights, while the
 frames of one animation must keep the offsets it drew them at or the sway would
-bounce.
+bounce. A piece joined with `&` instead keeps the base of the one before it: a
+PixelLab *state* is the same object redrawn on the same canvas, so its canvas is
+already the registration, and the boulder cracked open drops chips lower than
+the boulder whole stood - lined up on its own lowest pixel, the rock would jump
+up the moment you hit it.
 
 Unzip the export into `art_src/pixellab/<name>/` first. `art_src/` is not in git;
 strips are written next to the export they came from, sheets into `assets/`.
@@ -103,10 +112,18 @@ def load(folder):
 
 
 def animations(meta):
-    """Every animation in the export, by name: {name: {direction: [paths]}}."""
+    """Every animation in the export, by name: {name: {direction: [paths]}}.
+
+    Plus `rotations`, the character standing, as an animation of one frame per
+    direction: a template run has no standing frame of its own, and stacked as
+    `rotations,running` the still and the run come out on one sheet, cut with
+    one box."""
     found = {}
     for state in meta["states"]:
         found.update(state["frames"].get("animations", {}))
+        still = state["frames"].get("rotations", {})
+        if still and "rotations" not in found:
+            found["rotations"] = {d: [p] for d, p in still.items()}
     return found
 
 
@@ -187,6 +204,28 @@ def strip(frames):
     return out
 
 
+def centred(rows_of_frames):
+    """Every frame on the largest canvas among them, centred on it.
+
+    A `v3` animation is drawn on a canvas bigger than the character's own - room
+    for a leap to stretch into - and PixelLab sets the character in the middle of
+    it, so a still put in the middle of the same canvas stands exactly where the
+    animation starts from."""
+    w = max(len(f[0]) for frames in rows_of_frames for f in frames)
+    h = max(len(f) for frames in rows_of_frames for f in frames)
+    out = []
+    for frames in rows_of_frames:
+        row = []
+        for f in frames:
+            dx, dy = (w - len(f[0])) // 2, (h - len(f)) // 2
+            big = [[(0, 0, 0, 0)] * w for _ in range(h)]
+            for y, line in enumerate(f):
+                big[dy + y][dx:dx + len(line)] = line
+            row.append(big)
+        out.append(row)
+    return out
+
+
 def sheet(rows_of_frames):
     """One row per direction, every frame cut with the same box.
 
@@ -242,8 +281,10 @@ def tileset(source, target):
 
 
 def piece(folder, spec):
-    """The frames one piece of a row names: `name`, `name@word` or `name@word#k`."""
-    name, _, rest = spec.partition("@")
+    """The frames one piece of a row names: `name`, `name@word` or `name@word#k`,
+    any of them with a `!` to clear its specks."""
+    clean = spec.endswith("!")
+    name, _, rest = spec.rstrip("!").partition("@")
     word, _, pick = rest.partition("#")
     where = os.path.join(folder, name)
     if not word:
@@ -259,7 +300,11 @@ def piece(folder, spec):
                  for f in sorted(os.listdir(os.path.join(where, frames)))]
         if pick:
             paths = [paths[int(pick)]]
-    return frames_of(where, paths)
+    got, dropped = frames_of(where, paths)
+    if clean:
+        specks = sum(despeck(f) for f in got)
+        print("  %s: %d px de motas quitados" % (name, specks))
+    return got, dropped
 
 
 def opaque_rows(frame):
@@ -270,13 +315,15 @@ def objects(folder, target, specs):
     rows = []
     for spec in specs:
         frames, counts = [], []
-        for part in spec.split("+"):
-            got, dropped = piece(folder, part)
-            base = opaque_rows(got[0])[-1] + 1
-            frames += [(f, base) for f in got]
-            counts.append(len(got))
-            if dropped:
-                print("  %s: %d px de sombra quitados" % (part, dropped))
+        for group in spec.split("+"):
+            for n, part in enumerate(group.split("&")):
+                got, dropped = piece(folder, part)
+                if n == 0:
+                    base = opaque_rows(got[0])[-1] + 1
+                frames += [(f, base) for f in got]
+                counts.append(len(got))
+                if dropped:
+                    print("  %s: %d px de sombra quitados" % (part, dropped))
         rows.append((spec, frames, counts))
     lay_out(rows, target)
 
@@ -391,7 +438,7 @@ def main(argv):
             written.append(out)
 
     if target:
-        pixels, cell_w, cell_h, columns = sheet(rows)
+        pixels, cell_w, cell_h, columns = sheet(centred(rows))
         write_png(os.path.join(ASSETS, target), pixels)
         print("celda %dx%d, %d columnas, %d filas -> offset = (0, %d)"
               % (cell_w, cell_h, columns, len(rows), -cell_h // 2))

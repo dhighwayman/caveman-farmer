@@ -4,7 +4,7 @@ extends Node2D
 ## Anything in the field you can work on: trees and ore that take several hits,
 ## loose wood and stones you just pick up, and bushes you strip of herbs.
 ##
-## The five of them behave the same way - take a hit, maybe hand something over,
+## The six of them behave the same way - take a hit, maybe hand something over,
 ## maybe turn into something else - so one script and one table covers them all.
 ## What each looks like is `LOOKS`: a row of props.png each, several to a kind,
 ## and most of them moving.
@@ -26,6 +26,11 @@ const ORE := 2
 const STONE := 3
 const BUSH := 4
 const PICKED_BUSH := 5
+## What a felled tree leaves: its own foot, cut flat. A kind of its own rather
+## than a look of `WOOD`, because a loose log in the grass and the stump of the
+## tree you just felled are not the same picture - the stump is that tree's
+## roots, and which tree it was is the cell's `look`, which both share.
+const STUMP := 6
 
 ## What a kind turns into when it has nothing left to turn into.
 const GONE := -1
@@ -51,9 +56,12 @@ const GONE := -1
 ##
 ## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
 ## a wood is three kinds of tree without being three kinds of thing. A felled tree
-## is a stump or a pile of logs, and either reads as "pick me up". Both are drawn
-## on a 32-pixel canvas, a cell's worth: what a tree leaves is smaller than the
-## man who felled it, which the 48-pixel versions were not.
+## is a stump, and its `looks` are in the same order as the tree's - broadleaf,
+## pine, oak - so the same `look` that chose the tree chooses its stump: the roots
+## you were looking at a moment ago, sawn off. They are not drawn apart from the
+## trees but cut out of them: each tree's first frame with everything above the
+## trunk cleared, and only the sawn top asked of PixelLab, so every root is the
+## tree's own pixel for pixel. A pile of logs lying about is `WOOD`.
 ##
 ## `chips` is what flies off each blow - a `Puff` row - and is wood off a trunk and
 ## grit off a rock, because a blow you can only hear is half a blow.
@@ -70,11 +78,11 @@ const GONE := -1
 ## room for a man between them. Zero for everything you walk over.
 const KINDS := {
 	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
-		"gives": &"wood", "amount": 3, "becomes": WOOD, "after": 0.0,
+		"gives": &"wood", "amount": 3, "becomes": STUMP, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [0, 1, 2], "chips": Puff.WOOD},
 	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
-		"solid": false, "girth": 0.0, "looks": [3, 4], "chips": Puff.NONE},
+		"solid": false, "girth": 0.0, "looks": [4], "chips": Puff.NONE},
 	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
 		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
 		"solid": true, "girth": 11.0, "looks": [5], "chips": Puff.STONE},
@@ -87,6 +95,9 @@ const KINDS := {
 	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": BUSH, "after": Clock.DAY,
 		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
+	STUMP: {"hits": 1, "energy": 1, "action": Player.PICK,
+		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+		"solid": false, "girth": 0.0, "looks": [3, 9, 10], "chips": Puff.NONE},
 }
 
 ## The rows of `props.png`, from PixelLab through `pixellab.py objects`, and what
@@ -95,6 +106,13 @@ const KINDS := {
 ## lands - on top of whatever it leaves behind, so the tree goes down over its own
 ## stump rather than vanishing and leaving one. A row with one idle frame is a
 ## picture that does not move. The numbers are the ones the script prints.
+##
+## `worn` is how many pictures of it being worn down follow those, each a still:
+## the boulder cracks, splits and crumbles a blow at a time instead of shaking
+## four times and turning into stones on the fifth. They are PixelLab *states* of
+## the boulder, each asked of the one before, so they stay the same rock. The
+## stages are spread evenly over its `hits`, and the last blow still leaves the
+## kind's remains.
 ##
 ## The stripped grass is a picture of its own, a low ring of stubble, and it does
 ## not move: there is nothing left on it for the wind to catch. PixelLab was
@@ -106,12 +124,14 @@ const LOOKS := [
 	{"idle": 9, "hit": 9, "fall": 9},  # broadleaf
 	{"idle": 9, "hit": 9, "fall": 9},  # pine
 	{"idle": 9, "hit": 9, "fall": 9},  # oak
-	{"idle": 1, "hit": 0, "fall": 0},  # stump
+	{"idle": 1, "hit": 0, "fall": 0},  # broadleaf stump
 	{"idle": 1, "hit": 0, "fall": 0},  # logs
-	{"idle": 1, "hit": 9, "fall": 0},  # boulder
+	{"idle": 1, "hit": 9, "fall": 0, "worn": 3},  # boulder, cracked, split, crumbled
 	{"idle": 1, "hit": 0, "fall": 0},  # stones
 	{"idle": 9, "hit": 0, "fall": 0},  # grass in seed
 	{"idle": 1, "hit": 0, "fall": 0},  # stubble
+	{"idle": 1, "hit": 0, "fall": 0},  # pine stump
+	{"idle": 1, "hit": 0, "fall": 0},  # oak stump
 ]
 
 ## How fast each of the three plays. The idle is slow because it is wind, and a
@@ -138,9 +158,10 @@ static func blocks(kind: int) -> bool:
 ## and the logs or the stones it leaves were unreachable until you stepped onto
 ## them - there, highlighted for nobody, as if the work had not finished. Read off
 ## `becomes` rather than written down as a column of its own, so a new solid kind
-## brings its remains along with it. Loose stones and logs found lying about are
-## the same kinds, so they answer the same way, which is the point: what the
-## boulder leaves is picked up like any stones you come across.
+## brings its remains along with it. Loose stones found lying about are the same
+## kind, so they answer the same way, which is the point: what the boulder leaves
+## is picked up like any stones you come across. Loose logs are not what a tree
+## leaves - that is its stump - so they are picked up from on top, like a bush.
 ##
 ## Bushes are not, on purpose. They are everywhere, and anything reachable from
 ## beside you wins over what is in your hands - a hoe facing a bush would pick
@@ -169,7 +190,7 @@ const LIT_LOW := Color(1.12, 1.08, 0.96)
 ## How long one breath of that pulse takes, one way.
 const PULSE := 0.75
 
-## Which of the five this one is. Set it before adding the node to the tree.
+## Which of the six this one is. Set it before adding the node to the tree.
 @export var kind := TREE
 ## Which of its kind's looks, as a number from 0 to 99 that is the cell's own -
 ## `main.gd` rolls it from the cell, so a tree you walk away from is the same tree
@@ -222,8 +243,29 @@ func _process(delta: float) -> void:
 			_sprite.frame = first + shape["idle"] + into
 			return
 		_struck = -1.0
-	_sprite.frame = first + int(_time * IDLE_FPS) % int(shape["idle"])
+	_sprite.frame = _still()
 	set_process(shape["idle"] > 1)
+
+
+## The frame it stands on between blows: where it is in its idle, or, once it has
+## been worked and its row draws wear, how worn it is.
+func _still() -> int:
+	var shape: Dictionary = LOOKS[_row]
+	var first := _row * _sprite.hframes
+	var stage := _wear()
+	if stage > 0:
+		return first + shape["idle"] + shape["hit"] + shape["fall"] + stage - 1
+	return first + int(_time * IDLE_FPS) % int(shape["idle"])
+
+
+## How worn it is, from 0 to its row's `worn`, by how many of its hits it has
+## taken. With four hits and three stages each blow but the last is one stage.
+func _wear() -> int:
+	var worn: int = LOOKS[_row].get("worn", 0)
+	var hits: int = KINDS[kind]["hits"]
+	if worn == 0 or hits == 0:
+		return 0
+	return mini((hits - _hits_left) * (worn + 1) / hits, worn)
 
 
 ## Brightens it, or puts it back. What `E` is about to work is the one thing on
@@ -293,7 +335,7 @@ func hit() -> bool:
 	if recipe["amount"] > 0:
 		gathered.emit(recipe["gives"], recipe["amount"])
 	_become(recipe["becomes"])
-	_fall(was)
+	_fall(was, recipe["chips"])
 	return true
 
 
@@ -307,9 +349,12 @@ func _take_shape() -> void:
 
 ## A blow that does not finish the job. Its own frames if it has any - the canopy
 ## jolts, chips fly off the rock - and a shove sideways if it has none, so a hit
-## always reads as a hit.
+## always reads as a hit. A worn rock plays its shudder only the first time:
+## those frames are of the whole boulder, so after that it is the worn picture
+## that takes the shove.
 func _flinch() -> void:
-	if LOOKS[_row]["hit"] == 0:
+	if LOOKS[_row]["hit"] == 0 or _wear() > 1:
+		_sprite.frame = _still()
 		_nudge()
 		return
 	_struck = _time
@@ -324,9 +369,14 @@ func _flinch() -> void:
 ## What it leaves stays hidden, and out of reach, until the copy has finished. The
 ## stump used to be there from the first frame with the tree still falling over
 ## it, which read as the remains arriving before the thing that left them had
-## gone. A rock has no fall of its own, so its shudder - the frames each blow
-## plays - stands in for one: it shakes a last time, and then it is rubble.
-func _fall(row: int) -> void:
+## gone. A rock has no fall of its own: one that wears down has already crumbled
+## by the last blow, so it goes straight to rubble in a second burst of grit; one
+## that does not shakes a last time - its shudder stands in for a fall - and then
+## it is rubble.
+func _fall(row: int, chips: int) -> void:
+	if LOOKS[row].get("worn", 0) > 0:
+		_burst(chips)
+		return
 	var frames: int = LOOKS[row]["fall"]
 	var from: int = LOOKS[row]["idle"] + LOOKS[row]["hit"]
 	var fps := FALL_FPS

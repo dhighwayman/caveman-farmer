@@ -16,9 +16,33 @@ extends Node2D
 ## the day it was written. So the stages are pictures now, one per row of
 ## `house.png`, and the finished house has smoke coming out of it, which is the
 ## one thing that says somebody lives there. The house grew to five cells, and
-## PixelLab drew it again, bigger, with the small hut as its style reference -
-## but its smoke came out as white sticks, so the smoke is drawn here instead,
-## the way the fire's glow is: a few puffs that rise, drift and thin out.
+## PixelLab drew it again, bigger - but at an angle, a diagonal house in a game
+## seen from the front, so it filled the bottom of its square and left the back
+## two rows empty. It is drawn a third time now, square on, as wide as its five
+## cells and as tall as them, and its smoke is drawn here: PixelLab's came out
+## as white sticks, so it is a few puffs that rise, drift and thin out, the way
+## the fire's glow is.
+##
+## Its roof was a long ridge with tall plank gables at either end, which looked
+## like one house cut out of a terrace. From the walls up it is drawn a fourth
+## time, with a hipped roof - thatch down all four sides - and four walls of the
+## same low height, so it stands on its own. Its door was then made big enough
+## for him - in the finished picture by PixelLab, with the thatch lifted in an
+## arch over it, and in the others by copying that door into them, because asked
+## for separately each stage drew a door of its own width.
+##
+## And it goes up a picture at a time. It used to be the finished drawing cut
+## off at a height, which put the top half of a door frame on bare earth; now
+## every blow of the building puts up the next of `PICTURES`, each a PixelLab
+## *state* of the finished house - asked for backwards, a piece taken away at a
+## time, so they are all the same house on the same canvas.
+
+## And there is more than one now. Urko's workshop goes up the same way, on the
+## same five cells, a picture a blow - but it is a different building: an open
+## shed on posts, then its thatch, then a bench, a sawhorse and a woodpile
+## inside. So what differs between them is a row of `KINDS`, like everything
+## else here, and the constants below are the house's row, kept by name because
+## the house is what most of the game means by a house.
 
 ## How many cells on a side. Odd, so it can be centred on the cell you are
 ## standing on when you found it — you build the house around yourself. Five,
@@ -44,32 +68,73 @@ const DONE := 3
 const STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 2}, "energy": 10,
 		"acts": Player.PLANT, "chips": Puff.STONE},
-	{"name": "Paredes", "costs": {&"wood": 14}, "energy": 14,
+	{"name": "Paredes", "costs": {&"wood": 10}, "energy": 14,
 		"acts": Player.SWING, "chips": Puff.WOOD},
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 12,
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
-## Where he goes to work on it, in cells from the middle, in the order he goes:
-## round it clockwise from the front, one step outside the plot, stopping to work
-## at the middle of each side (`true`) and only passing the corners (`false`),
-## so he walks round the house rather than through it.
-const ROUND := [
-	[Vector2i(0, 3), true], [Vector2i(-3, 3), false], [Vector2i(-3, 0), true],
-	[Vector2i(-3, -3), false], [Vector2i(0, -3), true], [Vector2i(3, -3), false],
-	[Vector2i(3, 0), true], [Vector2i(3, 3), false], [Vector2i(0, 3), false],
+## Where the house actually stands, in pixels from its node: the floor and its
+## stone footing, read off the pictures. Not the five-cell square. The house is
+## drawn square on and seen from above at an angle, so its floor is the front
+## three rows of the square and the roof rises over the two behind - the square
+## is what it covers, this is what it stands on, and the walk round it and its
+## walls are this.
+const PLAN := Rect2(-77.0, -14.0, 155.0, 95.0)
+
+## The room inside the walls, where a night counts as a night under a roof.
+const INSIDE := Rect2(-60.0, 2.0, 120.0, 62.0)
+
+## The bottoms of the walls, which is what stops you: the back, the two sides,
+## and the front either side of the doorway. Only once the walls are up.
+const WALLED_IN := [
+	Rect2(-77.0, -14.0, 155.0, 16.0), Rect2(-77.0, -14.0, 17.0, 95.0),
+	Rect2(60.0, -14.0, 18.0, 95.0), Rect2(-77.0, 64.0, 58.0, 17.0),
+	Rect2(19.0, 64.0, 59.0, 17.0),
 ]
 
-## The three stages, from PixelLab through `pixellab.py objects`: the floor, the
-## walls, and the finished house with its smoke, standing on their base `BASE`
-## pixels down the cell. The base goes on the near edge of the plot, which is
-## where the front of the house meets the ground.
-const SHEET := preload("res://assets/house.png")
-const BASE := 133.0
+## The doorway, between those two front walls: once the house is finished,
+## stepping into it takes you indoors (`Interior`). As wide as the door drawn in
+## it, which was made big enough for him - it used to be a hatch he could not
+## have got his head through.
+const DOOR := Rect2(-17.0, 66.0, 34.0, 15.0)
+## Where he comes out: in front of the door, facing away from it.
+const OUTSIDE := Vector2(0.0, 98.0)
 
-## Where the smoke comes out, from the top left of the picture: a gap in the
-## thatch two thirds of the way along the ridge, read off the sheet by eye.
-const CHIMNEY := Vector2(100.0, 18.0)
+## Where he goes to work on it, in pixels from the node, in the order he goes:
+## round `PLAN` clockwise from the front, half a step outside it, stopping to
+## work at the middle of each side (`true`) and only passing the corners
+## (`false`), so he walks round the house rather than through it. It used to be
+## the five-cell square, a step outside, which had him working the back of the
+## floor from two cells behind it.
+const ROUND := [
+	[Vector2(0, 99), true], [Vector2(-95, 99), false], [Vector2(-95, 33), true],
+	[Vector2(-95, -32), false], [Vector2(0, -32), true], [Vector2(96, -32), false],
+	[Vector2(96, 33), true], [Vector2(96, 99), false], [Vector2(0, 99), false],
+]
+
+## Every picture of it, left to right on one row of `house.png`, from PixelLab
+## through `pixellab.py objects`, standing on their base `BASE` pixels down the
+## cell. The base goes on the near edge of the plot, which is where the front of
+## the house meets the ground.
+##
+## The first is the plot as it is before anything is paid for: earth marked out
+## with a stake at each corner. Then four per stage, one for each blow of the
+## walk round it (`ROUND`), the fourth being the stage done: the footing, a
+## third of the floor, two thirds, the floor; posts, the walls a third up, two
+## thirds, full height; the bare rafters, the eaves thatched, two thirds, the
+## finished house.
+const SHEET := preload("res://assets/house.png")
+const PICTURES := 13
+const BLOWS := 4
+const BASE := 167.0
+## The first picture with walls high enough to hide him behind them, and so the
+## first that fades while he is inside.
+const WALLED := 6
+
+## Where the smoke comes out, from the top left of the picture: the middle of
+## the ridge, read off the sheet by eye.
+const CHIMNEY := Vector2(104.0, 5.0)
 ## How many puffs are in the air at once, how long each one lasts, how high it
 ## gets and how far the wind takes it.
 const PUFFS := 4
@@ -78,18 +143,93 @@ const PUFF_RISE := 30.0
 const PUFF_DRIFT := 9.0
 const SMOKE := Color(0.86, 0.85, 0.82)
 
+## The workshop: three stages, two pictures each, so seven pictures with its plot
+## (`workshop.png`). The frame first - posts, beams and the low back and side
+## walls, which is when it starts to stop you - then the roof, then what makes
+## it a carpenter's. No front wall and no door in one: the front is open, and
+## walking in under the roof is going into its room (`Interior`), where Urko works
+## and the wood is kept. It stands on the same floor and is walked round the same
+## way as the house, because PixelLab drew it on the house's own canvas.
+const WORKSHOP_STAGES := [
+	{"name": "Armazón", "costs": {&"wood": 10}, "energy": 12,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Techo", "costs": {&"herb": 8, &"wood": 4}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+	{"name": "Taller", "costs": {&"wood": 8, &"stone": 4}, "energy": 8,
+		"acts": Player.PLANT, "chips": Puff.WOOD},
+]
+
+## Tarsa's stoneyard: dry-stone walls first, then a roof of stone slabs on
+## posts, then the stone worktable, the mallet and chisels, and a stack of cut
+## blocks - a store as much as a workshop. Mostly stone, as it should be.
+const STONEYARD_STAGES := [
+	{"name": "Muros", "costs": {&"stone": 10, &"wood": 2}, "energy": 12,
+		"acts": Player.PLANT, "chips": Puff.STONE},
+	{"name": "Techo", "costs": {&"stone": 6, &"wood": 6}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Taller", "costs": {&"stone": 10, &"wood": 2}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.STONE},
+]
+
+## The way into a shed: the front middle of its floor.
+const SHED_DOOR := Rect2(-24.0, 44.0, 48.0, 30.0)
+
+const HOME := 0
+const WORKSHOP := 1
+const STONEYARD := 2
+
+## Everything the buildings differ in. `stages` what each go costs, `sheet` the
+## row of pictures (`pictures` of them, `blows` per stage, standing `base`
+## pixels down the cell); `walled` the first picture he can hide behind, and
+## `solid_after` the stage after which its walls stop you; `walls` those walls,
+## `door` the way in (an empty rect for none) and `inside` the room;
+## `chimney` where smoke comes out, or nowhere; `stores` the material its
+## room keeps (`Interior.ROOMS`' `store`), or nothing.
+##
+## The two workshops have no front wall, so their `door` is not a gap in one:
+## it is the middle of the open front, under the roof, where walking in is going
+## in. `OUTSIDE` is where he comes out of all three.
+const KINDS := {
+	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
+		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
+		"walls": WALLED_IN, "door": DOOR, "inside": INSIDE, "chimney": CHIMNEY,
+		"stores": &""},
+	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
+		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
+		"base": BASE, "walled": 2, "solid_after": 0,
+		"walls": [Rect2(-77.0, -14.0, 155.0, 16.0), Rect2(-77.0, -14.0, 17.0, 95.0),
+			Rect2(60.0, -14.0, 18.0, 95.0)],
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
+	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
+		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
+		"base": 174.0, "walled": 2, "solid_after": 0,
+		"walls": [Rect2(-77.0, -14.0, 155.0, 16.0), Rect2(-77.0, -14.0, 17.0, 95.0),
+			Rect2(60.0, -14.0, 18.0, 95.0)],
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+}
+
 ## How much of the hut is left standing while you are inside it, so you can see
 ## yourself indoors, and how long it takes to get out of the way.
 const ROOF_INSIDE := 0.25
 const FADE := 0.18
 
-## Which cell the house is centred on. Set it before adding the node to the tree.
+## Which cell the house is centred on, and which of `KINDS` it is. Set both
+## before adding the node to the tree.
 var origin := Vector2i.ZERO
+var kind := HOME
 
 var _built := 0
 ## How much of the next stage is up, while he is building it: 0 is none of it,
-## and it rises from the ground as he works.
+## and a quarter more with every blow.
 var _rising := 0.0
+## Whether the plot is asking to be built on: it pulses, the way a prop does
+## when `E` is aimed at it, once you are carrying a floor's worth.
+var _beckon: Tween
+var _glow := Color.WHITE
+## The walls' body, and whether it is held open while he builds: the walk round
+## the house starts wherever he pressed the key, which may well be indoors.
+var _body: StaticBody2D
+var _open := false
 var _time := 0.0
 var _roof := 1.0
 var _roof_wanted := 1.0
@@ -108,9 +248,69 @@ static func footprint(centre: Vector2i) -> Array:
 
 
 func _ready() -> void:
-	# A plot with nothing on it: the floor is the first thing that is built, and
-	# it is built the way the other two are.
+	# A plot with nothing on it but its stakes: the floor is the first thing
+	# that is built, and it is built the way the other two are.
 	set_process(false)
+	_body = StaticBody2D.new()
+	for wall: Rect2 in row()["walls"]:
+		var shape := RectangleShape2D.new()
+		shape.size = wall.size
+		var hold := CollisionShape2D.new()
+		hold.shape = shape
+		hold.position = wall.get_center()
+		_body.add_child(hold)
+	add_child(_body)
+	_solidify()
+
+
+## Its row of `KINDS`.
+func row() -> Dictionary:
+	return KINDS[kind]
+
+
+## What each stage costs and how it is built.
+func stages() -> Array:
+	return row()["stages"]
+
+
+## Whether the walls stop you: once they are up, and not while he is building.
+func solid() -> bool:
+	return _built > row()["solid_after"] and not _open
+
+
+## Holds the walls open while he walks round building, or shuts them again.
+func hold_open(open: bool) -> void:
+	_open = open
+	_solidify()
+
+
+func _solidify() -> void:
+	if not _body:
+		return
+	for hold: CollisionShape2D in _body.get_children():
+		hold.set_deferred("disabled", not solid())
+
+
+## Whether his feet are in the doorway of a finished house, which is going in.
+func at_door(at: Vector2) -> bool:
+	return finished() and row()["door"].has_point(at - position)
+
+
+## Whether a point of the world is indoors.
+func inside(at: Vector2) -> bool:
+	return row()["inside"].has_point(at - position)
+
+
+## Whether he is at the house, for building it: on its square, or within a step
+## of where it stands - which is where every walk round it ends.
+func at_hand(cell: Vector2i, at: Vector2) -> bool:
+	return covers(cell) or PLAN.grow(Grid.TILE_SIZE.x).has_point(at - position)
+
+
+## Whether a cell is taken up by the house for someone walking round it: the
+## cells whose middle is on its floor, once the walls are up.
+func blocks(cell: Vector2i) -> bool:
+	return solid() and PLAN.has_point(Grid.cell_to_world(cell) - position)
 
 
 ## Only for the smoke, so only once there is a roof for it to come out of.
@@ -121,11 +321,11 @@ func _process(delta: float) -> void:
 
 ## Which stage comes next, or `DONE`.
 func next_stage() -> int:
-	return _built if _built < STAGES.size() else DONE
+	return _built if _built < stages().size() else DONE
 
 
 func finished() -> bool:
-	return _built >= STAGES.size()
+	return _built >= stages().size()
 
 
 ## How many stages are up, for a saved game.
@@ -136,13 +336,42 @@ func built() -> int:
 func advance() -> void:
 	_built += 1
 	_rising = 0.0
-	set_process(finished())
+	_solidify()
+	set_process(finished() and row()["chimney"] != null)
 	queue_redraw()
 
 
 ## Raises the stage being built to `part` of the way up, while he works on it.
 func rise(part: float) -> void:
 	_rising = part
+	queue_redraw()
+
+
+## Which picture is up: the plot, or how far the building has got, a picture a
+## blow.
+func picture() -> int:
+	var blows: int = row()["blows"]
+	return mini(_built * blows + roundi(_rising * blows), row()["pictures"] - 1)
+
+
+## Makes the empty plot pulse, or stops it. Only ever the plot: once the floor
+## is going in there is no doubt left about where the house is.
+func beckon(on: bool) -> void:
+	on = on and _built == 0 and _rising == 0.0
+	if (_beckon != null) == on:
+		return
+	if _beckon:
+		_beckon.kill()
+		_beckon = null
+		_set_glow(Color.WHITE)
+		return
+	_beckon = create_tween().set_loops()
+	_beckon.tween_method(_set_glow, Color.WHITE, Harvestable.LIT, Harvestable.PULSE)
+	_beckon.tween_method(_set_glow, Harvestable.LIT, Color.WHITE, Harvestable.PULSE)
+
+
+func _set_glow(value: Color) -> void:
+	_glow = value
 	queue_redraw()
 
 
@@ -170,25 +399,19 @@ func _set_roof(value: float) -> void:
 	queue_redraw()
 
 
-## The stage that is built, faded while you are inside it once it has walls to
-## hide you - the floor has nothing to see through - and over it, the next one as
-## far up as he has got with it: its picture cut off at that height, so a wall
-## climbs out of the floor and the thatch is laid from the eaves to the ridge.
+## The picture it is up to, faded while you are inside it once it has walls to
+## hide you - a floor has nothing to see through.
 func _draw() -> void:
-	var size := SHEET.get_size() / Vector2(1, STAGES.size())
+	var sheet: Texture2D = row()["sheet"]
+	var size := sheet.get_size() / Vector2(row()["pictures"], 1)
 	var front := SIZE * Grid.TILE_SIZE.y * 0.5
-	var at := Vector2(-size.x * 0.5, front - BASE)
-	if _built > 0:
-		var tone := Color(1.0, 1.0, 1.0, _roof if _built > 1 else 1.0)
-		draw_texture_rect_region(SHEET, Rect2(at, size),
-			Rect2(Vector2(0, _built - 1) * size, size), tone)
-	if _rising > 0.0 and not finished():
-		var tall := roundf(size.y * _rising)
-		var cut := Vector2(0.0, size.y - tall)
-		draw_texture_rect_region(SHEET, Rect2(at + cut, Vector2(size.x, tall)),
-			Rect2(Vector2(0, _built) * size + cut, Vector2(size.x, tall)))
-	if finished():
-		_smoke(at + CHIMNEY)
+	var at := Vector2(-size.x * 0.5, front - row()["base"])
+	var shown := picture()
+	var tone := Color(_glow, _roof if shown >= row()["walled"] else 1.0)
+	draw_texture_rect_region(sheet, Rect2(at, size),
+		Rect2(Vector2(shown, 0) * size, size), tone)
+	if finished() and row()["chimney"] != null:
+		_smoke(at + row()["chimney"])
 
 
 ## Puffs on a staggered loop: each one is born small at the chimney, swells,

@@ -32,14 +32,31 @@ python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
     east south-east south south-west west north-west north north-east   # ...as a sheet, at its own size
 python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # ...or as strips for import_art.py
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png  # a ground tileset (Godot export)
-python3 tools/pixellab.py objects art_src/pixellab/objects props.png stump "tree_pine@swaying+tree_pine@shaking" ...  # objects, one row per look (full command in lesson 32)
-python3 tools/pixellab.py objects art_src/pixellab/objects decor.png "plain_cluster_of_small_white_daisies+plain_cluster_of_small_white_daisies_2+plain_cluster_of_small_white_daisies_3+plain_cluster_of_small_white_daisies_4+plain_yellow_dandelions+plain_yellow_dandelions_2+plain_yellow_dandelions_3+plain_small_purple_wildflowers+plain_small_purple_wildflowers_2+plain_small_purple_wildflowers_3"  # ground adornments, a row per zone
+python3 tools/pixellab.py objects art_src/pixellab/objects props.png "tree_broadleaf@swaying+tree_broadleaf@shaking+tree_broadleaf@tips" \
+    "tree_pine@swaying+tree_pine@shaking+tree_pine@tips" "tree_oak@swaying+tree_oak@shaking+tree_oak@tips" stump_broadleaf logs \
+    "boulder+boulder@shakes&boulder_worn_1&boulder_worn_2&boulder_worn_3" stones "grass@swaying" stubble stump_pine stump_oak  # the props (`&` = same canvas as the piece before)
+P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_src/pixellab/objects decor.png \
+    plain_cluster_of_small_white_daisies@swaying plain_cluster_of_small_white_daisies_2@swaying \
+    plain_cluster_of_small_white_daisies_3@swaying plain_cluster_of_small_white_daisies_4@swaying \
+    plain_yellow_dandelions@swaying plain_yellow_dandelions_2@swaying plain_yellow_dandelions_3@swaying \
+    "$P#0!+$P#1!+$P#2!+$P#3!+$P#3!+$P#5!+$P#6!+$P#7!+$P#8!" \
+    plain_small_purple_wildflowers_2@swaying plain_small_purple_wildflowers_3@swaying  # the flowers, a row each, swaying (`!` = specks cleared; frame 4 had one stuck to a blade)
+python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit.png \
+    east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running)
+python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
-python3 tools/pixellab.py objects art_src/pixellab/objects house.png house_1 house_2 house_3  # the 5-cell house, three stages
+python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
+python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "carp_0&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6"  # Urko's workshop, two pictures a stage
+python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
+python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
+python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire"  # the pictograms he thinks in
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4 player_walk.png \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
-python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,axe,pick,grip_cast,kneels,grip_wait,hoe east south-east south south-west west north-west north north-east
-godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png from the world (after changing geography)
+python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain east south-east south south-west west north-west north north-east
+# ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
+#   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
+godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png and map_detail.png from the world (after changing geography)
 python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
     east south-east south south-west west north-west north north-east   # a villager, same canvas, same rows
 ```
@@ -161,19 +178,22 @@ emits `became` — without it, walking away from a felled tree and back found it
 standing again. Everything else reports upwards by signal: a prop emits `gathered`,
 the HUD forwards `tool_picked`. Nothing reaches down into another node's children.
 
-**Variants are rows in a table, not branches.** Nine tables carry almost all of
-the game's content, and they are the pattern to follow for a tenth:
+**Variants are rows in a table, not branches.** Ten tables carry almost all of
+the game's content, and they are the pattern to follow for an eleventh:
 
 | Table | Holds |
 | --- | --- |
-| `Harvestable.KINDS` | the six props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as |
+| `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture |
+| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, which house stage teaches it (`learnt`) and the pictogram thought that does (`idea`) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
-| `House.STAGES` | the shelter's three stages: materials, energy, the gesture it is built with and what flies off |
-| `World.ZONES` | the thirteen zones: ground, walkable, sowable, fish, scatter, note |
-| `Player.ACTIONS` | the ten actions: fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
-| `Thought.HINTS` | the whole tutorial, one line each, and which key it teaches |
+| `House.KINDS` | the buildings - your house, Urko's workshop and Tarsa's stoneyard: stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
+| `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
+| `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, note, `edge` (lush near a frontier), `quiet` (no notice) |
+| `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`), the tool they teach and the building they want (`teaches`, `builds`, `site`) |
+| `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, their sheet |
+| `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
+| `Thought.HINTS` | the whole tutorial, one line each, which key it teaches, or the pictograms it is thought in (`draws`) |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
@@ -194,7 +214,7 @@ column is what makes something scenery rather than a resource, because the activ
 cell is the one under your feet: a tree you cannot stand in is a tree you cannot
 fell. That one column deleted `_build_treeline` outright.
 
-Adding a variant should be one row.
+Adding a variant should be one row. (That is eleven tables with `Folk.KINDS`.)
 
 `Toolkit.KINDS[…]["helps"]` points at a `Harvestable` kind and `["acts"]` at a
 `Player` action — the axe does not know how to chop, it knows it halves the price of
@@ -309,10 +329,53 @@ geography; it is the only loop over the whole world, and it is offline.
 **The clearing, the hearth and building.** `World.in_clearing` (radius
 `World.CLEARING` round `START`) has no props: it is where the village goes.
 `World.HEARTH` is a `Campfire` with `everlasting`, placed in `_ready` before any
-load; a new game starts with `Player.WAKE` beside it. The house is 5x5
-(`House.SIZE`) and starts empty; `B` pays for a stage and `_raise` walks him round
-`House.ROUND` with `Player.walk_to`, raising the stage a quarter per side
-(`House.rise`). `_building` blocks all input meanwhile.
+load; a new game starts with `Player.WAKE` beside it. **The house comes first**:
+it exists from the start (`_found_house(World.PLOT)` in `_ready`, so `_house` is
+never null) as a staked-out plot, and the only place `B` builds is standing in
+it, or a step from it (`House.at_hand`). `B` pays for a stage and `_raise` walks
+him round `House.ROUND` - pixels round `House.PLAN`, the floor it really stands
+on (the front three rows of its square; the roof covers the two behind) - with
+`Player.walk_to`, ending at the door; every blow puts up the next of
+`House.PICTURES` (one row of `house.png`: the plot, then four per stage -
+`House.picture()`), each a PixelLab object state of the finished house so they
+share a canvas. `_building` blocks all input meanwhile. Once the walls are up a
+`StaticBody2D` of `House.WALLED_IN` rects (back, sides, front either side of the
+door) stops you, held open while building (`hold_open`); villagers treat
+`House.blocks` cells as taken; a night counts as indoors only in `House.INSIDE`. On waking he thinks the `casa` pictograms; with a floor's
+worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
+**Tools are learnt, not known**: `Toolkit.known(kind, built)` is read off how
+many stages are up (`learnt` column; **all five are `Toolkit.UNTAUGHT` for now**,
+taught by nothing and so never offered, pending a design for how he learns them), `main.gd`'s `_knows` asks it, the workshop hides what he does
+not know, and finishing a stage thinks each new tool's `idea`. Nothing is saved
+for it. Hints about crafting a tool are gated on `_knows`. **Tools are made at
+the teacher's bench**: the workshop screen only offers `_bench()` - the tool the
+host of the room you are in teaches - so out in the field it has no recipes.
+
+**Indoors is somewhere else.** Once a building is finished, its door
+(`House.DOOR`; the open-fronted sheds' `SHED_DOOR`, the front middle of the
+floor) leads to its `Interior`: one PixelLab `create_room` picture per
+`Interior.ROOMS` row, each at `Interior.AT` plus `SPACING` times its kind, far
+outside the world, walled by `WALLS` plus the row's furniture `blocks`.
+`main.gd`'s `_go_in(building)`/`_go_out` move him behind `Hud.blink`, hide and
+disable `Ground`, and hold the camera on the room (`_frame_camera`); `_room` and
+`_inside_of` say where he is. A teacher's room gets its teacher, `_host`, a
+`Villager` made on entering at the row's `master` spot and freed on leaving.
+While `_indoors`, `_process` only watches the way out and lights the host;
+the action key is `_act_indoors` (the host, else the `store`); plant/build/map
+are ignored; `R` sleeps a full night with no fire only in your own room; and a
+save puts him at `_inside_of`'s `House.OUTSIDE`. Never ask `World` about his
+position while `_indoors`.
+
+**The bag and the stores.** `_carried` is the bag, at most `CARRY` (10) of each
+material; `_stored` is what was put on the carpentry's log stack (wood) or the
+stoneyard's blocks (stone), `House.KINDS`' `stores`. Every price is checked
+against `_stock()` (bag + stores) and paid by `_take` (bag first, then store), so
+stored wood is spendable anywhere. Reaching for more of something the bag is full
+of is refused before any energy is spent (`_full`): `Player.STRAIN` (PixelLab
+`v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes. The HUD
+counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
+`_show_stock` updates both. No stage of any building costs more than `CARRY` of
+one thing, because the house goes up before there is any store.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it
@@ -362,7 +425,10 @@ draw one rod reliably and no picture can aim a line at the water you cast at.
 `walking-8-frames` template, which merged the far leg into the near one sideways
 and dropped the tool on the far side: 9 columns (`Player.WALK_FRAMES`), frame 0
 standing, 1-8 the looped stride, footfalls on `Player.FOOTFALLS`. Villagers are
-still on the template (8 frames, their own `FOOTFALLS`). `pixellab.py` clears
+still on the template (8 frames, their own `FOOTFALLS`). The axe, pick and hoe
+blows (`chop_tool`, `mine_tool`, `hoe_tool`) are animated from the tool-holding
+states too, so he swings the tool he carries; their `lands` were read off the
+new frames. `pixellab.py` clears
 patches under `SPECK` pixels from character sheets (`despeck`).
 
 **The tutorial is a table, and it lives where the knowledge already was.**
@@ -374,6 +440,9 @@ fires from `_spend` (the only way energy leaves is the only thing that can notic
 has run out), the axe from the `await` after a bare-handed swing felled something, a
 zone's line from `World.ZONES` itself. Do not give the tutorial state of its own,
 and keep every line first person — he works things out, he does not instruct.
+A row with `draws` is thought **in pictures**: `Bubble.show_signs` lays PixelLab
+pictograms (`assets/ui/glyphs.png`, names in `Bubble.GLYPHS`) on a slab of rock,
+because he has no words; its `text` is only the meaning, for the table's reader.
 
 **Dictionaries are the answer.** `_props`, `_crops`, `_tools` and `_seeds` hold only what
 exists; an exhausted entry is *erased* rather than left at zero, so `has()` is the
@@ -389,21 +458,101 @@ another is a UI that lies.
 *and* energy up front, because charging one and failing the other leaves the player
 paying twice for the same thing.
 
+**Felled trees and worn rock.** A tree becomes `STUMP`, whose `looks` are in
+the trees' order so the cell's `look` picks that tree's stump; each stump is the
+tree's own first frame cut below the canopy with only the sawn top inpainted by
+PixelLab. The boulder's row carries `worn: 3` PixelLab object states (cracked,
+crumbling, heap), shown by `Harvestable._wear()` a blow at a time; after the
+first blow a worn rock is nudged, not shaken. The axe-carrying character's
+SE/SW/W turnarounds were fixed in PixelLab and those walks re-animated.
+
 **World-art is PixelLab's, drawn at its own size.** Props (`props.png`, rows in
-`Harvestable.LOOKS`), crops (`crop.png`), the fire (`campfire.png`), the house's three
-stages (`house.png`; `hut.png` is the old 3-cell one, kept for earlier lessons) and the bursts (`fx.png`, played by `Puff`) all come out of
+`Harvestable.LOOKS`), crops (`crop.png`), the fire (`campfire.png`), the house's thirteen
+pictures (`house.png`; `hut.png` is the old 3-cell one, kept for earlier lessons) and the bursts (`fx.png`, played by `Puff`) all come out of
 `pixellab.py objects`, which lines every piece up on its own base and prints the
 `offset` (for a `Sprite2D`) or the `BASE` (for a node that draws itself). The fire
 still draws its **glow** in code, on its own beat, so the flame's nine-frame loop
 never lines up with anything. `bridge.gd` lays one PixelLab
 piece of deck per cell (`bridge.png`), turned a quarter for a north-south span.
+**Paths** (`World.ROADS`, polylines of cells) are not a zone: `World.on_road`
+(memoised, noise-bent, `ROAD_HALF` wide, only on `ROAD_ON` dry land) makes a
+cell draw the bare face of its own tileset (`World.ROAD`, `tileset_road.png`), look like `World.ROADED` so its
+edge reaches ragged into everything (`ground.gd`'s `_reaches`), and grow no prop,
+flower or crop. Music and notices ignore it.
+
 **Adornments** (`World.ADORNS`, `decor.png`) are flowers and the like that are only
 walked over: no body, but a `Sprite2D` each, Y-sorted in `Entities/Flowers` so
 they stand in front of his feet. `ground.gd` makes and frees them for exactly the
 cells it draws (`_show_flowers`, `_blooms`), keeps them off props, banks, the
 house and fires (`Ground.cover`) and tilled soil. They grow in **meadows**: density is value noise
-(`World.MEADOWS`) against each zone's `meadow`/`thick`/`stray`, and a coarser
-field picks one dominant species per meadow (`kinds` is pictures per species).
+(`World.MEADOWS`) against each zone's `meadow`/`thick`/`stray`, and each
+meadow takes the species of the lattice point of `MEADOWS`' first octave that
+dominates it (`World._species`, `MIXED` percent strays), so a meadow is one
+flower; and none grow on bare earth (`World._on_earth`: the cell's patch or the
+three its corner touches on the poor face). `kinds` is pictures per species, and
+`from` the first picture: **a picture is a row** of `decor.png` and its columns
+are `World.DECOR_FRAMES` frames of PixelLab sway, frame 0 at rest. `ground.gd`'s
+`_breeze` moves them all off one clock: a gust every `GUST` beats, `LAG` beats
+later per cell east, so wind crosses a meadow as a wave and flowers are still in
+between. `Bees` (drawn, a child of its flower) visit `SHARE` percent of flowers
+for `STAY` of every `VISIT`, never at night (`Bees.out`, set by `main.gd` on
+`phase_changed`).
+
+**Animals** (`Critter`) live where `World.critter_at` says - a roll in ten
+thousand against `Critter.KINDS`' `share`, their zones, open ground only; a
+squirrel needs a tree beside it (`World.refuge`). `main.gd`'s `_stream_critters`
+streams them with the live square like props, and `_fled` (home -> when, not
+saved) keeps one that bolted away for `Critter.HIDES`. Within `SCARE` pixels of
+`watch` (the player) a rabbit hops away in `HOP`-long bounds (one pass of its
+`v3` hop, moving and lifted by `lift` only in the row's `air` span, a ground
+shadow drawn in `_draw`, `SQUASH` on touching down), sitting `PAUSE` between and swerving up
+to `SWERVE`, until it is off the screen (`OFFSTAGE`); a squirrel scampers up
+its tree. No body, ever.
+
+**Talking.** Nobody has words: people answer the action key with a `Speech`
+balloon of `Bubble.GLYPHS` over their head (`Villager.say`). `_person_ahead`
+(within `TALK`, roughly in front) wins over props in `_on_gather_requested` and
+`_aim` lights them. Materials are shown as a count and one picture
+(`Folk.signs` puts an int before the glyph; `Speech` writes it "10x" in the theme
+font at `COUNT_SCALE`).
+**Teachers** (`teaches` in `Folk.KINDS`) are not streamed until `_lessons[who]`
+reaches `Folk.ASKING`; Urko (`Folk.ELDER`, sheet `villager_20.png`) is set
+`COMING` by the first night slept indoors and fetched on `_go_out` (or load):
+he walks in and follows you (`_tend_teachers`) until you talk to him. Talk =
+ask; talk with the axe's `costs` = pay, get the axe, `TAUGHT` (so `_taught()`
+feeds `Toolkit.known`); then `_ask_for_a_house` founds `_workshop`
+(`House.WORKSHOP` at his `site`) in `_sites[who]`, `BUILDING`, and `B` beside
+it builds it like the house (`_on_build_requested` picks the unfinished building
+at hand, `_raise` takes it, `_site` is the one going up). Finished = `HOUSED`.
+`_buildings`, `_covered` and `_blocked` are how everything else asks about them
+all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
+(set `COMING` when that one teaches, fetched by `_tend_teachers` once `_due`,
+`NEXT_TEACHER` ms later). Tarsa (`Folk.MASON`, `villager_21.png`) comes after
+Urko, teaches the pick and wants `House.STONEYARD`.
+
+**Reach.** `_target` is underfoot first, else the nearest workable prop in
+`World.RING` within `REACH` px and not behind (`AHEAD`); with a hoe, fire or rod
+in hand only `Harvestable.reachable` kinds count from beside you.
+
+**Frontiers and brooks.** Land zones are decided at `World._bent(cell)` (two
+noise warps); `ground_zone` draws a cell with a land up to `BLEND` cells off,
+`prop_at` rolls finds from up to `MINGLE` cells off, and `_lush` moves a zone's
+`lush` to its `edge` as other lands near (sixteen lookouts, memoised per patch
+and zone); `_tile_for` asks `_rich` per neighbour so steps in lush still draw
+edges. `World.STREAMS` are wadeable `ARROYO` lines (`_near_line`, shared with
+the paths); `quiet` zones keep `_arrive` silent and the banks reach into them.
+
+**The map screen** opens on `map_detail.png` (4 px a cell, every prop) through
+`Chart.WINDOW`, panned with the move keys; `Z`/wheel toggles the 420 px whole
+map. `draw_map.gd` adds relief (`RISE`, `LIGHT`) and water depth to both. Fog:
+`main.gd`'s `_seen_map`, a byte per `Chart.FOG` block, set by `_look_around`
+within `Chart.SIGHT`, saved, drawn smoothed (`Chart._mist`).
+
+**Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the
+bog, decided in `_zone_of`, kept off the clearing and the paths. A lake (`LAGO`)
+is water with fish and the river's sand bank (it is in `_water_ring`); crags
+(`RISCOS`) are unwalkable scree (`tileset_crag.png`) heaped with boulders, which
+is what makes them read as a massif - the tileset alone looked like paving.
 
 ## Constraints that bite
 

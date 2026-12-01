@@ -30,6 +30,15 @@ const MAP := preload("res://assets/ui/map.png")
 const STEP := 2
 const ZOOM := 3
 
+## And the close-up it opens on: `draw_map.gd`'s `DETAIL` pixels a cell, every
+## tree and stone on it, seen through a `WINDOW` that starts on you and pans
+## (`PAN` pixels a second) with the walking keys. `Z`, or the wheel, swaps
+## between it and the whole world.
+const DETAIL_MAP := preload("res://assets/ui/map_detail.png")
+const DETAIL := 4
+const WINDOW := Vector2(560.0, 420.0)
+const PAN := 260.0
+
 ## What you have put on the map yourself, drawn over the terrain, and how far its
 ## dark outline sticks out past it.
 ##
@@ -91,6 +100,20 @@ const FOOTER := 26.0
 ## pixel.
 const BOB := 2.1
 
+## What you have not seen. The map is drawn whole, from the world, but you only
+## know the parts you have been near: the world is cut into blocks of `FOG`
+## cells and `main.gd` keeps one byte per block, set once you have had it on
+## screen (`SIGHT` cells either way of you). The rest is under `MIST`, and its
+## edge is soft - the blocks are smoothed up to the map's size - so what you
+## know fades into what you do not rather than ending in squares.
+const FOG := 4
+const SIGHT := Vector2i(16, 10)
+const MIST := Color(0.09, 0.08, 0.06, 0.93)
+
+var _fog: ImageTexture = null
+var _fog_detail: ImageTexture = null
+var _whole := false
+var _pan := Vector2.ZERO
 var _you := Vector2i.ZERO
 var _house_at := []
 var _fires := []
@@ -104,8 +127,13 @@ func _ready() -> void:
 
 ## Everything that is yours, handed over when the map is opened. Nothing is kept
 ## between openings, because `main.gd` is where all of it lives.
-func show_world(you: Vector2i, house: Array, fires: Array, decks: Array) -> void:
+func show_world(you: Vector2i, house: Array, fires: Array, decks: Array,
+		seen := PackedByteArray()) -> void:
+	_fog = _mist(seen, MAP.get_size()) if not seen.is_empty() else null
+	_fog_detail = _mist(seen, DETAIL_MAP.get_size()) if not seen.is_empty() else null
 	_you = you
+	_whole = false
+	_pan = _clamped(Vector2(you) * DETAIL - WINDOW * 0.5)
 	_house_at = house
 	_fires = fires
 	_decks = decks
@@ -119,18 +147,53 @@ func rest() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _whole:
+		_pan = _clamped(_pan + Input.get_vector("move_left", "move_right", "move_up",
+			"move_down") * PAN * delta)
 	queue_redraw()
 
 
+## Between the close-up and the whole world.
+func toggle_whole() -> void:
+	_whole = not _whole
+	queue_redraw()
+
+
+func _clamped(pan: Vector2) -> Vector2:
+	return pan.clamp(Vector2.ZERO, DETAIL_MAP.get_size() - WINDOW)
+
+
+## How many map pixels a cell is, and which map pixel is at the window's
+## corner, for the view showing.
+func _scale() -> float:
+	return float(ZOOM) / STEP if _whole else float(DETAIL)
+
+
+func _corner() -> Vector2:
+	return Vector2.ZERO if _whole else _pan.round()
+
+
+## Where a cell's middle is, from the window's corner.
+func _place(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * _scale() + Vector2.ONE * _scale() * 0.5 - _corner()
+
+
 func _draw() -> void:
-	var span := MAP.get_size()
+	var span := MAP.get_size() if _whole else WINDOW
 	var panel := Rect2(((size - span) * 0.5).round()
 		- Vector2(PAD, PAD), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER))
 	draw_rect(panel, BACK)
 	draw_rect(panel, FRAME, false, 1.0)
 
 	var at := panel.position + Vector2(PAD, PAD)
-	draw_texture(MAP, at)
+	if _whole:
+		draw_texture(MAP, at)
+		if _fog:
+			draw_texture(_fog, at)
+	else:
+		draw_texture_rect_region(DETAIL_MAP, Rect2(at, span), Rect2(_corner(), span))
+		if _fog_detail:
+			draw_texture_rect_region(_fog_detail, Rect2(at, span), Rect2(_corner(), span))
 
 	for deck: Vector2i in _decks:
 		_mark(at, deck, BRIDGE)
@@ -146,13 +209,32 @@ func _draw() -> void:
 	draw_string(font, line, "Estoy en %s"
 		% World.ZONES[World.zone_at(_you)]["name"],
 		HORIZONTAL_ALIGNMENT_LEFT, span.x, font_size, INK)
-	draw_string(font, line, "M o Esc para cerrar",
-		HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
+	draw_string(font, line, ("Z: de cerca" if _whole else "Flechas: mover  Z: todo")
+		+ "  M: cerrar", HORIZONTAL_ALIGNMENT_RIGHT, span.x, font_size, FADED)
+
+
+## How many blocks the world is, a side.
+static func blocks() -> Vector2i:
+	return (World.SIZE + Vector2i(FOG - 1, FOG - 1)) / FOG
+
+
+## The mist as a picture the map's size: a pixel per block, clear where seen,
+## smoothed up.
+static func _mist(seen: PackedByteArray, to: Vector2i) -> ImageTexture:
+	var side := blocks()
+	var image := Image.create(side.x, side.y, false, Image.FORMAT_RGBA8)
+	for y in side.y:
+		for x in side.x:
+			image.set_pixel(x, y, Color(MIST, 0.0) if seen[y * side.x + x] else MIST)
+	image.resize(to.x, to.y, Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(image)
 
 
 func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
-	var box := Rect2(at + Vector2(cell / STEP) * ZOOM
-		- Vector2(MARK, MARK) * 0.5, Vector2(MARK, MARK))
+	var middle := _place(cell)
+	if not _whole and not Rect2(Vector2.ZERO, WINDOW).has_point(middle):
+		return
+	var box := Rect2((at + middle - Vector2(MARK, MARK) * 0.5).round(), Vector2(MARK, MARK))
 	draw_rect(box.grow(EDGE), OUTLINE)
 	draw_rect(box, tone)
 
@@ -164,7 +246,10 @@ func _mark(at: Vector2, cell: Vector2i, tone: Color) -> void:
 ## the world and he leans down into the map rather than climbing out over the
 ## frame, while the smudge under him stays on the cell he is really on.
 func _mark_you(at: Vector2) -> void:
-	var middle := at + Vector2(_you / STEP) * ZOOM
+	var middle := (at + _place(_you)).round()
+	var span := MAP.get_size() if _whole else WINDOW
+	if not Rect2(at, span).has_point(middle):
+		return
 	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
 
 	var frame: int = Player.STANDING

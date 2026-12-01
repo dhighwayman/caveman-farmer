@@ -58,10 +58,81 @@ extends RefCounted
 ##	17: {"name": "Rhea", "home": Vector2i(93, 165), "focus": &"hierbas", "roam": 3},
 ##	18: {"name": "Suna", "home": Vector2i(100, 174), "focus": &"", "roam": 3},
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
+##
+## `says` is what they tell you when you go up to them and press the action
+## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
+## what they are about, more or less.
+##
+## `teaches` is the one column that makes a villager more than scenery: a tool
+## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
+## person is not about until they come to you (`main.gd`'s `_lessons`, which is
+## also where you can read when), and when you talk to them they draw what the
+## tool is made of. Talk to them again with that in your bag and you hand it
+## over; they make the tool in front of you, and after that you know how.
+##
+## `comes` and `after` say when a teacher sets off to find you: `&"cama"` the
+## morning after your first night in your own bed, or `after` another teacher
+## has taught you their tool, a little while after.
+##
+## `builds` is what they ask of you after that: help putting up a building of
+## theirs, a `House` kind, on the cells centred on `site`. `home` is its
+## doorstep, which is where they have been living rough all along.
 const KINDS := {
-	0: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4},
-	1: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"piedra", "roam": 5},
+	0: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4,
+		"says": [&"rod"]},
+	1: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"piedra", "roam": 5,
+		"says": [&"pick", &"stone"]},
+	ELDER: {"name": "Urko", "home": Vector2i(102, 187), "focus": &"herramientas",
+		"roam": 3, "says": [&"wood", &"arrow", &"axe"], "teaches": Toolkit.AXE,
+		"builds": House.WORKSHOP, "site": Vector2i(102, 184), "comes": &"cama"},
+	MASON: {"name": "Tarsa", "home": Vector2i(79, 181), "focus": &"piedra",
+		"roam": 3, "says": [&"stone", &"arrow", &"pick"], "teaches": Toolkit.PICK,
+		"builds": House.STONEYARD, "site": Vector2i(79, 178), "after": ELDER},
 }
+
+## The old man who lives at the edge of the clearing. Twenty, past the nineteen
+## waiting for their art, so his sheet (`villager_20.png`) takes nobody's number.
+const ELDER := 20
+## The stonemason, who comes once Urko has taught you the axe, teaches the pick
+## and wants a stoneyard: a workshop and a store for cut stone.
+const MASON := 21
+
+## How far a lesson has got, per teacher. Nothing at all is "not yet": they have
+## not come. `COMING` is on the way to you, `ASKING` has told you what they want,
+## `TAUGHT` is done. After it, for one who `builds`: `BUILDING` while their house
+## is going up, `HOUSED` once it is. Ordered, so "has taught" is `>= TAUGHT`.
+const COMING := 0
+const ASKING := 1
+const TAUGHT := 2
+const BUILDING := 3
+const HOUSED := 4
+
+## Each tool's pictogram.
+const TOOL_SIGNS := {Toolkit.FIRE: &"fire", Toolkit.AXE: &"axe", Toolkit.PICK: &"pick",
+	Toolkit.ROD: &"rod", Toolkit.HOE: &"hoe"}
+
+
+## Materials as pictures: each kind once, with how many in front of it as a
+## number and a multiplier (`Speech` draws an int as "12x"), and `plus` between
+## kinds. It used to be one picture per piece, so that nobody had to have
+## invented numbers - which was true to the age and unreadable at twelve logs.
+static func signs(amounts: Dictionary) -> Array:
+	var row := []
+	for resource: StringName in amounts:
+		if not row.is_empty():
+			row.append(&"plus")
+		if amounts[resource] > 1:
+			row.append(amounts[resource])
+		row.append(resource)
+	return row
+
+
+## What a teacher draws when you first talk to them: the tool, and then what it
+## is made of making it. The bill is the tool's own row, so the pictures and the
+## price cannot disagree.
+static func asking(kind: int) -> Array:
+	var tool: StringName = TOOL_SIGNS[kind]
+	return [[tool], signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,

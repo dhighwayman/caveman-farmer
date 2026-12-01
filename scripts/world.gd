@@ -40,6 +40,8 @@ const BEACH_SAND := preload("res://assets/tileset_beach.png")
 ## zones' worth of edge. The water is its poor face, so a zone of water is simply
 ## a zone whose `lush` is nothing; the sand is the bank, see `_bank`.
 const SHORE := preload("res://assets/tileset_shore.png")
+## The crags: scree for the poor face and piled boulders for the rich one.
+const CRAG := preload("res://assets/tileset_crag.png")
 
 ## The deep forest is still one tile: nobody walks on it, so nobody looks at it
 ## long enough to see it repeat. Its fringe is the last of the old transition
@@ -65,6 +67,9 @@ const RIO := 9
 const MAR := 10
 const POZA := 11
 const FRONDA := 12
+const LAGO := 13
+const RISCOS := 14
+const ARROYO := 15
 
 ## Everything the zones differ in.
 ##
@@ -109,24 +114,25 @@ const FRONDA := 12
 ## `note` is the line the notice shows the first time you stand in it, and it does
 ## *not* begin with the zone's name: the notice draws `name` above it as a
 ## heading, so a line that named the place again would say it twice. Empty for
-## water and for the deep forest, because you never stand in those.
+## water and for the deep forest, because you never stand in those, and for the
+## plain, because you wake in it and the first place is never announced.
 const ZONES := {
 	LLANADA: {
-		"name": "la llanada", "ground": PLAIN, "lush": 58, "walk": true, "sow": true,
+		"name": "la llanada", "ground": PLAIN, "lush": 58, "edge": 22, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.TREE: 2, Harvestable.ORE: 1,
 			Harvestable.BUSH: 2, Harvestable.WOOD: 1, Harvestable.STONE: 1},
 		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.47, 0.63, 0.31),
-		"note": "Tierra blanda y abierta: aquí se puede sembrar.",
+		"note": "",
 	},
 	BOSQUE: {
-		"name": "el bosque", "ground": FOREST, "lush": 50, "walk": true, "sow": false,
+		"name": "el bosque", "ground": FOREST, "lush": 50, "edge": 20, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 6, Harvestable.WOOD: 3,
 			Harvestable.BUSH: 2},
 		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
 		"note": "Aquí hay más madera que en toda la llanada.",
 	},
 	CANTERA: {
-		"name": "la cantera", "ground": QUARRY, "lush": 45, "walk": true, "sow": false,
+		"name": "la cantera", "ground": QUARRY, "lush": 45, "edge": 72, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 10, Harvestable.STONE: 6},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.56, 0.54, 0.50),
 		"note": "Piedra a la vista por todas partes.",
@@ -138,7 +144,7 @@ const ZONES := {
 		"note": "Hace frío, y la roca asoma entre la nieve.",
 	},
 	PARAMO: {
-		"name": "el páramo", "ground": BADLAND, "lush": 42, "walk": true, "sow": false,
+		"name": "el páramo", "ground": BADLAND, "lush": 42, "edge": 78, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 3, Harvestable.STONE: 1,
 			Harvestable.BUSH: 1},
 		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.60, 0.46, 0.31),
@@ -184,6 +190,22 @@ const ZONES := {
 		"name": "la fronda", "ground": CANOPY, "lush": 0, "walk": false, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque", "chart": Color(0.12, 0.22, 0.14), "note": "",
 	},
+	LAGO: {
+		"name": "el lago", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
+		"fish": 8, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.27, 0.47, 0.62), "note": "",
+	},
+	# A brook: shallow enough to wade, so a line of water across the plain is
+	# not a wall, and `quiet` so that stepping over one does not announce it -
+	# the place is still the place on both sides.
+	ARROYO: {
+		"name": "el arroyo", "ground": SHORE, "lush": 0, "walk": true, "sow": false,
+		"fish": 3, "finds": {}, "step": &"paso_arena", "music": &"llanura", "chart": Color(0.33, 0.55, 0.68), "note": "",
+		"quiet": true,
+	},
+	RISCOS: {
+		"name": "los riscos", "ground": CRAG, "lush": 75, "walk": false, "sow": false,
+		"fish": 0, "finds": {Harvestable.ORE: 70}, "step": &"paso_piedra", "music": &"llanura", "chart": Color(0.45, 0.44, 0.42), "note": "",
+	},
 }
 
 ## The whole world, in cells. Fifty times the old field's 40x40, near enough:
@@ -217,6 +239,33 @@ const PARAMO_Y := 238
 const PARAMO_SWING := 9
 const BOSQUE_X := 140
 
+## How the land's frontiers are bent. Every frontier above is a line that wanders
+## along one axis, and seen from above that is a coastline drawn with a ruler
+## that wobbles: the snowline is a horizontal band, the wood ends at a vertical
+## one, the marsh is a box. So the land zones are decided at a point shoved
+## about in two dimensions - `WARP` cells over `WARP_SIZE`, and a finer
+## `RAGGED` over `RAGGED_SIZE` on top - which turns each straight frontier into
+## a coast with headlands and bays. Only the land: the river, the sea, the beach
+## and the fords stay where they were, because the paths and the fords were laid
+## out on them.
+const WARP := 18.0
+const WARP_SIZE := 22.0
+const RAGGED := 5.0
+const RAGGED_SIZE := 6.0
+
+## And how they blur. Walking out of the plain into the wood should not be one
+## step from grass to forest floor, so near a frontier the two lands interleave:
+## a cell is *drawn* with the ground of a cell up to `BLEND` cells away
+## (`ground_zone`), in patches, and what grows on it is rolled from the finds of
+## somewhere up to `MINGLE` cells away (`prop_at`), so the first trees come
+## before the forest does and thin out after it. `BLENDS` are the lands that
+## take part: open ground you can walk on. Water, crags, the deep border forest
+## and the paths keep their own edges.
+const BLEND := 4.0
+const BLEND_SIZE := 2.5
+const MINGLE := 4
+const BLENDS := [LLANADA, BOSQUE, CANTERA, CUMBRES, PARAMO, MARISMA, CIENAGA, PLAYA]
+
 ## Where the river is shallow enough to walk. Each entry is a stretch of `x`, and
 ## there are two of them: one within sight of where you start, because a river
 ## that separates the plain from the forest has to be crossable before you own
@@ -244,6 +293,43 @@ const CIENAGA_AT := Vector2i(34, 48)
 const CIENAGA_SIZE := Vector2(26.0, 18.0)
 const CIENAGA_WOBBLE := 0.22
 
+## The brooks: the water coming down off the moor and the snow to the river,
+## so the river is the bottom of a valley that drains into it rather than a
+## line drawn across the map. Each is a line of cells from its spring to where it
+## runs into the river, bent like the paths (`ROAD_WANDER`, `ROAD_BEND`) but
+## narrower (`STREAM_HALF`), and you can wade them (`ARROYO`): a stream you had
+## to bridge every few minutes would be a fence. Where one crosses a path, the
+## path stops at the water on either side, which is what a ford looks like.
+const STREAMS := [
+	# Off the moor, west of the village, down to the river.
+	[Vector2i(62, 252), Vector2i(63, 232), Vector2i(56, 212), Vector2i(60, 194),
+		Vector2i(52, 172), Vector2i(55, 150), Vector2i(49, 132), Vector2i(47, 116)],
+	# Off the snow, down through the wood.
+	[Vector2i(112, 30), Vector2i(114, 50), Vector2i(106, 70), Vector2i(111, 90),
+		Vector2i(110, 112)],
+	# Off the moor to the east, past the crag, across both roads.
+	[Vector2i(172, 242), Vector2i(166, 222), Vector2i(170, 204), Vector2i(162, 184),
+		Vector2i(166, 162), Vector2i(160, 142), Vector2i(158, 120)],
+]
+const STREAM_HALF := 0.95
+
+
+## The places you cannot go, which are what make the map somewhere to find
+## your way round rather than an open field: lakes, and crags of piled rock.
+## Each is a blob like the bog - a centre in cells and a half-size - with the same
+## wobbling edge, and none of them is anywhere near the clearing or across a path.
+## A lake is water with a sand bank, like the river, and has fish; a crag is rock
+## you walk round.
+const LAKES := [
+	[Vector2i(28, 200), Vector2(9.0, 6.0)], [Vector2i(30, 90), Vector2(7.0, 5.0)],
+	[Vector2i(185, 258), Vector2(8.0, 5.0)],
+]
+const CRAGS := [
+	[Vector2i(152, 200), Vector2(8.0, 6.0)], [Vector2i(225, 45), Vector2(10.0, 7.0)],
+	[Vector2i(58, 252), Vector2(8.0, 6.0)],
+]
+const BLOB_WOBBLE := 0.22
+
 ## Where you wake up on the first morning: in the plain, a few steps south of the
 ## first ford, so the river and the way across it are both the first things you
 ## see.
@@ -260,6 +346,48 @@ const CLEARING := 14.0
 ## you wake up beside it. One cell east of where you lie, so the first thing you
 ## see is you and it side by side.
 const HEARTH := START + Vector2i(1, 0)
+
+## Where the house goes: the middle of a five-cell square a few steps north of
+## where you wake, in the clearing and in sight from the first moment. It is
+## marked out - a square of trodden earth, a stake at each corner - from the
+## start, because the first thing he wants is a roof and the first thing the
+## player needs is to know where it will stand.
+const PLOT := START + Vector2i(0, -6)
+
+## The paths: trodden earth from the village out to everywhere worth going, so
+## the world has a way through it and a reason to go one way rather than another.
+## Each is a line of cells, and a cell is on a path if it is within `ROAD_HALF` of
+## one - measured from a point shoved about by value noise (`ROAD_WANDER`, over
+## `ROAD_BEND` cells), so a path bends round nothing in particular the way a path
+## does. Where they meet the river they meet it at a ford.
+##
+## A path is not a zone. It is drawn over whatever zone it crosses and asks
+## nothing of it: walking along one does not change the music or put up a
+## notice, the woods are still the woods. What it does change is what grows on it
+## - nothing, no tree, no flower, no crop - and what the ground looks like:
+## `ROAD`, trodden earth of its own, with its edges reaching ragged into the grass
+## the way every frontier does (`ROADED`).
+const ROADS := [
+	# North, through the village street, over the western ford and into the wood.
+	[Vector2i(97, 178), Vector2i(98, 168), Vector2i(95, 155), Vector2i(91, 140),
+		Vector2i(89, 128), Vector2i(89, 108), Vector2i(86, 98), Vector2i(78, 90),
+		Vector2i(70, 82), Vector2i(60, 72)],
+	# East, along the plain, over the eastern ford and up to the quarry.
+	[Vector2i(98, 168), Vector2i(110, 160), Vector2i(122, 151), Vector2i(150, 146),
+		Vector2i(178, 139), Vector2i(190, 130), Vector2i(191, 108), Vector2i(182, 97),
+		Vector2i(168, 91), Vector2i(172, 80), Vector2i(175, 75)],
+	# South, across the moor to the beach.
+	[Vector2i(97, 178), Vector2i(98, 194), Vector2i(115, 212), Vector2i(145, 227),
+		Vector2i(180, 236), Vector2i(215, 239), Vector2i(238, 237)],
+	# A branch off the east road into the marsh.
+	[Vector2i(178, 139), Vector2i(196, 141), Vector2i(206, 149), Vector2i(212, 158)],
+]
+const ROAD_HALF := 0.9
+const ROAD_WANDER := 1.6
+const ROAD_BEND := 9.0
+## The zones a path is drawn on: the dry land. Not the fords - it is the water
+## that says where to cross - nor the beach, where the sand is path enough.
+const ROAD_ON := [LLANADA, BOSQUE, CANTERA, CUMBRES, PARAMO, MARISMA, CIENAGA]
 
 ## Added to a cell before it is hashed. Every scatter in the game is a hash of the
 ## coordinates, and a negative times an odd multiplier does not spread the same
@@ -298,42 +426,81 @@ const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0
 ## they have to be low - anything tall enough to cover his feet would be drawn
 ## under them.
 ##
-## `ADORNS` is by zone: which row of `decor.png` it draws from, and how that row
-## splits into species (`kinds`, a count of pictures per species, in order). The
-## cell is `DECOR_CELL`, and every picture stands on its base `DECOR_BASE` pixels
-## down it, as `pixellab.py objects` prints them. A zone that is not here has none.
+## `ADORNS` is by zone: the first picture of `decor.png` it draws from (`from`),
+## and how the pictures after it split into species (`kinds`, a count of pictures
+## per species, in order). A picture is a row of the sheet, and its columns are
+## `DECOR_FRAMES` frames of it swaying in the breeze, frame 0 at rest - PixelLab
+## `animate_object`s of each flower, the same as the grass. The cell is
+## `DECOR_CELL`, and every picture stands on its base `DECOR_BASE` pixels down it,
+## as `pixellab.py objects` prints them. A zone that is not here has none.
 ##
 ## Flowers do not grow evenly, and a roll per cell spread them as if they did: a
 ## plain sprinkled the same everywhere reads as wallpaper. So how thick they grow
 ## is a smooth field over the world, the same value noise that lays the rich
 ## ground (`MEADOWS`, two octaves): where it is over `meadow` they grow at up to
 ## `thick` percent, thinning to nothing across `edge`, and everywhere else only
-## `stray` percent - the odd flower in the open. Each meadow is mostly one species,
-## picked by a coarser field, because a field of daisies is a field of daisies.
+## `stray` percent - the odd flower in the open. Each meadow is one species, because
+## a field of daisies is a field of daisies: see `_species`. And none grow on
+## bare earth - the poor face of the zone's ground, where the grass has worn
+## through - which is also where you would least expect one.
 const DECOR := preload("res://assets/decor.png")
 const DECOR_CELL := Vector2(30.0, 30.0)
 const DECOR_BASE := 30.0
+const DECOR_FRAMES := 9
 const ADORNS := {
-	LLANADA: {"row": 0, "kinds": [4, 3, 3], "thick": 55, "stray": 1,
+	LLANADA: {"from": 0, "kinds": [4, 3, 3], "thick": 55, "stray": 1,
 		"meadow": 0.58, "edge": 0.08},
 }
 
 ## The density field: size in cells, weight, salt - as `LUMPS`, but over cells,
 ## and coarse enough that a meadow is a place and not a smudge.
 const MEADOWS := [Vector3(11.0, 0.7, 7919.0), Vector3(4.0, 0.3, 6007.0)]
-## How big a stretch is given to one species, in cells.
-const SPECIES_SIZE := 16.0
-## How often a flower in a meadow is not of the meadow's species, as a percentage.
-const MIXED := 15
+## How often a flower is not of its meadow's species, as a percentage: the odd
+## one that seeded in from the next field, and no more.
+const MIXED := 4
 
 
-## Which cells of the sheet a picture is, for the frame `adorn_at` returns.
-static func adorn_region(frame: int) -> Rect2:
-	var columns := int(DECOR.get_width() / DECOR_CELL.x)
-	return Rect2(Vector2(frame % columns, frame / columns) * DECOR_CELL, DECOR_CELL)
+## Whether a cell is path. Remembered, like the zones, because the streamed
+## square asks it of every cell each time it moves.
+static var _roads := {}
 
 
-## The picture growing on a cell, as a frame of `decor.png`, or -1 for none.
+static func on_road(cell: Vector2i) -> bool:
+	var known: int = _roads.get(cell, -1)
+	if known >= 0:
+		return known == 1
+	var found := zone_at(cell) in ROAD_ON and _water_ring(cell) == 0 \
+		and _near_road(cell)
+	_roads[cell] = 1 if found else 0
+	return found
+
+
+static func _near_road(cell: Vector2i) -> bool:
+	return _near_line(cell, ROADS, ROAD_HALF)
+
+
+## Whether a cell is within `half` of any of `lines` (each a list of cells),
+## measured from a point shoved about by smooth noise so the line bends.
+static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
+	var at := Vector2(cell) + Vector2(
+		_smooth(cell, ROAD_BEND, 5501) - 0.5, _smooth(cell, ROAD_BEND, 7703) - 0.5) \
+		* ROAD_WANDER * 2.0
+	var reach := half + ROAD_WANDER
+	for road: Array in lines:
+		for i in road.size() - 1:
+			var a := Vector2(road[i])
+			var b := Vector2(road[i + 1])
+			# The box round the segment first: almost every segment is nowhere
+			# near, and this is four comparisons.
+			if at.x < minf(a.x, b.x) - reach or at.x > maxf(a.x, b.x) + reach \
+					or at.y < minf(a.y, b.y) - reach or at.y > maxf(a.y, b.y) + reach:
+				continue
+			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) <= half:
+				return true
+	return false
+
+
+## The picture growing on a cell, as a row of `decor.png`, or -1 for none.
 ##
 ## Never where something else stands - a prop, or the sand of a bank, which is
 ## the one place in the plain no flower grows - and the same every time, like
@@ -351,17 +518,18 @@ static func adorn_at(cell: Vector2i) -> int:
 	var adorn: Dictionary = ADORNS[zone]
 	if dice >= _chance(cell, adorn):
 		return -1
-	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0:
+	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0 or on_road(cell):
+		return -1
+	if _on_earth(cell, ZONES[zone]["lush"]):
 		return -1
 	var kinds: Array = adorn["kinds"]
-	var species := int(_smooth(cell, SPECIES_SIZE, 3011) * 0.999 * kinds.size())
+	var species := _species(cell, kinds.size())
 	if roll(cell, 50331653) < MIXED:
 		species = roll(cell, 25165843) % kinds.size()
 	var first := 0
 	for i in species:
 		first += kinds[i]
-	var columns := int(DECOR.get_width() / DECOR_CELL.x)
-	return int(adorn["row"]) * columns + first + roll(cell, 104729) % int(kinds[species])
+	return int(adorn["from"]) + first + roll(cell, 104729) % int(kinds[species])
 
 
 ## The percentage of cells that flower here: `thick` inside a meadow, `stray`
@@ -372,6 +540,46 @@ static func _chance(cell: Vector2i, adorn: Dictionary) -> float:
 		field += _smooth(cell, octave.x, int(octave.z)) * octave.y
 	var inside := clampf((field - adorn["meadow"]) / adorn["edge"], 0.0, 1.0)
 	return lerpf(adorn["stray"], adorn["thick"], inside)
+
+
+## Which species a meadow is, for a cell of it.
+##
+## A meadow is a bump in the density field round one of its lattice points - one
+## whose roll came out high - so the meadow's species is that point's: of the four
+## corners round the cell, the one that weighs most in the field here, its roll
+## times how near it is. A field of its own for the species, as there was, drew
+## its frontiers wherever its own noise crossed a third, which was straight
+## through the middle of meadows; this draws them where one meadow gives way to
+## the next, which is where a field of daisies stops.
+static func _species(cell: Vector2i, count: int) -> int:
+	var lattice: Vector3 = MEADOWS[0]
+	var at := Vector2(cell) / lattice.x
+	var low := Vector2i(floori(at.x), floori(at.y))
+	var t := at - Vector2(low)
+	var best := low
+	var most := -1.0
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var near := (t.x if corner.x == 1 else 1.0 - t.x) * (t.y if corner.y == 1 else 1.0 - t.y)
+		var weight := roll(low + corner, int(lattice.z)) * near
+		if weight > most:
+			most = weight
+			best = low + corner
+	return roll(best, 3011) % count
+
+
+## Whether a cell's ground is bare earth, or touches it at its own corner: the
+## patch it is a quarter of, and the three patches that corner looks onto, any of
+## them on the poor face. Those are the patches its tile is drawn from, so a
+## flower on a cell that passes this is on grass and not on the edge of a bald
+## spot.
+static func _on_earth(cell: Vector2i, lush: int) -> bool:
+	var cut := lush / 100.0
+	var patch := Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0))
+	var out := (cell - patch * 2) * 2 - Vector2i.ONE
+	for step: Vector2i in [Vector2i.ZERO, Vector2i(out.x, 0), Vector2i(0, out.y), out]:
+		if _bareness(patch + step) >= cut:
+			return true
+	return false
 
 
 ## The highest `thick` in `ADORNS`, worked out once.
@@ -479,7 +687,22 @@ static func _zone_of(cell: Vector2i) -> int:
 	if cell.x >= coast - BEACH - roundi(_wave(cell.y, 29, 21) * BEACH_SWING):
 		return PLAYA
 
-	if cell.y < centre:
+	if not in_clearing(cell) and _near_line(cell, STREAMS, STREAM_HALF):
+		return ARROYO
+
+	for crag: Array in CRAGS:
+		if _in_blob(cell, crag[0], crag[1]):
+			return RISCOS
+	for lake: Array in LAKES:
+		if _in_blob(cell, lake[0], lake[1]):
+			return LAGO
+
+	# Which side of the river is decided on the cell itself, or the wood would
+	# spill over the water; where on that side, on the bent point.
+	var north := cell.y < centre
+	var bent := _bent(cell)
+	cell = Vector2i(bent.round())
+	if north:
 		if cell.y < SNOW_Y + roundi(_wave(cell.x, 23, 30) * SNOW_SWING):
 			return CUMBRES
 		if _in_cienaga(cell):
@@ -499,6 +722,16 @@ static func _zone_of(cell: Vector2i) -> int:
 	return LLANADA
 
 
+## Where a cell is taken to be for deciding which land it is: itself, shoved by
+## two layers of smooth noise (`WARP`, `RAGGED`).
+static func _bent(cell: Vector2i) -> Vector2:
+	return Vector2(cell) \
+		+ Vector2(_smooth(cell, WARP_SIZE, 1301) - 0.5,
+			_smooth(cell, WARP_SIZE, 2203) - 0.5) * WARP * 2.0 \
+		+ Vector2(_smooth(cell, RAGGED_SIZE, 3307) - 0.5,
+			_smooth(cell, RAGGED_SIZE, 4409) - 0.5) * RAGGED * 2.0
+
+
 ## Whether a cell is inside the bog. Two waves rather than an angle, because an
 ## `atan2` per cell is a real cost on a map that asks nineteen thousand of them and
 ## the wobble does not care where it comes from.
@@ -506,6 +739,16 @@ static func _in_cienaga(cell: Vector2i) -> bool:
 	var away := Vector2(cell - CIENAGA_AT) / CIENAGA_SIZE
 	var edge := 1.0 + (_wave(cell.x, 59, 13) + _wave(cell.y, 83, 11)) \
 		* CIENAGA_WOBBLE
+	return away.length_squared() < edge * edge
+
+
+## The same, for any of the lakes and crags. The box first, because almost
+## every cell is nowhere near any of them.
+static func _in_blob(cell: Vector2i, at: Vector2i, size: Vector2) -> bool:
+	var away := Vector2(cell - at) / size
+	if absf(away.x) > 1.5 or absf(away.y) > 1.5:
+		return false
+	var edge := 1.0 + (_wave(cell.x, 61, 9) + _wave(cell.y, 71, 7)) * BLOB_WOBBLE
 	return away.length_squared() < edge * edge
 
 
@@ -522,7 +765,7 @@ static func walkable(cell: Vector2i) -> bool:
 
 ## Whether seed takes there. The plain and the marsh, and nowhere else.
 static func sowable(cell: Vector2i) -> bool:
-	return ZONES[zone_at(cell)]["sow"]
+	return ZONES[zone_at(cell)]["sow"] and not on_road(cell)
 
 
 ## Whether there are fish under it, shoal or no shoal.
@@ -544,9 +787,19 @@ static func has_shoal(cell: Vector2i) -> bool:
 ## roll for every zone, read against that zone's own scatter, so the forest and
 ## the plain differ by a row in the table and nothing else.
 static func prop_at(cell: Vector2i) -> int:
-	if in_clearing(cell):
+	if in_clearing(cell) or on_road(cell):
 		return Harvestable.GONE
-	var finds: Dictionary = ZONES[zone_at(cell)]["finds"]
+	var zone := zone_at(cell)
+	# Near a frontier, rolled against a neighbour's scatter as often as not:
+	# the cell `MINGLE` cells or less away that this one's dice point at. The
+	# further from the frontier, the fewer of those land across it, which is
+	# what makes the trees thin out rather than stop.
+	if zone in BLENDS:
+		var other := zone_at(cell + Vector2i(roll(cell, 6067) % (MINGLE * 2 + 1) - MINGLE,
+			roll(cell, 8111) % (MINGLE * 2 + 1) - MINGLE))
+		if other in BLENDS:
+			zone = other
+	var finds: Dictionary = ZONES[zone]["finds"]
 	if finds.is_empty():
 		return Harvestable.GONE
 	var noise := roll(cell, 32452843)
@@ -556,6 +809,34 @@ static func prop_at(cell: Vector2i) -> int:
 		if noise < edge:
 			return kind
 	return Harvestable.GONE
+
+
+## Which animal has its home on a cell, or `Critter.NONE`: a roll in ten
+## thousand against each kind's `share`, where it lives, and only on open
+## walkable ground - not on a prop, a bank, a path or in the clearing, where
+## people are. A squirrel's home also has to have a tree beside it to run up.
+static func critter_at(cell: Vector2i) -> int:
+	var dice := roll(cell, 40009) * 100 + roll(cell, 52183)
+	for kind: int in Critter.KINDS:
+		var row: Dictionary = Critter.KINDS[kind]
+		if dice >= row["share"] or not zone_at(cell) in row["zones"]:
+			continue
+		if not walkable(cell) or prop_at(cell) != Harvestable.GONE \
+				or _water_ring(cell) != 0 or on_road(cell) or in_clearing(cell):
+			return Critter.NONE
+		if row["climbs"] and refuge(cell) == cell:
+			return Critter.NONE
+		return kind
+	return Critter.NONE
+
+
+## The tree beside a cell, for a squirrel to run up - or the cell itself, which
+## means there is none.
+static func refuge(cell: Vector2i) -> Vector2i:
+	for step: Vector2i in RING:
+		if prop_at(cell + step) == Harvestable.TREE:
+			return cell + step
+	return cell
 
 
 ## Whether a cell is in the clearing round `START`.
@@ -592,7 +873,36 @@ static func ground_of(cell: Vector2i) -> Array:
 		var wet := _water_ring(cell)
 		if wet != 0:
 			return _bank(cell, wet)
-	return ground_as(cell, zone)
+	if on_road(cell):
+		var quarter := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
+		return [ROAD, Rect2(Vector2(BARE % BLOB_ROW, BARE / BLOB_ROW) * BLOB_TILE
+			+ Vector2(quarter) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
+	return ground_as(cell, ground_zone(cell))
+
+
+static var _grounds := {}
+
+
+## Which land's ground a cell is drawn with: near a frontier, often the one
+## across it. The point looked at is shoved by up to `BLEND` cells of noise at
+## the scale of a patch or two, so the two grounds meet as islands and inlets of
+## each other over a band several cells wide - each still with the ragged edge
+## every frontier gets (`look_of`) - rather than along one line. Memoised like
+## the zones.
+static func ground_zone(cell: Vector2i) -> int:
+	var known: int = _grounds.get(cell, -1)
+	if known >= 0:
+		return known
+	var zone := zone_at(cell)
+	if zone in BLENDS:
+		var patch := Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0))
+		var shove := Vector2(_smooth(patch, BLEND_SIZE, 5003) - 0.5,
+			_smooth(patch, BLEND_SIZE, 6007) - 0.5) * BLEND * 2.0
+		var other := zone_at(cell + Vector2i(shove.round()))
+		if other in BLENDS:
+			zone = other
+	_grounds[cell] = zone
+	return zone
 
 
 ## What a cell would be drawn with if it were in `zone`: the zone's own ground,
@@ -606,7 +916,7 @@ static func ground_as(cell: Vector2i, zone: int) -> Array:
 		return [ground, Rect2(Vector2.ZERO, Grid.TILE_SIZE)]
 	var patch := Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0))
 	var quarter := cell - patch * 2
-	var slot := _tile_for(patch, quarter, ZONES[zone]["lush"])
+	var slot := _tile_for(patch, quarter, zone)
 	var at := Vector2(slot % BLOB_ROW, slot / BLOB_ROW) * BLOB_TILE \
 		+ Vector2(quarter) * Grid.TILE_SIZE
 	return [ground, Rect2(at, Grid.TILE_SIZE)]
@@ -616,13 +926,56 @@ static func ground_as(cell: Vector2i, zone: int) -> Array:
 ## drawn: its zone, or `BANKED` for a cell of sand bank, which looks like none of
 ## them.
 const BANKED := -1
+## And `ROADED` for a cell of path, which looks like none of them either and
+## reaches into all of them.
+const ROADED := -2
+## What a path is drawn with: the bare face of a tileset of its own - packed
+## pale earth and pebbles - because it used to be the plain's bare face, and a
+## path through the plain was then only a patch of the plain with no grass on it.
+const ROAD := preload("res://assets/tileset_road.png")
 
 
 static func look_of(cell: Vector2i) -> int:
 	var zone := zone_at(cell)
 	if ZONES[zone]["walk"] and _water_ring(cell) != 0:
 		return BANKED
-	return zone
+	if on_road(cell):
+		return ROADED
+	return ground_zone(cell)
+
+
+## How many of a patch's sixteen lookouts (`LOOKOUTS`) are in another land,
+## memoised per patch and zone: 0 deep inside a zone, rising towards a half on
+## the frontier.
+static var _nearness := {}
+const LOOKOUTS := [4, 8]
+
+
+## A zone's `lush` where the patch is, which is its own `lush` deep inside it
+## and moves towards its `edge` as another land gets near. This is the other
+## half of a progressive frontier, and the half that does most of it: each
+## ground's two faces are already a step towards the next land - the plain's
+## bare face is earth, the moor's rich one is tufted dirt - so the plain going
+## bald and the moor growing tufts as they meet is grass, then earth, then
+## tufts, then cracked clay, with no one step between any two. A zone without an
+## `edge` keeps its `lush` right up to its frontier.
+static func _lush(patch: Vector2i, zone: int) -> int:
+	var row: Dictionary = ZONES[zone]
+	if not row.has("edge"):
+		return row["lush"]
+	var key := Vector3i(patch.x, patch.y, zone)
+	var near: float = _nearness.get(key, -1.0)
+	if near < 0.0:
+		var centre := patch * 2 + Vector2i.ONE
+		var other := 0
+		for reach: int in LOOKOUTS:
+			for step: Vector2i in RING:
+				var there := zone_at(centre + step * reach)
+				if there != zone and there in BLENDS:
+					other += 1
+		near = other / float(LOOKOUTS.size() * RING.size())
+		_nearness[key] = near
+	return roundi(lerpf(row["lush"], row["edge"], minf(1.0, near * 2.0)))
 
 
 ## Which tile of the tileset a patch wears, for the quarter of it being drawn.
@@ -630,13 +983,12 @@ static func look_of(cell: Vector2i) -> int:
 ## How rich a patch has to be is the zone of the cell asking, not of the patch, so
 ## two cells of one patch on either side of a frontier may disagree about it. They
 ## are on either side of a frontier: the ground changes there anyway.
-static func _tile_for(patch: Vector2i, quarter: Vector2i, lush: int) -> int:
-	var cut := lush / 100.0
-	if _bareness(patch) >= cut:
+static func _tile_for(patch: Vector2i, quarter: Vector2i, zone: int) -> int:
+	if not _rich(patch, zone):
 		return BARE
 	var mask := 0
 	for i in RING.size():
-		if _bareness(patch + RING[i]) < cut:
+		if _rich(patch + RING[i], zone):
 			mask |= 1 << i
 	mask = _blob(mask)
 	if mask == 255:
@@ -649,6 +1001,13 @@ static func _tile_for(patch: Vector2i, quarter: Vector2i, lush: int) -> int:
 		if mask == 255:
 			return SOLID[0]
 	return BLOB[mask]
+
+
+## Whether a patch wears the rich face, as `zone` would draw it. Each patch
+## against its own `_lush`, the neighbours too, so two patches either side of a
+## step in `_lush` agree about each other and the edge between them is drawn.
+static func _rich(patch: Vector2i, zone: int) -> bool:
+	return _bareness(patch) < _lush(patch, zone) / 100.0
 
 
 ## Each corner bit, and the two side bits it needs.
@@ -744,7 +1103,7 @@ static func _water_ring(cell: Vector2i) -> int:
 	var mask := 0
 	for i in RING.size():
 		var zone := zone_at(cell + RING[i])
-		if zone == RIO or zone == MAR:
+		if zone == RIO or zone == MAR or zone == LAGO:
 			mask |= 1 << i
 	return mask
 
@@ -756,7 +1115,7 @@ static func _water_around(cell: Vector2i) -> int:
 	for i in AROUND.size():
 		var step: Vector2i = AROUND[i]
 		var zone := zone_at(cell + step)
-		if zone == RIO or zone == MAR:
+		if zone == RIO or zone == MAR or zone == LAGO:
 			mask |= 1 << i
 	return mask
 

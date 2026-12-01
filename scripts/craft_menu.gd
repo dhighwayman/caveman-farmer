@@ -32,6 +32,10 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 @onready var _close: Button = $Center/Panel/Box/Footer/Close
 
 var _buttons := {}  # Toolkit kind -> Button
+var _costs := {}  # Toolkit kind -> the Label with its price
+var _rows := {}  # Toolkit kind -> its recipe row
+## What the bench says while he knows how to make nothing.
+var _none: Label
 var _seed_rows := {}  # Crop kind -> [Label, Button]
 var _was_focused: Control = null
 
@@ -40,8 +44,13 @@ func _ready() -> void:
 	visible = false
 	_close.pressed.connect(close)
 	_tools.tool_picked.connect(tool_picked.emit)
+	_none = Label.new()
+	_none.text = "Aún no sé hacer nada."
+	_none.modulate = COST_TONE
+	_recipes.add_child(_none)
 	for kind in Toolkit.KINDS:
-		_recipes.add_child(_build_recipe(kind))
+		_rows[kind] = _build_recipe(kind)
+		_recipes.add_child(_rows[kind])
 	_build_seeds()
 
 
@@ -62,7 +71,7 @@ func open() -> void:
 	# Focus the first thing you could actually make, so the keyboard works
 	# without reaching for the mouse. Nothing to make: nothing to focus.
 	for kind in _buttons:
-		if not _buttons[kind].disabled:
+		if _rows[kind].visible and not _buttons[kind].disabled:
 			_buttons[kind].grab_focus()
 			return
 	_close.grab_focus()
@@ -79,19 +88,33 @@ func close() -> void:
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		energy: int, most: int, day: int, house: House,
-		seeds := {}, sowing := Crop.NONE) -> void:
+		seeds := {}, sowing := Crop.NONE, taught := {}, learnt := false) -> void:
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	_shelter.text = _shelter_text(house)
+	_shelter.text = _shelter_text(house, carried)
+	# Only what he knows how to make, which is read off how far the house has
+	# got and who has taught him - a recipe he has not learnt is not greyed, it
+	# is not there.
+	var built := house.built() if house else 0
+	var any := false
+	for kind in _rows:
+		_rows[kind].visible = Toolkit.known(kind, built, taught)
+		any = any or _rows[kind].visible
+	_none.visible = not any
+	# Something learnt but nothing on offer: tools are made at the bench of the
+	# one who taught them, not anywhere.
+	_none.text = "Se hacen en el taller de quien me enseñó." if learnt \
+		else "Aún no sé hacer nada."
 	for kind in _buttons:
 		# Greyed either because the bag is short, or because the one you carry is
 		# already as good as new: a worn tool and a fresh one of the same kind is
 		# not a choice worth having, so making one you own renews it instead.
 		_buttons[kind].disabled = (not Toolkit.affordable(carried, kind)
 			or tools.get(kind, 0) >= Toolkit.KINDS[kind]["uses"])
+		_costs[kind].text = _price(Toolkit.KINDS[kind]["costs"], carried)
 	for kind in _seed_rows:
 		var count: int = seeds.get(kind, 0)
 		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
@@ -105,12 +128,21 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 ## What building the shelter would cost you next. The workshop is where you come
 ## to ask what you can afford, and a house you have to guess the price of is a
 ## house nobody builds.
-static func _shelter_text(house: House) -> String:
+static func _shelter_text(house: House, carried: Dictionary) -> String:
 	var stage := House.FLOOR if not house else house.next_stage()
 	if stage == House.DONE:
 		return "Terminado. Duerme dentro."
 	return "%s: %s" % [House.STAGES[stage]["name"],
-		Toolkit.bill(House.STAGES[stage]["costs"])]
+		_price(House.STAGES[stage]["costs"], carried)]
+
+
+## A price, and what of it you are short: "1 madera + 2 piedra (falta 1
+## piedra)". The greyed button says no; this says how far off you are.
+static func _price(costs: Dictionary, carried: Dictionary) -> String:
+	var missing := Toolkit.shortfall(carried, costs)
+	if missing.is_empty():
+		return Toolkit.bill(costs)
+	return "%s (%s)" % [Toolkit.bill(costs), Toolkit.lacking(missing).to_lower()]
 
 
 ## The seed shelf: one row per crop, with what you have of it and a button that
@@ -161,6 +193,7 @@ func _build_recipe(kind: int) -> HBoxContainer:
 	cost.modulate = COST_TONE
 	text.add_child(title)
 	text.add_child(cost)
+	_costs[kind] = cost
 	row.add_child(text)
 
 	var button := Button.new()

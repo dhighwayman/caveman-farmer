@@ -24,6 +24,10 @@ const HOE := 4
 ## and still leaves bare hands as a way to work.
 const DISCOUNT := 0.5
 
+## The `learnt` of a tool no stage of the house teaches: `House.DONE` is one past
+## the last stage, and `known` asks for more stages up than there are.
+const UNTAUGHT := House.DONE
+
 ## Everything the four differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
@@ -39,22 +43,44 @@ const DISCOUNT := 0.5
 ## how to chop: it knows that a `TREE` costs half and that it is swung *like this*,
 ## and `Player` owns what that looks like. `Player.NONE` is the same "matches
 ## nothing" value `helps` uses, for the one tool with no job of its own yet.
+##
+## `learnt` is the `House` stage after which he knows how to make it, and `idea`
+## the thought in which he works it out. He starts knowing none of them: the
+## first thing he wants is a roof, and building it is how he learns - splitting
+## stone for the floor gives him the axe and the pick, putting up walls the fire
+## he can carry and the rod, and a roof over his head the time to till. Which
+## tools he knows is not kept anywhere; it is read off how far the house has got,
+## so there is nothing to save and nothing to fall out of step with it.
+##
+## All five are `UNTAUGHT` for now. The axe and the pick came with the floor,
+## which had him wanting to make tools the moment the first stones were down,
+## and the other three still arrived as pictograms the moment their stage was
+## up. No stage of the house teaches any of them now, and the paragraph above is
+## the record of what each stage used to teach. They are learnt from people
+## instead: a villager with a `teaches` column in `Folk.KINDS` shows him one -
+## the old man, the axe - and `known`'s `taught` is who has. The other four are
+## still waiting for somebody to teach them.
 const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
-		"icon": preload("res://assets/ui/icon_fire.png")},
+		"icon": preload("res://assets/ui/icon_fire.png"),
+		"learnt": UNTAUGHT, "idea": &"idea_hoguera"},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
-		"icon": preload("res://assets/ui/icon_axe.png")},
+		"icon": preload("res://assets/ui/icon_axe.png"),
+		"learnt": UNTAUGHT, "idea": &"idea_hacha"},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
-		"icon": preload("res://assets/ui/icon_pick.png")},
+		"icon": preload("res://assets/ui/icon_pick.png"),
+		"learnt": UNTAUGHT, "idea": &"idea_pico"},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
-		"icon": preload("res://assets/ui/icon_rod.png")},
+		"icon": preload("res://assets/ui/icon_rod.png"),
+		"learnt": UNTAUGHT, "idea": &"idea_cana"},
 	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
-		"icon": preload("res://assets/ui/icon_hoe.png")},
+		"icon": preload("res://assets/ui/icon_hoe.png"),
+		"learnt": UNTAUGHT, "idea": &"idea_azada"},
 }
 
 ## What to call each resource when a recipe is read out.
@@ -80,12 +106,51 @@ static func can_pay(carried: Dictionary, costs: Dictionary) -> bool:
 	return true
 
 
+## What a bag is short of a bill: resource -> how many more, only the ones that
+## are short. Empty is "you can pay", which is `can_pay` said the other way round,
+## and the two are written next to each other so they cannot come apart.
+static func shortfall(carried: Dictionary, costs: Dictionary) -> Dictionary:
+	var missing := {}
+	for resource in costs:
+		var short: int = costs[resource] - carried.get(resource, 0)
+		if short > 0:
+			missing[resource] = short
+	return missing
+
+
+## A shortfall as one line of Spanish: "Falta 1 madera", "Faltan 2 madera y 1
+## piedra". Plural on the verb when more than one thing is missing in all, which
+## is how anybody would say it.
+static func lacking(missing: Dictionary) -> String:
+	var total := 0
+	for resource in missing:
+		total += missing[resource]
+	return ("Faltan " if total > 1 else "Falta ") + listed(missing)
+
+
+## Amounts as they would be said: "1 madera", "1 madera y 2 piedra", "2 madera,
+## 1 piedra y 1 hierba".
+static func listed(amounts: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for resource in amounts:
+		parts.append("%d %s" % [amounts[resource], RESOURCES[resource]])
+	if parts.size() == 1:
+		return parts[0]
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " y " + parts[-1]
+
+
 static func cost_text(kind: int) -> String:
 	return bill(KINDS[kind]["costs"])
 
 
 static func affordable(carried: Dictionary, kind: int) -> bool:
 	return can_pay(carried, KINDS[kind]["costs"])
+
+
+## Whether he knows how to make a tool, with `built` stages of the house up, or
+## because somebody in `taught` (tool kinds) showed him.
+static func known(kind: int, built: int, taught := {}) -> bool:
+	return taught.has(kind) or built > KINDS[kind]["learnt"]
 
 
 ## Draws a tool inside `box`, faded by `alpha`.

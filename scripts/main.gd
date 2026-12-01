@@ -88,6 +88,12 @@ const FIRE_ENERGY := 3
 ## makes a hearth worth coming back to rather than leaving behind.
 const RELIGHT := {&"wood": 2}
 
+## The most of any one material he can carry. Past it, reaching for more is a
+## man bent double wiping his brow (`Player.STRAIN`) and nothing in the bag. The
+## stores are where the rest goes: what is in them counts as yours wherever you
+## are (`_stock`), so a full bag is a walk to the carpentry, not a ceiling.
+const CARRY := 10
+
 ## How often stripping a bush turns up a seed as well as the herbs, as a
 ## percentage. This is where every seed in the game comes from to begin with:
 ## before you have a field you have bushes, and half of them are carrying
@@ -118,10 +124,30 @@ const SHOAL_REACH := 2
 ## you do not lie down.
 const FIRE_REACH := 1
 
-## How close somebody has to be before he notices them. Wider than arm's reach,
-## because you see a person across a clearing and it would be strange to walk
-## past one and think nothing until you trod on them.
-const FOLK_REACH := 3
+## How close you have to be to somebody to talk to them with the action key, in
+## pixels from feet to feet: arm's reach and a bit, a little more than a prop's
+## (`REACH`), because a person is not something you stand on.
+const TALK := 64.0
+## How close somebody coming to see you gets before they stop and wait for you
+## to speak, in pixels.
+const COME_CLOSE := 72.0
+
+## How far the action key reaches past the cell under your feet, in pixels from
+## them to the middle of the cell, and how far round from straight ahead
+## something can be and still count (a dot product: -0.2 is a little past side
+## on). See `_target`.
+const REACH := 56.0
+const AHEAD := -0.2
+## How far from your door a teacher first appears on the way to you, in cells:
+## just past the edge of the screen, so you see them walk in rather than appear.
+const COME_FROM := 16
+## How long after one teacher has taught you the next sets off, in real
+## milliseconds.
+const NEXT_TEACHER := 30000
+## How briskly they come. Faster than anybody's stroll, because they are coming
+## to see you and you are standing there waiting.
+const HURRY_PACE := 36.0
+const HURRY_FPS := 11.0
 
 ## A cell nobody is ever standing in, so that the first comparison against it
 ## always differs.
@@ -171,6 +197,9 @@ var _reach_key := []
 ## are; this says how they were laid, which is what drawing them again needs.
 var _bridges: Array[Bridge] = []
 var _carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
+## What is kept in the stores, by material: the carpentry's log stack and the
+## stoneyard's blocks. Only what has been put there, like everything else here.
+var _stored := {}
 var _tools := {}  # Toolkit kind -> uses left; only what you have actually made
 ## Crop kind -> grains of it in the bag, and which of them the hoe is set to put
 ## in the ground. Two dictionaries rather than four more entries in `_carried`,
@@ -190,7 +219,42 @@ var _held := Toolkit.NONE
 var _energy := MAX_ENERGY
 var _day := 1
 var _house: House = null
+## The teachers' own buildings, once each has shown you where theirs goes:
+## teacher (`Folk` number) -> `House`.
+var _sites := {}
+## Which of the two is going up while `_building`.
+var _site: House = null
+## The room behind the house's door, and whether he is in it. While he is, he is
+## not anywhere in the world: `_process` stops asking it where he is, and the
+## keys that act on the world have nothing to act on.
+## Every building's room (`House` kind -> `Interior`), the one he is in, the
+## building it belongs to, and whoever works there, stood in it for as long as
+## he is - a person of its own, not the one walking round outside, because
+## whoever's house it is is at home when you call.
+var _rooms := {}
+var _room: Interior = null
+var _inside_of: House = null
+var _host: Villager = null
+var _indoors := false
+## Going in or out takes a blink, and the doorway must not fire again during it.
+var _crossing := false
 var _fires := {}  # Vector2i -> Campfire
+## The animals whose homes are in the live square, by home; and when the one
+## living on a cell last ran off, so it is not back the moment you turn round.
+## Neither is saved: which rabbit has bolted is a thing of the afternoon.
+var _critters := {}  # Vector2i -> Critter
+## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
+var _seen_map := PackedByteArray()
+## Teacher (`Folk` number) -> how far their lesson has got (`Folk.COMING`,
+## `ASKING`, `TAUGHT`). Only those whose lesson has begun; saved. Which tools he
+## knows from people is read off this (`_taught`), so it is not kept twice.
+var _lessons := {}
+## When a teacher who is on their way may turn up, in real milliseconds, for the
+## ones sent for while you are out (`Folk.KINDS`' `after`): not on the heels of
+## the one before. Not saved: a loaded game sends for them at once.
+var _due := {}
+
+var _fled := {}  # Vector2i -> Clock.now()
 ## The cells a bridge has laid a deck over. Water as far as `World` is concerned,
 ## and walkable as far as your feet are, which is the whole of what a bridge is.
 var _decks := {}
@@ -235,13 +299,24 @@ func _ready() -> void:
 	_ground.flowers = flowers
 	_stand_in_front()
 	# The hearth is there before anything else, saved game or not: it is part of
-	# the place, not something you made.
+	# the place, not something you made. So is the plot the house goes on, staked
+	# out and waiting: a house with nothing built is that.
 	_place_fire(World.HEARTH)
+	_found_house(World.PLOT)
+	# Under the entities, so he is drawn over the floor.
+	_rooms = Interior.build_all()
+	for kind: int in _rooms:
+		add_child(_rooms[kind])
+		move_child(_rooms[kind], _entities.get_index())
 	_clock.phase_changed.connect(_hud.show_phase)
 	# Every two minutes, and at dawn after a night slept through, which is often
 	# enough for something that takes a day.
 	_clock.phase_changed.connect(func(_phase: int) -> void: _regrow())
 	_clock.phase_changed.connect(_send_folk)
+	# Bees are out in the day only. Theirs is a flag rather than a question,
+	# because there are as many of them as there are flowers with bees in view.
+	_clock.phase_changed.connect(func(phase: int) -> void:
+		Bees.out = not Clock.PHASES[phase]["night"])
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
@@ -292,16 +367,36 @@ func _wake() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
+	# On his feet, what he wants first: a roof, and what it takes.
+	await _player.action_hit
+	_thought.think(&"casa")
 
 
 func _process(_delta: float) -> void:
+	if _crossing:
+		return
+	if _indoors:
+		if _room.leaving(_player.position):
+			_go_out()
+			return
+		if _host:
+			_host.highlight(_person_ahead() == _host)
+		return
+	if not _building:
+		for building: House in _buildings():
+			if building.at_door(_player.position):
+				_go_in(building)
+				return
+	_tend_teachers()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
 	_mark_plot(cell)
 	_mark_reach(cell)
-	if _house:
-		_house.show_inside(_house.covers(cell))
+	for building: House in _buildings():
+		building.show_inside(building.covers(cell))
+		building.beckon(building.next_stage() == 0 and not _building
+			and Toolkit.can_pay(_stock(), building.stages()[0]["costs"]))
 
 	# Turning on the spot changes what the key would act on, so it counts as
 	# arriving somewhere new - and it has to, because a solid tree is a tree you
@@ -309,9 +404,14 @@ func _process(_delta: float) -> void:
 	var look := _player.facing_step()
 	if cell == _cell and look == _look:
 		return
+	if cell != _cell:
+		_look_around(cell)
 	_cell = cell
 	_look = look
 	var zone := World.zone_at(cell)
+	# Somewhere too small to be a place - a brook - is the place either side.
+	if World.ZONES[zone].get("quiet", false) and _zone >= 0:
+		zone = _zone
 	if zone != _zone:
 		_zone = zone
 		_arrive(zone)
@@ -337,19 +437,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("build"):
-		_on_build_requested()
+		if not _indoors:
+			_on_build_requested()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("rest"):
-		_on_rest_requested()
+		if not _indoors or _room.kind == House.HOME:
+			_on_rest_requested()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("map"):
+	if event.is_action_pressed("map") and not _indoors:
 		# Everything the map shows belongs to this file, so it is handed over
 		# rather than looked up: the screen keeps nothing between openings.
 		_map.open(_player_cell(),
-			House.footprint(_house.origin) if _house else [],
-			_fires.keys(), _decks.keys())
+			_buildings().reduce(func(cells: Array, b: House) -> Array:
+				return cells + House.footprint(b.origin), []),
+			_fires.keys(), _decks.keys(), _seen_map)
 		get_viewport().set_input_as_handled()
 		return
 	# Nine slots and nine keys, out of two tables. A kind's number is still its
@@ -381,6 +484,73 @@ func _limit_camera() -> void:
 	camera.limit_bottom = int(field.end.y + margin.y)
 
 
+## Through the door and into the room, behind a blink. The ground is hidden and
+## stops drawing, because the camera is about to be somewhere it has nothing for.
+func _go_in(building: House) -> void:
+	_crossing = true
+	await _hud.blink()
+	_indoors = true
+	_inside_of = building
+	_room = _rooms[building.kind]
+	_ground.visible = false
+	_ground.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.position = _room.arrival()
+	_player.face(Vector2.UP)
+	_frame_camera(_room.view())
+	_welcome(building)
+	_crossing = false
+
+
+## Whoever lives in this building is in, at their bench, looking at the door.
+func _welcome(building: House) -> void:
+	for who: int in _sites:
+		if _sites[who] == building and _lessons.get(who, -1) >= Folk.HOUSED:
+			_host = VillagerScene.instantiate()
+			_host.who = who
+			_host.home = Grid.world_to_cell(_room.master_spot())
+			_host.anchor = _host.home
+			# Nowhere to wander: one cell, and nobody else's to share.
+			_host.reach = 0
+			_host.can_stand = func(_cell: Vector2i) -> bool: return true
+			_host.position = _room.master_spot()
+			_entities.add_child(_host)
+			_stand_in_front()
+			return
+
+
+## And back out, in front of the door.
+func _go_out() -> void:
+	_crossing = true
+	await _hud.blink()
+	_indoors = false
+	if _host:
+		_host.queue_free()
+		_host = null
+	_ground.visible = true
+	_ground.process_mode = Node.PROCESS_MODE_INHERIT
+	_player.position = _inside_of.position + House.OUTSIDE
+	_room = null
+	_inside_of = null
+	_player.face(Vector2.DOWN)
+	_limit_camera()
+	_player.get_node("Camera2D").reset_smoothing()
+	_crossing = false
+	_call_teachers()
+
+
+## Holds the camera still on a room smaller than the screen: limits a screen
+## wide, centred on it, so there is nowhere for the camera to go.
+func _frame_camera(room: Rect2) -> void:
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var half := get_viewport().get_visible_rect().size * 0.5
+	var middle := room.get_center()
+	camera.limit_left = int(middle.x - half.x)
+	camera.limit_right = int(middle.x + half.x)
+	camera.limit_top = int(middle.y - half.y)
+	camera.limit_bottom = int(middle.y + half.y)
+	camera.reset_smoothing()
+
+
 ## Lights up whatever the action key would act on, and nothing at all when the
 ## answer is nothing.
 ##
@@ -401,7 +571,10 @@ func _aim(cell: Vector2i) -> void:
 	var aim: Node2D = null
 	var crop: Crop = _crops.get(cell)
 	var prop: Harvestable = _props.get(_target(cell))
-	if crop and crop.ripe():
+	var person := _person_ahead()
+	if person:
+		aim = person
+	elif crop and crop.ripe():
 		aim = crop
 	elif prop and prop.workable():
 		aim = prop
@@ -474,29 +647,47 @@ func _see_through(cell: Vector2i) -> void:
 
 ## The cell the action key acts on.
 ##
-## Two answers, and which one you get depends on what is there, because the two
-## kinds of work happen from different places. You stand **on** the field you are
-## tilling and **in front of** the tree you are felling - so a prop one step ahead
-## is the target if it is `reachable` (solid, or what something solid left behind),
-## and everything else is still underfoot.
+## Underfoot first: you are standing on it, so there is nothing to be ambiguous
+## about. Failing that, the nearest workable prop round you that you are more or
+## less facing - not only the one square ahead. It used to be exactly that
+## square, which meant standing *on* a pebble to pick it up and squarely in front
+## of a tree to fell it, and a step that left you half a cell off was a key that
+## did nothing. Now it is within `REACH` pixels of your feet and not behind you
+## (`AHEAD`), nearest first, with what is in front of you counting as nearer.
 ##
-## That is a real change to the oldest rule in this file, and it is what solid
-## trees cost. It was "the active cell is the one under your feet", which was only
-## ever true because you could stand in everything.
+## One thing is kept from the old rule. With a hoe, a fire or a rod in your hands,
+## the key means something about the ground you are on, so only what you could
+## not stand in (`Harvestable.reachable`) is reached for from beside it: a bush at
+## your elbow must not win over the furrow you meant to dig.
 func _target(cell: Vector2i) -> Vector2i:
-	# Underfoot first, which keeps the old rule intact wherever it still applies:
-	# you are standing on it, so there is nothing to be ambiguous about.
 	var here: Harvestable = _props.get(cell)
 	if here and here.workable():
 		return cell
-	var ahead := cell + _player.facing_step()
-	var prop: Harvestable = _props.get(ahead)
-	if prop and Harvestable.reachable(prop.kind) and prop.workable():
-		return ahead
-	return cell
+	var facing := Vector2.from_angle(_player.heading() * TAU / Player.HEADINGS)
+	var loose := _held not in [Toolkit.HOE, Toolkit.FIRE, Toolkit.ROD]
+	var best := cell
+	var nearest := INF
+	for step: Vector2i in World.RING:
+		var prop: Harvestable = _props.get(cell + step)
+		if not prop or not prop.workable():
+			continue
+		if not loose and not Harvestable.reachable(prop.kind):
+			continue
+		var off := Grid.cell_to_world(cell + step) - _player.position
+		var ahead := off.normalized().dot(facing)
+		if off.length() > REACH or ahead < AHEAD:
+			continue
+		var score := off.length() * (1.5 - ahead * 0.5)
+		if score < nearest:
+			nearest = score
+			best = cell + step
+	return best
 
 
 func _on_stepped() -> void:
+	if _indoors:
+		_sound.play(&"paso_piedra")
+		return
 	_sound.play(World.ZONES[World.zone_at(_player_cell())]["step"])
 	_footprint(_player)
 
@@ -521,6 +712,7 @@ func _chunk_of(cell: Vector2i) -> Vector2i:
 func _stream() -> void:
 	var live := _live()
 	_stream_props(live)
+	_stream_critters(live)
 	_stream_walls(live)
 	_stream_shoals(live)
 	_stream_folk(live)
@@ -543,12 +735,55 @@ func _stream_props(live: Rect2i) -> void:
 			var cell := Vector2i(x, y)
 			if _props.has(cell) or _crops.has(cell) or _fires.has(cell):
 				continue
-			if _house and _house.covers(cell):
+			if _covered(cell):
 				continue
 			var kind: int = _worked.get(cell, World.prop_at(cell))
 			if kind != Harvestable.GONE:
 				_add_prop(cell, kind)
 	_stand_in_front()
+
+
+## The animals of the live square, at home: the world says which cell has one
+## (`World.critter_at`), and this leaves out the ones that ran off less than
+## `Critter.HIDES` ago and any whose home you have since built on, dug or lit a
+## fire in.
+func _stream_critters(live: Rect2i) -> void:
+	for home: Vector2i in _critters.keys():
+		if not live.has_point(home):
+			_critters[home].queue_free()
+			_critters.erase(home)
+	var now := _clock.now()
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
+			var cell := Vector2i(x, y)
+			if _critters.has(cell):
+				continue
+			var kind := World.critter_at(cell)
+			if kind == Critter.NONE or now - _fled.get(cell, -Critter.HIDES) < Critter.HIDES:
+				continue
+			if _worked.has(cell) or _tilled.has(cell) or _crops.has(cell) \
+					or _fires.has(cell) or _covered(cell):
+				continue
+			_add_critter(cell, kind)
+	_stand_in_front()
+
+
+func _add_critter(home: Vector2i, kind: int) -> void:
+	var critter := Critter.new()
+	critter.kind = kind
+	critter.home = home
+	critter.watch = _player
+	critter.position = Grid.cell_to_world(home) + (World.prop_offset(home) * 0.5).round()
+	# Its tree, if it climbs and the tree is still a tree.
+	if Critter.KINDS[kind]["climbs"]:
+		var tree: Harvestable = _props.get(World.refuge(home))
+		if tree and tree.kind == Harvestable.TREE:
+			critter.refuge = tree.position
+	critter.fled.connect(func() -> void:
+		_fled[home] = _clock.now()
+		_critters.erase(home))
+	_entities.add_child(critter)
+	_critters[home] = critter
 
 
 ## The people whose homes are in the live square, and nobody else.
@@ -575,7 +810,10 @@ func _stream_folk(live: Rect2i) -> void:
 	# met at the hearth, already there, however long ago the afternoon began.
 	var phase: int = _clock.moment()[1]
 	for who: int in Folk.KINDS:
-		var spot: Array = Routine.at(who, phase)
+		# A teacher is nowhere until they have come to you.
+		if Folk.KINDS[who].has("teaches") and _lessons.get(who, -1) < Folk.ASKING:
+			continue
+		var spot: Array = _spot_of(who, phase)
 		if _folk.has(who) or not live.has_point(spot[0]):
 			continue
 		var person := VillagerScene.instantiate()
@@ -599,8 +837,212 @@ func _stream_folk(live: Rect2i) -> void:
 ## simply met at the new place when they next come into view.
 func _send_folk(phase: int) -> void:
 	for who: int in _folk:
-		var spot: Array = Routine.at(who, phase)
+		if _lessons.get(who, -1) == Folk.COMING:
+			continue
+		var spot: Array = _spot_of(who, phase)
 		_folk[who].go(spot[0], spot[1])
+
+
+## Marks what is on screen round `cell` as seen, for the map's mist.
+func _look_around(cell: Vector2i) -> void:
+	var side := Chart.blocks()
+	if _seen_map.size() != side.x * side.y:
+		_seen_map.resize(side.x * side.y)
+	var low := (cell - Chart.SIGHT).clamp(Vector2i.ZERO, World.SIZE - Vector2i.ONE) / Chart.FOG
+	var high := (cell + Chart.SIGHT).clamp(Vector2i.ZERO, World.SIZE - Vector2i.ONE) / Chart.FOG
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			_seen_map[y * side.x + x] = 1
+
+
+## Where somebody is for a part of the day: their routine's place, except for a
+## teacher waiting on you, who waits by your door whatever the time.
+func _spot_of(who: int, phase: int) -> Array:
+	if _lessons.get(who, -1) == Folk.ASKING:
+		return [_waiting_spot(), 0]
+	return Routine.at(who, phase)
+
+
+# --------------------------------------------------------------------------
+# People who teach
+# --------------------------------------------------------------------------
+
+## Sends for whoever is on their way to you. Called each time you step out of
+## the house, which is when a visitor would catch you.
+func _call_teachers() -> void:
+	for who: int in _lessons:
+		if _lessons[who] == Folk.COMING and not _folk.has(who):
+			_fetch(who)
+
+
+## A teacher walks in from just off the screen, from the side their home is on,
+## to wait a few steps from your door.
+func _fetch(who: int) -> void:
+	var wait := _waiting_spot()
+	var home: Vector2i = Folk.KINDS[who]["home"]
+	var side := 1 if home.x >= wait.x else -1
+	var from := _free_near(_player_cell() + Vector2i(side * COME_FROM, 0))
+	var person := VillagerScene.instantiate()
+	person.who = who
+	person.home = home
+	person.position = Grid.cell_to_world(from)
+	person.can_stand = _room_for_folk
+	person.pace = HURRY_PACE
+	person.walk_fps = HURRY_FPS
+	person.stepped.connect(_footprint.bind(person))
+	_entities.add_child(person)
+	_folk[who] = person
+	_stand_in_front()
+	person.go(wait, 0)
+
+
+## Beside the door, a few steps to the side, where a visitor neither blocks the
+## way in nor stands in the doorway.
+func _waiting_spot() -> Vector2i:
+	return _free_near(Grid.world_to_cell(_house.position + House.OUTSIDE) + Vector2i(3, 0))
+
+
+## The nearest cell to `cell` a person could stand in, looking outwards.
+func _free_near(cell: Vector2i) -> Vector2i:
+	for ring in 6:
+		for dy in range(-ring, ring + 1):
+			for dx in range(-ring, ring + 1):
+				var at := cell + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == ring and _walkable(at) \
+						and not _blocked(at):
+					return at
+	return cell
+
+
+## Every frame you are outdoors: whoever is coming to see you keeps coming,
+## wherever you have got to, until they are beside you. Then they wait for you to
+## speak to them: they came to say something, and they say it when you ask.
+func _tend_teachers() -> void:
+	for who: int in _lessons:
+		if _lessons[who] == Folk.COMING and not _folk.has(who) and not _building \
+				and Time.get_ticks_msec() >= _due.get(who, 0):
+			_fetch(who)
+	for who: int in _lessons:
+		if _lessons[who] != Folk.COMING or not _folk.has(who):
+			continue
+		var person: Villager = _folk[who]
+		if person.settled() and person.position.distance_to(_player.position) > COME_CLOSE:
+			var side := 1 if person.position.x >= _player.position.x else -1
+			person.go(_free_near(_player_cell() + Vector2i(side, 0)), 0)
+
+
+## Whoever is within talking distance and more or less in front of you, nearest
+## first, or nobody.
+func _person_ahead() -> Villager:
+	var facing := Vector2.from_angle(_player.heading() * TAU / Player.HEADINGS)
+	var best: Villager = null
+	var nearest := INF
+	var people: Array = [_host] if _indoors and _host else []
+	if not _indoors:
+		people = _folk.values()
+	for person: Villager in people:
+		var off := person.position - _player.position
+		if off.length() > TALK:
+			continue
+		if off.length() > Grid.TILE_SIZE.x and off.normalized().dot(facing) < AHEAD:
+			continue
+		if off.length() < nearest:
+			nearest = off.length()
+			best = person
+	return best
+
+
+## The action key on a person: they turn to you and say their piece, in
+## pictures. A teacher says theirs: what they want, the first time; after that,
+## either what you are still short of or - with it in your bag - nothing, because
+## you hand it over and they get on with it.
+func _talk(person: Villager) -> void:
+	_player.face(person.position - _player.position)
+	person.look_at_cell(_player_cell())
+	var who := person.who
+	var row: Dictionary = Folk.KINDS[who]
+	var state: int = _lessons.get(who, -1)
+	var site: House = _sites.get(who)
+	if state == Folk.BUILDING and site and not site.finished():
+		# What the next stage of their building takes, and that it makes it.
+		person.say([Folk.signs(site.stages()[site.next_stage()]["costs"])
+			+ [&"arrow", &"house"]])
+		return
+	if person == _host:
+		# At home, at the bench: what they make is on offer.
+		_refresh_craft()
+		_craft.open()
+		return
+	if not row.has("teaches") or state >= Folk.TAUGHT:
+		person.say([row["says"]])
+		return
+	var kind: int = row["teaches"]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	if _lessons[who] == Folk.COMING:
+		_lessons[who] = Folk.ASKING
+		person.go(Grid.world_to_cell(person.position), 1)
+		person.say(Folk.asking(kind))
+		return
+	if not Toolkit.can_pay(_stock(), costs):
+		var missing := Toolkit.shortfall(_stock(), costs)
+		_hud.deny_materials(missing)
+		person.say([Folk.signs(missing)])
+		return
+	_learn(who, person, kind, costs)
+
+
+## The lesson itself: the materials change hands, he makes the tool in front of
+## you, and it is yours - and so is knowing how. Everything that matters happens
+## at once, here, so it holds whatever becomes of the words; the walk home waits
+## for him to finish talking.
+func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
+	_take(costs)
+	_lessons[who] = Folk.TAUGHT
+	_tools[kind] = Toolkit.KINDS[kind]["uses"]
+	if _held == Toolkit.NONE:
+		_held = kind
+	_sound.play(&"craftear")
+	_show_tools()
+	_refresh_craft()
+	var tool: StringName = Folk.TOOL_SIGNS[kind]
+	person.say([Folk.signs(costs) + [&"arrow", tool], [tool]])
+	# Whoever was waiting for this lesson to be given sets off now.
+	for next: int in Folk.KINDS:
+		if Folk.KINDS[next].get("after", -1) == who and not _lessons.has(next):
+			_lessons[next] = Folk.COMING
+			_due[next] = Time.get_ticks_msec() + NEXT_TEACHER
+	await person.finished_speaking
+	if Folk.KINDS[who].has("builds"):
+		_ask_for_a_house(who)
+	elif is_instance_valid(person):
+		var spot: Array = Routine.at(who, _clock.moment()[1])
+		person.go(spot[0], spot[1])
+
+
+## The next thing a teacher wants, with the lesson given: a house of their own,
+## which you are to help put up. Its plot appears where they say - `site` in their
+## row - they draw it for you, and they go and wait by it. From then on it is
+## built like yours: `B` beside it, a stage at a time.
+func _ask_for_a_house(who: int) -> void:
+	var row: Dictionary = Folk.KINDS[who]
+	_lessons[who] = Folk.BUILDING
+	if not _sites.has(who):
+		_sites[who] = _found(row["builds"], row["site"])
+	var person: Villager = _folk.get(who)
+	if not person:
+		return
+	person.say([[&"house", &"arrow", &"plot"],
+		Folk.signs(_sites[who].stages()[0]["costs"]) + [&"arrow", &"house"]])
+	person.go(row["home"], 1)
+
+
+## Their house is up: they move in, and say what they are about now that they
+## have somewhere to be it.
+func _housed(who: int) -> void:
+	_lessons[who] = Folk.HOUSED
+	var person: Villager = _folk.get(who)
+	if person:
+		person.say([Folk.KINDS[who]["says"]])
 
 
 ## The walls, as one static body rebuilt from whatever water is nearby.
@@ -750,7 +1192,7 @@ func _player_cell() -> Vector2i:
 ## Where a villager may put a foot: anywhere a person can stand, except where you
 ## are. They are bodies now, and one stepping into your cell would shove you.
 func _room_for_folk(cell: Vector2i) -> bool:
-	return _walkable(cell) and cell != _player_cell()
+	return _walkable(cell) and cell != _player_cell() and not _blocked(cell)
 
 
 ## Whether your feet can be somewhere. `World` says what the ground is; this adds
@@ -771,7 +1213,7 @@ func _walkable(cell: Vector2i) -> bool:
 	# him; a routine that says "the hearth" means beside it.
 	if _fires.has(cell):
 		return false
-	if _house and _house.covers(cell):
+	if _covered(cell):
 		return true
 	# A tree standing in a cell is as solid as the cell being water. Read from
 	# `_worked` and not from `_props`, because `_worked` is the record of what you
@@ -794,6 +1236,11 @@ func _arrive(zone: int) -> void:
 	# Asked rather than remembered, because the jukebox already ignores being
 	# asked for what it is playing.
 	_jukebox.play(World.ZONES[zone]["music"])
+	# Where you wake is not somewhere you have arrived: a banner over the opening
+	# was a caption on the one place you have not walked into.
+	if _seen.is_empty():
+		_seen[zone] = true
+		return
 	var line := ""
 	if not _seen.has(zone):
 		_seen[zone] = true
@@ -830,29 +1277,14 @@ func _notice(cell: Vector2i) -> void:
 		return
 	if _notice_water(cell):
 		return
-	if _notice_folk(cell):
-		return
 	if _notice_field(cell):
 		return
-	# And a roof only once the workshop is an idea he has had. Being able to
-	# afford a floor comes early, and "you could build a hut" said before he has
-	# made his first tool is a menu he has no reason to open.
-	if _thought.known(&"taller") \
-			and Toolkit.can_pay(_carried, House.STAGES[House.FLOOR]["costs"]) \
-			and _thought.think(&"refugio"):
+	# A floor's worth in the bag is the moment to say where it goes. The plot
+	# pulses as well (`_process`), so the picture has somewhere to point.
+	if _house.next_stage() == House.FLOOR \
+			and Toolkit.can_pay(_stock(), House.STAGES[House.FLOOR]["costs"]) \
+			and _thought.think(&"cimientos"):
 		return
-
-
-## That there is somebody there, the first time one is close enough to talk to.
-##
-## It asks the villagers that are already streamed in rather than the table,
-## which is the difference between noticing a person and knowing one lives
-## nearby: a hut over the hill with somebody in it is not a meeting.
-func _notice_folk(cell: Vector2i) -> bool:
-	for person: Villager in _folk.values():
-		if Grid.world_to_cell(person.position).distance_to(cell) <= FOLK_REACH:
-			return _thought.think(&"gente")
-	return false
 
 
 ## What to think about the ground he is standing on, in the order the work
@@ -869,7 +1301,7 @@ func _notice_field(cell: Vector2i) -> bool:
 	if _tilled.has(cell):
 		return _thought.think(&"sembrar")
 	if not _tools.has(Toolkit.HOE):
-		return _thought.think(&"azada")
+		return _knows(Toolkit.HOE) and _thought.think(&"azada")
 	return _thought.think(&"labrar")
 
 
@@ -892,7 +1324,7 @@ func _notice_water(cell: Vector2i) -> bool:
 		var zone := World.zone_at(cell + step)
 		if zone == World.MAR:
 			sea = true
-		elif zone == World.RIO or zone == World.POZA:
+		elif zone == World.RIO or zone == World.POZA or zone == World.LAGO:
 			fresh = true
 	if not sea and not fresh:
 		return false
@@ -900,7 +1332,7 @@ func _notice_water(cell: Vector2i) -> bool:
 		return true
 	if sea and _thought.think(&"mar"):
 		return true
-	if fresh and _thought.think(&"rio"):
+	if fresh and _knows(Toolkit.ROD) and _thought.think(&"rio"):
 		return true
 	# Only once he knows what a river is for is a bridge worth thinking about.
 	return fresh and _thought.known(&"rio") and _thought.think(&"puente")
@@ -931,7 +1363,7 @@ func _sowable(cell: Vector2i) -> bool:
 	if not World.sowable(cell) or _crops.has(cell) or _props.has(cell) \
 			or _fires.has(cell):
 		return false
-	return not (_house and _house.covers(cell))
+	return not _covered(cell)
 
 
 ## Breaks the ground open, which is the half of farming that is work.
@@ -968,6 +1400,8 @@ func _till(cell: Vector2i) -> void:
 
 ## Drops a seed into an open furrow. Everything it needs has somewhere to say so.
 func _on_plant_requested() -> void:
+	if _indoors:
+		return
 	var cell := _player_cell()
 	if not _sowable(cell):
 		return
@@ -977,7 +1411,8 @@ func _on_plant_requested() -> void:
 	if not _tilled.has(cell):
 		_hud.deny_tool()
 		if not _tools.has(Toolkit.HOE):
-			_thought.think(&"azada")
+			if _knows(Toolkit.HOE):
+				_thought.think(&"azada")
 		else:
 			_thought.think(&"labrar")
 		return
@@ -1010,6 +1445,16 @@ func _on_plant_requested() -> void:
 
 
 func _on_gather_requested() -> void:
+	if _indoors:
+		_act_indoors()
+		return
+	# Somebody in front of you: the key is for them. Before anything on the
+	# ground, because you would not pick a pebble up while somebody is talking
+	# to you.
+	var person := _person_ahead()
+	if person:
+		_talk(person)
+		return
 	var cell := _player_cell()
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
@@ -1041,7 +1486,15 @@ func _on_gather_requested() -> void:
 			_till(cell)
 		return
 
+	# Something beside you rather than under you: turn to it, so the blow lands
+	# where he is looking.
+	if at != cell:
+		_player.face(Grid.cell_to_world(at) - _player.position)
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
+	# A bag full of what this gives: he reaches for it and cannot. Before the
+	# energy, which a refusal must not cost.
+	if _full(recipe["gives"]):
+		return
 	# Too worn out to swing at anything. Picking things up, planting and fishing
 	# still work, which is what stops being tired from being a dead end.
 	if recipe["action"] == Player.SWING and _tired():
@@ -1082,13 +1535,13 @@ func _on_gather_requested() -> void:
 	# Having done it the hard way is the moment to think about the easy way, and
 	# only then: an axe suggested before the first tree is a manual. The test is
 	# that the thing you were hitting is no longer what it was - a felled tree is
-	# still a prop on that cell, it is a log now, so "is it gone" would never
+	# still a prop on that cell, it is a stump now, so "is it gone" would never
 	# fire for the one case this is for.
 	var after: Harvestable = _props.get(at)
 	if helping == Toolkit.NONE and (not after or after.kind != bare):
-		if bare == Harvestable.TREE:
+		if bare == Harvestable.TREE and _knows(Toolkit.AXE):
 			_thought.think(&"hacha")
-		elif bare == Harvestable.ORE:
+		elif bare == Harvestable.ORE and _knows(Toolkit.PICK):
 			_thought.think(&"pico")
 
 
@@ -1111,7 +1564,6 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 	_sound.play(&"recoger")
 	_give_seed(still.kind, still.harvest())
 	still.queue_free()
-	_thought.think(&"cosecha")
 
 
 ## Takes one grain out of the bag, and forgets the crop entirely when that was the
@@ -1153,6 +1605,8 @@ func _sow_with(kind: int) -> void:
 	_sowing = kind
 	_show_seeds()
 	_refresh_craft()
+	# Saved while somebody was on the way: they come now, to the door he is at.
+	_call_teachers()
 
 
 func _show_seeds() -> void:
@@ -1174,7 +1628,7 @@ func _spend(amount: int) -> void:
 	# The one place energy leaves is the one place that can notice you are spent,
 	# and the first time it does is the one moment "you need a fire" is useful.
 	_player.tired = _tired()
-	if _tired():
+	if _tired() and _knows(Toolkit.FIRE):
 		_thought.think(&"cansado")
 
 
@@ -1239,6 +1693,8 @@ func _cast(cell: Vector2i) -> void:
 	# water behind you is a cast nobody would make.
 	_player.face(Vector2(_shoal_by(cell) - cell))
 	_player.fish_at(Grid.cell_to_world(_shoal_by(cell)))
+	if _full(&"fish"):
+		return
 	if not _has_energy(CAST_ENERGY) \
 			or not _player.act(Toolkit.KINDS[Toolkit.ROD]["acts"]):
 		return
@@ -1326,15 +1782,13 @@ func _cold_fire(cell: Vector2i) -> Campfire:
 ## Lights a cold hearth again. Checked in full, then the crouch, then the charge,
 ## so a refused crouch - something already playing - costs nothing.
 func _relight(fire: Campfire) -> void:
-	if not Toolkit.can_pay(_carried, RELIGHT):
-		_hud.deny_materials()
+	if not Toolkit.can_pay(_stock(), RELIGHT):
+		_hud.deny_materials(Toolkit.shortfall(_stock(), RELIGHT))
 		_thought.think(&"hoguera_apagada")
 		return
 	if not _has_energy(FIRE_ENERGY) or not _player.act(Player.PLANT):
 		return
-	for resource in RELIGHT:
-		_carried[resource] -= RELIGHT[resource]
-		_hud.show_amount(resource, _carried[resource])
+	_take(RELIGHT)
 	_spend(FIRE_ENERGY)
 
 	await _player.action_hit
@@ -1355,8 +1809,10 @@ func _on_rest_requested() -> void:
 	# twice while they play.
 	if _resting:
 		return
-	var fire := _fire_near(_player_cell())
-	if not fire:
+	# Indoors needs no fire: it is the room with the roof over it, and the
+	# whole of a night's sleep.
+	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
+	if not fire and not _indoors:
 		_hud.deny_energy()
 		_thought.think(&"sin_hoguera")
 		return
@@ -1364,13 +1820,13 @@ func _on_rest_requested() -> void:
 		return
 	_resting = true
 
-	var indoors := _house != null and _house.finished() \
-		and _house.covers(_player_cell())
+	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
 
 	# He sits down, settles, and falls asleep. Only then does the screen go: the
 	# old cut came a third of a second after the key, which read as a teleport.
 	await _player.action_hit
-	fire.burn()
+	if fire:
+		fire.burn()
 	await _hud.blink()
 
 	_clock.skip_to_dawn()
@@ -1382,6 +1838,12 @@ func _on_rest_requested() -> void:
 	_resting = false
 	if not indoors:
 		_thought.think(&"al_raso")
+	else:
+		# The first night under his own roof. The old man has seen the house go
+		# up, and comes round in the morning, when he steps out.
+		for who: int in Folk.KINDS:
+			if Folk.KINDS[who].get("comes", &"") == &"cama" and not _lessons.has(who):
+				_lessons[who] = Folk.COMING
 
 
 ## Puts up the next stage of the shelter, founding one under your feet if there is
@@ -1391,51 +1853,48 @@ func _on_rest_requested() -> void:
 func _on_build_requested() -> void:
 	var cell := _player_cell()
 
+	# Whichever building you are at that still has something to put up: yours,
+	# or Urko's once he has shown you where.
+	var site: House = null
+	for building: House in _buildings():
+		if not building.finished() and building.at_hand(cell, _player.position):
+			site = building
+			break
+
 	# The bank goes first. A house on the water's edge was never going to happen,
 	# and a bridge from anywhere else cannot, so there is nothing to be ambiguous
 	# about.
-	if not (_house and _house.covers(cell)) and _lay_bridge(cell):
+	if not site and _lay_bridge(cell):
 		return
-
-	if not _house:
-		if not _room_for_house(cell):
-			_hud.deny_materials()
-			return
-		if not _pay_for(House.STAGES[House.FLOOR]):
-			return
-		_found_house(cell)
-		_refresh_craft()
-		_raise()
-		return
-
-	var stage: int = _house.next_stage()
-	# You have to be standing in it. A house you can finish from across the field
-	# is a menu entry, not a place.
-	if stage == House.DONE or not _house.covers(cell):
+	# You have to be at it, in it or a step from it. A house you can finish from
+	# across the field is a menu entry, not a place.
+	if not site:
 		_hud.deny_materials()
 		return
-	if not _pay_for(House.STAGES[stage]):
+	if not _pay_for(site.stages()[site.next_stage()]):
 		return
 	_refresh_craft()
-	_raise()
+	_raise(site)
 
 
-## Builds the stage that has just been paid for, by walking round the plot and
+## Builds the stage that has just been paid for, by walking round the house and
 ## working at each side of it: the stage rises a quarter at a time, with every
-## blow, and goes up for good when he is back where he started.
+## blow, and goes up for good when he is back at the door. At the door and not
+## where he started, because where he started may be where a wall now stands.
 ##
 ## Paid first and built after, like every other job here, so a stage can never
 ## be half-paid; saving in the middle of it saves it as built (`_save`), because
 ## the price is already out of your bag.
-func _raise() -> void:
+func _raise(site: House) -> void:
 	_building = true
-	var stage: Dictionary = House.STAGES[_house.next_stage()]
-	var home := _player.position
-	var middle := _house.position
+	_site = site
+	var stage: Dictionary = site.stages()[site.next_stage()]
+	var middle := site.position + House.PLAN.get_center()
 	var works := House.ROUND.filter(func(spot: Array) -> bool: return spot[1]).size()
 	var done := 0
+	site.hold_open(true)
 	for spot: Array in House.ROUND:
-		var at := middle + Vector2(spot[0]) * Grid.TILE_SIZE
+		var at: Vector2 = site.position + spot[0]
 		_player.walk_to(at, BUILD_HURRY)
 		await _player.arrived
 		if not spot[1]:
@@ -1448,12 +1907,37 @@ func _raise() -> void:
 		chips.position = at.lerp(middle, 0.35)
 		_entities.add_child(chips)
 		done += 1
-		_house.rise(float(done) / works)
-	_player.walk_to(home, BUILD_HURRY)
-	await _player.arrived
-	_house.advance()
+		site.rise(float(done) / works)
+	site.hold_open(false)
+	var finished_stage := site.next_stage()
+	site.advance()
 	_building = false
+	_site = null
 	_refresh_craft()
+	for who: int in _sites:
+		if _sites[who] == site:
+			if site.finished():
+				_housed(who)
+			return
+	# What building it taught him, in pictures, one after the other.
+	for kind in Toolkit.KINDS:
+		if Toolkit.KINDS[kind]["learnt"] == finished_stage:
+			_thought.think(Toolkit.KINDS[kind]["idea"])
+
+
+## Whether he knows how to make a tool yet: read off the house, see
+## `Toolkit.KINDS`' `learnt`, and off who has taught him.
+func _knows(kind: int) -> bool:
+	return Toolkit.known(kind, _house.built(), _taught())
+
+
+## The tools somebody has shown him how to make, as a set.
+func _taught() -> Dictionary:
+	var taught := {}
+	for who: int in _lessons:
+		if _lessons[who] >= Folk.TAUGHT:
+			taught[Folk.KINDS[who]["teaches"]] = true
+	return taught
 
 
 ## Lays planks over the water in front of you, and says whether that is what the
@@ -1490,25 +1974,117 @@ func _place_bridge(span: Array, step: Vector2i) -> void:
 		_decks[deck] = true
 
 
-## Whether a house centred here would fit: on ground you can stand on, with
-## nothing already standing, growing or burning on it.
-func _room_for_house(centre: Vector2i) -> bool:
-	for cell in House.footprint(centre):
-		if not World.walkable(cell) or _props.has(cell) or _crops.has(cell) \
-				or _fires.has(cell):
-			return false
+func _found_house(centre: Vector2i) -> void:
+	_house = _found(House.HOME, centre)
+
+
+## Stakes out a building of `kind` on the ground, nothing built yet.
+func _found(kind: int, centre: Vector2i) -> House:
+	var building := House.new()
+	building.kind = kind
+	building.origin = centre
+	building.position = Grid.cell_to_world(centre)
+	# In `Entities` so the Y sort puts the walls in front of you when you are
+	# behind them, the same way it already does with the trees.
+	_entities.add_child(building)
+	_stand_in_front()
+	_ground.cover(House.footprint(centre))
+	return building
+
+
+## Your house, and Urko's workshop once there is one.
+func _buildings() -> Array:
+	return [_house] + _sites.values()
+
+
+## Whether a cell is under either of them.
+func _covered(cell: Vector2i) -> bool:
+	return _buildings().any(func(b: House) -> bool: return b.covers(cell))
+
+
+## Whether a cell is taken up by the walls of either, for people walking round.
+func _blocked(cell: Vector2i) -> bool:
+	return _buildings().any(func(b: House) -> bool: return b.blocks(cell))
+
+
+## Everything you have of each material: the bag and the stores together, which
+## is what every price is checked against and paid out of.
+func _stock() -> Dictionary:
+	var stock := {}
+	for resource: StringName in _carried:
+		stock[resource] = _carried[resource] + _stored.get(resource, 0)
+	return stock
+
+
+## Pays out of the bag first and the stores after: what is on your back is what
+## you would hand over, and the store makes up the rest.
+func _take(costs: Dictionary) -> void:
+	for resource: StringName in costs:
+		var from_bag := mini(costs[resource], _carried[resource])
+		_carried[resource] -= from_bag
+		var rest: int = costs[resource] - from_bag
+		if rest > 0:
+			_stored[resource] -= rest
+			if _stored[resource] <= 0:
+				_stored.erase(resource)
+		_show_stock(resource)
+
+
+func _show_stock(resource: StringName) -> void:
+	_hud.show_amount(resource, _stock()[resource], _carried[resource], CARRY)
+
+
+## Whether the bag has no room for any more of this, and if so, says so: he
+## strains under it, sweat flies, and the bag's count flashes.
+func _full(resource: StringName) -> bool:
+	if resource == &"" or _carried.get(resource, 0) < CARRY:
+		return false
+	if _player.act(Player.STRAIN):
+		_sweat()
+	_hud.deny_bag(resource)
 	return true
 
 
-func _found_house(centre: Vector2i) -> void:
-	_house = House.new()
-	_house.origin = centre
-	_house.position = Grid.cell_to_world(centre)
-	# In `Entities` so the Y sort puts the walls in front of you when you are
-	# behind them, the same way it already does with the trees.
-	_entities.add_child(_house)
-	_stand_in_front()
-	_ground.cover(House.footprint(centre))
+## Drops of sweat off his brow, a few, either side.
+func _sweat() -> void:
+	for i in 3:
+		var drop := Sweat.new()
+		drop.position = _player.position + Vector2(randf_range(-7.0, 7.0), -40.0)
+		drop.side = -1.0 if i % 2 == 0 else 1.0
+		drop.delay = i * 0.35
+		_entities.add_child(drop)
+
+
+## The store for a material: the finished building whose room keeps it, or null.
+func _store_for(resource: StringName) -> House:
+	for building: House in _sites.values():
+		if building.finished() and building.row()["stores"] == resource:
+			return building
+	return null
+
+
+## The action key in a room: whoever works here, if you are facing them, or
+## else the store, if you are at it - and what you carry of what it keeps goes
+## onto the heap.
+func _act_indoors() -> void:
+	var person := _person_ahead()
+	if person:
+		_talk(person)
+		return
+	var keeps: StringName = _inside_of.row()["stores"]
+	if keeps == &"" or not _room.at_store(_player.position):
+		return
+	var amount: int = _carried[keeps]
+	if amount <= 0:
+		_hud.deny_bag(keeps)
+		return
+	if not _player.act(Player.PLANT):
+		return
+	await _player.action_hit
+	_carried[keeps] -= amount
+	_stored[keeps] = _stored.get(keeps, 0) + amount
+	_sound.play(&"recoger")
+	_show_stock(keeps)
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking
@@ -1516,14 +2092,12 @@ func _found_house(centre: Vector2i) -> void:
 ## half-happen and leave you paying twice for it.
 func _pay_for(stage: Dictionary) -> bool:
 	var costs: Dictionary = stage["costs"]
-	if not Toolkit.can_pay(_carried, costs):
-		_hud.deny_materials()
+	if not Toolkit.can_pay(_stock(), costs):
+		_hud.deny_materials(Toolkit.shortfall(_stock(), costs))
 		return false
 	if not _has_energy(stage["energy"]):
 		return false
-	for resource in costs:
-		_carried[resource] -= costs[resource]
-		_hud.show_amount(resource, _carried[resource])
+	_take(costs)
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	return true
@@ -1568,13 +2142,10 @@ func _wear(kind: int) -> void:
 func _on_craft_requested(kind: int) -> void:
 	# Asked again here rather than trusting the greyed-out button: the workshop
 	# decides what to draw, this decides what happens.
-	if not Toolkit.affordable(_carried, kind):
+	if not Toolkit.affordable(_stock(), kind) or not _bench().has(kind):
 		return
 
-	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
-	for resource in costs:
-		_carried[resource] -= costs[resource]
-		_hud.show_amount(resource, _carried[resource])
+	_take(Toolkit.KINDS[kind]["costs"])
 
 	# Making one you already carry leaves it as good as new instead of handing
 	# you a second: two axes of different wear in the same pair of hands is not a
@@ -1598,8 +2169,19 @@ func _show_tools() -> void:
 
 
 func _refresh_craft() -> void:
-	_craft.show_state(_carried, _tools, _held, _energy, MAX_ENERGY, _day, _house,
-		_seeds, _sowing)
+	_craft.show_state(_stock(), _tools, _held, _energy, MAX_ENERGY, _day, _house,
+		_seeds, _sowing, _bench(), not _taught().is_empty())
+
+
+## What can be made here: whatever the one whose bench this is teaches, and
+## only at their bench. A tool is made with the one who knows how, in their
+## workshop - the axe at Urko's, the pick at Tarsa's - so out in the field the
+## workshop screen has no recipes in it.
+func _bench() -> Dictionary:
+	if not _host:
+		return {}
+	var row: Dictionary = Folk.KINDS[_host.who]
+	return {row["teaches"]: true} if row.has("teaches") else {}
 
 
 ## Dawn no longer hands your energy back - sleeping does, and where you sleep is
@@ -1609,19 +2191,21 @@ func _on_day_changed(day: int) -> void:
 	_hud.show_day(day)
 
 
+## Into the bag, as much as fits: what does not is left where it fell. The
+## refusal is asked before any work starts (`_full`), so this only clips the last
+## armful - three logs off a tree with two places left in the bag.
 func _on_gathered(resource: StringName, amount: int) -> void:
-	_carried[resource] += amount
-	_hud.show_amount(resource, _carried[resource])
+	_carried[resource] = mini(_carried[resource] + amount, CARRY)
+	_show_stock(resource)
 	# Half the bushes are carrying a seed as well as their herbs, and which seed
 	# is a roll rather than a rule: the four crops arrive in the order the field
 	# happens to hand them to you.
 	if resource == &"herb" and randi() % 100 < SEED_CHANCE:
 		_give_seed(randi() % Crop.KINDS.size(), 1)
-		_thought.think(&"semilla_hallada")
 	# The moment the bag is worth opening is the moment something in it is worth
 	# making, and this is the one function that watches the bag fill up.
 	for kind in Toolkit.KINDS:
-		if Toolkit.affordable(_carried, kind):
+		if _knows(kind) and Toolkit.affordable(_stock(), kind):
 			_thought.think(&"taller")
 			return
 
@@ -1650,16 +2234,30 @@ func _save() -> void:
 	for bridge in _bridges:
 		bridges.append([bridge.cells, bridge.step])
 	var data := {
-		"at": _player.position, "heading": _player.heading(),
+		# Indoors is not a place in the world, so a game saved there is saved at
+		# the door.
+		"at": _inside_of.position + House.OUTSIDE if _indoors else _player.position,
+		"heading": _player.heading(),
 		"energy": _energy, "carried": _carried, "tools": _tools, "held": _held,
 		"seeds": _seeds, "sowing": _sowing,
 		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
 		"crops": crops, "fires": fires, "bridges": bridges,
-		"house": [_house.origin, _house.built() + (1 if _building else 0)]
-			if _house else [],
+		"house": [_house.origin, _house.built() + (1 if _site == _house else 0)],
+		"sites": _saved_sites(),
 		"clock": _clock.moment(), "said": _thought.said(), "seen": _seen.keys(),
+		"lessons": _lessons, "seen_map": _seen_map, "stored": _stored,
 	}
 	_quit.say("Partida guardada." if SaveGame.write(data) else "No se ha podido guardar.")
+
+
+## The teachers' buildings for a save: where, and how far up - counting the
+## stage being built, which is paid for.
+func _saved_sites() -> Dictionary:
+	var out := {}
+	for who: int in _sites:
+		var site: House = _sites[who]
+		out[who] = [site.origin, site.built() + (1 if _site == site else 0)]
+	return out
 
 
 ## Puts a saved game back. Called from `_ready`, before the first frame, so the
@@ -1705,15 +2303,34 @@ func _load(data: Dictionary) -> void:
 	for laid: Array in data["bridges"]:
 		_place_bridge(laid[0], laid[1])
 	if not data["house"].is_empty():
-		_found_house(data["house"][0])
+		# A game from before the plot could have its house anywhere.
+		if data["house"][0] != _house.origin:
+			_house.queue_free()
+			_found_house(data["house"][0])
 		for i in data["house"][1]:
 			_house.advance()
 	for zone: int in data["seen"]:
 		_seen[zone] = true
 	_thought.remember(data["said"])
+	_lessons = data.get("lessons", {})
+	var sites: Dictionary = data.get("sites", {})
+	for who: int in sites:
+		_sites[who] = _found(Folk.KINDS[who]["builds"], sites[who][0])
+		for i in sites[who][1]:
+			_sites[who].advance()
+	_seen_map = data.get("seen_map", PackedByteArray())
+	_stored = data.get("stored", {})
+	# A bag from before there was a limit to it: the rest goes into the stores
+	# it would have gone into, or is lost.
+	for resource: StringName in _carried:
+		var over: int = _carried[resource] - CARRY
+		if over > 0:
+			_carried[resource] = CARRY
+			if _store_for(resource):
+				_stored[resource] = _stored.get(resource, 0) + over
 
 	for resource in _carried:
-		_hud.show_amount(resource, _carried[resource])
+		_show_stock(resource)
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_stand_in_front()

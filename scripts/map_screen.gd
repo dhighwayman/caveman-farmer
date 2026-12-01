@@ -28,15 +28,24 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	var zoom: bool = (event is InputEventKey and event.pressed and not event.echo
+		and event.physical_keycode == KEY_Z) or (event is InputEventMouseButton
+		and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,
+			MOUSE_BUTTON_WHEEL_DOWN])
+	if zoom:
+		_chart.toggle_whole()
+		get_viewport().set_input_as_handled()
+		return
 	if not (event.is_action_pressed("map") or event.is_action_pressed("ui_cancel")):
 		return
 	close()
 	get_viewport().set_input_as_handled()
 
 
-func open(you: Vector2i, house: Array, fires: Array, decks: Array) -> void:
+func open(you: Vector2i, house: Array, fires: Array, decks: Array,
+		seen := PackedByteArray()) -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_chart.show_world(you, house, fires, decks)
+	_chart.show_world(you, house, fires, decks, seen)
 	visible = true
 	get_tree().paused = true
 

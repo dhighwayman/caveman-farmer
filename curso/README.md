@@ -61,6 +61,16 @@ interesa cómo se generaron, está el apéndice al final.
 | [45](45-la-cinematica.md) | Hace 12.000 años: la cinemática del principio | Un plano pixelado que baja del cielo por las montañas hasta el páramo y se funde con el juego en la hoguera donde despiertas; las hogueras cortan el paso |
 | [46](46-cuerpos-flores-huellas.md) | Cuerpos, flores de pie, huellas y campos que tardan días | Los aldeanos tienen cuerpo, las flores se ordenan como los árboles, todos dejan huellas que se borran y los cultivos tardan días del reloj del juego |
 | [47](47-paseos-nuevos.md) | Paseos nuevos: dos piernas y la herramienta en la mano | Los seis paseos rehechos con el modo v3 de PixelLab: se ven las dos piernas de lado y la herramienta en todas las direcciones |
+| [48](48-tocones-y-menas.md) | Tocones de su árbol, menas que se gastan y un hacha | Cada árbol deja su propio tocón, la roca se va rompiendo a cada golpe y el paseo con hacha deja de llevar dos |
+| [49](49-herramienta-prados-caminos.md) | La herramienta que lleva, prados de una flor y caminos | Talar, picar y labrar con la misma herramienta que lleva en la mano; un prado es una sola flor y nada florece en tierra; caminos que unen el poblado con todo |
+| [50](50-la-casa-primero.md) | La casa primero | La parcela marcada desde el principio, pensamientos en dibujos, herramientas que se aprenden construyendo y una casa nueva que sube un dibujo por golpe |
+| [51](51-una-casa-entera.md) | Una casa entera | Tejado a cuatro aguas para que la casa no parezca un adosado, el hacha y el pico se dejan para más adelante fuera los pensamientos de los cultivos y el cartel al despertar |
+| [52](52-una-puerta-y-una-habitacion.md) | Una puerta y una habitación | Una puerta por la que cabe, una habitación interior tres veces la planta, caminos con suelo propio, andar más deprisa y ninguna herramienta enseñada |
+| [53](53-un-mundo-que-se-mueve.md) | Un mundo que se mueve | Flores que se mecen a rachas, abejas, conejos y ardillas que huyen, y lagos y riscos que hay que rodear |
+| [54](54-urko-y-la-carpinteria.md) | Urko y la carpintería | Cuánto falta, alcance más amplio, conejos a saltos, gente que habla con dibujos, Urko enseña el hacha y pide su carpintería, fronteras que se mezclan, arroyos, y un mapa con relieve, detalle y niebla |
+| [55](55-tarsa-y-la-canteria.md) | Tarsa y la cantería | La segunda maestra llega tras el hacha, enseña el pico y pide su cantería, taller y almacén de piedra |
+| [56](56-un-conejo-que-salta.md) | Un conejo que salta | Un salto dibujado con PixelLab, lienzos centrados, moverse solo en el aire y una sombra en el suelo |
+| [57](57-la-bolsa-y-los-almacenes.md) | La bolsa y los almacenes | Diez de cada cosa en la bolsa, agotarse al no poder más, habitaciones con almacén para la carpintería y la cantería, herramientas en el taller de quien te enseñó y números en los bocadillos |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios sprites |
 
 ## Cómo está escrito

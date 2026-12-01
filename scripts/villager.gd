@@ -32,6 +32,9 @@ const STANDING := Player.STANDING
 signal stepped
 const FOOTFALLS := [2, 6]
 
+## They have finished saying what they were saying (`say`).
+signal finished_speaking
+
 ## The four cells a step can go to. Diagonals are left out on purpose: a
 ## villager that can move diagonally cuts corners round a pond, and the whole
 ## reason this never needs a path is that every step is one cell it has checked.
@@ -78,6 +81,7 @@ const BLOCKED := 1.5
 var _path: Array[Vector2i] = []
 
 @onready var _sprite: Sprite2D = $Walk
+var _speech: Speech
 
 var _cell := Vector2i.ZERO
 var _row := Player.SOUTH
@@ -103,6 +107,9 @@ func _ready() -> void:
 	# it takes them to drift apart.
 	_walk_time = randf() * _sprite.hframes
 	_face(Player.SOUTH)
+	_speech = Speech.new()
+	_speech.finished.connect(finished_speaking.emit)
+	add_child(_speech)
 
 
 func _process(delta: float) -> void:
@@ -217,6 +224,31 @@ func _pick() -> void:
 	# Boxed in on all four sides. Stand still and try again in a moment rather
 	# than shoving at whatever it is: this is the case where a felled tree has
 	# not grown back yet and the way out will open on its own.
+
+
+## Brightens them while the action key would talk to them, the way a prop is lit
+## when it would work it.
+func highlight(on: bool) -> void:
+	_sprite.modulate = Color(1.3, 1.3, 1.25) if on else Color.WHITE
+
+
+## Says these rows of pictures over their head, one after another.
+func say(lines: Array) -> void:
+	_speech.say(lines)
+
+
+## Whether they have got where they were going and are standing there.
+func settled() -> bool:
+	return _path.is_empty() and position.is_equal_approx(Grid.cell_to_world(_cell))
+
+
+## Turns to face a cell, as you do to somebody you are talking to.
+func look_at_cell(cell: Vector2i) -> void:
+	if cell == _cell:
+		return
+	_face(wrapi(roundi(Vector2(cell - _cell).angle() / (TAU / Player.HEADINGS)),
+		0, Player.HEADINGS))
+	_rest = maxf(_rest, rest_max)
 
 
 func _face(row: int) -> void:

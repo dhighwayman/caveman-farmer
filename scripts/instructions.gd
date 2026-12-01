@@ -18,7 +18,7 @@ const KEYS := [
 	["Espacio / Intro", "Sembrar en el surco, del grano que tengas elegido"],
 	["E / F", "Con la caña, pescar donde el agua burbujea"],
 	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
-	["B", "Levantar el refugio, o tender un puente desde la orilla"],
+	["B", "Levantar la casa en su sitio, o tender un puente desde la orilla"],
 	["R", "Dormir hasta el amanecer, al lado de una hoguera"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
 	["I / C", "Abrir el taller: personaje, mochila y crafteo"],

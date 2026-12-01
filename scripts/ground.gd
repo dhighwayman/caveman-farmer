@@ -52,6 +52,14 @@ var _adorns := {}
 ## the ones in view exist, the same cells this draws, so a meadow is a few
 ## hundred sprites at most and they come and go as the view moves.
 var flowers: Node2D
+
+## How fast a flower sways, in frames a second; how often a gust comes, in those
+## frames; and how many frames later it reaches the next cell to the east.
+const BREEZE_FPS := 9.0
+const GUST := 54
+const LAG := 2
+var _wind := 0.0
+var _beat := -1
 ## Cell -> the flower's `Sprite2D`, for the cells in view that have one.
 var _blooms := {}
 ## Cell -> the pieces of neighbouring ground drawn over its edges, the same way.
@@ -69,12 +77,31 @@ const STEP := 2
 const WOBBLE := 6
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var wanted := _in_view()
 	if wanted != _shown:
 		_shown = wanted
 		queue_redraw()
 		_show_flowers()
+	_breeze(delta)
+
+
+## The breeze through the flowers: a gust every `GUST` beats, blowing from the
+## west, so it reaches each flower `LAG` beats per cell later than the one to its
+## left and crosses a meadow as a wave. A flower sways through its frames as the
+## gust passes and stands still at rest the rest of the time - a meadow that
+## swayed all the time, every flower on its own beat, was a meadow shivering.
+## Only on a new beat, and only the flowers in view.
+func _breeze(delta: float) -> void:
+	_wind += delta * BREEZE_FPS
+	var beat := int(_wind)
+	if beat == _beat:
+		return
+	_beat = beat
+	for cell: Vector2i in _blooms:
+		var through := posmod(beat - cell.x * LAG - World.roll(cell, 3571) % 3, GUST)
+		var bloom: Sprite2D = _blooms[cell]
+		bloom.frame_coords.x = through if through < World.DECOR_FRAMES else 0
 
 
 ## Lays soil over a cell, for good. Takes the texture rather than a name because
@@ -164,14 +191,20 @@ func _show_flowers() -> void:
 				continue
 			var bloom := Sprite2D.new()
 			bloom.texture = World.DECOR
-			bloom.region_enabled = true
-			bloom.region_rect = World.adorn_region(frame)
+			bloom.hframes = World.DECOR_FRAMES
+			bloom.vframes = int(World.DECOR.get_height() / World.DECOR_CELL.y)
+			bloom.frame_coords = Vector2i(0, frame)
 			# The node on its base, which is what it is sorted by: in the lower
 			# half of the cell, and shoved about a little like the props, so a
 			# meadow is not planted in rows.
 			bloom.position = Grid.cell_to_world(cell) \
 				+ (World.prop_offset(cell) * 0.5).round() + Vector2(0.0, 8.0)
 			bloom.offset.y = World.DECOR_CELL.y * 0.5 - World.DECOR_BASE
+			if World.roll(cell, 7727) < Bees.SHARE:
+				var bees := Bees.new()
+				bees.salt = World.roll(cell, 9091) / 100.0
+				bees.count = 1 + World.roll(cell, 6133) % 2
+				bloom.add_child(bees)
 			flowers.add_child(bloom)
 			_blooms[cell] = bloom
 
@@ -194,7 +227,8 @@ func _pick(cell: Vector2i) -> void:
 ## a few pixels into it along a ragged edge. Which one reaches into which is the
 ## zone with the higher number into the lower - any order would do, so long as
 ## it is always the same - and land always into water and into sand bank, which
-## rounds the ponds and roughens the line where the grass meets the beach.
+## rounds the ponds and roughens the line where the grass meets the beach. A
+## path reaches into everything it runs through.
 func _frontier(cell: Vector2i) -> Array:
 	var mine := World.look_of(cell)
 	var out := []
@@ -226,7 +260,20 @@ func _frontier(cell: Vector2i) -> Array:
 ## `mine`. Only land reaches, and never a bank: sand is drawn against the water
 ## it faces and has nothing to say to the cell beside it.
 func _reaches(theirs: int, mine: int) -> bool:
-	if theirs == mine or theirs == World.BANKED or not World.ZONES[theirs]["walk"]:
+	if theirs == mine or theirs == World.BANKED or mine == World.ROADED:
+		return false
+	# A path is trodden into whatever it runs through, and nothing grows back
+	# over its edge: it reaches into the land beside it and nothing reaches into
+	# it.
+	if theirs == World.ROADED:
+		return mine != World.BANKED and World.ZONES[mine]["walk"]
+	# A brook is water you can wade, but it is still water: the banks reach
+	# into it, not it into them, or it would spread into a marsh.
+	if theirs == World.ARROYO:
+		return false
+	if mine == World.ARROYO:
+		return World.ZONES[theirs]["walk"]
+	if not World.ZONES[theirs]["walk"]:
 		return false
 	if mine == World.BANKED or not World.ZONES[mine]["walk"]:
 		return true

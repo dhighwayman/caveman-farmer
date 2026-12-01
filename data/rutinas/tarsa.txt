@@ -1,0 +1,11 @@
+# La rutina de Tarsa, la cantera, que enseña a hacer picos y vive al oeste del
+# claro. No aparece hasta que Urko te ha enseñado el hacha (ver scripts/folk.gd).
+#
+#     Momento:   lugar   qué-hace
+#
+# Mira data/rutinas/ameka.txt para lo que significa cada cosa.
+
+Amanecer:   casa       pasear
+Mediodía:   casa       quieto
+Tarde:      hoguera    pasear
+Noche:      casa       quieto
