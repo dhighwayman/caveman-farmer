@@ -47,7 +47,6 @@ const SHORT_FADE := 0.5
 @onready var _moment: Label = $Clock/Box/Text/Moment
 @onready var _hotbar: ToolRow = $Hotbar/Rows/Bar/Slots
 @onready var _seedbar: ToolRow = $Hotbar/Rows/Bar/Seeds
-@onready var _notice: Notice = $Notice
 @onready var _fade: ColorRect = $Fade
 
 ## Handed over by `main.gd` rather than looked up. The HUD is a sibling of the
@@ -148,12 +147,6 @@ func show_seeds(seeds: Dictionary, sowing: int) -> void:
 		_seed.text = "Sin semillas"
 		return
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
-
-
-## Says where you have just arrived. `line` is what the place is for, and is empty
-## on every visit after the first.
-func show_place(place: String, line := "") -> void:
-	_notice.show_place(place, line)
 
 
 ## No hoe in your hands. The quick bar is what was wrong, so the quick bar is what

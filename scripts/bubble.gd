@@ -19,8 +19,8 @@ extends Control
 ## Nothing here scales - the pop is whole pixels and colour only, because pixel
 ## art tweened through fractional scales goes to mush.
 
-## How far below the top of the screen the box sits: far enough down to clear
-## the place notice, which owns the top edge, because both can be up at once.
+## How far below the top of the screen the box sits: clear of the top edge,
+## and above the caveman, who is in the middle.
 const FROM_TOP := 62.0
 
 ## The box around the pictures, and the dots under it.

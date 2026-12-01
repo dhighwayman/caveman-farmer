@@ -1461,3 +1461,9 @@ be lit the same way: PixelLab flames, a warm glow on the floor, until morning.
 "tired -> fire"; the first time he comes back to a burning fire, "fire + sleep
 -> strength"; the first time he walks into his own finished house, "house +
 sleep -> all of it".
+
+**Nothing across the top of the screen.** The zone banner went too: crossing
+into the forest changes the music and nothing else, because the forest looks
+like a forest. `notice.gd`, the zones' `note` lines and the list of places
+already seen are gone; `quiet` now only means a brook keeps the music of the
+place either side.

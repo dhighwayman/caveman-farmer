@@ -211,10 +211,9 @@ var _chunk := NOWHERE
 var _cell := NOWHERE
 ## Which way he was looking when the hints last ran.
 var _look := Vector2i.ZERO
-## Which zone you are in, and which ones you have ever been in. `-1` is no zone at
-## all, so waking up counts as arriving in the plain.
+## Which zone you are in, for its music. `-1` is no zone at all, so waking up
+## starts the plain's.
 var _zone := -1
-var _seen := {}
 
 
 func _ready() -> void:
@@ -397,7 +396,9 @@ func _process(_delta: float) -> void:
 		zone = _zone
 	if zone != _zone:
 		_zone = zone
-		_arrive(zone)
+		# Asked rather than remembered, because the jukebox already ignores
+		# being asked for what it is playing.
+		_jukebox.play(World.ZONES[zone]["music"])
 	var chunk := _chunk_of(cell)
 	if chunk != _chunk:
 		_chunk = chunk
@@ -908,30 +909,6 @@ func _prop_kind(cell: Vector2i) -> int:
 # --------------------------------------------------------------------------
 # What he notices
 # --------------------------------------------------------------------------
-
-## Says where you have just got to, and starts the music of the place.
-##
-## The name goes up every time you cross a boundary and the line under it only
-## the first time, which is the difference between a caption and a lecture: after
-## one visit you know what the forest is for.
-func _arrive(zone: int) -> void:
-	# Asked rather than remembered, because the jukebox already ignores being
-	# asked for what it is playing.
-	_jukebox.play(World.ZONES[zone]["music"])
-	# Where you wake is not somewhere you have arrived: a banner over the opening
-	# was a caption on the one place you have not walked into.
-	if _seen.is_empty():
-		_seen[zone] = true
-		return
-	var line := ""
-	if not _seen.has(zone):
-		_seen[zone] = true
-		line = World.ZONES[zone]["note"]
-	var place: String = World.ZONES[zone]["name"]
-	# The table's names are lowercase because `chart.gd` uses them in the middle
-	# of a sentence. Here one starts one.
-	_hud.show_place(place.substr(0, 1).to_upper() + place.substr(1), line)
-
 
 ## Points out whatever is worth pointing out about where you have just walked.
 ##
@@ -1788,7 +1765,7 @@ func _save() -> void:
 		"crops": crops, "fires": fires, "bridges": bridges,
 		"house": _saved_building(_house),
 		"sites": _saved_sites(),
-		"clock": _clock.moment(), "said": _thought.said(), "seen": _seen.keys(),
+		"clock": _clock.moment(), "said": _thought.said(),
 		"lessons": _village.lessons, "seen_map": _seen_map,
 		"hearth": _rooms[House.HOME].lit,
 	})
@@ -1845,8 +1822,6 @@ func _load(data: Dictionary) -> void:
 	for laid: Array in data["bridges"]:
 		_place_bridge(laid[0], laid[1])
 	_restore_building(_house, data["house"])
-	for zone: int in data["seen"]:
-		_seen[zone] = true
 	_thought.remember(data["said"])
 	_village.lessons = data["lessons"]
 	var sites: Dictionary = data["sites"]

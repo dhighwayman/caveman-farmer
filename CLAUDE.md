@@ -197,7 +197,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
 | `House.KINDS` | the buildings - your house, Urko's workshop and Tarsa's stoneyard: stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
-| `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, note, `edge` (lush near a frontier), `quiet` (no notice) |
+| `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
 | `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`), the tool they teach and the building they want (`teaches`, `builds`, `site`) |
 | `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
@@ -236,7 +236,7 @@ pushing in a seed. It also needs no key — with it in your hands, the gather ke
 plants it, the same trick the rod already pulled.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
-`tool_slot.gd`, `bubble.gd`, `speech.gd` and `notice.gd` all draw in `_draw()`. This is deliberate: a
+`tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a
 `_draw` that walks the table cannot fall out of step with it the way a hand-made
 image can. The tool icons were drawn too and are now imported (`import_art.py
 tool_icons`, a column in `Toolkit.KINDS`) — not a reversal but the same rule
@@ -245,15 +245,14 @@ beside a sprited mallet *is* the thing falling out of step. They are imported at
 22x20, the size `ToolSlot`'s box is in both the quick bar and the workshop, and
 drawn centred, so nothing is ever scaled at runtime.
 
-**Three ways of saying something, and none of them is words.** Nobody has a
+**Two ways of saying something, and neither of them is words.** Nobody has a
 language yet. A **thought** (`thought.gd`, drawn by `bubble.gd`) is something he
 notices, in pictograms (`Thought.HINTS`' `draws`): a beat of slow motion, then
 it drifts off, once ever. **Speech** (`speech.gd`) is a balloon over whoever or
 whatever is asking: a villager, a building wanting its materials, a cold fire
 wanting its wood (`hold`/`release` for the ones that keep asking while you are
-near). A **notice** (`notice.gd`) is a place: the zone's name across the top,
-fading itself out. The old lesson cards (a key on a card, the world paused) are
-gone, and so are thoughts in words.
+near). Nothing is written across the top of the screen: the zone-name banner
+(`notice.gd`), the old lesson cards and thoughts in words are all gone.
 
 **Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
 `craft_menu.tscn`, `instructions.tscn` — each with `open()`/`close()`, and
@@ -488,7 +487,7 @@ piece of deck per cell (`bridge.png`), turned a quarter for a north-south span.
 (memoised, noise-bent, `ROAD_HALF` wide, only on `ROAD_ON` dry land) makes a
 cell draw the bare face of its own tileset (`World.ROAD`, `tileset_road.png`), look like `World.ROADED` so its
 edge reaches ragged into everything (`ground.gd`'s `_reaches`), and grow no prop,
-flower or crop. Music and notices ignore it.
+flower or crop. The music ignores it.
 
 **Adornments** (`World.ADORNS`, `decor.png`) are flowers and the like that are only
 walked over: no body, but a `Sprite2D` each, Y-sorted in `Entities/Flowers` so
@@ -569,7 +568,7 @@ noise warps); `ground_zone` draws a cell with a land up to `BLEND` cells off,
 `lush` to its `edge` as other lands near (sixteen lookouts, memoised per patch
 and zone); `_tile_for` asks `_rich` per neighbour so steps in lush still draw
 edges. `World.STREAMS` are wadeable `ARROYO` lines (`_near_line`, shared with
-the paths); `quiet` zones keep `_arrive` silent and the banks reach into them.
+the paths); `quiet` zones do not change the music and the banks reach into them.
 
 **The map screen** opens on `map_detail.png` (4 px a cell, every prop) through
 `Chart.WINDOW`, panned with the move keys; `Z`/wheel toggles the 420 px whole

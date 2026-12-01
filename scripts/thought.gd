@@ -15,9 +15,8 @@ extends CanvasLayer
 ##   actually said it - so the caller can try several in order of importance and
 ##   stop at the first that was news.
 ##
-## Two ways of saying something live elsewhere, and are not this. Where you are
-## is a caption: `Notice`, a banner that fades itself out, its words in
-## `World.ZONES`. What somebody else says is theirs: `Speech`, over their head.
+## The other way of saying something lives elsewhere, and is not this: what
+## somebody - or something - else says is theirs, `Speech`, over its head.
 
 ## Every thought the game has, in roughly the order you meet them.
 ##
