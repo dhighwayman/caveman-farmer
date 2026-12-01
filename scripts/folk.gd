@@ -9,7 +9,7 @@ extends RefCounted
 ## has with its place in the quick bar, so there is nothing to keep in sync
 ## between this table and a directory listing.
 ##
-## There are five rows, every one of them a teacher, and that is on purpose:
+## There are six rows, every one of them a teacher, and that is on purpose:
 ## the sheets are commissioned one at a time, from PixelLab at the player's own
 ## 48-pixel canvas so that a grown villager stands as tall as he does, and a
 ## villager joins the table when the art for that villager exists. Eighteen more
@@ -77,27 +77,41 @@ extends RefCounted
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
 const KINDS := {
-	FISHER: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4,
-		"says": [&"rod"], "teaches": Toolkit.ROD, "after": MASON},
-	FARMER: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"campo", "roam": 5,
-		"says": [&"hoe", &"plot"], "teaches": Toolkit.HOE, "after": FISHER},
-	ELDER: {"name": "Urko", "home": Vector2i(102, 187), "focus": &"herramientas",
-		"roam": 3, "says": [&"wood", &"arrow", &"axe"], "teaches": Toolkit.AXE,
-		"builds": House.WORKSHOP, "site": Vector2i(102, 184), "comes": &"cama"},
-	MASON: {"name": "Tarsa", "home": Vector2i(79, 181), "focus": &"piedra",
-		"roam": 3, "says": [&"stone", &"arrow", &"pick"], "teaches": Toolkit.PICK,
-		"builds": House.STONEYARD, "site": Vector2i(79, 178), "after": ELDER},
-	FIREKEEPER: {"name": "Ruma", "home": Vector2i(92, 176), "focus": &"fuego",
+	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
+		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
+		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON},
+	FARMER: {"name": "Bruk", "home": World.VILLAGE[&"granero"] + DOORSTEP,
+		"focus": &"campo", "roam": 5, "says": [&"hoe", &"plot"], "teaches": Toolkit.HOE,
+		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER},
+	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
+		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
+		"site": World.VILLAGE[&"carpintería"], "comes": &"cama"},
+	MASON: {"name": "Tarsa", "home": World.VILLAGE[&"cantería"] + DOORSTEP,
+		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
+		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
+		"site": World.VILLAGE[&"cantería"], "after": ELDER},
+	FIREKEEPER: {"name": "Ruma", "home": Vector2i(93, 177), "focus": &"fuego",
 		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER},
+	HUNTER: {"name": "Dako", "home": World.VILLAGE[&"ahumadero"] + DOORSTEP,
+		"focus": &"caza", "roam": 4, "says": [&"spear"], "teaches": Toolkit.SPEAR,
+		"builds": House.SMOKEHOUSE, "site": World.VILLAGE[&"ahumadero"],
+		"after": FIREKEEPER},
 }
 
-## The fisherwoman, who teaches the rod once Tarsa has taught the pick; the
-## farmer, who teaches the hoe after her; and the fire-keeper, who teaches the
-## fire you can carry last. None of the three builds anything: they make what
-## they teach wherever you find them.
+## Where somebody who builds lives before their building is up: on the doorstep
+## of its plot, three cells in front of its middle.
+const DOORSTEP := Vector2i(0, 3)
+
+## The fisherwoman, who teaches the rod once Tarsa has taught the pick and wants
+## a fishing hut by the pond; the farmer, who teaches the hoe after her and
+## wants a granary; and the fire-keeper, who teaches the fire you can carry and
+## builds nothing - she makes it wherever you find her.
 const FISHER := 0
 const FARMER := 1
 const FIREKEEPER := 22
+## The hunter, who comes last of all and teaches the spear.
+const HUNTER := 23
 
 ## The old man who lives at the edge of the clearing. Twenty, past the numbers
 ## kept for those waiting on their art, so his sheet (`villager_20.png`) takes
@@ -118,27 +132,12 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## Materials as pictures: each kind once, with how many in front of it as a
-## number and a multiplier (`Speech` draws an int as "12x"), and `plus` between
-## kinds. It used to be one picture per piece, so that nobody had to have
-## invented numbers - which was true to the age and unreadable at twelve logs.
-static func signs(amounts: Dictionary) -> Array:
-	var row := []
-	for resource: StringName in amounts:
-		if not row.is_empty():
-			row.append(&"plus")
-		if amounts[resource] > 1:
-			row.append(amounts[resource])
-		row.append(resource)
-	return row
-
-
 ## What a teacher draws when you first talk to them: the tool, and then what it
 ## is made of making it. The bill is the tool's own row, so the pictures and the
 ## price cannot disagree.
 static func asking(kind: int) -> Array:
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,

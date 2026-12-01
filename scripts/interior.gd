@@ -16,13 +16,13 @@ extends Node2D
 ## about where he is while he is in one.
 ##
 ## Every building has one now, and they are rows of `ROOMS`, keyed by
-## `House.KINDS`: your hut, Urko's carpentry and Tarsa's stoneyard. Each is one
-## PixelLab `create_room`, used as it came: walls, floor and furniture painted
-## together. Which is why the furniture needs `blocks` - a room picture has no
-## idea what can be walked through. The two workshops have two things the hut
-## does not: a `store`, the heap their material is kept in - the log stack, the
-## stacked blocks - which is where you put down what you carry, and a `master`
-## spot, where whoever works there is standing when you come in. The hut has a
+## `House.KINDS`: your hut and the five the teachers want. Each is one PixelLab
+## `create_room`, used as it came: walls, floor and furniture painted together.
+## Which is why the furniture needs `blocks` - a room picture has no idea what
+## can be walked through. The teachers' rooms have two things the hut does not:
+## a `store`, the heap what they deal in is kept in - logs, cut blocks, seed,
+## fish, meat - which is where you put down what you carry, and a `master` spot,
+## where whoever works there is standing when you come in. The hut has a
 ## `hearth`: the ring of stones in the middle of the floor, which takes a couple
 ## of logs to light (`main.gd`'s `_light_hearth`) and burns until you sleep.
 
@@ -49,7 +49,12 @@ const WALLS := [
 ## straw bed is left out, it is for lying on. The carpentry: the workbench, the
 ## sawhorse, the chopping stump and the log stack, which is its store. The
 ## stoneyard: the stone table, the water trough, a block to sit on, a boulder
-## waiting to be split, and the stacked cut blocks, its store.
+## waiting to be split, and the stacked cut blocks, its store. The granary: its
+## jars and sacks of seed by the left wall (the store), baskets, a big pot and a
+## quern. The fishing hut: the baskets of fish (the store), the drying racks, the
+## fire pit, a pot, the nets, a stump and a bucket. The smokehouse: the racks of
+## meat along the back wall (the store), the tripod, the fire ring, the hides,
+## the spears and the baskets.
 const ROOMS := {
 	House.HOME: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
@@ -63,6 +68,19 @@ const ROOMS := {
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
 			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22)],
 		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF},
+	House.GRANARY: {"picture": preload("res://assets/interior/granary.png"),
+		"blocks": [Rect2(18, 62, 52, 28), Rect2(16, 132, 54, 40), Rect2(108, 60, 54, 16),
+			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74)],
+		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF},
+	House.FISHERY: {"picture": preload("res://assets/interior/fishery.png"),
+		"blocks": [Rect2(16, 110, 32, 84), Rect2(102, 140, 56, 26), Rect2(20, 80, 64, 10),
+			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
+			Rect2(44, 200, 32, 24), Rect2(78, 210, 20, 14)],
+		"store": Rect2(16, 96, 34, 98), "master": Vector2(176, 112), "hearth": Vector2.INF},
+	House.SMOKEHOUSE: {"picture": preload("res://assets/interior/smokehouse.png"),
+		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
+			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
+		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
@@ -189,7 +207,7 @@ func ask(on: bool, wants: Dictionary) -> void:
 	if wanted.is_empty():
 		_asking.release()
 	else:
-		_asking.hold(Folk.signs(wanted) + [&"arrow", &"fire"])
+		_asking.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
 
 
 ## Whether he is near enough to the hearth for it to ask.

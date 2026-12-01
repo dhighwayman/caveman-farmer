@@ -11,7 +11,7 @@ extends Node2D
 ## standing, and walks with them, being their child.
 ##
 ## A row can hold numbers as well as pictures: an int is drawn as "3x", the count
-## of the picture after it (`Folk.signs`), painted like the pictures are.
+## of the picture after it (`Speech.signs`), painted like the pictures are.
 ##
 ## It is read, not lit: the world's tint (`Clock.tint`) is undone over it, so a
 ## building asking at dusk asks in the same pale rock as the thought at the top
@@ -83,6 +83,21 @@ func _process(_delta: float) -> void:
 	var tint := Clock.tint
 	self_modulate = Color(1.0 / maxf(tint.r, 0.01), 1.0 / maxf(tint.g, 0.01),
 		1.0 / maxf(tint.b, 0.01))
+
+
+## Materials as pictures: each kind once, with how many in front of it as a
+## number and a multiplier (drawn as "12x", painted like the pictures), and `plus` between
+## kinds. It used to be one picture per piece, so that nobody had to have
+## invented numbers - which was true to the age and unreadable at twelve logs.
+static func signs(amounts: Dictionary) -> Array:
+	var row := []
+	for resource: StringName in amounts:
+		if not row.is_empty():
+			row.append(&"plus")
+		if amounts[resource] > 1:
+			row.append(amounts[resource])
+		row.append(resource)
+	return row
 
 
 ## Says these rows of pictures, one after the other. Saying something new cuts

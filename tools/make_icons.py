@@ -2,7 +2,7 @@
 """Draws the icons that no generated image gave us, into assets/ui/.
 
 The other three counters came out of `import_art.py icons`, and three of the four
-tools out of `import_art.py tool_icons`. The fish and the fishing rod are here
+tools out of `import_art.py tool_icons`. The fish, the meat, the fishing rod, the hoe and the spear are here
 because asking a model for one small icon, keying out what came back and fixing
 it is more work than placing 200 pixels — the same trade `make_font.py` makes for
 its glyphs.
@@ -144,8 +144,70 @@ HOE = [
     "..................",
 ]
 
+# The spear: the longest thing he carries, so the full diagonal of the box, with
+# a knapped flint head lashed to the top. The head is a leaf - widest a third of
+# the way up - which is what stops it reading as the pick's spike.
+SPEAR = [
+    "..............sss.",
+    ".............sssk.",
+    "............ssskk.",
+    "...........ssskk..",
+    "...........cskk...",
+    "..........wcc.....",
+    ".........wwd......",
+    "........wwd.......",
+    ".......wwd........",
+    "......wwd.........",
+    ".....wwd..........",
+    "....wwd...........",
+    "...wwd............",
+    "..wwd.............",
+    ".wwd..............",
+    ".wd...............",
+    "..................",
+    "..................",
+]
+
+# A haunch: dark red meat round a pale knuckle of bone sticking out at the lower
+# left, the shape every picture of meat in any game has, because it is the one
+# that says "meat" and not "a red stone".
+MEAT_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "d": (128, 40, 34, 255),     # the meat in shadow
+    "m": (176, 62, 48, 255),     # the meat
+    "l": (214, 108, 84, 255),    # where the light catches it
+    "f": (236, 214, 176, 255),   # the fat round its edge
+    "b": (232, 226, 210, 255),   # bone
+    "k": (188, 180, 160, 255),   # bone in shadow
+}
+MEAT = [
+    "......................",
+    "......................",
+    "...........fffff......",
+    ".........ffmmmmmff....",
+    "........fmmllllmmmf...",
+    ".......fmmlllllmmmdf..",
+    "......fmmmlllmmmmmdf..",
+    "......fmmmmmmmmmmmdf..",
+    "......fmmmmmmmmmmddf..",
+    ".......fmmmmmmmmmddf..",
+    ".......fdmmmmmmmddf...",
+    "........fdmmmmmddf....",
+    ".......kbfdddddff.....",
+    "......kbbbfffff.......",
+    ".....bbbk.............",
+    "...bbbbk..............",
+    "..bbbbk...............",
+    "..bbbk................",
+    "...bk.................",
+    "......................",
+    "......................",
+    "......................",
+]
+
 ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE),
-         ("icon_hoe", HOE, TOOL_PALETTE)]
+         ("icon_hoe", HOE, TOOL_PALETTE), ("icon_spear", SPEAR, TOOL_PALETTE),
+         ("icon_meat", MEAT, MEAT_PALETTE)]
 
 
 def to_frame(rows, palette):

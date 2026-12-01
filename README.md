@@ -1489,3 +1489,40 @@ stone in the bag and no clue why.
 Buildings now take from the stores too, after the bag: what you put on the log
 stack counts for every price, a building's included, instead of only for tools
 and bridges.
+
+**Prices live with the bag.** The sums every price is checked with - whether
+you have enough (`Bag.enough`), what you are short (`Bag.missing`), and how a
+bill or a shortfall is said (`bill`, `lacking`) - lived in `Toolkit`, the tools'
+table, although the bag, the HUD and the buildings ask them long before there
+is a tool. They are statics of `Bag` now, which is where what you have is.
+
+## A village, a pond and a hunter
+
+**The buildings are a village.** They stood where each teacher happened to
+want one. They are now two rows of three either side of the square the hearth
+is in (`World.VILLAGE`): the stoneyard, the house and the carpentry face the
+square from the north; the fishing hut, the smokehouse and the granary stand
+to the south, on the way to a pond - a small lake a short walk south-west,
+because the river is a long way to go to learn to fish. The paths leave from
+the east end of the square instead of running through the middle of it.
+
+**Every teacher who deals in something keeps it.** Ameka wants a fishing hut
+and Bruk a granary, with a store each - fish on the racks, seed in the jars -
+and a new teacher, Dako the hunter (PixelLab, the last to come), teaches the
+spear and wants a smokehouse for meat. The three were drawn with three
+pictures each rather than six, at ten generations a picture.
+
+**Seed has a bag limit**, ten of each crop like every material, and the granary
+takes all of it at once; sowing spends from the bag first and the granary after.
+
+**Hunting.** The spear is the sixth tool (keys 1-6, seeds moved to 7-0). With
+it in hand, `E` throws it at the nearest animal in range - a new PixelLab throw
+for the caveman, a walk carrying it, and the spear flying as a `Handover` - and
+a hit is meat, the fifth material: two off a rabbit, one off a squirrel. A
+running animal is harder to hit than a sitting one.
+
+**A teacher's bench is theirs.** Talking to one who has taught you opens their
+bench - their face, their name, what they make and what you are short of -
+instead of your inventory with their tool in a corner of it. The inventory
+(`I`) is only yours now. And the store's heap lights up when `E` would put
+something on it, and wins over a teacher standing beside it.

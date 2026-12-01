@@ -16,6 +16,7 @@
 # el día.
 
 Amanecer:   casa       pasear
+Mediodía:   laguna     quieto
 Tarde:      hoguera    quieto
 Atardecer:  hoguera    pasear
 Noche:      casa       quieto

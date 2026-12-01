@@ -12,8 +12,8 @@ extends CanvasLayer
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
 	["E / F", "Talar, romper, recoger o cosechar lo que pisas"],
-	["1 - 5", "Coger o dejar una herramienta de la barra"],
-	["6 - 9", "Elegir de qué grano sale la próxima semilla"],
+	["1 - 6", "Coger o dejar una herramienta de la barra"],
+	["7 - 0", "Elegir de qué grano sale la próxima semilla"],
 	["E / F", "Con la azada, abrir un surco en la tierra"],
 	["Espacio / Intro", "Sembrar en el surco, del grano que tengas elegido"],
 	["E / F", "Con la caña, pescar donde el agua burbujea"],
@@ -21,7 +21,7 @@ const KEYS := [
 	["B", "Levantar la casa en su sitio, o tender un puente desde la orilla"],
 	["R", "Dormir hasta el amanecer, al lado de una hoguera"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
-	["I / C", "Abrir el taller: personaje, mochila y crafteo"],
+	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
 ]
 

@@ -105,7 +105,7 @@ func ask(on: bool, wants: Dictionary) -> void:
 	if wanted.is_empty():
 		_asking.release()
 	else:
-		_asking.hold(Folk.signs(wanted) + [&"arrow", &"fire"])
+		_asking.hold(Speech.signs(wanted) + [&"arrow", &"fire"])
 
 
 func _process(delta: float) -> void:

@@ -18,13 +18,14 @@ const AXE := 1
 const PICK := 2
 const ROD := 3
 const HOE := 4
+const SPEAR := 5
 
 ## What the right tool takes off the price of a job. Half, because energy is the
 ## only real currency in the game: halving it is reason enough to carry an axe,
 ## and still leaves bare hands as a way to work.
 const DISCOUNT := 0.5
 
-## Everything the five differ in. `costs` is what making one takes out of your
+## Everything the six differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
 ## with no harvestable at all — and `acts` how the caveman moves while using it.
@@ -68,70 +69,18 @@ const KINDS := {
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
 		"sign": &"hoe"},
+	SPEAR: {"name": "Lanza", "costs": {&"wood": 2, &"stone": 1},
+		"uses": 15, "helps": Harvestable.GONE, "acts": Player.THROW,
+		"icon": preload("res://assets/ui/icon_spear.png"),
+		"sign": &"spear"},
 }
 
-## What to call each resource when a recipe is read out.
-const RESOURCES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba"}
-
-
-## A bill of materials as one line of text: "1 madera + 2 piedra". Takes the costs
-## rather than a kind, because the house's building stages are priced in the same
-## materials and there is no reason for them to be read out differently.
-static func bill(costs: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for resource in costs:
-		parts.append("%d %s" % [costs[resource], RESOURCES[resource]])
-	return " + ".join(parts)
-
-
-## Whether a bag holds enough. Lives here rather than in each of the places that
-## ask, so a greyed-out button and the refusal behind it can never disagree.
-static func can_pay(carried: Dictionary, costs: Dictionary) -> bool:
-	for resource in costs:
-		if carried.get(resource, 0) < costs[resource]:
-			return false
-	return true
-
-
-## What a bag is short of a bill: resource -> how many more, only the ones that
-## are short. Empty is "you can pay", which is `can_pay` said the other way round,
-## and the two are written next to each other so they cannot come apart.
-static func shortfall(carried: Dictionary, costs: Dictionary) -> Dictionary:
-	var missing := {}
-	for resource in costs:
-		var short: int = costs[resource] - carried.get(resource, 0)
-		if short > 0:
-			missing[resource] = short
-	return missing
-
-
-## A shortfall as one line of Spanish: "Falta 1 madera", "Faltan 2 madera y 1
-## piedra". Plural on the verb when more than one thing is missing in all, which
-## is how anybody would say it.
-static func lacking(missing: Dictionary) -> String:
-	var total := 0
-	for resource in missing:
-		total += missing[resource]
-	return ("Faltan " if total > 1 else "Falta ") + listed(missing)
-
-
-## Amounts as they would be said: "1 madera", "1 madera y 2 piedra", "2 madera,
-## 1 piedra y 1 hierba".
-static func listed(amounts: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for resource in amounts:
-		parts.append("%d %s" % [amounts[resource], RESOURCES[resource]])
-	if parts.size() == 1:
-		return parts[0]
-	return ", ".join(parts.slice(0, parts.size() - 1)) + " y " + parts[-1]
-
-
 static func cost_text(kind: int) -> String:
-	return bill(KINDS[kind]["costs"])
+	return Bag.bill(KINDS[kind]["costs"])
 
 
 static func affordable(carried: Dictionary, kind: int) -> bool:
-	return can_pay(carried, KINDS[kind]["costs"])
+	return Bag.enough(carried, KINDS[kind]["costs"])
 
 
 ## Draws a tool inside `box`, faded by `alpha`.

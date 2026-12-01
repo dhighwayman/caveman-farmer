@@ -301,10 +301,14 @@ const STREAM_HALF := 0.95
 ## The places you cannot go, which are what make the map somewhere to find
 ## your way round rather than an open field: lakes, and crags of piled rock.
 ## Each is a blob like the bog - a centre in cells and a half-size - with the same
-## wobbling edge, and none of them is anywhere near the clearing or across a path.
-## A lake is water with a sand bank, like the river, and has fish; a crag is rock
-## you walk round.
+## wobbling edge, and none of them is across a path. A lake is water with a sand
+## bank, like the river, and has fish; a crag is rock you walk round.
+##
+## The first lake is the village's pond, a short walk south-west of the hearth:
+## the river is a long way to go to learn to fish, and the fisherwoman's hut
+## stands at the end of the village nearest it.
 const LAKES := [
+	[Vector2i(73, 196), Vector2(5.0, 3.5)],
 	[Vector2i(28, 200), Vector2(9.0, 6.0)], [Vector2i(30, 90), Vector2(7.0, 5.0)],
 	[Vector2i(185, 258), Vector2(8.0, 5.0)],
 ]
@@ -324,7 +328,7 @@ const START := Vector2i(89, 178)
 ## in cells and not a zone, because it is the plain - same grass, same seed - with
 ## the trees and boulders taken off it; and its edge is ragged a cell or two
 ## either way, so the woods round it do not stop on a circle.
-const CLEARING := 14.0
+const CLEARING := 16.0
 
 ## The hearth in the middle of it, the one fire that was there before you were:
 ## you wake up beside it. One cell east of where you lie, so the first thing you
@@ -332,11 +336,24 @@ const CLEARING := 14.0
 const HEARTH := START + Vector2i(1, 0)
 
 ## Where the house goes: the middle of a five-cell square a few steps north of
-## where you wake, in the clearing and in sight from the first moment. It is
+## where you wake, in the clearing and in sight from the first moment - the
+## middle of the village's north row (`VILLAGE`). It is
 ## marked out - a square of trodden earth, a stake at each corner - from the
 ## start, because the first thing he wants is a roof and the first thing the
 ## player needs is to know where it will stand.
-const PLOT := START + Vector2i(0, -6)
+const PLOT := START + Vector2i(0, -7)
+
+## The village: two rows of three plots either side of the square the hearth is
+## in, every building facing south as PixelLab drew them. The north row looks
+## onto the square - the stoneyard, your house, the carpentry - and the south
+## row onto the way to the pond - the fishing hut, the smokehouse, the granary.
+## Each teacher's `site` in `Folk.KINDS` is one of these; written out here so
+## the rows are seen as rows, and the paths and the pond are laid round them.
+const VILLAGE := {
+	&"cantería": Vector2i(81, 171), &"casa": PLOT, &"carpintería": Vector2i(97, 171),
+	&"pesquero": Vector2i(81, 186), &"ahumadero": Vector2i(89, 186),
+	&"granero": Vector2i(97, 186),
+}
 
 ## The paths: trodden earth from the village out to everywhere worth going, so
 ## the world has a way through it and a reason to go one way rather than another.
@@ -352,16 +369,17 @@ const PLOT := START + Vector2i(0, -6)
 ## `ROAD`, trodden earth of its own, with its edges reaching ragged into the grass
 ## the way every frontier does (`ROADED`).
 const ROADS := [
-	# North, through the village street, over the western ford and into the wood.
-	[Vector2i(97, 178), Vector2i(98, 168), Vector2i(95, 155), Vector2i(91, 140),
+	# North, out of the east end of the square, over the western ford and into
+	# the wood.
+	[Vector2i(102, 178), Vector2i(104, 168), Vector2i(95, 155), Vector2i(91, 140),
 		Vector2i(89, 128), Vector2i(89, 108), Vector2i(86, 98), Vector2i(78, 90),
 		Vector2i(70, 82), Vector2i(60, 72)],
 	# East, along the plain, over the eastern ford and up to the quarry.
-	[Vector2i(98, 168), Vector2i(110, 160), Vector2i(122, 151), Vector2i(150, 146),
+	[Vector2i(104, 168), Vector2i(110, 160), Vector2i(122, 151), Vector2i(150, 146),
 		Vector2i(178, 139), Vector2i(190, 130), Vector2i(191, 108), Vector2i(182, 97),
 		Vector2i(168, 91), Vector2i(172, 80), Vector2i(175, 75)],
 	# South, across the moor to the beach.
-	[Vector2i(97, 178), Vector2i(98, 194), Vector2i(115, 212), Vector2i(145, 227),
+	[Vector2i(102, 178), Vector2i(103, 194), Vector2i(115, 212), Vector2i(145, 227),
 		Vector2i(180, 236), Vector2i(215, 239), Vector2i(238, 237)],
 	# A branch off the east road into the marsh.
 	[Vector2i(178, 139), Vector2i(196, 141), Vector2i(206, 149), Vector2i(212, 158)],

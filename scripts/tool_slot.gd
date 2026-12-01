@@ -55,10 +55,11 @@ const PADDING := 3.0
 const TOOL := 0
 const SEED := 1
 
-## Where the seed keys start. Five tools take `1` to `5`, so the four crops take
-## `6` to `9` - which is why a kind's number can still be its key with two tables
-## sharing one row of keys, and why there is no tenth of anything.
-const SEED_KEY := 6
+## Where the seed keys start. Six tools take `1` to `6`, so the four crops take
+## `7` to `0` - the tenth key, written `0` the way the keyboard has it - which is
+## why a kind's number can still be its key with two tables sharing one row of
+## keys, and why there is no eleventh of anything.
+const SEED_KEY := 7
 
 ## What this slot is for, and which of the two tables that means. Set both before
 ## adding the node to the tree.
@@ -109,7 +110,7 @@ func _draw() -> void:
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
 		draw_string(font, Vector2(0.0, font.get_ascent(font_size)),
-			str(key()), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
+			str(key() % 10), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
 			FRAME_HELD if _held else KEY)
 
 	var box := Rect2(0.0, top, WIDTH, BOX_HEIGHT)

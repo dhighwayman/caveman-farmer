@@ -170,6 +170,38 @@ const STONEYARD_STAGES := [
 		"acts": Player.SWING, "chips": Puff.STONE},
 ]
 
+## The three stores the later teachers want, a picture a stage (`blows` 1): the
+## first teachers' buildings have two pictures a stage, and these three - asked
+## for when every picture was ten of PixelLab's generations - have the footing,
+## the frame and the finished thing. Bruk's granary on its stilts, where the
+## seed is kept; Ameka's fishing hut with its drying racks; the hunter's
+## smokehouse, hung with meat. Each is what its keeper deals in as much as what
+## it is built of: the smokehouse wants meat for its racks.
+const GRANARY_STAGES := [
+	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 2}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Paredes", "costs": {&"wood": 6, &"herb": 6}, "energy": 10,
+		"acts": Player.PLANT, "chips": Puff.LEAVES},
+	{"name": "Techo", "costs": {&"herb": 10, &"wood": 2}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+]
+const FISHERY_STAGES := [
+	{"name": "Postes", "costs": {&"wood": 8}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Armazón", "costs": {&"wood": 8, &"herb": 2}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Techo", "costs": {&"herb": 10, &"wood": 2}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+]
+const SMOKEHOUSE_STAGES := [
+	{"name": "Postes", "costs": {&"wood": 10}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Armazón", "costs": {&"wood": 8, &"stone": 2}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Techo", "costs": {&"herb": 6, &"meat": 3}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+]
+
 ## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.
 const SHED_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2]]
 ## The way into a shed: the front middle of its floor.
@@ -178,6 +210,9 @@ const SHED_DOOR := Rect2(-24.0, 44.0, 48.0, 30.0)
 const HOME := 0
 const WORKSHOP := 1
 const STONEYARD := 2
+const GRANARY := 3
+const FISHERY := 4
+const SMOKEHOUSE := 5
 
 ## Everything the buildings differ in. `stages` what each go costs, `sheet` the
 ## row of pictures (`pictures` of them, `blows` per stage, standing `base`
@@ -187,9 +222,10 @@ const STONEYARD := 2
 ## `chimney` where smoke comes out, or nowhere; `stores` the material its
 ## room keeps (`Interior.ROOMS`' `store`), or nothing.
 ##
-## The two workshops have no front wall, so their `door` is not a gap in one:
-## it is the middle of the open front, under the roof, where walking in is going
-## in. `OUTSIDE` is where he comes out of all three.
+## Every building but the house is a shed with no front wall (the granary has
+## one, but it is a doorway on stilts), so their `door` is not a gap in one: it
+## is the middle of the open front, under the roof, where walking in is going
+## in. `OUTSIDE` is where he comes out of every one.
 const KINDS := {
 	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
 		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
@@ -205,6 +241,18 @@ const KINDS := {
 		"base": 174.0, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
+		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
+		"base": 176.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": Bag.SEEDS},
+	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
+		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
+		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"fish"},
+	SMOKEHOUSE: {"name": "ahumadero", "stages": SMOKEHOUSE_STAGES,
+		"sheet": preload("res://assets/smokehouse.png"), "pictures": 4, "blows": 1,
+		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"meat"},
 }
 
 ## How far over the top of the picture its balloon's tail ends, in pixels.
@@ -372,7 +420,7 @@ func ask(on: bool) -> void:
 	if wanted.is_empty():
 		_asking.release()
 	else:
-		_asking.hold(Folk.signs(wanted) + [&"arrow", &"house"])
+		_asking.hold(Speech.signs(wanted) + [&"arrow", &"house"])
 
 
 ## Which stage comes next, or `DONE`.

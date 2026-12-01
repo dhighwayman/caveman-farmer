@@ -36,14 +36,14 @@ const SQUIRREL := 1
 ## of the move it is airborne for, which is the only part it travels in: the
 ## rabbit's is a `v3` hop drawn whole - it gathers itself, leaps and sits back up
 ## - so it goes nowhere while crouching or settling; the squirrel's is a gallop,
-## off the ground throughout.
+## off the ground throughout. `meat` is what one gives a hunter.
 const KINDS := {
 	RABBIT: {"name": "conejo", "zones": [World.LLANADA, World.PARAMO, World.MARISMA],
 		"share": 30, "speed": 230.0, "climbs": false, "air": Vector2(0.25, 0.75),
-		"lift": 9.0, "sheet": preload("res://assets/critter_rabbit.png")},
+		"lift": 9.0, "meat": 2, "sheet": preload("res://assets/critter_rabbit.png")},
 	SQUIRREL: {"name": "ardilla", "zones": [World.BOSQUE],
 		"share": 60, "speed": 125.0, "climbs": true, "air": Vector2(0.0, 1.0),
-		"lift": 4.0, "sheet": preload("res://assets/critter_squirrel.png")},
+		"lift": 4.0, "meat": 1, "sheet": preload("res://assets/critter_squirrel.png")},
 }
 
 ## How long the move is: the sheets' width, in frames, and how fast it plays.
@@ -191,6 +191,26 @@ func _run(delta: float) -> void:
 		await fade.finished
 		fled.emit()
 		queue_free()
+
+
+## Whether it is off already, running or climbing: a harder thing to hit.
+func running() -> bool:
+	return _running
+
+
+## Struck by a spear: it rolls over and is gone, and its cell stays empty for as
+## long as a frightened one's would (`fled`), so the next is not there the
+## moment you look back.
+func hunted() -> void:
+	set_process(false)
+	fled.emit()
+	_sprite.position.y = 0.0
+	var fall := create_tween()
+	fall.tween_property(_sprite, "rotation", PI * 0.5 * (1.0 if randf() < 0.5 else -1.0), FADE)
+	fall.tween_interval(0.4)
+	fall.tween_property(self, "modulate:a", 0.0, FADE)
+	await fall.finished
+	queue_free()
 
 
 ## Whether it is out of the picture: past the edge of what the camera shows.

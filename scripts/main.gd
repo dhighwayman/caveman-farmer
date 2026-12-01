@@ -111,6 +111,15 @@ const FIRE_REACH := 1
 ## See `_target`.
 const REACH := 56.0
 
+## How far a spear flies, in pixels: about twice how near an animal lets you
+## come (`Critter.SCARE`), so there is a moment to throw before it goes. What a
+## throw takes out of you, and how often it lands on one sitting still and on
+## one already running.
+const THROW_REACH := 220.0
+const THROW_ENERGY := 3
+const HIT_SITTING := 70
+const HIT_RUNNING := 30
+
 ## A cell nobody is ever standing in, so that the first comparison against it
 ## always differs.
 const NOWHERE := Vector2i(1 << 30, 1 << 30)
@@ -123,6 +132,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _hud: CanvasLayer = $HUD
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
+@onready var _bench: Bench = $Bench
 @onready var _map: CanvasLayer = $MapScreen
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
@@ -182,7 +192,7 @@ var _rooms := {}
 var _room: Interior = null
 var _inside_of: House = null
 var _indoors := false
-## Who is making for you while the workshop screen is open, or -1.
+## Whose bench is open, or was last: who is making for you, or -1.
 var _maker := -1
 ## Whether he has been away from every burning fire since the game began: he
 ## wakes beside the hearth, and coming back to a fire is the moment to think
@@ -290,7 +300,7 @@ func _ready() -> void:
 	_hud.tool_picked.connect(_hold)
 	_hud.seed_picked.connect(_sow_with)
 	_craft.tool_picked.connect(_hold)
-	_craft.craft_requested.connect(_on_craft_requested)
+	_bench.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
 	_show_tools()
 	_show_seeds()
@@ -351,15 +361,13 @@ func _process(_delta: float) -> void:
 			_go_out()
 			return
 		var host := _village.host
-		var facing := host and _village.ahead(true) == host
-		if host:
-			host.highlight(facing)
 		# The heap lights up when the key would put what you carry on it, the way
 		# a tree lights up when it would fell it: otherwise a store is a corner of
-		# a picture you would have to be told about.
-		var keeps: StringName = _inside_of.row()["stores"]
-		_room.store_lit = keeps != &"" and not facing and _bag.carried[keeps] > 0 \
-			and _room.at_store(_player.position)
+		# a picture you would have to be told about. And it wins over the one
+		# who works here, whose bench is never far from it.
+		_room.store_lit = _storable() != &""
+		if host:
+			host.highlight(not _room.store_lit and _village.ahead(true) == host)
 		_room.ask(_room.near_hearth(_player.position), RELIGHT)
 		return
 	if not _building:
@@ -432,7 +440,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _building or _handing:
 		return
 	if event.is_action_pressed("craft"):
-		_open_bench(-1)
+		_refresh_craft()
+		_craft.open()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("build"):
@@ -725,7 +734,7 @@ func _look_around(cell: Vector2i) -> void:
 
 
 # --------------------------------------------------------------------------
-# People who teach
+# People
 # --------------------------------------------------------------------------
 
 ## The action key on a person: they turn to you and say their piece, in
@@ -763,7 +772,7 @@ func _talk(person: Villager) -> void:
 	if not _bag.can_pay(costs):
 		var missing := _bag.shortfall(costs)
 		_hud.deny_materials(missing)
-		person.say([Folk.signs(missing)])
+		person.say([Speech.signs(missing)])
 		return
 	_learn(who, person, kind, costs)
 
@@ -984,7 +993,7 @@ func _notice(cell: Vector2i) -> void:
 	# A floor's worth in the bag is the moment to say where it goes. The plot
 	# pulses as well (`_process`), so the picture has somewhere to point.
 	if _house.next_stage() == House.FLOOR and _house.given.is_empty() \
-			and Toolkit.can_pay(_bag.carried, _house.needs()):
+			and Bag.enough(_bag.carried, _house.needs()):
 		_thought.think(&"cimientos")
 
 
@@ -1070,7 +1079,7 @@ func _on_plant_requested() -> void:
 	# boxes at the end of the quick bar are for. It used to be a setting in the
 	# workshop and a line of text in a corner, and a choice you make while working
 	# does not belong three keys deep in a menu.
-	if _bag.seeds.get(_bag.sowing, 0) <= 0:
+	if _bag.seeds_of(_bag.sowing) <= 0:
 		_hud.deny_seed()
 		return
 	if not _has_energy(PLANT_ENERGY) or not _player.act(Player.PLANT):
@@ -1109,6 +1118,12 @@ func _on_gather_requested() -> void:
 	if person:
 		_talk(person)
 		return
+	# With a spear in your hands, an animal in range is what the key is for.
+	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
+		var prey := _prey()
+		if prey:
+			_hunt(prey)
+			return
 	var cell := _player_cell()
 	# A ripe plant comes first: it is standing on a cell nothing else can be on,
 	# so there is nothing to be ambiguous about.
@@ -1190,6 +1205,13 @@ func _on_gather_requested() -> void:
 ## every seed after the first comes from, and it leaves the cell in `_tilled` -
 ## a field you broke once stays broken, so the next seed goes straight in.
 func _harvest(cell: Vector2i, crop: Crop) -> void:
+	# Grain goes in the bag like anything else, ten of a crop at most: a full
+	# bag of it is a walk to the granary first.
+	if _bag.seeds_full(crop.kind):
+		if _player.act(Player.STRAIN):
+			_sweat()
+		_hud.deny_seed()
+		return
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return
 	_spend(HARVEST_ENERGY)
@@ -1219,7 +1241,7 @@ func _give_seed(kind: int, amount: int) -> void:
 ## indistinguishable from a key that is not bound: pressing `7` with no barley in
 ## the bag has to say *no barley* and not *no such key*.
 func _sow_with(kind: int) -> void:
-	if not _bag.seeds.has(kind):
+	if _bag.seeds_of(kind) <= 0:
 		_hud.deny_seed()
 		return
 	_bag.sowing = kind
@@ -1228,7 +1250,7 @@ func _sow_with(kind: int) -> void:
 
 
 func _show_seeds() -> void:
-	_hud.show_seeds(_bag.seeds, _bag.sowing)
+	_hud.show_seeds(_bag.all_seeds(), _bag.sowing)
 
 
 ## Whether there is enough left for an action. Flashes the bar when there is
@@ -1325,6 +1347,53 @@ func _cast(cell: Vector2i) -> void:
 		_on_gathered(&"fish", 1)
 	else:
 		_hud.deny_catch()
+
+
+# --------------------------------------------------------------------------
+# Hunting
+# --------------------------------------------------------------------------
+
+## The nearest animal a spear would reach, or nobody.
+func _prey() -> Critter:
+	var best: Critter = null
+	var nearest := THROW_REACH
+	for critter: Critter in _streamer.critters.values():
+		var away := critter.position.distance_to(_player.position)
+		if away < nearest:
+			nearest = away
+			best = critter
+	return best
+
+
+## Throws the spear at an animal: he turns to it, draws back and hurls, and the
+## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
+## with every throw, landed or not. A hit gives its meat - asked of the bag
+## before anything is spent, like every other gathering - and a miss sends it
+## running, if it was not already.
+func _hunt(prey: Critter) -> void:
+	if _full(&"meat") or not _has_energy(THROW_ENERGY):
+		return
+	_player.face(prey.position - _player.position)
+	if not _player.act(Toolkit.KINDS[Toolkit.SPEAR]["acts"]):
+		return
+	_spend(THROW_ENERGY)
+	_wear(Toolkit.SPEAR)
+	var chance := HIT_RUNNING if prey.running() else HIT_SITTING
+	await _player.action_hit
+	if not is_instance_valid(prey):
+		return
+	var spear := Handover.throw(_entities, Toolkit.KINDS[Toolkit.SPEAR]["icon"],
+		_player.position, prey.position)
+	await spear.landed
+	if not is_instance_valid(prey):
+		return
+	if randi() % 100 < chance:
+		_sound.play(&"golpe")
+		var meat: int = Critter.KINDS[prey.kind]["meat"]
+		prey.hunted()
+		_on_gathered(&"meat", meat)
+	else:
+		_hud.deny_catch(&"meat")
 
 
 # --------------------------------------------------------------------------
@@ -1669,29 +1738,38 @@ func _light_hearth() -> void:
 	_room.lit = true
 
 
-## The action key in a room: whoever works here, if you are facing them, or
-## else the store, if you are at it - and what you carry of what it keeps goes
-## onto the heap.
+## What the store here would take off you if you pressed the action key now -
+## its material (or seed, in the granary), with you beside its heap and some of
+## it in the bag - or nothing.
+func _storable() -> StringName:
+	var keeps: StringName = _inside_of.row()["stores"]
+	if keeps == &"" or not _bag.has_for(keeps) or not _room.at_store(_player.position):
+		return &""
+	return keeps
+
+
+## The action key in a room: the store, if you are at it with something for it -
+## what you carry of what it keeps goes onto the heap - or else whoever works
+## here, if you are facing them, or the hearth.
 func _act_indoors() -> void:
+	var keeps := _storable()
+	if keeps != &"":
+		if not _player.act(Player.PLANT):
+			return
+		await _player.action_hit
+		_bag.put_away(keeps)
+		_sound.play(&"recoger")
+		if keeps == Bag.SEEDS:
+			_show_seeds()
+		else:
+			_show_stock(keeps)
+		return
 	var person := _village.ahead(true)
 	if person:
 		_talk(person)
 		return
 	if _room.at_hearth(_player.position) and not _room.lit:
 		_light_hearth()
-		return
-	var keeps: StringName = _inside_of.row()["stores"]
-	if keeps == &"" or not _room.at_store(_player.position):
-		return
-	if _bag.carried[keeps] <= 0:
-		_hud.deny_bag(keeps)
-		return
-	if not _player.act(Player.PLANT):
-		return
-	await _player.action_hit
-	_bag.put_away(keeps)
-	_sound.play(&"recoger")
-	_show_stock(keeps)
 
 
 ## Charges a building stage, in materials and in effort, or refuses without taking
@@ -1734,7 +1812,8 @@ func _wear(kind: int) -> void:
 func _on_craft_requested(kind: int) -> void:
 	# Asked again here rather than trusting the greyed-out button: the workshop
 	# decides what to draw, this decides what happens.
-	if not _bag.can_pay(Toolkit.KINDS[kind]["costs"]) or not _bench().has(kind):
+	if _maker < 0 or Folk.KINDS[_maker]["teaches"] != kind \
+			or not _bag.can_pay(Toolkit.KINDS[kind]["costs"]):
 		return
 	_pay(Toolkit.KINDS[kind]["costs"])
 	# One you already carry comes back as good as new, and a first one goes
@@ -1744,8 +1823,8 @@ func _on_craft_requested(kind: int) -> void:
 	# Made by somebody, so handed over by them: the screen closes on it and you
 	# watch it change hands.
 	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
+	_bench.close()
 	if maker:
-		_craft.close()
 		_exchange(maker, Toolkit.KINDS[kind]["costs"], kind)
 	else:
 		_sound.play(&"craftear")
@@ -1762,24 +1841,15 @@ func _show_tools() -> void:
 
 func _refresh_craft() -> void:
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_house, _bag.seeds, _bag.sowing, _bench(), not _village.taught().is_empty())
+		_house, _bag.all_seeds(), _bag.sowing)
 
 
-## Opens the workshop screen with `who` making (-1 for nobody: the key on its
-## own, which shows what you carry and no recipes).
+## Opens `who`'s bench: what they make, and nothing of yours but what it costs.
+## A tool is made with the one who knows how - the axe at Urko's bench, the rod
+## with Ameka - so there is no making anything from the inventory.
 func _open_bench(who: int) -> void:
 	_maker = who
-	_refresh_craft()
-	_craft.open()
-
-
-## What can be made right now: whatever the one making for you teaches. A tool
-## is made with the one who knows how - the axe at Urko's bench, the rod with
-## Ameka - so the workshop screen opened on its own has no recipes in it.
-func _bench() -> Dictionary:
-	if _maker < 0:
-		return {}
-	return {Folk.KINDS[_maker]["teaches"]: true}
+	_bench.open(who, _bag.stock(), _bag.tools)
 
 
 ## Dawn no longer hands your energy back - sleeping does, and where you sleep is

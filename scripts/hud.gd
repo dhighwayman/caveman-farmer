@@ -32,12 +32,14 @@ const SHORT_FADE := 0.5
 	&"stone": $Panel/Box/Counters/Stone/Count,
 	&"herb": $Panel/Box/Counters/Herb/Count,
 	&"fish": $Panel/Box/Counters/Fish/Count,
+	&"meat": $Panel/Box/Counters/Meat/Count,
 }
 @onready var _bag := {
 	&"wood": $Hotbar/Rows/Bag/Wood/Count,
 	&"stone": $Hotbar/Rows/Bag/Stone/Count,
 	&"herb": $Hotbar/Rows/Bag/Herb/Count,
 	&"fish": $Hotbar/Rows/Bag/Fish/Count,
+	&"meat": $Hotbar/Rows/Bag/Meat/Count,
 }
 @onready var _seed: Label = $Panel/Box/Seed
 @onready var _short: Label = $Panel/Box/Short
@@ -102,7 +104,7 @@ func deny_energy() -> void:
 ## the energy bar, because those are the numbers that were short - a refusal that
 ## points at the wrong thing is worse than a silent one.
 ##
-## `missing` is `Toolkit.shortfall`: only those counters flash, and a line under
+## `missing` is `Bag.shortfall`: only those counters flash, and a line under
 ## them says how many more of each, because "not enough" sends you off to fetch
 ## you do not know how much. Empty is a refusal that was not about the bag at all
 ## (the wrong place for a fire, say), and then every counter flashes as before.
@@ -114,7 +116,7 @@ func deny_materials(missing := {}) -> void:
 			_flash(_counts[resource], SHORT)
 	if missing.is_empty():
 		return
-	_short.text = Toolkit.lacking(missing)
+	_short.text = Bag.lacking(missing)
 	_short.visible = true
 	if _short_tween:
 		_short_tween.kill()
@@ -125,11 +127,12 @@ func deny_materials(missing := {}) -> void:
 	_short_tween.tween_callback(_short.hide)
 
 
-## The line came back empty. Nothing changed, so the flash *is* the news.
-func deny_catch() -> void:
+## The line came back empty, or the spear went wide. Nothing changed, so the
+## flash on what you were after *is* the news.
+func deny_catch(resource := &"fish") -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_counts[&"fish"], MISS)
+	_flash(_counts[resource], MISS)
 
 
 ## What is in the bag and which of it you are about to sow, said twice on

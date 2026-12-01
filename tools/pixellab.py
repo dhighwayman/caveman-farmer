@@ -226,7 +226,7 @@ def centred(rows_of_frames):
     return out
 
 
-def sheet(rows_of_frames):
+def sheet(rows_of_frames, measured=None):
     """One row per direction, every frame cut with the same box.
 
     The same box for all of them, not one per frame, and that is the whole trick:
@@ -237,10 +237,14 @@ def sheet(rows_of_frames):
     pixel of every frame, widened to be symmetric about the canvas centre - so
     the figure's centre is the cell's - and made even both ways so that the
     sprite's offset lands on whole pixels.
+
+    `measured` is how many of the rows decide the box, all of them by default:
+    rows added to a sheet later are cut with the box the sheet already has, so
+    what was there before does not move by a pixel.
     """
     canvas_w = len(rows_of_frames[0][0][0])
     x0, y0, x1, y1 = canvas_w, None, 0, 0
-    for frames in rows_of_frames:
+    for frames in rows_of_frames[:measured]:
         for f in frames:
             for y, line in enumerate(f):
                 for x, px in enumerate(line):
@@ -413,6 +417,12 @@ def main(argv):
     # first, then every direction of the next. That is how the walk carries
     # each tool in his hands - six walks on one sheet, cut with one box.
     names = argv[1].split(",")
+    # `--box N`: only the first N animations decide the cell (see `sheet`).
+    boxed = None
+    if "--box" in argv:
+        at = argv.index("--box")
+        boxed = int(argv[at + 1])
+        argv = argv[:at] + argv[at + 2:]
     target = next((a for a in argv[2:] if a.lower().endswith(".png")), None)
     directions = [a for a in argv[2:] if a != target]
     anims = animations(load(folder))
@@ -438,7 +448,8 @@ def main(argv):
             written.append(out)
 
     if target:
-        pixels, cell_w, cell_h, columns = sheet(centred(rows))
+        pixels, cell_w, cell_h, columns = sheet(
+            centred(rows), boxed * len(directions) if boxed else None)
         write_png(os.path.join(ASSETS, target), pixels)
         print("celda %dx%d, %d columnas, %d filas -> offset = (0, %d)"
               % (cell_w, cell_h, columns, len(rows), -cell_h // 2))

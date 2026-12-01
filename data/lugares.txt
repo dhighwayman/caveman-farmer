@@ -8,4 +8,4 @@
 # hoguera del claro está en 90,178.
 
 hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
-claro-norte  89,170
+laguna       81,195     # la orilla este del lago del pueblo, donde se pesca

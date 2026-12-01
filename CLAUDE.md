@@ -48,12 +48,17 @@ python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "carp_0&
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
-python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired"  # the pictograms
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat"  # the pictograms
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
 python3 tools/pixellab.py art_src/pixellab/ruma48 Walking villager_22.png east south-east south south-west west north-west north north-east  # Ruma
-python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4 player_walk.png \
+python3 tools/pixellab.py art_src/pixellab/dako48 Walking villager_23.png east south-east south south-west west north-west north north-east  # Dako, the hunter
+python3 tools/pixellab.py objects art_src/pixellab/objects granary.png "home_00&gran_1&gran_2&gran_3"  # Bruk's granary (fishery.png: pesq_*, smokehouse.png: ahum_*)
+cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, meat, rod, hoe, spear
+# player_walk.png is the committed six-walk sheet with the spear's eight rows (`--box 6`: cut with the six walks'
+# box) pasted under it - the first 48 rows no longer rebuild byte-identical from the export, so they are not rebuilt:
+python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_walk.png --box 6 \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
-python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
 godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png and map_detail.png from the world (after changing geography)
@@ -193,20 +198,20 @@ the game's content, and they are the pattern to follow for an eleventh:
 | --- | --- |
 | `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, and its pictogram (`sign`) |
+| `Toolkit.KINDS` | the six tools (the spear last): cost, durability, harvestable helped, gesture, and its pictogram (`sign`) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
-| `House.KINDS` | the buildings - your house, Urko's workshop and Tarsa's stoneyard: stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
+| `House.KINDS` | the buildings - your house and the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
 | `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`), the tool they teach and the building they want (`teaches`, `builds`, `site`) |
-| `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, their sheet |
+| `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
 so there is no lookup to keep in sync — and the quick bar holds two tables at once
-for that reason: five tools on `1`-`5`, four crops on `6`-`9`, one `ToolSlot` that
+for that reason: six tools on `1`-`6`, four crops on `7`-`0` (`slot_10`, drawn as `0`), one `ToolSlot` that
 reads whichever `holds` says. `Player.ACTIONS` follows it again: all nine drawn actions are on one PixelLab sheet (`WAKE` borrows `REST`'s rows, backwards)
 (`player_actions.png`, from `pixellab.py actions`), eight rows each in heading
 order, so an action's row is its number times eight plus the heading and nothing
@@ -465,7 +470,7 @@ question and there is no "or is it zero" to remember at each call site.
 **One number, one owner.** Where two things must agree, one reads the other rather
 than both holding a copy: `main.gd` takes its tiredness threshold from
 `EnergyBar.WARN`, and both the workshop's greyed-out button and the refusal behind
-it call `Toolkit.can_pay`. A UI that warns at one threshold while the rules use
+it call `Bag.enough`. A UI that warns at one threshold while the rules use
 another is a UI that lies.
 
 **Costs are checked in full before anything is spent.** `_pay_for` (bridges) and
@@ -527,7 +532,7 @@ its tree. No body, ever.
 balloon of `Bubble.GLYPHS` over their head (`Villager.say`). `Village.ahead`
 (within `Village.TALK`, roughly in front - `Player.AHEAD`, shared with `_target`) wins over props in `_on_gather_requested` and
 `_aim` lights them. Materials are shown as a count and one picture
-(`Folk.signs` puts an int before the glyph; `Speech` paints it "10x" in dabs of the
+(`Speech.signs` puts an int before the glyph; `Speech` paints it "10x" in dabs of the
 plus glyph's ochre and charcoal, `DIGITS`, not in the font). Balloons undo the
 day's tint (`Clock.tint`, inverted in `Speech._process`) so they stay as pale
 as the thought at night. The HUD's energy bar draws the `energy` glyph beside it.
@@ -555,9 +560,27 @@ site, holds it pulsing and asking (`_showing`), and back. Both set `_handing`
 everything else asks about them all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
 (set `COMING` by `Village.next_after` when that one teaches, fetched once `due`,
 `Village.NEXT_TEACHER` ms later). The chain: Urko (axe, workshop) after the bed;
-Tarsa (`Folk.MASON`, pick, `House.STONEYARD`) after Urko; Ameka (`FISHER`, rod),
-Bruk (`FARMER`, hoe) and Ruma (`FIREKEEPER`, `villager_22.png`, fire), each after
-the one before, none of them building anything.
+Tarsa (`Folk.MASON`, pick, `House.STONEYARD`) after Urko; Ameka (`FISHER`, rod,
+`House.FISHERY`), Bruk (`FARMER`, hoe, `House.GRANARY`), Ruma (`FIREKEEPER`,
+`villager_22.png`, fire, no building) and Dako (`HUNTER`, `villager_23.png`,
+spear, `House.SMOKEHOUSE`), each after the one before.
+
+**The village is laid out**: `World.VILLAGE` names six plots in two rows either
+side of the square the hearth is in - stoneyard, house (`PLOT`), carpentry to the
+north, fishing hut, smokehouse, granary to the south - and every builder's `site`
+is one of them, `home` its `Folk.DOORSTEP`. The paths leave from the east of the
+square; the pond (`LAKES[0]`) is a short walk south-west, for learning to fish.
+
+**Hunting.** With the spear in hand, `E` throws it at the nearest animal within
+`THROW_REACH` (`_prey`, `_hunt`): `Player.THROW`, the spear flying as a
+`Handover`, `HIT_SITTING`/`HIT_RUNNING` percent to land, `Critter.hunted` and its
+`meat` into the bag; a miss flashes the meat counter (`Hud.deny_catch`). Meat is
+the fifth material (`Bag.carried`, the HUD, `icon_meat.png`).
+
+**Seed has a bag limit too**: `Bag.give_seed` keeps at most `CARRY` of each crop
+in `seeds`; the granary's store is `Bag.SEEDS`, every crop at once, into
+`seed_store`. Sowing and the seed slots count both (`seeds_of`, `all_seeds`); a
+harvest with a full bag of that crop is refused like a full bag of logs.
 
 **Fires ask, and the hut has a hearth.** A cold `Campfire` within `FIRE_ASKS`
 shows `RELIGHT` over itself (`Campfire.ask`); `E` relights it. The hut's room
@@ -570,7 +593,7 @@ the one he woke by (`_left_fire`), `bajo_techo` the first time he walks into his
 finished house. Their pictograms `sleep`, `energy`, `full`, `tired` are in
 `glyphs.png` after the first twelve.
 
-**Saves are versioned** (`SaveGame.VERSION`, 2): an older file is refused
+**Saves are versioned** (`SaveGame.VERSION`, 3): an older file is refused
 rather than converted; there is no compatibility code in `_load`.
 
 **Reach.** `_target` is underfoot first, else the nearest workable prop in

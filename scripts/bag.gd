@@ -16,19 +16,29 @@ extends RefCounted
 ## full bag is a walk to the carpentry, not a ceiling.
 const CARRY := 10
 
-## Material -> how many on your back. Always all four, even at nought, because
-## the HUD shows all four.
-var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
-## Material -> how many put away in a store: the carpentry's log stack and the
-## stoneyard's blocks.
+## What to call each resource when a recipe is read out.
+const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
+	&"fish": "pescado", &"meat": "carne"}
+
+## What a building's store keeps when it keeps seed rather than a material
+## (`House.KINDS`' `stores`): every crop's grain at once, in `seed_store`.
+const SEEDS := &"seeds"
+
+## Material -> how many on your back. Always all five, even at nought, because
+## the HUD shows all five.
+var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0, &"meat": 0}
+## Material -> how many put away in a store: the carpentry's log stack, the
+## stoneyard's blocks, the fish on the racks and the meat in the smokehouse.
 var stored := {}
 ## Toolkit kind -> uses left, and which one is in your hands.
 var tools := {}
 var held := Toolkit.NONE
-## Crop kind -> grains of it, and which of them the hoe is set to put in the
-## ground. The grain *is* the seed: sowing spends one of these and harvesting
-## hands several back, so there is only ever one number per crop.
+## Crop kind -> grains of it in the bag, at most `CARRY` of each like a
+## material, and which crop the hoe is set to put in the ground. The grain *is*
+## the seed: sowing spends one and harvesting hands several back. What does not
+## fit goes in the granary's jars, `seed_store`, which sowing takes from too.
 var seeds := {}
+var seed_store := {}
 var sowing := Crop.NONE
 
 
@@ -42,11 +52,11 @@ func stock() -> Dictionary:
 
 
 func can_pay(costs: Dictionary) -> bool:
-	return Toolkit.can_pay(stock(), costs)
+	return enough(stock(), costs)
 
 
 func shortfall(costs: Dictionary) -> Dictionary:
-	return Toolkit.shortfall(stock(), costs)
+	return missing(stock(), costs)
 
 
 ## Pays out of the bag first and the stores after: what is on your back is what
@@ -88,12 +98,27 @@ func take_out(resource: StringName, most: int) -> int:
 	return from_bag + from_store
 
 
-## Empties the bag's `resource` into its store, and says how much went.
-func put_away(resource: StringName) -> int:
-	var amount: int = carried[resource]
-	carried[resource] = 0
+## Whether there is anything in the bag a store of `keeps` would take.
+func has_for(keeps: StringName) -> bool:
+	if keeps == SEEDS:
+		return not seeds.is_empty()
+	return carried.get(keeps, 0) > 0
+
+
+## Empties what the bag holds of `keeps` into its store - a material, or every
+## grain for the granary - and says how much went.
+func put_away(keeps: StringName) -> int:
+	if keeps == SEEDS:
+		var grains := 0
+		for kind: int in seeds:
+			seed_store[kind] = seed_store.get(kind, 0) + seeds[kind]
+			grains += seeds[kind]
+		seeds.clear()
+		return grains
+	var amount: int = carried[keeps]
+	carried[keeps] = 0
 	if amount > 0:
-		stored[resource] = stored.get(resource, 0) + amount
+		stored[keeps] = stored.get(keeps, 0) + amount
 	return amount
 
 
@@ -124,27 +149,51 @@ func wear(kind: int) -> void:
 			held = Toolkit.NONE
 
 
-## Takes one grain out of the bag, and forgets the crop entirely when that was
-## the last one.
+## Every grain you have of a crop, in the bag and the granary together: what
+## sowing can spend.
+func seeds_of(kind: int) -> int:
+	return seeds.get(kind, 0) + seed_store.get(kind, 0)
+
+
+## Crop -> every grain of it you have, only the crops you have any of.
+func all_seeds() -> Dictionary:
+	var out := {}
+	for kind in Crop.KINDS:
+		if seeds_of(kind) > 0:
+			out[kind] = seeds_of(kind)
+	return out
+
+
+## Takes one grain, out of the bag first and the granary after, and forgets the
+## crop entirely when that was the last one.
 func take_seed(kind: int) -> void:
-	seeds[kind] -= 1
-	if seeds[kind] <= 0:
-		seeds.erase(kind)
+	var from := seeds if seeds.has(kind) else seed_store
+	from[kind] -= 1
+	if from[kind] <= 0:
+		from.erase(kind)
+	if seeds_of(kind) <= 0:
 		sowing = first_seed()
 
 
-## The first seed you ever see is the one the hoe is set to, so that finding
-## one and sowing it is two actions rather than three.
+## Into the bag, as much as fits. The first seed you ever see is the one the hoe
+## is set to, so that finding one and sowing it is two actions rather than three.
 func give_seed(kind: int, amount: int) -> void:
-	seeds[kind] = seeds.get(kind, 0) + amount
+	var room: int = CARRY - seeds.get(kind, 0)
+	if room > 0:
+		seeds[kind] = seeds.get(kind, 0) + mini(amount, room)
 	if sowing == Crop.NONE:
 		sowing = kind
+
+
+## Whether there is no room on your back for any more of this crop's grain.
+func seeds_full(kind: int) -> bool:
+	return seeds.get(kind, 0) >= CARRY
 
 
 ## Whichever crop you still have grain of, in table order, or `Crop.NONE`.
 func first_seed() -> int:
 	for kind in Crop.KINDS:
-		if seeds.has(kind):
+		if seeds_of(kind) > 0:
 			return kind
 	return Crop.NONE
 
@@ -152,7 +201,7 @@ func first_seed() -> int:
 ## The bag for a saved game, under the keys saves have always used.
 func save() -> Dictionary:
 	return {"carried": carried, "stored": stored, "tools": tools, "held": held,
-		"seeds": seeds, "sowing": sowing}
+		"seeds": seeds, "seed_store": seed_store, "sowing": sowing}
 
 
 ## And back.
@@ -162,4 +211,63 @@ func restore(data: Dictionary) -> void:
 	tools = data["tools"]
 	held = data["held"]
 	seeds = data["seeds"]
+	seed_store = data["seed_store"]
 	sowing = data["sowing"]
+
+
+# --------------------------------------------------------------------------
+# Prices, for anything that has one
+# --------------------------------------------------------------------------
+
+## A bill of materials as one line of text: "1 madera + 2 piedra". Takes the costs
+## rather than a kind, because the house's building stages are priced in the same
+## materials and there is no reason for them to be read out differently.
+static func bill(costs: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for resource in costs:
+		parts.append("%d %s" % [costs[resource], NAMES[resource]])
+	return " + ".join(parts)
+
+
+## Whether some amounts are enough for a bill. Lives here rather than in each of
+## the places that ask, so a greyed-out button and the refusal behind it can
+## never disagree.
+static func enough(carried: Dictionary, costs: Dictionary) -> bool:
+	for resource in costs:
+		if carried.get(resource, 0) < costs[resource]:
+			return false
+	return true
+
+
+## What some amounts are short of a bill: resource -> how many more, only the
+## ones that are short. Empty is "you can pay", which is `enough` said the other
+## way round, and the two are written next to each other so they cannot come
+## apart.
+static func missing(carried: Dictionary, costs: Dictionary) -> Dictionary:
+	var missing := {}
+	for resource in costs:
+		var short: int = costs[resource] - carried.get(resource, 0)
+		if short > 0:
+			missing[resource] = short
+	return missing
+
+
+## A shortfall as one line of Spanish: "Falta 1 madera", "Faltan 2 madera y 1
+## piedra". Plural on the verb when more than one thing is missing in all, which
+## is how anybody would say it.
+static func lacking(missing: Dictionary) -> String:
+	var total := 0
+	for resource in missing:
+		total += missing[resource]
+	return ("Faltan " if total > 1 else "Falta ") + listed(missing)
+
+
+## Amounts as they would be said: "1 madera", "1 madera y 2 piedra", "2 madera,
+## 1 piedra y 1 hierba".
+static func listed(amounts: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for resource in amounts:
+		parts.append("%d %s" % [amounts[resource], NAMES[resource]])
+	if parts.size() == 1:
+		return parts[0]
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " y " + parts[-1]

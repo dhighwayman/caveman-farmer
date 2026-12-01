@@ -39,7 +39,7 @@ const PADS := {
 			"icon": preload("res://assets/ui/icon_sow.png")},
 	],
 	&"open": [
-		{"label": "Taller", "key": "I", "action": &"craft",
+		{"label": "Inventario", "key": "I", "action": &"craft",
 			"icon": preload("res://assets/ui/icon_workshop.png")},
 		{"label": "Mapa", "key": "M", "action": &"map",
 			"icon": preload("res://assets/ui/icon_map.png")},
