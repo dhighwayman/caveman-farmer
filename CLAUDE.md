@@ -25,10 +25,6 @@ python3 tools/make_font.py                # redraw the pixel font atlas
 python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
 python3 tools/make_icons.py               # redraw the hand-authored icons (fish, rod, hoe)
 python3 tools/make_icons.py preview       # ...as text, to check the pixel grid
-python3 tools/make_villagers.py           # redraw the placeholder villagers (skips the PixelLab ones)
-python3 tools/make_villagers.py preview 3 # ...one of them as text
-python3 tools/villager_prompts.py         # the Nano Banana orders, one villager per row
-python3 tools/villager_prompts.py 13      # ...the three sheets to ask for, for one
 python3 tools/pixellab.py art_src/pixellab/caveman                       # what a PixelLab export holds
 python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \
     east south-east south south-west west north-west north north-east   # ...as a sheet, at its own size
@@ -52,7 +48,9 @@ python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "carp_0&
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
-python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire"  # the pictograms he thinks in
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired"  # the pictograms
+python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
+python3 tools/pixellab.py art_src/pixellab/ruma48 Walking villager_22.png east south-east south south-west west north-west north north-east  # Ruma
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4 player_walk.png \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain east south-east south south-west west north-west north north-east
@@ -81,13 +79,9 @@ is the third character sheet, for the two actions that are not blows.
 The sheet commands take **several sources as one batch** — `character` wants side,
 front and back — which is what makes them share a palette and a cell; `character`
 also measures its scale per source, because the generator does not draw the same
-character the same size twice. `villagers` wants those same three plus the number
-of the villager it replaces (it predates the PixelLab villagers, whose sheets
-come from `pixellab.py` instead), and is the one command that does **not** get to pick
-its own cell: 26x36 is handed to it, because the sheet it writes has to stand in a
-crowd of the ones `make_villagers.py` drew and drop into the same `Sprite2D`. Its
-`frame_h` is where age lives — 34 fills the cell like an adult, 25 is a child — and
-the numbers to match are `make_villagers.AGES`' `tall` column. Every default is the
+character the same size twice. Every villager is a PixelLab
+character now (`pixellab.py`), and the placeholder villagers and their tools
+are gone; `import_art.py`'s character modes are history. Every default is the
 size this game uses, so a bare run reproduces the committed asset. Never hand-edit anything in `assets/` — regenerate it from
 `art_src/` (which is gitignored: 13 MB the game never loads).
 
@@ -199,7 +193,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | --- | --- |
 | `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, which house stage teaches it (`learnt`), the pictogram thought that does (`idea`) and its own pictogram (`sign`) |
+| `Toolkit.KINDS` | the five tools: cost, durability, harvestable helped, gesture, and its pictogram (`sign`) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
 | `House.KINDS` | the buildings - your house, Urko's workshop and Tarsa's stoneyard: stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
@@ -207,7 +201,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`), the tool they teach and the building they want (`teaches`, `builds`, `site`) |
 | `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
-| `Thought.HINTS` | the whole tutorial, one line each, which key it teaches, or the pictograms it is thought in (`draws`) |
+| `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
@@ -242,7 +236,7 @@ pushing in a seed. It also needs no key — with it in your hands, the gather ke
 plants it, the same trick the rod already pulled.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
-`tool_slot.gd`, `bubble.gd`, `lesson.gd` and `notice.gd` all draw in `_draw()`. This is deliberate: a
+`tool_slot.gd`, `bubble.gd`, `speech.gd` and `notice.gd` all draw in `_draw()`. This is deliberate: a
 `_draw` that walks the table cannot fall out of step with it the way a hand-made
 image can. The tool icons were drawn too and are now imported (`import_art.py
 tool_icons`, a column in `Toolkit.KINDS`) — not a reversal but the same rule
@@ -251,19 +245,15 @@ beside a sprited mallet *is* the thing falling out of step. They are imported at
 22x20, the size `ToolSlot`'s box is in both the quick bar and the workshop, and
 drawn centred, so nothing is ever scaled at runtime.
 
-**Three ways of saying something, and they are not interchangeable.** A
-**lesson** (`lesson.gd`) is a rule: it pauses the tree and waits for its own key,
-so it cannot be missed. A **thought** (`bubble.gd`) is something he notices: a beat
-of slow motion, then it drifts off. A **notice** (`notice.gd`) is a place: a banner
-that fades itself out, no key, no pause. Which of the first two a `Thought.HINTS`
-row gets is its `press` column; places never reach `thought.gd` at all, their words
-living in `World.ZONES`. **Lessons are switched off for now** — `Thought.TEACHING`
-is `false`, so a row with a key is declined rather than shown — while what the game
-should teach and what it should let you find is still open. Thoughts and notices are
-unaffected, and the rows stay in the table because the table is the only record of
-which key goes with which moment. Lessons are also rationed — `Thought.APART` declines one
-that would land too soon after the last, and a declined hint is *re-offered* rather
-than queued, because a queue delivers the same wall a few seconds later.
+**Three ways of saying something, and none of them is words.** Nobody has a
+language yet. A **thought** (`thought.gd`, drawn by `bubble.gd`) is something he
+notices, in pictograms (`Thought.HINTS`' `draws`): a beat of slow motion, then
+it drifts off, once ever. **Speech** (`speech.gd`) is a balloon over whoever or
+whatever is asking: a villager, a building wanting its materials, a cold fire
+wanting its wood (`hold`/`release` for the ones that keep asking while you are
+near). A **notice** (`notice.gd`) is a place: the zone's name across the top,
+fading itself out. The old lesson cards (a key on a card, the world paused) are
+gone, and so are thoughts in words.
 
 **Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
 `craft_menu.tscn`, `instructions.tscn` — each with `open()`/`close()`, and
@@ -358,13 +348,18 @@ share a canvas. `_building` blocks all input meanwhile. Once the walls are up a
 door) stops you, held open while building (`hold_open`); villagers treat
 `House.blocks` cells as taken; a night counts as indoors only in `House.INSIDE`. On waking he thinks the `casa` pictograms; with a floor's
 worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
-**Tools are learnt, not known**: `Toolkit.known(kind, built)` is read off how
-many stages are up (`learnt` column; **all five are `Toolkit.UNTAUGHT` for now**,
-taught by nothing and so never offered, pending a design for how he learns them), `main.gd`'s `_knows` asks it, the workshop hides what he does
-not know, and finishing a stage thinks each new tool's `idea`. Nothing is saved
-for it. Hints about crafting a tool are gated on `_knows`. **Tools are made at
-the teacher's bench**: the workshop screen only offers `_bench()` - the tool the
-host of the room you are in teaches - so out in the field it has no recipes.
+**Buildings ask for their own materials**: near one (`House.near`) its balloon
+(`House.ask`, a `Speech`) shows what the next stage still `needs()` - its costs
+less what it has been `given`. `B` beside it hands over whatever of that is in
+the **bag** (`Bag.take_out`, not the stores), a bagful at a time, so a stage may
+cost more than `Bag.CARRY`; once nothing is missing the same `B` spends the
+energy and `_raise`s it. `given` is saved per building. The roof does not fade
+while he walks round building (`show_inside` is off during `_building`).
+**Tools are learnt from people**: every tool has a teacher (`teaches` in
+`Folk.KINDS`), `Village.taught()` is what he knows, and the workshop screen only
+offers `_bench()` - what `_maker`, the teacher you are talking to, teaches: at
+their bench indoors if they have a workshop (Urko, Tarsa), wherever you find
+them if not (Ameka, Bruk, Ruma). Opened with its key, it has no recipes.
 
 **Indoors is somewhere else.** Once a building is finished, its door
 (`House.DOOR`; the open-fronted sheds' `SHED_DOOR`, the front middle of the
@@ -469,8 +464,8 @@ than both holding a copy: `main.gd` takes its tiredness threshold from
 it call `Toolkit.can_pay`. A UI that warns at one threshold while the rules use
 another is a UI that lies.
 
-**Costs are checked in full before anything is spent.** `_pay_for` tests materials
-*and* energy up front, because charging one and failing the other leaves the player
+**Costs are checked in full before anything is spent.** `_pay_for` (bridges) and
+`_learn`/`_on_craft_requested` test materials *and* energy up front, because charging one and failing the other leaves the player
 paying twice for the same thing.
 
 **Felled trees and worn rock.** A tree becomes `STUMP`, whose `looks` are in
@@ -483,7 +478,7 @@ SE/SW/W turnarounds were fixed in PixelLab and those walks re-animated.
 
 **World-art is PixelLab's, drawn at its own size.** Props (`props.png`, rows in
 `Harvestable.LOOKS`), crops (`crop.png`), the fire (`campfire.png`), the house's thirteen
-pictures (`house.png`; `hut.png` is the old 3-cell one, kept for earlier lessons) and the bursts (`fx.png`, played by `Puff`) all come out of
+pictures (`house.png`) and the bursts (`fx.png`, played by `Puff`) all come out of
 `pixellab.py objects`, which lines every piece up on its own base and prints the
 `offset` (for a `Sprite2D`) or the `BASE` (for a node that draws itself). The fire
 still draws its **glow** in code, on its own beat, so the flame's nine-frame loop
@@ -535,19 +530,34 @@ font at `COUNT_SCALE`).
 `villager_20.png`) is set `COMING` (`Village.send_for`) by the first night slept
 indoors and fetched by `Village.tend` on the next outdoor frame once `due`:
 he walks in and follows you until you talk to him. Talk = ask; talk with the
-axe's `costs` = pay, get the axe, `TAUGHT` (so `Village.taught()` feeds
-`Toolkit.known`); in the same instant - **before** the speech, so a save made
+axe's `costs` = pay, get the axe, `TAUGHT` (so `Village.taught()` has it); in
+the same instant - **before** the speech, so a save made
 while he talks is whole - `_found_site` stakes out `House.WORKSHOP` at his `site`
-in `_sites[who]`, `BUILDING`; after the speech `_ask_for_a_house` only says so.
-`_load`'s `_mend_lessons` repairs saves from before (taught with no site, or
-finished but not housed). `B` beside
+in `_sites[who]`, `BUILDING`; after the speech `_ask_for_a_house` only points at
+it - the building asks for its own materials. `B` beside
 it builds it like the house (`_on_build_requested` picks the unfinished building
 at hand, `_raise` takes it, `_site` is the one going up). Finished = `HOUSED`.
 `_all` (every `House`, appended by `_found`), `_covered` and `_blocked` are how
 everything else asks about them all. When is a column: `comes: &"cama"` (first night in bed) or `after: <who>`
 (set `COMING` by `Village.next_after` when that one teaches, fetched once `due`,
-`Village.NEXT_TEACHER` ms later). Tarsa (`Folk.MASON`, `villager_21.png`) comes after
-Urko, teaches the pick and wants `House.STONEYARD`.
+`Village.NEXT_TEACHER` ms later). The chain: Urko (axe, workshop) after the bed;
+Tarsa (`Folk.MASON`, pick, `House.STONEYARD`) after Urko; Ameka (`FISHER`, rod),
+Bruk (`FARMER`, hoe) and Ruma (`FIREKEEPER`, `villager_22.png`, fire), each after
+the one before, none of them building anything.
+
+**Fires ask, and the hut has a hearth.** A cold `Campfire` within `FIRE_ASKS`
+shows `RELIGHT` over itself (`Campfire.ask`); `E` relights it. The hut's room
+has a `hearth` (`Interior.ROOMS`): `E` beside it lights it for `RELIGHT`
+(`_light_hearth`), PixelLab flames (`hearth.png`, `pixellab.py objects ...
+"hearth_flames@burning"`) and a glow, until the next sleep; `lit` is saved.
+The rest thoughts: `cansado` the first time he is tired (from `_spend`),
+`junto_al_fuego` the first time he comes back to a burning fire after leaving
+the one he woke by (`_left_fire`), `bajo_techo` the first time he walks into his
+finished house. Their pictograms `sleep`, `energy`, `full`, `tired` are in
+`glyphs.png` after the first twelve.
+
+**Saves are versioned** (`SaveGame.VERSION`, 2): an older file is refused
+rather than converted; there is no compatibility code in `_load`.
 
 **Reach.** `_target` is underfoot first, else the nearest workable prop in
 `World.RING` within `REACH` px and not behind (`AHEAD`); with a hoe, fire or rod

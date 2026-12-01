@@ -19,7 +19,8 @@ extends Node2D
 
 signal finished
 
-## How far over the feet the tail ends: just above a 48-pixel head.
+## How far over the feet the tail ends: just above a 48-pixel head. A building
+## sets its own `above`, over its roof.
 const ABOVE := 50.0
 const PAD := Vector2(6.0, 5.0)
 const TAIL := 5.0
@@ -37,6 +38,8 @@ const COUNT_SCALE := 2
 var _font: Font = THEME.default_font
 var _font_size: int = THEME.default_font_size * COUNT_SCALE
 
+var above := ABOVE
+var _fade: Tween
 var _signs: Array = []
 var _run := 0
 
@@ -68,6 +71,39 @@ func say(lines: Array) -> void:
 		finished.emit()
 
 
+## Keeps one row up until `release`, for something that goes on asking for as
+## long as you are there - a building wanting its materials. A new row replaces
+## the last one at once, with no fade, because it is the same request getting
+## smaller.
+func hold(line: Array) -> void:
+	_run += 1
+	_signs = line
+	queue_redraw()
+	if modulate.a < 1.0:
+		_fade_to(1.0)
+
+
+func release() -> void:
+	if _signs.is_empty():
+		return
+	_run += 1
+	var run := _run
+	await _fade_to(0.0).finished
+	if run == _run:
+		_signs = []
+		queue_redraw()
+
+
+## One fade at a time: a new one stops the last, so asking again while the
+## balloon is still going stops it going.
+func _fade_to(alpha: float) -> Tween:
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(self, "modulate:a", alpha, FADE)
+	return _fade
+
+
 ## Whether anything is being said right now.
 func busy() -> bool:
 	return not _signs.is_empty()
@@ -81,7 +117,7 @@ func _draw() -> void:
 	for item: Variant in _signs:
 		row.x += _width(item) + Bubble.GLYPH_GAP
 	var box := Rect2(Vector2(-roundf(row.x * 0.5) - PAD.x,
-		-ABOVE - TAIL - row.y - PAD.y * 2.0), row + PAD * 2.0)
+		-above - TAIL - row.y - PAD.y * 2.0), row + PAD * 2.0)
 	draw_rect(box.grow(1.0), FRAME)
 	draw_rect(box, Bubble.ROCK)
 	# The tail: a little triangle under the middle, pointing at the speaker.

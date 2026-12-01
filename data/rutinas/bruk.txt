@@ -1,0 +1,6 @@
+# La rutina de Bruk, el labrador. Mira data/rutinas/ameka.txt para lo que
+# significa cada cosa.
+
+Amanecer:   casa       pasear
+Tarde:      hoguera    pasear
+Noche:      casa       quieto

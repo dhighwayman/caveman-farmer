@@ -78,17 +78,27 @@ extends RefCounted
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
 const KINDS := {
-	0: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4,
-		"says": [&"rod"]},
-	1: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"piedra", "roam": 5,
-		"says": [&"pick", &"stone"]},
+	FISHER: {"name": "Ameka", "home": Vector2i(96, 126), "focus": &"pesca", "roam": 4,
+		"says": [&"rod"], "teaches": Toolkit.ROD, "after": MASON},
+	FARMER: {"name": "Bruk", "home": Vector2i(168, 91), "focus": &"campo", "roam": 5,
+		"says": [&"hoe", &"plot"], "teaches": Toolkit.HOE, "after": FISHER},
 	ELDER: {"name": "Urko", "home": Vector2i(102, 187), "focus": &"herramientas",
 		"roam": 3, "says": [&"wood", &"arrow", &"axe"], "teaches": Toolkit.AXE,
 		"builds": House.WORKSHOP, "site": Vector2i(102, 184), "comes": &"cama"},
 	MASON: {"name": "Tarsa", "home": Vector2i(79, 181), "focus": &"piedra",
 		"roam": 3, "says": [&"stone", &"arrow", &"pick"], "teaches": Toolkit.PICK,
 		"builds": House.STONEYARD, "site": Vector2i(79, 178), "after": ELDER},
+	FIREKEEPER: {"name": "Ruma", "home": Vector2i(92, 176), "focus": &"fuego",
+		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER},
 }
+
+## The fisherwoman, who teaches the rod once Tarsa has taught the pick; the
+## farmer, who teaches the hoe after her; and the fire-keeper, who teaches the
+## fire you can carry last. None of the three builds anything: they make what
+## they teach wherever you find them.
+const FISHER := 0
+const FARMER := 1
+const FIREKEEPER := 22
 
 ## The old man who lives at the edge of the clearing. Twenty, past the nineteen
 ## waiting for their art, so his sheet (`villager_20.png`) takes nobody's number.

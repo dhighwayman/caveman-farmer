@@ -1,14 +1,12 @@
 class_name Bubble
 extends Control
 
-## The thought bubble: a panel with a line of thinking in it and three dots
-## trailing down towards whoever is thinking it.
+## The thought bubble: a slab of rock with a row of pictures on it and three
+## dots trailing down towards whoever is thinking it.
 ##
-## Drawn, like the rest of the small interface, and here the reason is the text:
-## the bubble has to be exactly as wide as the words it holds and exactly as tall
-## as the lines they wrap onto, and a panel that measures its own contents cannot
-## be made of a stretched nine-patch without one of the two lying. So the font is
-## asked how big the sentence is and the box is drawn round the answer.
+## Drawn, like the rest of the small interface: the slab has to be exactly as
+## wide as the row it holds, and a panel that measures its own contents cannot be
+## a stretched nine-patch without lying about one or the other.
 ##
 ## The control itself covers the whole screen and does its own centring inside
 ## `_draw`, which is why there is no layout here at all - a bubble that changes
@@ -18,22 +16,14 @@ extends Control
 ## everything about the arrival is read off that one number: the box floats up
 ## the last few pixels from the caveman's side of the screen, the three dots come
 ## in one after the other from the bottom, and the frame flares pale and settles.
-## Nothing here scales - the pop is whole pixels and colour only, because a pixel
-## font tweened through fractional scales goes to mush, and the whole game is set
-## to integer scaling to stop exactly that.
+## Nothing here scales - the pop is whole pixels and colour only, because pixel
+## art tweened through fractional scales goes to mush.
 
-## How wide the words are allowed to run before they wrap, and how far below the
-## top of the screen the box sits. Three hundred is about fifty characters of this
-## font, which is a thought rather than a paragraph.
-##
-## Far enough down to clear the place notice, which owns the top edge. Both are
-## drifting messages at the top of the screen and both can be up at the same
-## instant - you can walk into the forest and notice a fallen log on the same
-## step - so they are stacked rather than left to collide.
-const WRAP := 300.0
+## How far below the top of the screen the box sits: far enough down to clear
+## the place notice, which owns the top edge, because both can be up at once.
 const FROM_TOP := 62.0
 
-## The box around the words, and the dots under it.
+## The box around the pictures, and the dots under it.
 const PAD := Vector2(9.0, 7.0)
 const NOTCH := 3.0
 const DOTS := 3
@@ -41,30 +31,25 @@ const DOT_STEP := 7.0
 
 const BACK := Color(0.09, 0.08, 0.06, 0.90)
 const FRAME := Color(0.72, 0.62, 0.44)
-const INK := Color(0.97, 0.94, 0.86)
 
 ## What the frame flares to on the way in, and how far below its place the box
-## starts. Five pixels is enough to read as movement and few enough that the
-## words never leave the box behind.
+## starts. Five pixels is enough to read as movement.
 const FLARE := Color(1.00, 0.93, 0.70)
 const RISE := 5.0
 
-## Pictures instead of words. He cannot write and has nobody to talk to, so the
-## things he works out that are not keys - that he wants a roof, what it takes,
-## where it goes, a stone tied to a stick - are thought in the drawings of his
-## time: ochre and charcoal on a slab of rock, the way they were painted on cave
+## Pictures, because there are no words yet: what he works out - that he wants a
+## roof, what it takes, where it goes - is thought in the drawings of his time: ochre and charcoal on a slab of rock, the way they were painted on cave
 ## walls. The drawings are PixelLab's (`assets/ui/glyphs.png`, through
 ## `pixellab.py objects`, one column each in `GLYPHS` order), drawn at their own
 ## size like every other picture in the game. `arrow` reads as "makes" and
 ## `plus` as "and".
 const SIGNS := preload("res://assets/ui/glyphs.png")
 const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
-	&"axe", &"pick", &"hoe", &"rod", &"fire"]
+	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
 const ROCK := Color(0.80, 0.71, 0.55, 0.96)
 
-var _text := ""
 var _signs: Array = []
 
 ## How far into its arrival the bubble is: 0 the instant it is given something to
@@ -75,47 +60,18 @@ var pop := 1.0:
 		queue_redraw()
 
 
-func show_text(text: String) -> void:
-	_text = text
-	_signs = []
-	queue_redraw()
-
-
-## Thinks in pictures instead: names from `GLYPHS`, left to right.
+## Thinks a row of pictures: names from `GLYPHS`, left to right.
 func show_signs(signs: Array) -> void:
 	_signs = signs
-	_text = ""
 	queue_redraw()
 
 
 func _draw() -> void:
 	if not _signs.is_empty():
 		_draw_signs()
-		return
-	if _text.is_empty():
-		return
-
-	var font := get_theme_default_font()
-	var font_size := get_theme_default_font_size()
-	var words := font.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT,
-		WRAP, font_size)
-	# Whole pixels, always: the offset is rounded before it reaches the box, so a
-	# bubble on its way in never lands the text on a half pixel.
-	var box := Rect2(
-		Vector2(roundf((size.x - words.x) * 0.5 - PAD.x),
-			FROM_TOP + roundf((1.0 - pop) * RISE)),
-		(words + PAD * 2.0).ceil())
-
-	_panel(box)
-	# `draw_multiline_string` puts the *baseline* of the first line at `y`, not
-	# its top, so the ascent has to be added or the first line sits above the box.
-	draw_multiline_string(font, box.position + PAD + Vector2(0.0,
-		font.get_ascent(font_size)), _text, HORIZONTAL_ALIGNMENT_LEFT, WRAP,
-		font_size, -1, INK)
-	_dots(box)
 
 
-## A row of glyphs on a slab of rock, with the same frame and dots as words.
+## A row of glyphs on a slab of rock, framed, with the dots under it.
 func _draw_signs() -> void:
 	var row := Vector2(_signs.size() * GLYPH.x + (_signs.size() - 1) * GLYPH_GAP, GLYPH.y)
 	var box := Rect2(

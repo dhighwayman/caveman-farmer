@@ -95,19 +95,16 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
 	_shelter.text = _shelter_text(house, carried)
-	# Only what he knows how to make, which is read off how far the house has
-	# got and who has taught him - a recipe he has not learnt is not greyed, it
-	# is not there.
-	var built := house.built() if house else 0
+	# Only what can be made here, with whoever is making it - `taught` is theirs.
+	# A recipe that is not on offer is not greyed, it is not there.
 	var any := false
 	for kind in _rows:
-		_rows[kind].visible = Toolkit.known(kind, built, taught)
+		_rows[kind].visible = taught.has(kind)
 		any = any or _rows[kind].visible
 	_none.visible = not any
-	# Something learnt but nothing on offer: tools are made at the bench of the
-	# one who taught them, not anywhere.
-	_none.text = "Se hacen en el taller de quien me enseñó." if learnt \
-		else "Aún no sé hacer nada."
+	# Something learnt but nothing on offer: tools are made with the one who
+	# taught them, not anywhere.
+	_none.text = "Se hacen con quien me enseñó." if learnt else "Aún no sé hacer nada."
 	for kind in _buttons:
 		# Greyed either because the bag is short, or because the one you carry is
 		# already as good as new: a worn tool and a fresh one of the same kind is

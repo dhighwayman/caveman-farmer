@@ -2,21 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci1446dl504r6"
-path="res://.godot/imported/tile_grass.png-07d3d780acf43d7b102f2f8c086508c0.ctex"
+uid="uid://dlk6s2f3lasgj"
+path="res://.godot/imported/hearth.png-d86416e5e3bca58221146a188ec62378.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tile_grass.png"
-dest_files=["res://.godot/imported/tile_grass.png-07d3d780acf43d7b102f2f8c086508c0.ctex"]
+source_file="res://assets/hearth.png"
+dest_files=["res://.godot/imported/hearth.png-d86416e5e3bca58221146a188ec62378.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -25,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

@@ -3,11 +3,9 @@ extends Control
 
 ## Where you are. A banner across the top that fades itself out.
 ##
-## This is the third and quietest of three ways the game says something, and the
-## three are separate because what they say is not the same kind of thing:
+## This is the quieter of two ways the game says something itself, and the two
+## are separate because what they say is not the same kind of thing:
 ##
-## - A **lesson** (`lesson.gd`) is a rule. It stops the world and waits for its
-##   key, because a player who walks past "E fells a tree" cannot play.
 ## - A **thought** (`bubble.gd`) is something he notices. It gets the beat and
 ##   drifts off after a few seconds, so it is hard to miss and costs nothing to
 ##   miss anyway.
@@ -16,7 +14,7 @@ extends Control
 ##
 ## Arriving somewhere used to be a thought, which meant crossing into the forest
 ## slowed the world down and put a balloon over your head. That is a lot of
-## ceremony for a caption, and in a world of thirteen zones it fires often enough
+## ceremony for a caption, and in a world of sixteen zones it fires often enough
 ## to become the thing you are waiting to get past. So: no beat, no slow motion,
 ## no key, no queue. It fades in over the corner of the sky, sits there long
 ## enough to read, and goes.

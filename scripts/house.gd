@@ -67,7 +67,7 @@ const DONE := 3
 const STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 2}, "energy": 10,
 		"acts": Player.PLANT, "chips": Puff.STONE},
-	{"name": "Paredes", "costs": {&"wood": 10}, "energy": 14,
+	{"name": "Paredes", "costs": {&"wood": 14}, "energy": 14,
 		"acts": Player.SWING, "chips": Puff.WOOD},
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 12,
 		"acts": Player.PICK, "chips": Puff.LEAVES},
@@ -150,7 +150,7 @@ const SMOKE := Color(0.86, 0.85, 0.82)
 ## and the wood is kept. It stands on the same floor and is walked round the same
 ## way as the house, because PixelLab drew it on the house's own canvas.
 const WORKSHOP_STAGES := [
-	{"name": "Armazón", "costs": {&"wood": 10}, "energy": 12,
+	{"name": "Armazón", "costs": {&"wood": 12}, "energy": 12,
 		"acts": Player.SWING, "chips": Puff.WOOD},
 	{"name": "Techo", "costs": {&"herb": 8, &"wood": 4}, "energy": 10,
 		"acts": Player.PICK, "chips": Puff.LEAVES},
@@ -162,7 +162,7 @@ const WORKSHOP_STAGES := [
 ## posts, then the stone worktable, the mallet and chisels, and a stack of cut
 ## blocks - a store as much as a workshop. Mostly stone, as it should be.
 const STONEYARD_STAGES := [
-	{"name": "Muros", "costs": {&"stone": 10, &"wood": 2}, "energy": 12,
+	{"name": "Muros", "costs": {&"stone": 12, &"wood": 2}, "energy": 12,
 		"acts": Player.PLANT, "chips": Puff.STONE},
 	{"name": "Techo", "costs": {&"stone": 6, &"wood": 6}, "energy": 10,
 		"acts": Player.SWING, "chips": Puff.WOOD},
@@ -207,6 +207,13 @@ const KINDS := {
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
 }
 
+## How far over the top of the picture its balloon's tail ends, in pixels.
+const ASK_ABOVE := -6.0
+## And over the back of the plot, before there is a picture to go over.
+const ASK_OVER_PLOT := 14.0
+## How far from its floor he can be for it to ask, in pixels.
+const NEAR := 72.0
+
 ## How much of the hut is left standing while you are inside it, so you can see
 ## yourself indoors, and how long it takes to get out of the way.
 const ROOF_INSIDE := 0.25
@@ -218,6 +225,13 @@ var origin := Vector2i.ZERO
 var kind := HOME
 
 var _built := 0
+## What has been handed over towards the next stage, by material. A building
+## takes its materials as you bring them, a bagful at a time, so a stage can ask
+## for more than a bag holds; it is built once nothing is missing.
+var given := {}
+## The balloon over it saying what it still wants, and what it said last.
+var _asking: Speech
+var _asked := {}
 ## How much of the next stage is up, while he is building it: 0 is none of it,
 ## and a quarter more with every blow.
 var _rising := 0.0
@@ -255,6 +269,9 @@ func _ready() -> void:
 		_body.add_child(Grid.box(wall))
 	add_child(_body)
 	_solidify()
+	_asking = Speech.new()
+	add_child(_asking)
+	_place_asking()
 
 
 ## Its row of `KINDS`.
@@ -301,6 +318,12 @@ func at_hand(cell: Vector2i, at: Vector2) -> bool:
 	return covers(cell) or PLAN.grow(Grid.TILE_SIZE.x).has_point(at - position)
 
 
+## Whether he is close enough for it to tell him what it wants: a few steps
+## from where it stands.
+func near(at: Vector2) -> bool:
+	return PLAN.grow(NEAR).has_point(at - position)
+
+
 ## Whether a cell is taken up by the house for someone walking round it: the
 ## cells whose middle is on its floor, once the walls are up.
 func blocks(cell: Vector2i) -> bool:
@@ -311,6 +334,49 @@ func blocks(cell: Vector2i) -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
+
+
+## What the next stage still wants: its costs, less what has been given. Empty
+## when it has everything, and when there is no next stage.
+func needs() -> Dictionary:
+	if finished():
+		return {}
+	var out := {}
+	var costs: Dictionary = stages()[next_stage()]["costs"]
+	for resource: StringName in costs:
+		var short: int = costs[resource] - given.get(resource, 0)
+		if short > 0:
+			out[resource] = short
+	return out
+
+
+## Takes `amount` of a material towards the next stage.
+func give(resource: StringName, amount: int) -> void:
+	if amount > 0:
+		given[resource] = given.get(resource, 0) + amount
+
+
+## Where the balloon hangs: over the stakes while it is a plot, whose picture
+## is mostly empty sky, and over the roof once there is anything standing.
+func _place_asking() -> void:
+	if _built == 0:
+		_asking.above = -PLAN.position.y + ASK_OVER_PLOT
+	else:
+		_asking.above = row()["base"] - SIZE * Grid.TILE_SIZE.y * 0.5 + ASK_ABOVE
+
+
+## Says over itself what it still wants, or stops saying it. Pictures, like
+## everybody: a count and a glyph a material, then the building it makes.
+## Asked every frame, so it only speaks up when what it would say changes.
+func ask(on: bool) -> void:
+	var wanted := needs() if on else {}
+	if wanted == _asked:
+		return
+	_asked = wanted
+	if wanted.is_empty():
+		_asking.release()
+	else:
+		_asking.hold(Folk.signs(wanted) + [&"arrow", &"house"])
 
 
 ## Which stage comes next, or `DONE`.
@@ -329,6 +395,8 @@ func built() -> int:
 
 func advance() -> void:
 	_built += 1
+	given = {}
+	_place_asking()
 	_rising = 0.0
 	_solidify()
 	set_process(finished() and row()["chimney"] != null)

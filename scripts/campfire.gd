@@ -26,13 +26,13 @@ extends Node2D
 ## is why lighting it again costs less than a new one: the ring is already there,
 ## and what has burned away is the wood.
 
-## Emitted when the last night burns out and the fire goes cold.
-signal went_out
-
 ## How many nights one fire lasts. Three, so a fire is a small camp rather than a
 ## permanent address: enough to work a corner of the map out and come back, not
 ## enough to forget you ever built one.
 const NIGHTS := 3
+## How far over its base a cold fire's balloon ends, in pixels: above the
+## stones, about where the flames would be.
+const ASK_ABOVE := 34.0
 
 ## The fire, from PixelLab through `pixellab.py objects`: catching, burning and
 ## embers, nine frames each, and the cold hearth, one; all standing on their base
@@ -77,6 +77,9 @@ var everlasting := false
 
 var _nights := NIGHTS
 var _time := 0.0
+## The balloon over a cold one, asking for its wood, and what it asked last.
+var _asking: Speech
+var _asked := {}
 
 
 func _ready() -> void:
@@ -86,6 +89,23 @@ func _ready() -> void:
 	# Already roaring: nobody saw it catch.
 	if everlasting:
 		_time = float(FRAMES) / FPS
+	_asking = Speech.new()
+	_asking.above = ASK_ABOVE
+	add_child(_asking)
+
+
+## Says over itself, cold, what it takes to burn again - `wants`, in pictures -
+## or stops saying it. A fire asks for its own wood, the way a building asks for
+## its materials. Asked every frame, so it only speaks up when that changes.
+func ask(on: bool, wants: Dictionary) -> void:
+	var wanted := wants if on and not lit() else {}
+	if wanted == _asked:
+		return
+	_asked = wanted
+	if wanted.is_empty():
+		_asking.release()
+	else:
+		_asking.hold(Folk.signs(wanted) + [&"arrow", &"fire"])
 
 
 func _process(delta: float) -> void:
@@ -117,7 +137,6 @@ func burn() -> void:
 		return
 	_nights -= 1
 	if _nights <= 0:
-		went_out.emit()
 		# Nothing moves on a cold hearth, so there is nothing to redraw.
 		set_process(false)
 		queue_redraw()

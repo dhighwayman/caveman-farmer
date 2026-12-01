@@ -17,7 +17,7 @@ const PATH := "user://partida.save"
 
 ## Bumped when the shape of a save changes, so an old file is turned away rather
 ## than half read into a game it no longer fits.
-const VERSION := 1
+const VERSION := 2
 
 ## Set by the title screen just before it changes to the field, and read once by
 ## `main.gd` as it starts. A static rather than an argument because a scene change

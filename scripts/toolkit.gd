@@ -24,11 +24,7 @@ const HOE := 4
 ## and still leaves bare hands as a way to work.
 const DISCOUNT := 0.5
 
-## The `learnt` of a tool no stage of the house teaches: `House.DONE` is one past
-## the last stage, and `known` asks for more stages up than there are.
-const UNTAUGHT := House.DONE
-
-## Everything the four differ in. `costs` is what making one takes out of your
+## Everything the five differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
 ## with no harvestable at all — and `acts` how the caveman moves while using it.
@@ -46,47 +42,31 @@ const UNTAUGHT := House.DONE
 ##
 ## `sign` is its pictogram (`Bubble.GLYPHS`), for when somebody draws it.
 ##
-## `learnt` is the `House` stage after which he knows how to make it, and `idea`
-## the thought in which he works it out. He starts knowing none of them: the
-## first thing he wants is a roof, and building it is how he learns - splitting
-## stone for the floor gives him the axe and the pick, putting up walls the fire
-## he can carry and the rod, and a roof over his head the time to till. Which
-## tools he knows is not kept anywhere; it is read off how far the house has got,
-## so there is nothing to save and nothing to fall out of step with it.
-##
-## All five are `UNTAUGHT` for now. The axe and the pick came with the floor,
-## which had him wanting to make tools the moment the first stones were down,
-## and the other three still arrived as pictograms the moment their stage was
-## up. No stage of the house teaches any of them now, and the paragraph above is
-## the record of what each stage used to teach. They are learnt from people
-## instead: a villager with a `teaches` column in `Folk.KINDS` shows him one -
-## the old man, the axe - and `known`'s `taught` is who has. The other four are
-## still waiting for somebody to teach them.
+## Nobody knows how to make any of them to begin with. Each is learnt from a
+## person: a villager with a `teaches` column in `Folk.KINDS` shows him how, and
+## after that it is made at their side (`main.gd`'s `_bench`). Which tools he
+## knows is read off how far those lessons have got (`Village.taught`), so it is
+## not kept twice.
 const KINDS := {
 	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_hoguera",
 		"sign": &"fire"},
 	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
 		"icon": preload("res://assets/ui/icon_axe.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_hacha",
 		"sign": &"axe"},
 	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
 		"icon": preload("res://assets/ui/icon_pick.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_pico",
 		"sign": &"pick"},
 	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_cana",
 		"sign": &"rod"},
 	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
-		"learnt": UNTAUGHT, "idea": &"idea_azada",
 		"sign": &"hoe"},
 }
 
@@ -154,18 +134,12 @@ static func affordable(carried: Dictionary, kind: int) -> bool:
 	return can_pay(carried, KINDS[kind]["costs"])
 
 
-## Whether he knows how to make a tool, with `built` stages of the house up, or
-## because somebody in `taught` (tool kinds) showed him.
-static func known(kind: int, built: int, taught := {}) -> bool:
-	return taught.has(kind) or built > KINDS[kind]["learnt"]
-
-
 ## Draws a tool inside `box`, faded by `alpha`.
 ##
 ## These four used to be drawn here out of lines and triangles, on the grounds that
 ## a shape built from the table cannot fall out of step with it. What changed is
 ## that the tools stopped being icons: the caveman now holds them, drawn, in
-## `player_tool.png`, and a line-drawn axe with a blade next to a sprite swinging a
+## his walk (`player_walk.png`), and a line-drawn axe with a blade next to a sprite swinging a
 ## blunt stone mallet is exactly the falling out of step that reasoning was meant
 ## to prevent. So the picture comes from the same generated art as the sprite, and
 ## the table holds it in a column like everything else.

@@ -22,7 +22,9 @@ extends Node2D
 ## idea what can be walked through. The two workshops have two things the hut
 ## does not: a `store`, the heap their material is kept in - the log stack, the
 ## stacked blocks - which is where you put down what you carry, and a `master`
-## spot, where whoever works there is standing when you come in.
+## spot, where whoever works there is standing when you come in. The hut has a
+## `hearth`: the ring of stones in the middle of the floor, which takes a couple
+## of logs to light (`main.gd`'s `_light_hearth`) and burns until you sleep.
 
 ## Where the rooms stand: well outside the world and its border, so the camera
 ## can never show the world and a room together, nor two rooms.
@@ -52,28 +54,58 @@ const ROOMS := {
 	House.HOME: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
-		"store": Rect2(), "master": Vector2.ZERO},
+		"store": Rect2(), "master": Vector2.ZERO, "hearth": Vector2(128, 145)},
 	House.WORKSHOP: {"picture": preload("res://assets/interior/carpentry.png"),
 		"blocks": [Rect2(90, 64, 76, 24), Rect2(16, 96, 40, 68),
 			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22)],
-		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96)},
+		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF},
 	House.STONEYARD: {"picture": preload("res://assets/interior/stoneyard.png"),
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
 			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22)],
-		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160)},
+		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
 const ARRIVE := Vector2(128, 224)
 
-## How close to the store his feet have to be for the action key to reach it.
+## How close to the store his feet have to be for the action key to reach it,
+## and to the hearth.
 const STORE_REACH := 24.0
+const HEARTH_REACH := 48.0
+const HEARTH_ASKS := 90.0
+
+## The flames that sit in the hearth's ring when it is lit: a PixelLab object
+## with a flicker, `pixellab.py objects ... hearth.png "hearth_flames@burning"`,
+## standing on its base. Not the campfire, whose sheet brings its own ring of
+## stones to set down on top of the one painted in the room.
+const FLAMES := preload("res://assets/hearth.png")
+const FLAME_FRAMES := 8
+const FLAME_FPS := 9.0
+## The warm light on the floor round it, drawn like the campfire's.
+const GLOW := Color(1.00, 0.60, 0.22, 0.12)
+const GLOW_RINGS := 5
+const GLOW_REACH := 44.0
 
 ## What lies round the room, where the world would be.
 const OUTSIDE := Color(0.05, 0.04, 0.03)
 
 ## Which room this is: a `House` kind. Set before adding it to the tree.
 var kind := House.HOME
+
+## Whether its hearth is burning.
+var lit := false:
+	set(value):
+		lit = value
+		if _flames:
+			_flames.visible = lit
+		set_process(lit)
+		queue_redraw()
+
+var _flames: Sprite2D
+var _time := 0.0
+## The balloon over a cold hearth asking for its wood, and what it asked last.
+var _asking: Speech
+var _asked := {}
 
 
 ## Every room, each at its own place, ready to be added.
@@ -92,6 +124,23 @@ func _ready() -> void:
 	for block: Rect2 in WALLS + ROOMS[kind]["blocks"]:
 		body.add_child(Grid.box(block))
 	add_child(body)
+	if has_hearth():
+		_flames = Sprite2D.new()
+		_flames.texture = FLAMES
+		_flames.hframes = FLAME_FRAMES
+		_flames.offset.y = -FLAMES.get_height() * 0.5
+		_flames.position = ROOMS[kind]["hearth"]
+		add_child(_flames)
+		_asking = Speech.new()
+		_asking.position = ROOMS[kind]["hearth"]
+		_asking.above = Campfire.ASK_ABOVE
+		add_child(_asking)
+	lit = lit
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_flames.frame = int(_time * FLAME_FPS) % FLAME_FRAMES
 
 
 ## Where he appears, coming in.
@@ -115,6 +164,34 @@ func at_store(at: Vector2) -> bool:
 	return store.has_area() and store.grow(STORE_REACH).has_point(at - position)
 
 
+func has_hearth() -> bool:
+	return ROOMS[kind]["hearth"] != Vector2.INF
+
+
+## Says over a cold hearth what lighting it takes, like a cold fire outside.
+func ask(on: bool, wants: Dictionary) -> void:
+	if not has_hearth():
+		return
+	var wanted := wants if on and not lit else {}
+	if wanted == _asked:
+		return
+	_asked = wanted
+	if wanted.is_empty():
+		_asking.release()
+	else:
+		_asking.hold(Folk.signs(wanted) + [&"arrow", &"fire"])
+
+
+## Whether he is near enough to the hearth for it to ask.
+func near_hearth(at: Vector2) -> bool:
+	return has_hearth() and (at - position).distance_to(ROOMS[kind]["hearth"]) < HEARTH_ASKS
+
+
+## Whether he is close enough to the hearth to light it.
+func at_hearth(at: Vector2) -> bool:
+	return has_hearth() and (at - position).distance_to(ROOMS[kind]["hearth"]) < HEARTH_REACH
+
+
 ## The room, for the camera to sit on.
 func view() -> Rect2:
 	return Rect2(position, ROOMS[kind]["picture"].get_size())
@@ -127,3 +204,7 @@ func _draw() -> void:
 	var room := picture.get_size()
 	draw_rect(Rect2(-room * 4.0, room * 9.0), OUTSIDE)
 	draw_texture(picture, Vector2.ZERO)
+	if lit:
+		var at: Vector2 = ROOMS[kind]["hearth"] + Vector2(0, -8)
+		for ring in GLOW_RINGS:
+			draw_circle(at, GLOW_REACH * (1.0 - float(ring) / GLOW_RINGS), GLOW)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b61nhpsvpeuh3"
-path="res://.godot/imported/villager_13.png-51e987626da1bf85c1cdcb83cc24990c.ctex"
+uid="uid://dmsht3avkc007"
+path="res://.godot/imported/villager_22.png-61e064e44ac89bfeb665997a9aaceecd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/villager_13.png"
-dest_files=["res://.godot/imported/villager_13.png-51e987626da1bf85c1cdcb83cc24990c.ctex"]
+source_file="res://assets/villager_22.png"
+dest_files=["res://.godot/imported/villager_22.png-61e064e44ac89bfeb665997a9aaceecd.ctex"]
 
 [params]
 

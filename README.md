@@ -1423,3 +1423,41 @@ path's goal is exempt from the check. Now they wait for you to move.
 - What stands on a cell (`_prop_kind`) no longer works out the world's answer
   when your own is already written down. It is asked from inside every
   villager's path search.
+
+## The game as it ends, with nothing kept for history
+
+The course is to be rewritten from the finished game, so the game first lost
+everything that was only there because of how it got here.
+
+- **The lesson cards are gone.** They had been switched off (`TEACHING = false`)
+  while it was decided what to teach. Most of `Thought.HINTS` was rows nobody
+  could ever see, and the card, its rationing and its key handling went with
+  them. So did thoughts in words: nobody has words, and the two that were left
+  ("the open sea", "it has gone out") are now a picture and a fire's own
+  balloon.
+- **Tools are learnt from people, all of them.** The house-stage columns that
+  used to teach them (`learnt`, `idea`, `UNTAUGHT`) are gone. The three tools
+  nobody taught have teachers now: Ameka the rod, Bruk the hoe, and Ruma - a new
+  villager drawn in PixelLab - the fire you can carry, each arriving after the
+  one before. None of the three builds anything, so they make what they teach
+  wherever you find them. The workshop screen's recipes are always one
+  teacher's.
+- **Old art and old saves.** The 1.0 tiles, the old sheets and the placeholder
+  villagers are deleted, along with the tools that drew them. Saves carry a
+  version, 2, and an old one is refused rather than converted.
+
+**Buildings ask for their materials, not people.** Over a building that still
+wants something there is a balloon - "12x [wood] + 2x [stone] -> [house]" - and
+`B` beside it hands over whatever of that you carry. It goes down a bagful at a
+time, so a stage can ask for more than a bag holds again: the walls are back to
+fourteen logs. When nothing is missing, `B` builds. The teachers only point at
+their plot. The roof no longer fades while he walks round building it.
+
+**Fires ask too, and the hut has a hearth.** A cold fire shows "2x [wood] ->
+[fire]" when you are near it. The ring of stones in the middle of the hut can
+be lit the same way: PixelLab flames, a warm glow on the floor, until morning.
+
+**Three thoughts about rest**, in new pictograms: the first time he is tired,
+"tired -> fire"; the first time he comes back to a burning fire, "fire + sleep
+-> strength"; the first time he walks into his own finished house, "house +
+sleep -> all of it".

@@ -73,6 +73,13 @@ func add(resource: StringName, amount: int) -> void:
 	carried[resource] = mini(carried[resource] + amount, CARRY)
 
 
+## Takes up to `most` of a material out of the bag, and says how many came.
+func take_out(resource: StringName, most: int) -> int:
+	var amount := mini(most, carried[resource])
+	carried[resource] -= amount
+	return amount
+
+
 ## Empties the bag's `resource` into its store, and says how much went.
 func put_away(resource: StringName) -> int:
 	var amount: int = carried[resource]
@@ -140,20 +147,11 @@ func save() -> Dictionary:
 		"seeds": seeds, "sowing": sowing}
 
 
-## And back. Merged rather than replaced, so a save from before a material
-## existed still has all four. A bag from before there was a limit to it puts
-## what is over the limit into the store that keeps it, if `keeps` says there is
-## one, or loses it.
-func restore(data: Dictionary, keeps: Callable) -> void:
-	carried.merge(data["carried"], true)
-	stored = data.get("stored", {})
+## And back.
+func restore(data: Dictionary) -> void:
+	carried = data["carried"]
+	stored = data["stored"]
 	tools = data["tools"]
 	held = data["held"]
 	seeds = data["seeds"]
 	sowing = data["sowing"]
-	for resource: StringName in carried:
-		var over: int = carried[resource] - CARRY
-		if over > 0:
-			carried[resource] = CARRY
-			if keeps.call(resource):
-				stored[resource] = stored.get(resource, 0) + over

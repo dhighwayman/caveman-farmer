@@ -1,0 +1,7 @@
+# La rutina de Ruma, que cuida el fuego. Mira data/rutinas/ameka.txt para lo
+# que significa cada cosa.
+
+Amanecer:   hoguera    quieto
+Mediodía:   casa       pasear
+Atardecer:  hoguera    quieto
+Medianoche: casa       quieto
