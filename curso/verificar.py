@@ -28,8 +28,11 @@ Hay tres clases de bloque:
 Un bloque de **cambios** es una lista de miembros de GDScript - funciones,
 variables, constantes, señales -, cada uno con los comentarios que lleva
 encima. Uno que ya existe con el mismo nombre se sustituye entero; uno nuevo
-se pone justo después del que le precede en el bloque. Un miembro cuyo cuerpo
-es solo `...` no cambia nada: está para decir dónde va el siguiente.
+se pone justo después del que le precede en el bloque o, si es el primero del
+bloque, justo antes del que le sigue; y si en el bloque le sigue uno que ya
+existía y que estaba justo detrás, las líneas en blanco entre los dos son las del
+bloque. Un miembro cuyo cuerpo es solo `...`, o copiado tal cual sin sus
+comentarios, no cambia nada: está para decir dónde va el nuevo.
 
 Necesita `godot` en el PATH. No toca el proyecto.
 """
@@ -135,29 +138,63 @@ def elided(lines):
     return len(body) == 2 and body[1].strip() == "..."
 
 
+def same_code(lines, existing):
+    """Whether a member is written exactly as it is, without its comments: that
+    too only marks a place."""
+    return not any(l.startswith("#") for l in lines) and \
+        lines == [l for l in existing if not l.startswith("#")]
+
+
 def apply_changes(text, fragment):
     """Applies a block of changes to a script. See the top of this file."""
     items = parse(text)
-    where = {item[0]: n for n, item in enumerate(items) if item[0]}
+
+    def where():
+        return {item[0]: n for n, item in enumerate(items) if item[0]}
+
     after = None
     glue = None
+    pending = []
+    run_end = None
     for key, lines in parse(fragment):
         if key is None:
             glue = lines
             continue
-        if key in where:
-            if not elided(lines):
-                items[where[key]][1] = lines
+        at = where()
+        if key in at:
+            if run_end is not None and at[key] - at[run_end] in (1, 2):
+                # New members put between two that were already there: what the
+                # block has between the last of them and this one is what goes.
+                gap = [[None, glue]] if glue else []
+                items[at[run_end] + 1:at[key]] = gap
+                at = where()
+            run_end = None
+            if pending:
+                # New members at the top of the block go just before this one.
+                seq = []
+                for before, new_key, new_lines in pending:
+                    if seq and before:
+                        seq.append([None, before])
+                    seq.append([new_key, new_lines])
+                if glue:
+                    seq.append([None, glue])
+                items[at[key]:at[key]] = seq
+                pending = []
+                at = where()
+            existing = items[at[key]][1]
+            if not elided(lines) and not same_code(lines, existing):
+                items[at[key]][1] = lines
+            after = key
+        elif after is None:
+            pending.append((glue, key, lines))
         else:
-            if after is None:
-                raise ValueError("«%s» es nuevo y no hay nada antes que diga dónde va"
-                                 % key)
-            at = where[after] + 1
-            new = [[None, glue or ["\n", "\n"]], [key, lines]]
-            items[at:at] = new
-            where = {item[0]: n for n, item in enumerate(items) if item[0]}
-        after = key
+            spot = at[after] + 1
+            items[spot:spot] = ([[None, glue]] if glue else []) + [[key, lines]]
+            after = key
+            run_end = key
         glue = None
+    if pending:
+        raise ValueError("«%s» es nuevo y no hay nada que diga dónde va" % pending[0][1])
     return "".join("".join(lines) for _, lines in items)
 
 
@@ -264,12 +301,13 @@ def main():
             print("  [FAIL] %s\n        %s" % (name, error))
             ok = False
             break
-        set_main_scene()
-        subprocess.run(["godot", "--headless", "--path", BUILD, "--import"],
-                       capture_output=True, timeout=300)
-        problems = run_godot()
+        problems = []
+        # Lessons 0 and 1 set the project up and write no code: nothing to run.
         if os.path.exists(os.path.join(BUILD, "scenes/main.tscn")):
-            problems += run_godot("res://scenes/main.tscn")
+            set_main_scene()
+            subprocess.run(["godot", "--headless", "--path", BUILD, "--import"],
+                           capture_output=True, timeout=300)
+            problems = run_godot() + run_godot("res://scenes/main.tscn")
         status = "ok " if not problems else "FAIL"
         print("  [%s] %s  (%d ficheros)" % (status, name, len(set(touched))))
         for line in problems[:12]:

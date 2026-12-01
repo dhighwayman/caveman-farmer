@@ -3,7 +3,7 @@ extends Node
 
 ## The music, and the crossfade between one bed and the next.
 ##
-## Five tracks for thirteen zones, because thirteen would be a record rather than
+## Four beds for sixteen zones, because sixteen would be a record rather than
 ## a game: the zones are grouped by what they feel like, not by what they are, so
 ## the quarry, the snowline and the badland share one piece of cold empty music
 ## and the river, the sea, the beach and the ponds share one of open water. Which
@@ -84,19 +84,3 @@ func play(track: StringName) -> void:
 	# Stopping matters: a player left running at -40 dB is still decoding an mp3
 	# for nobody.
 	_fade.chain().tween_callback(going.stop)
-
-
-## Fades everything out and stops, for leaving the field.
-func hush() -> void:
-	_playing = &""
-	if _fade:
-		_fade.kill()
-	_fade = create_tween()
-	for player in _players:
-		_fade.parallel().tween_property(player, "volume_db", SILENT, FADE)
-	_fade.chain().tween_callback(_stop_all)
-
-
-func _stop_all() -> void:
-	for player in _players:
-		player.stop()

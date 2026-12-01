@@ -1,5 +1,8 @@
 # 0. Instalar Godot y crear el proyecto
 
+Al terminar tendrás Godot instalado, un proyecto vacío y todo el arte del juego
+dentro, listo para usar desde la primera línea de código.
+
 ## Instalar Godot
 
 Godot es un único ejecutable, sin instalador ni dependencias. En macOS:
@@ -10,77 +13,48 @@ brew install --cask godot
 
 O descárgalo de [godotengine.org](https://godotengine.org/download). Necesitas
 **Godot 4** (este curso está hecho con 4.8). Coge la versión normal, no la
-`.NET` — esa es para programar en C#, y aquí usaremos GDScript.
+`.NET`: esa es para programar en C#, y aquí usaremos GDScript.
 
 ## Crear el proyecto
 
 Al abrir Godot verás el gestor de proyectos.
 
-1. **Crear** → nombre `CavemanFarmer`.
+1. **Crear** → nombre `Caveman Farmer`.
 2. Elige una carpeta vacía.
 3. Renderizador: **Forward+** (el que viene por defecto).
 4. **Crear y editar**.
 
-Se abre el editor con una escena vacía.
+Se abre el editor con una escena vacía. No la guardes todavía: la escena
+principal la creamos en la lección 2, cuando tenga algo que enseñar.
 
 ## Copiar el arte
 
-Crea una carpeta `assets/` dentro del proyecto y copia ahí estos PNG del juego
-terminado:
+El curso escribe todo el código, pero no dibuja: el arte ya está hecho. Copia la
+carpeta **`assets/` entera** del juego terminado dentro de tu proyecto, con todo
+lo que tiene dentro:
 
 ```
-tile_grass.png          el césped
-tile_grass_flowers.png  césped con flores
-tile_tilled.png         tierra arada
-tile_water.png          agua
-tile_forest.png         copas de árboles
-player_walk.png         el cavernícola, 4 fotogramas
-crop.png                el cultivo, 3 etapas de crecimiento
+assets/            los dibujos del mundo: suelos, árboles, casas, el cavernícola,
+                   los aldeanos, los animales, los cultivos...
+assets/ui/         la fuente de píxeles, el tema, los iconos, los pictogramas
+                   y el mapa
+assets/interior/   las habitaciones por dentro
+assets/intro/      los dos cuadros de la cinemática
+assets/audio/      la música y los efectos
 ```
 
-Y la carpeta `assets/ui/` completa, con la fuente de píxeles, el tema y el arte de
-las pantallas de título (lecciones 7 y 7):
+Cópiala desde fuera de Godot, con el Finder o la terminal. Al volver al editor,
+la detecta e importa sola; tarda unos segundos la primera vez. Si algo no aparece
+en el panel *FileSystem*, haz clic derecho sobre él y elige **Reimportar**.
 
-```
-ui/font.png  ui/font.fnt  ui/theme.tres  ui/menu_bg.png  ui/emblem.png
-```
-
-Cópialos desde fuera de Godot, con el Finder o la terminal. Al volver al editor,
-los detecta e importa solo. Si no aparecen en el panel *FileSystem*, pulsa en
-él y elige **Reimportar**.
-
-> Los cinco tiles restantes del juego terminado (`soil_wet`, `dirt_cracked`,
-> `pond`, `rock`, `sand`) no se usan. Cópialos si quieres jugar con ellos luego.
-
-## La escena principal
-
-Godot no tiene un «main» como tal: le dices qué escena arrancar.
-
-1. En el panel *Scene*, **+ Otro nodo** → busca `Node2D` → **Crear**.
-2. Doble clic en su nombre en el árbol y renómbralo a **`Main`**.
-3. `Cmd+S` para guardar. Crea una carpeta `scenes/` y guárdalo como
-   `scenes/main.tscn`.
-
-`Node2D` es el nodo base de todo lo 2D: tiene posición, rotación y escala. `Main`
-no dibuja nada por sí mismo, solo sirve de contenedor de todo lo demás.
+Cada lección dirá qué dibujo usa cuando lo use por primera vez. De dónde sale
+cada uno (casi todos de PixelLab, un generador de pixel art) lo cuenta el
+apéndice.
 
 ## Compruébalo
 
-Pulsa **F5**. Godot preguntará qué escena usar como principal: elige
-`main.tscn`. Se abre una ventana gris vacía.
+En el panel *FileSystem* tienes que ver `assets/` con sus cuatro subcarpetas y
+los PNG con su miniatura. Si ves los PNG con un icono genérico en vez de la
+imagen, Godot aún no los ha importado: espera o reimporta.
 
-Es poco, pero significa que el proyecto arranca. Ciérrala con `Cmd+Q` o el botón
-de stop del editor.
-
-## Ficheros al terminar
-
-**`scenes/main.tscn`**
-
-```
-[gd_scene format=3]
-
-[node name="Main" type="Node2D"]
-```
-
-Un `.tscn` es texto plano: una lista de nodos con sus propiedades. Cuanto más
-crezca la escena, más útil será compararlo con el tuyo.
+Todavía no hay nada que ejecutar. Eso llega en la lección 2.

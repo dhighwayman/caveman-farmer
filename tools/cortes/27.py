@@ -33,10 +33,9 @@ func _walkable(cell: Vector2i) -> bool:
 ## what you put on it.
 func _walkable(cell: Vector2i) -> bool:
 	if not World.walkable(cell):'''),
-        cut('''## Puts up the next stage of the shelter, founding one under your feet if there is
-## not one yet - or lays a bridge, if you are standing on a bank with water in
-## front of you. One key, because they are the same intention: make this place
-## somewhere you can be.''', '''## Puts up the next stage of whichever building you are at.'''),
+        cut('''## Puts up the next stage of the building at hand - or lays a bridge, if you are
+## standing on a bank with water in front of you. One key, because they are the
+## same intention: make this place somewhere you can be.''', '''## Puts up the next stage of whichever building you are at.'''),
         cut('''func _on_build_requested() -> void:
 	var cell := _player_cell()
 

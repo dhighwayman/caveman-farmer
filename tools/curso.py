@@ -13,6 +13,8 @@ ends rather than from where it starts.
     python3 tools/curso.py check          # every version builds and runs clean
     python3 tools/curso.py check 12       # ...just version 12
     python3 tools/curso.py write          # fills the code into the lessons
+    python3 tools/curso.py write 12       # ...into lesson 12 only
+    python3 tools/curso.py brief 12       # what lesson 12 changes, member by member
     python3 tools/curso.py show 12 scripts/main.gd   # one file at one lesson
 
 A lesson's markdown says where its code goes with markers, which `write` fills:
@@ -191,6 +193,16 @@ def finished():
     return out
 
 
+def load_steps(text):
+    """A scene's `load_steps`, which is one more than its resources: kept right
+    here rather than by every cut that takes a node and its resource out."""
+    m = re.search(r'load_steps=(\d+)', text)
+    if not m:
+        return text
+    n = len(re.findall(r'^\[(?:ext|sub)_resource', text, re.M))
+    return text.replace(m.group(0), "load_steps=%d" % (n + 1), 1)
+
+
 def versions(cuts):
     """Lesson number -> {path: text}, from the last lesson back to before the
     first. Version N is the project as it stands at the end of lesson N."""
@@ -208,6 +220,12 @@ def versions(cuts):
             if path in current:
                 # Whatever came off the end, the file still ends in one newline.
                 current[path] = current[path].rstrip("\n") + "\n"
+                if path.endswith(".tscn"):
+                    current[path] = load_steps(current[path])
+                if path.endswith(".gd"):
+                    # Two blank lines between members, never more: a section
+                    # taken out whole leaves its own two behind.
+                    current[path] = re.sub(r"\n\n\n\n+", "\n\n\n", current[path])
         out[n - 1] = dict(current)
     if out[-1]:
         print("  (aún sin lección: %d ficheros)" % len(out[-1]))
@@ -232,50 +250,131 @@ def anchor(lines):
 
 
 def changes(old, new, only=None):
-    """The block of changes that turns `old` into `new`, or None if one cannot
-    say it (something was taken out or moved), restricted to the members named
-    in `only` when given. Proven by applying it."""
-    before = verificar.parse(old)
-    after = verificar.parse(new)
-    old_members = {k: l for k, l in before if k}
-    old_order = [k for k, _ in before if k]
-    new_order = [k for k, _ in after if k]
-    if set(old_order) - set(new_order):
+    """The blocks of changes that turn `old` into `new` - only the members named
+    in `only`, when given - as a list of block texts, and what applying them gives.
+    None if it cannot be said that way: something was taken out or moved, or the
+    blank lines and comments between two members changed.
+
+    A replacement is the member itself. New members come in runs - those with
+    nothing old between them - and a run goes after the member before it or
+    before the member after it, whichever leaves the blank lines as they are.
+    Consecutive pieces share a block when applying them together gives the same.
+    """
+    target = verificar.parse(new)
+    keys = [k for k, _ in target if k]
+    members = {k: l for k, l in target if k}
+    old_keys = [k for k, _ in verificar.parse(old) if k]
+    if set(old_keys) - set(keys):
         return None
-    if [k for k in new_order if k in old_members] != old_order:
+    if [k for k in keys if k in old_keys] != old_keys:
         return None
-    changed = [k for k, l in after if k and old_members.get(k) != l]
-    if only is not None:
-        changed = [k for k in changed if name_of(k) in only or k in only]
-    out = []
-    shown = set()
-    for n, (key, member) in enumerate(after):
-        if key not in changed:
+    position = {k: n for n, (k, _) in enumerate(target) if k}
+
+    def between(items, a, b):
+        at = {k: n for n, (k, _) in enumerate(items) if k}
+        return "".join("".join(items[n][1]) for n in range(at[a] + 1, at[b]))
+
+    def wanted(k):
+        return only is None or name_of(k) in only or k in only
+
+    pieces = []
+    current = old
+    i = 0
+    while i < len(keys):
+        here = {k: l for k, l in verificar.parse(current) if k}
+        k = keys[i]
+        if here.get(k) == members[k] or not wanted(k):
+            i += 1
             continue
-        if key not in old_members:
-            # Where it goes: after the member before it, shown if it is not.
-            prev = n - 1
-            while prev >= 0 and after[prev][0] is None:
-                prev -= 1
-            if prev >= 0 and after[prev][0] not in shown:
-                if out:
-                    out.append("\n\n")
-                out.append("".join(anchor(after[prev][1])))
-                shown.add(after[prev][0])
-            glue = after[n - 1][1] if n > 0 and after[n - 1][0] is None else ["\n"]
-            out.append("".join(glue) if out else "")
-        elif out:
-            out.append("\n\n")
-        out.append("".join(member))
-        shown.add(key)
-    return "".join(out)
+        if k in here:
+            pieces.append(("".join(members[k]), None, None))
+            current = verificar.apply_changes(current, "".join(members[k]))
+            i += 1
+            continue
+        # A run of new members, up to the next one that is already there.
+        j = i
+        while j + 1 < len(keys) and keys[j + 1] not in here and wanted(keys[j + 1]):
+            j += 1
+        run = "".join("".join(target[n][1])
+                      for n in range(position[keys[i]], position[keys[j]] + 1))
+        prev = keys[i - 1] if i > 0 and keys[i - 1] in here else None
+        nxt = keys[j + 1] if j + 1 < len(keys) and keys[j + 1] in here else None
+        items = verificar.parse(current)
+        choice = None
+        # The piece without its leading anchor, for when the block it joins
+        # already ends with that member: saying it twice only confuses.
+        bare = None
+        if prev and nxt:
+            gap = between(items, prev, nxt)
+            if gap == between(target, keys[j], nxt):
+                bare = between(target, prev, keys[i]) + run
+                choice = "".join(anchor(here[prev])) + bare
+            elif gap == between(target, prev, keys[i]):
+                choice = run + between(target, keys[j], nxt) + "".join(anchor(here[nxt]))
+            else:
+                bare = between(target, prev, keys[i]) \
+                    + run + between(target, keys[j], nxt) + "".join(anchor(here[nxt]))
+                choice = "".join(anchor(here[prev])) + bare
+        elif prev:
+            bare = between(target, prev, keys[i]) + run
+            choice = "".join(anchor(here[prev])) + bare
+        elif nxt:
+            choice = run + between(target, keys[j], nxt) + "".join(anchor(here[nxt]))
+        if choice is None:
+            return None
+        try:
+            current = verificar.apply_changes(current, choice)
+        except ValueError:
+            return None
+        pieces.append((choice, prev, bare))
+        i = j + 1
 
-
-def proven(old, fragment, new):
-    try:
-        return verificar.apply_changes(old, fragment) == new
-    except ValueError:
-        return False
+    # Pieces into blocks: together where applying them together gives the same.
+    blocks = []
+    start = old
+    state = old
+    block = ""
+    for piece, prev, bare in pieces:
+        after = verificar.apply_changes(state, piece)
+        joined = block + "\n\n" + piece if block else piece
+        if block and bare is not None:
+            last = [k for k, _ in verificar.parse(block) if k]
+            if last and last[-1] == prev:
+                joined = block + bare
+        try:
+            together = verificar.apply_changes(start, joined)
+        except ValueError:
+            together = None
+        if block and together == after:
+            block = joined
+        else:
+            if block:
+                blocks.append(block)
+            start = state
+            block = piece
+        state = after
+    if block:
+        blocks.append(block)
+    # An anchor that ends up right before the member itself in full - a run
+    # placed before something the next piece then replaces - says nothing.
+    out = []
+    start = old
+    for b in blocks:
+        items = verificar.parse(b)
+        for n in range(len(items) - 2):
+            k = items[n][0]
+            if k and verificar.elided(items[n][1]) and items[n + 2][0] == k:
+                clean = "".join("".join(l) for m, (_, l) in enumerate(items)
+                                if m not in (n, n + 1))
+                try:
+                    if verificar.apply_changes(start, clean) == verificar.apply_changes(start, b):
+                        b = clean
+                except ValueError:
+                    pass
+                break
+        out.append(b)
+        start = verificar.apply_changes(start, b)
+    return out, state
 
 
 def block(path, text, fragment=False):
@@ -285,44 +384,35 @@ def block(path, text, fragment=False):
 
 
 def blocks_for(path, old, new, markers):
-    """The blocks for one file in one lesson, one per marker, in marker order.
-
-    `markers` is a list of member-name lists (None for "the rest"). Returns a
-    list of block texts, the same length.
-    """
+    """The blocks for one file in one lesson, one text per marker, in marker
+    order. `markers` is a list of member-name lists (None for "the rest")."""
     if old is None or not path.endswith(".gd"):
         assert len(markers) == 1, "%s: un fichero entero va en un solo marcador" % path
         return [block(path, new)]
-    named = [set(m) for m in markers if m is not None]
-    rest = [m for m in markers if m is None]
+    named = [m for m in markers if m is not None]
     whole = changes(old, new)
-    if whole is None or not proven(old, whole, new) or \
-            len(whole) > WHOLE_PAST * len(new):
+    size = sum(len(b) for b in whole[0]) if whole else 0
+    if whole is None or whole[1] != new or size > WHOLE_PAST * len(new):
         assert not named, "%s: no se puede partir, va entero" % path
         return [block(path, new)]
-    out = []
+    out = {}
     current = old
-    for marker in markers:
+    for n, marker in enumerate(markers):
         if marker is None:
             continue
-        piece = changes(current, new, set(marker))
-        assert piece, "%s: nada cambia en %s" % (path, marker)
-        out.append(piece)
-        current = verificar.apply_changes(current, piece)
+        got = changes(current, new, set(marker))
+        assert got and got[0], "%s: nada cambia en %s" % (path, marker)
+        out[n] = "\n".join(block(path, b, True) for b in got[0])
+        current = got[1]
     left = changes(current, new)
+    assert left and left[1] == new, "%s: los bloques no dan el fichero" % path
+    rest = [n for n, m in enumerate(markers) if m is None]
     if rest:
-        assert left, "%s: el marcador del resto no tiene nada" % path
-        out.append(left)
-        current = verificar.apply_changes(current, left)
+        assert left[0], "%s: el marcador del resto no tiene nada" % path
+        out[rest[0]] = "\n".join(block(path, b, True) for b in left[0])
     else:
-        assert not left, "%s: falta un marcador para %s" % (path, left[:200])
-    assert current == new, "%s: los bloques no dan el fichero" % path
-    # Rest goes where its marker is.
-    result = []
-    pieces = iter(out[:len(named)])
-    for marker in markers:
-        result.append(block(path, next(pieces) if marker is not None else out[-1], True))
-    return result
+        assert not left[0], "%s: falta un marcador para %s" % (path, left[0][0][:200])
+    return [out[n] for n in range(len(markers))]
 
 
 MARKER = re.compile(r'^<!-- código: (\S+)((?: [^ ]+)*?) -->\n(.*?)^<!-- /código -->\n',
@@ -333,10 +423,10 @@ def lesson_files():
     return {int(f[:2]): os.path.join(COURSE, f) for f in verificar.lessons()}
 
 
-def write(vs):
+def write(vs, only=None):
     problems = []
     for n, path in sorted(lesson_files().items()):
-        if n not in vs or n - 1 not in vs:
+        if n not in vs or n - 1 not in vs or (only is not None and n != only):
             continue
         text = open(path, encoding="utf-8").read()
         old, new = vs[n - 1], vs[n]
@@ -422,6 +512,8 @@ def check(vs, only=None):
     for n in sorted(vs):
         if n < 0 or (only is not None and n != only):
             continue
+        if "scenes/main.tscn" not in vs[n]:
+            continue
         build(vs[n], root)
         subprocess.run(["godot", "--headless", "--path", root, "--import"],
                        capture_output=True, timeout=300)
@@ -446,10 +538,40 @@ def main():
         sys.stdout.write(vs[int(sys.argv[2])].get(sys.argv[3], "(no existe)\n"))
         return 0
     if command == "write":
-        problems = write(vs)
+        problems = write(vs, int(sys.argv[2]) if len(sys.argv) > 2 else None)
         for p in problems:
             print("  " + p)
         return 1 if problems else 0
+    if command == "brief":
+        # What a lesson changes, member by member, for whoever writes its prose.
+        n = int(sys.argv[2])
+        old, new = vs.get(n - 1, {}), vs[n]
+        for p in sorted(set(old) | set(new)):
+            if old.get(p) == new.get(p):
+                continue
+            if p not in new:
+                print("BORRA %s" % p)
+                continue
+            if p not in old:
+                print("NUEVO %s (%d líneas)" % (p, new[p].count("\n")))
+                continue
+            if not p.endswith(".gd"):
+                print("CAMBIA %s (escena o datos: va entero)" % p)
+                continue
+            before = {k: l for k, l in verificar.parse(old[p]) if k}
+            after = [(k, l) for k, l in verificar.parse(new[p]) if k]
+            added = [k for k, l in after if k not in before]
+            changed = [k for k, l in after if k in before and before[k] != l]
+            whole = changes(old[p], new[p])
+            how = "entero" if whole is None or whole[1] != new[p] \
+                or sum(len(b) for b in whole[0]) > WHOLE_PAST * len(new[p]) \
+                else "cambios (%d bloques)" % len(whole[0])
+            print("CAMBIA %s (%s)" % (p, how))
+            if added:
+                print("   nuevos:    " + ", ".join(added))
+            if changed:
+                print("   cambiados: " + ", ".join(changed))
+        return 0
     if command == "files":
         n = int(sys.argv[2])
         old, new = vs.get(n - 1, {}), vs[n]

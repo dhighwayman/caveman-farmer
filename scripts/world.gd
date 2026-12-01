@@ -1,7 +1,7 @@
 class_name World
 extends RefCounted
 
-## The map: thirteen zones over 280 by 280 cells, and not one cell of it a node.
+## The map: sixteen zones over 280 by 280 cells, and not one cell of it a node.
 ##
 ## The old field was 40x40 and was built in `_ready()`: a `Sprite2D` per tile and
 ## a node per prop. Fifty times the area is 78400 tiles and some eleven thousand
@@ -100,95 +100,90 @@ const ARROYO := 15
 ## and never use it, because a column with a hole in it is a column somebody has
 ## to remember is special.
 ##
-## `music` is which of the five beds plays there. Five for thirteen zones, because
-## thirteen pieces would be a record rather than a game: what a place sounds like
-## is coarser than what it is, and the quarry, the snowline and the badland are all
-## the same kind of empty.
-##
-## `chart` is the one pixel it gets on the map, and it is a column rather than a
-## palette somewhere in `chart.gd` for the reason every other column is here: a
-## zone you add is a row, and a zone that exists but has no colour on the map is a
-## hole in it.
+## `music` is which of the four beds plays there. Four for sixteen zones, because
+## sixteen pieces would be a record rather than a game: what a place sounds like
+## is coarser than what it is, and the quarry, the snowline, the badland and the crags
+## are all the same kind of empty.
 const ZONES := {
 	LLANADA: {
 		"name": "la llanada", "ground": PLAIN, "lush": 58, "edge": 22, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.TREE: 2, Harvestable.ORE: 1,
 			Harvestable.BUSH: 2, Harvestable.WOOD: 1, Harvestable.STONE: 1},
-		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.47, 0.63, 0.31),
+		"step": &"paso_hierba", "music": &"llanura",
 	},
 	BOSQUE: {
 		"name": "el bosque", "ground": FOREST, "lush": 50, "edge": 20, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 6, Harvestable.WOOD: 3,
 			Harvestable.BUSH: 2},
-		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.21, 0.38, 0.21),
+		"step": &"paso_hierba", "music": &"bosque",
 	},
 	CANTERA: {
 		"name": "la cantera", "ground": QUARRY, "lush": 45, "edge": 72, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 10, Harvestable.STONE: 6},
-		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.56, 0.54, 0.50),
+		"step": &"paso_piedra", "music": &"piedra",
 	},
 	CUMBRES: {
 		"name": "las cumbres", "ground": SNOWS, "lush": 62, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3},
-		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.89, 0.91, 0.95),
+		"step": &"paso_piedra", "music": &"piedra",
 	},
 	PARAMO: {
 		"name": "el páramo", "ground": BADLAND, "lush": 42, "edge": 78, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 3, Harvestable.STONE: 1,
 			Harvestable.BUSH: 1},
-		"step": &"paso_piedra", "music": &"piedra", "chart": Color(0.60, 0.46, 0.31),
+		"step": &"paso_piedra", "music": &"piedra",
 	},
 	MARISMA: {
 		"name": "la marisma", "ground": MARSHES, "lush": 52, "walk": true, "sow": true,
 		"fish": 0, "finds": {Harvestable.BUSH: 7, Harvestable.WOOD: 2},
-		"step": &"paso_hierba", "music": &"llanura", "chart": Color(0.44, 0.50, 0.38),
+		"step": &"paso_hierba", "music": &"llanura",
 	},
 	CIENAGA: {
 		"name": "la ciénaga", "ground": BOGS, "lush": 50, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.BUSH: 6},
-		"step": &"paso_hierba", "music": &"bosque", "chart": Color(0.24, 0.26, 0.20),
+		"step": &"paso_hierba", "music": &"bosque",
 	},
 	PLAYA: {
 		"name": "la playa", "ground": BEACH_SAND, "lush": 60, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.STONE: 1},
-		"step": &"paso_arena", "music": &"agua", "chart": Color(0.83, 0.75, 0.53),
+		"step": &"paso_arena", "music": &"agua",
 	},
 	VADO: {
 		"name": "el vado", "ground": BEACH_SAND, "lush": 40, "walk": true, "sow": false,
 		"fish": 0, "finds": {},
-		"step": &"paso_arena", "music": &"llanura", "chart": Color(0.71, 0.66, 0.51),
+		"step": &"paso_arena", "music": &"llanura",
 	},
 	RIO: {
 		"name": "el río", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
-		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.29, 0.49, 0.63),
+		"fish": 6, "finds": {}, "step": &"paso_arena", "music": &"agua",
 	},
 	MAR: {
 		"name": "el mar", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
-		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.12, 0.27, 0.45),
+		"fish": 5, "finds": {}, "step": &"paso_arena", "music": &"agua",
 	},
 	POZA: {
 		"name": "la poza", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
-		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.31, 0.46, 0.56),
+		"fish": 9, "finds": {}, "step": &"paso_arena", "music": &"agua",
 	},
 	FRONDA: {
 		"name": "la fronda", "ground": CANOPY, "lush": 0, "walk": false, "sow": false,
-		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque", "chart": Color(0.12, 0.22, 0.14),
+		"fish": 0, "finds": {Harvestable.TREE: 55}, "step": &"paso_hierba", "music": &"bosque",
 	},
 	LAGO: {
 		"name": "el lago", "ground": SHORE, "lush": 0, "walk": false, "sow": false,
-		"fish": 8, "finds": {}, "step": &"paso_arena", "music": &"agua", "chart": Color(0.27, 0.47, 0.62),
+		"fish": 8, "finds": {}, "step": &"paso_arena", "music": &"agua",
 	},
 	# A brook: shallow enough to wade, so a line of water across the plain is
 	# not a wall, and `quiet` so that stepping over one does not change the
 	# music - the place is still the place on both sides.
 	ARROYO: {
 		"name": "el arroyo", "ground": SHORE, "lush": 0, "walk": true, "sow": false,
-		"fish": 3, "finds": {}, "step": &"paso_arena", "music": &"llanura", "chart": Color(0.33, 0.55, 0.68),
+		"fish": 3, "finds": {}, "step": &"paso_arena", "music": &"llanura",
 		"quiet": true,
 	},
 	RISCOS: {
 		"name": "los riscos", "ground": CRAG, "lush": 75, "walk": false, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 70}, "step": &"paso_piedra", "music": &"llanura", "chart": Color(0.45, 0.44, 0.42),
+		"fish": 0, "finds": {Harvestable.ORE: 70}, "step": &"paso_piedra", "music": &"piedra",
 	},
 }
 
@@ -398,17 +393,17 @@ const ROAD_ON := [LLANADA, BOSQUE, CANTERA, CUMBRES, PARAMO, MARISMA, CIENAGA]
 ## cells outside itself, so every hash shifts first.
 const SHIFT := 1024
 
+## The four orthogonal steps. `AROUND` is the eight, and the two are not
+## interchangeable: a mask of which sides have a bank wants all eight, and a
+## distance to a frontier wants only the four that are actually one cell away.
+const SIDES := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+
 ## Which frame of a transition strip faces which way, for all sixteen ways water
 ## can surround a cell. The strips hold four straight edges and four corners, so a
 ## spit of land with water on three sides borrows the corner that turns its back
 ## on the open side. Index is the mask - 1 top, 2 right, 4 bottom, 8 left, which
 ## is `AROUND`'s order; the frame is the group, and the wandering within it is
 ## picked per cell.
-## The four orthogonal steps. `AROUND` is the eight, and the two are not
-## interchangeable: a mask of which sides have a bank wants all eight, and a
-## distance to a frontier wants only the four that are actually one cell away.
-const SIDES := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-
 const EDGE_FRAME := [
 	0, 0, 1, 5, 2, 0, 6, 5, 3, 4, 1, 4, 7, 7, 6, 4,
 ]
@@ -420,10 +415,10 @@ const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0
 ## flowers on the plain, for now, and in time a few for every zone.
 ##
 ## They are not props. A prop is a node you can work and the streamer keeps fifty
-## cells of them alive round you; these are drawn by `ground.gd` in the same pass as
-## the ground, under everything, and cost a lookup and a picture. That is also why
-## they have to be low - anything tall enough to cover his feet would be drawn
-## under them.
+## cells of them alive round you; these are a bare `Sprite2D` each, which `ground.gd`
+## makes and frees for exactly the cells it draws, with no body and nothing to
+## work. They are Y-sorted in `Entities/Flowers` with everyone else, so a flower
+## below his feet stands in front of them, as a real one would.
 ##
 ## `ADORNS` is by zone: the first picture of `decor.png` it draws from (`from`),
 ## and how the pictures after it split into species (`kinds`, a count of pictures

@@ -16,12 +16,12 @@ CUTS = {
 '''),
     ],
     "scripts/world.gd": [
-        regex(r'"music": &"[a-z]+", ', "", 16),
-        cut('''## `music` is which of the five beds plays there. Five for thirteen zones, because
-## thirteen pieces would be a record rather than a game: what a place sounds like
-## is coarser than what it is, and the quarry, the snowline and the badland are all
-## the same kind of empty.
-##
+        regex(r' "music": &"[a-z]+",$', "", 16),
+        cut('''##
+## `music` is which of the four beds plays there. Four for sixteen zones, because
+## sixteen pieces would be a record rather than a game: what a place sounds like
+## is coarser than what it is, and the quarry, the snowline, the badland and the crags
+## are all the same kind of empty.
 '''),
         cut('''	# A brook: shallow enough to wade, so a line of water across the plain is
 	# not a wall, and `quiet` so that stepping over one does not change the

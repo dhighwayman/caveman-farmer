@@ -1,6 +1,7 @@
 # 30 - Menús y partida guardada: la portada, el menú, salir, los botones en
 # pantalla, las instrucciones y guardar.
 CUTS = {
+    "scripts/campfire.gd": [drop("func nights", "func resume")],
     "scripts/splash.gd": [gone()],
     "scenes/splash.tscn": [gone()],
     "scripts/menu.gd": [gone()],
@@ -13,7 +14,6 @@ CUTS = {
     "scripts/save_game.gd": [gone()],
     "scenes/hud.tscn": [
         node("Do"), node("Open"), ext("9_pad"),
-        cut("load_steps=9", "load_steps=8"),
     ],
     "scenes/main.tscn": [node("QuitDialog"), ext("4_quit")],
     "scripts/bag.gd": [drop("func save", "func restore")],

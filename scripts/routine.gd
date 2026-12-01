@@ -58,13 +58,6 @@ static func at(who: int, phase: int) -> Array:
 	return day[phase]
 
 
-## Forgets what was read, so the next question reads the files again. For
-## editing routines while the game runs.
-static func reload() -> void:
-	_places.clear()
-	_routines.clear()
-
-
 static func _read(who: int) -> Array:
 	var name: String = Folk.KINDS[who]["name"]
 	var path := FOLDER + _plain(name) + ".txt"

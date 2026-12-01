@@ -48,9 +48,8 @@ const SWAY_FPS := 5.0
 ## is something you come back to, and a night slept through is a night it grew.
 ## `name` is what the workshop calls it.
 ##
-## `tint` is the colour of its grain in the quick bar, and it is a column here for
-## the same reason `chart` is a column in `World.ZONES`: a crop you add is a row,
-## and a crop with no colour is a slot you cannot tell from the one beside it.
+## `tint` is the colour of its grain in the quick bar, and it is a column here so
+## that a crop you add is a row, and a crop with no colour is a slot you cannot tell from the one beside it.
 ## Four grains drawn in four colours rather than four tiny pictures, because at 22
 ## pixels the four plants are four green smudges - which is the same finding that
 ## put a word in the HUD instead of an icon.

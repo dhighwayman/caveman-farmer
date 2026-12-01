@@ -20,6 +20,7 @@ godot --headless --quit-after 200         # boot to the menu; clean output == no
 godot --headless --quit-after 200 res://scenes/main.tscn   # ...and the game itself: the plain boot never loads main.gd
 godot --headless --import                 # also after adding a script with a new class_name, or the class is "not declared"
 python3 curso/verificar.py                # rebuild the course lesson by lesson and run Godot at each checkpoint
+python3 tools/curso.py check               # the course's code, generated from the game (see below)
 python3 tools/import_art.py inspect art_src/foo.png   # raw art -> game-ready sprite
 python3 tools/make_font.py                # redraw the pixel font atlas
 python3 tools/import_audio.py             # trim, de-pad and normalise the sound effects
@@ -130,31 +131,55 @@ Delete the driver script when done.
 
 ## The course is the source of truth
 
-`curso/verificar.py` extracts every block of the form
+The course's code is **derived from the game**, never typed. `tools/curso.py`
+makes version N of every file by taking the finished file and undoing, from the
+last lesson backwards, what each lesson after N added; what lesson NN adds is
+written as the cuts that remove it, in `tools/cortes/NN.py`
+(`CUTS = {path: [gone(), cut(old, new), drop("func _x"), lines(...), regex(...), node(...), ext(...)]}`).
+After each lesson's cuts, files are normalised (one trailing newline, `.tscn`
+`load_steps` recomputed, never three blank lines in a `.gd`), so cuts never
+need to touch those.
 
-    **`path/to/file.ext`**
+```bash
+python3 tools/curso.py check [N]        # every version (or just N) builds and boots clean
+python3 tools/curso.py brief N          # what lesson N changes, member by member, whole or (cambios)
+python3 tools/curso.py show N path      # one file as it stands at the end of lesson N
+python3 tools/curso.py write [N]        # fill the code markers in the lesson markdown
+python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
+```
 
-    ```lang
-    ...contents...
-    ```
+Lessons (`curso/NN-slug.md`, 00-30, index in `curso/README.md`) hold Spanish
+prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
+which `write` fills: a new or mostly-changed file whole, otherwise a
+`**`path`** (cambios)` block of only the GDScript members that change (a
+member with the same name replaces the old one entirely; a new one goes after
+the member above it in the block, or before the one below if it is first; an
+elided `...` body or an untouched copy only marks a place). A marker with
+member names shows just those, so prose can split a big `main.gd` change; one
+without names shows the rest. A missing or surplus marker is an error.
+`verificar.py` is the other direction: it extracts the blocks, applies them in
+order in a temp dir, boots Godot at every lesson (the menu and `main.tscn`),
+and the last lesson must leave **every script, scene and data file
+byte-identical to the repo**. So:
 
-from the lesson markdown, applies the lessons in order into a temp directory, and
-runs Godot at each checkpoint. **The last lesson's blocks must be byte-identical to
-the files in the repo** — intermediate lessons only have to run clean, so a lesson
-does not need updating just because a later one changed the same file. So:
-
-- Changing a `.gd` or `.tscn` means writing or updating a lesson that contains its
-  full final contents. Generate those blocks *from* the real files rather than
-  retyping them, then round-trip them through the same regex to prove they match.
+- Changing a `.gd`, `.tscn` or `data/` file means deciding which lesson adds
+  it: if it is new behaviour, add a cut for it to that lesson's `cortes`
+  (and to every later lesson's cut that its text now breaks), run
+  `curso.py check`, then `curso.py write` and `verificar.py`. A change that
+  every version shares needs no cut at all - only `write`.
+- A cut's `old` text must exist in the version it is applied to; when a later
+  edit moves or rewrites that text, the cut fails loudly and has to follow it.
+- A comment-only difference between versions cannot be expressed as
+  (cambios): keep comments describing the final code, and say in the prose
+  when a header mentions things that arrive later.
 - Do not put `**`some inline code`**` immediately before a fenced block; the
-  extractor will treat it as a file path and write a junk file.
-- Lesson numbering drives everything (`^[0-9][0-9]-`, so a lesson that is not
-  two digits is silently not run); the index lives in
-  `curso/README.md`.
+  extractor will treat it as a file path.
+- Lesson numbering drives everything (`^[0-9][0-9]-`); a file that is not two
+  digits is silently not run.
 
 `project.godot` is copied from the repo at the start of the build, so input-map
-additions are available to every checkpoint. Lessons still have to *tell* the
-reader to add them (see lesson 1's Input Map table for the format).
+additions are available to every checkpoint. Lesson 1 lists every action of the
+finished game; a lesson that starts using one just names it.
 
 ## Architecture
 

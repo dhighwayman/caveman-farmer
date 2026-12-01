@@ -21,12 +21,5 @@ CUTS = {
 '''),
     ],
     "scripts/world.gd": [
-        regex(r' "chart": Color\([^)]*\),$', "", 16),
-        cut('''##
-## `chart` is the one pixel it gets on the map, and it is a column rather than a
-## palette somewhere in `chart.gd` for the reason every other column is here: a
-## zone you add is a row, and a zone that exists but has no colour on the map is a
-## hole in it.
-'''),
     ],
 }

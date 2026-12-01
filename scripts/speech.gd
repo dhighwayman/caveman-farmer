@@ -233,7 +233,6 @@ static func _picture(letter: String) -> Texture2D:
 	return _painted[letter]
 
 
-
 ## How wide an item of a row is: a glyph's cell, or the painted count.
 func _width(item: Variant) -> float:
 	if not item is int:

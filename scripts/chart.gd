@@ -4,7 +4,7 @@ extends Control
 ## The world, small enough to see all of, with you on it.
 ##
 ## It used to *sample* the world: `World.zone_at` every `STEP` cells and the
-## zone's `chart` colour, which was always correct and rather ugly - flat blocks
+## zone's own colour, which was always correct and rather ugly - flat blocks
 ## of colour with stepped edges. Then it was a painting, which was pretty and was
 ## a picture of some other game: you walked about in PixelLab's tiles and opened
 ## a map in watercolour.

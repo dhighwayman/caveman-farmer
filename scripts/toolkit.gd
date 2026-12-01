@@ -75,14 +75,6 @@ const KINDS := {
 		"sign": &"spear"},
 }
 
-static func cost_text(kind: int) -> String:
-	return Bag.bill(KINDS[kind]["costs"])
-
-
-static func affordable(carried: Dictionary, kind: int) -> bool:
-	return Bag.enough(carried, KINDS[kind]["costs"])
-
-
 ## Draws a tool inside `box`, faded by `alpha`.
 ##
 ## These four used to be drawn here out of lines and triangles, on the grounds that

@@ -73,7 +73,8 @@ const FIRE_ENERGY := 3
 ## or the stones a new one is built from. Cheaper than a new fire, which is what
 ## makes a hearth worth coming back to rather than leaving behind.
 const RELIGHT := {&"wood": 2}
-## How close you have to be to a cold fire for it to ask for that, in pixels.
+## How close to a fire you are by it, in pixels: near enough for a cold one to
+## ask you for its wood, and for a burning one to be the one you came back to.
 const FIRE_ASKS := 80.0
 
 ## How often stripping a bush turns up a seed as well as the herbs, as a
@@ -879,6 +880,10 @@ func _housed(who: int) -> void:
 		person.say([Folk.KINDS[who]["says"]])
 
 
+# --------------------------------------------------------------------------
+# The world round him
+# --------------------------------------------------------------------------
+
 ## Listens to a prop the streamer has brought in.
 func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
 	prop.gathered.connect(_on_gathered)
@@ -922,10 +927,9 @@ func _regrow() -> void:
 ## Puts the player last among the entities, which is the tie-break the Y sort uses
 ## when two things share a row.
 ##
-## It matters because the active tile is the one under your feet: to work a tree you
-## have to be standing *in* it, and both sprites then sit on the same `y`. Whoever
-## was added last won, which was the tree - so the whole swing happened behind the
-## trunk. Being last is the one place where "you are in front" is the right answer,
+## It matters because working something can mean standing *in* it - a crop, a
+## bush, a fire - and both sprites then sit on the same `y`, where whoever was
+## added last wins: a swing would happen behind a bush planted after you. Being last is the one place where "you are in front" is the right answer,
 ## and it costs nothing: anything genuinely below you still has the greater `y` and
 ## still draws in front.
 func _stand_in_front() -> void:
@@ -952,7 +956,7 @@ func _walkable(cell: Vector2i) -> bool:
 		return false
 	# Whatever replaced the prop cleared the way: a crop grows in open ground and
 	# a floor is a floor. These are the same
-	# exclusions `_stream_props` makes, and they have to agree or there would be an
+	# exclusions the `Streamer`'s `taken` makes, and they have to agree or there would be an
 	# invisible tree standing inside your hut.
 	if _crops.has(cell):
 		return true
@@ -1368,8 +1372,9 @@ func _prey() -> Critter:
 ## Throws the spear at an animal: he turns to it, draws back and hurls, and the
 ## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
 ## with every throw, landed or not. A hit gives its meat - asked of the bag
-## before anything is spent, like every other gathering - and a miss sends it
-## running, if it was not already.
+## before anything is spent, like every other gathering - and a miss only
+## flashes the meat counter: the animal was already watching you, and runs or
+## sits as it would have anyway.
 func _hunt(prey: Critter) -> void:
 	if _full(&"meat") or not _has_energy(THROW_ENERGY):
 		return
@@ -1523,10 +1528,9 @@ func _on_rest_requested() -> void:
 				_village.send_for(who)
 
 
-## Puts up the next stage of the shelter, founding one under your feet if there is
-## not one yet - or lays a bridge, if you are standing on a bank with water in
-## front of you. One key, because they are the same intention: make this place
-## somewhere you can be.
+## Puts up the next stage of the building at hand - or lays a bridge, if you are
+## standing on a bank with water in front of you. One key, because they are the
+## same intention: make this place somewhere you can be.
 func _on_build_requested() -> void:
 	var cell := _player_cell()
 
@@ -1852,8 +1856,8 @@ func _open_bench(who: int) -> void:
 	_bench.open(who, _bag.stock(), _bag.tools)
 
 
-## Dawn no longer hands your energy back - sleeping does, and where you sleep is
-## what decides how much. Time passing is not rest.
+## A new day only turns the counter: energy comes back from sleeping, and where
+## you sleep decides how much, because time passing is not rest.
 func _on_day_changed(day: int) -> void:
 	_day = day
 	_hud.show_day(day)

@@ -1526,3 +1526,30 @@ bench - their face, their name, what they make and what you are short of -
 instead of your inventory with their tool in a corner of it. The inventory
 (`I`) is only yours now. And the store's heap lights up when `E` would put
 something on it, and wins over a teacher standing beside it.
+
+## The course, from where the game ends
+
+The old course was the game's history: fifty-nine lessons, each the state of
+the code on the day it was written, with later lessons tearing out what earlier
+ones had built. It is rewritten from the finished game, in thirty-one lessons
+in the order you would build it knowing how it ends, and every line a lesson
+adds survives to the last one.
+
+Nobody types its code. `tools/curso.py` makes each lesson's version of a file
+by taking the finished file and removing, lesson by lesson from the end, what
+the later lessons add (`tools/cortes/NN.py` - a lesson is described by what
+undoing it removes, because the end is the only fixed point). The lessons hold
+markers that `curso.py write` fills: a whole file when it is new or mostly
+changed, otherwise only the functions, variables and constants that change.
+`curso/verificar.py` applies those blocks the way a reader would, boots Godot
+at every lesson, and fails unless the last one leaves the repo's scripts,
+scenes and data byte for byte. A change to the game that a lesson does not
+account for therefore breaks the build at once, rather than drifting.
+
+Writing it shook a few things loose in the game. The crags play the stone bed,
+not the plain's. The instructions screen says what `E` does with the spear in
+hand. `Jukebox.hush`, `Routine.reload` and the zones' `chart` colour, which
+nothing had called or read since the map started being drawn from the world,
+are gone. And a fire's going out moved to where it can first happen: the
+hearth in the clearing never does, so nights, embers and relighting arrive
+with Ruma's fire you carry.
