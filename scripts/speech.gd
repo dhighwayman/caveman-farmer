@@ -11,7 +11,11 @@ extends Node2D
 ## standing, and walks with them, being their child.
 ##
 ## A row can hold numbers as well as pictures: an int is drawn as "3x", the count
-## of the picture after it (`Folk.signs`), in the theme's own pixel font.
+## of the picture after it (`Folk.signs`), painted like the pictures are.
+##
+## It is read, not lit: the world's tint (`Clock.tint`) is undone over it, so a
+## building asking at dusk asks in the same pale rock as the thought at the top
+## of the screen.
 ##
 ## `say` takes several lines - each a row of pictures - and shows them one after
 ## the other, each for as long as a row of pictures takes to read, which is how
@@ -31,12 +35,30 @@ const PER_SIGN := 0.8
 const FADE := 0.25
 
 const FRAME := Color(0.20, 0.15, 0.10)
-## The font the counts are written in: the game's, from its theme, at twice its
-## size - whole pixels still, and tall enough to sit beside a 30-pixel glyph.
-const THEME := preload("res://assets/ui/theme.tres")
-const COUNT_SCALE := 2
-var _font: Font = THEME.default_font
-var _font_size: int = THEME.default_font_size * COUNT_SCALE
+
+## The counts, painted in the plus's own red ochre with its charcoal edge (read
+## off `glyphs.png`) rather than written in the interface's font: "3x [wood]"
+## is one row of cave painting, not a label beside a picture. Digits are three
+## dabs by five; the "x" is a smaller cross of finer dabs, so it reads as the
+## word between the number and the thing.
+const PAINT := Color("8c2c1d")
+const EDGE := Color("0b0302")
+const DAB := 4.0
+const TIMES_DAB := 3.0
+const KERN := 3.0
+const DIGITS := {
+	"0": ["###", "#.#", "#.#", "#.#", "###"],
+	"1": [".#.", "##.", ".#.", ".#.", "###"],
+	"2": ["###", "..#", "###", "#..", "###"],
+	"3": ["###", "..#", ".##", "..#", "###"],
+	"4": ["#.#", "#.#", "###", "..#", "..#"],
+	"5": ["###", "#..", "###", "..#", "###"],
+	"6": ["###", "#..", "###", "#.#", "###"],
+	"7": ["###", "..#", ".#.", ".#.", ".#."],
+	"8": ["###", "#.#", "###", "#.#", "###"],
+	"9": ["###", "#.#", "###", "..#", "###"],
+	"x": ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
+}
 
 var above := ABOVE
 var _fade: Tween
@@ -49,6 +71,12 @@ func _ready() -> void:
 	z_as_relative = false
 	z_index = 100
 	modulate.a = 0.0
+
+
+func _process(_delta: float) -> void:
+	var tint := Clock.tint
+	self_modulate = Color(1.0 / maxf(tint.r, 0.01), 1.0 / maxf(tint.g, 0.01),
+		1.0 / maxf(tint.b, 0.01))
 
 
 ## Says these rows of pictures, one after the other. Saying something new cuts
@@ -129,11 +157,7 @@ func _draw() -> void:
 	var at := box.position + PAD
 	for item: Variant in _signs:
 		if item is int:
-			# On the glyphs' middle line, so "3x" reads as part of the row.
-			var base := at.y + roundf((glyph.y + _font.get_ascent(_font_size)
-				- _font.get_descent(_font_size)) * 0.5)
-			draw_string(_font, Vector2(at.x, base), _count(item),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size, FRAME)
+			_paint(_count(item), at)
 		else:
 			draw_texture_rect_region(Bubble.SIGNS, Rect2(at, glyph),
 				Rect2(Vector2(Bubble.GLYPHS.find(item) * glyph.x, 0.0), glyph))
@@ -144,9 +168,36 @@ func _count(amount: int) -> String:
 	return "%dx" % amount
 
 
-## How wide an item of a row is: a glyph's cell, or the written count.
+## Paints a count from `at`, each character on the glyphs' middle line: every
+## edge first and then every dab, so the strokes of one character join up.
+func _paint(text: String, at: Vector2) -> void:
+	for edge in [true, false]:
+		var x := at.x
+		for letter in text:
+			var rows: Array = DIGITS[letter]
+			var dab := _dab(letter)
+			var top := at.y + roundf((Bubble.GLYPH.y - rows.size() * dab) * 0.5)
+			for row in rows.size():
+				for column in rows[row].length():
+					if rows[row][column] != "#":
+						continue
+					var cell := Rect2(x + column * dab, top + row * dab, dab, dab)
+					if edge:
+						draw_rect(cell.grow(1.0), EDGE)
+					else:
+						draw_rect(cell, PAINT)
+			x += rows[0].length() * dab + KERN
+
+
+func _dab(letter: String) -> float:
+	return TIMES_DAB if letter == "x" else DAB
+
+
+## How wide an item of a row is: a glyph's cell, or the painted count.
 func _width(item: Variant) -> float:
-	if item is int:
-		return _font.get_string_size(_count(item), HORIZONTAL_ALIGNMENT_LEFT, -1,
-			_font_size).x
-	return Bubble.GLYPH.x
+	if not item is int:
+		return Bubble.GLYPH.x
+	var width := -KERN
+	for letter in _count(item):
+		width += DIGITS[letter][0].length() * _dab(letter) + KERN
+	return width

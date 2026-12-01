@@ -24,8 +24,6 @@ extends CanvasLayer
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"casa": {"draws": [&"wood", &"stone", &"herb", &"arrow", &"house"],
-		"text": "Quiero un techo. Para levantarlo hace falta madera, piedra y hierba."},
 	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
 		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la B."},
 	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],

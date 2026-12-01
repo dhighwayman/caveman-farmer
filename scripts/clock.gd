@@ -34,6 +34,10 @@ const PHASES := [
 	{"name": "Madrugada", "tint": Color(0.33, 0.37, 0.56), "night": true},
 ]
 
+## The tint the world is under right now, for whatever has to stay out of it:
+## a balloon over somebody's head is read, not lit (`Speech`).
+static var tint := Color.WHITE
+
 var _phase := 0
 var _elapsed := 0.0
 var _day := 1
@@ -51,6 +55,7 @@ func _process(delta: float) -> void:
 	var next := (_phase + 1) % PHASES.size()
 	color = PHASES[_phase]["tint"].lerp(PHASES[next]["tint"],
 		_elapsed / SECONDS_PER_PHASE)
+	tint = color
 
 
 ## Announces the current state to whoever has just connected. A child's `_ready`

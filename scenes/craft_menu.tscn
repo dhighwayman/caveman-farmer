@@ -71,7 +71,7 @@ layout_mode = 2
 text = "Día 1"
 
 [node name="Energy" type="Control" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(72, 7)
+custom_minimum_size = Vector2(104, 30)
 layout_mode = 2
 script = ExtResource("3_energy")
 

@@ -1467,3 +1467,12 @@ into the forest changes the music and nothing else, because the forest looks
 like a forest. `notice.gd`, the zones' `note` lines and the list of places
 already seen are gone; `quiet` now only means a brook keeps the music of the
 place either side.
+
+**Counts painted like the pictures, balloons out of the night.** "8x" in a
+balloon was the interface's font beside cave paintings; it is now painted in
+the plus sign's own ochre with its charcoal edge, digits three dabs by five.
+A balloon is something you read, so it undoes the world's tint over itself and
+stays as pale at midnight as the thought at the top of the screen. The bolt the
+rest thoughts use for strength now sits at the end of the energy bar, so the
+picture points at something. And he no longer wakes thinking of wood, stone and
+grass: the plot says that itself.

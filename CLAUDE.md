@@ -345,7 +345,7 @@ on (the front three rows of its square; the roof covers the two behind) - with
 share a canvas. `_building` blocks all input meanwhile. Once the walls are up a
 `StaticBody2D` of `House.WALLED_IN` rects (back, sides, front either side of the
 door) stops you, held open while building (`hold_open`); villagers treat
-`House.blocks` cells as taken; a night counts as indoors only in `House.INSIDE`. On waking he thinks the `casa` pictograms; with a floor's
+`House.blocks` cells as taken; a night counts as indoors only in `House.INSIDE`. He wakes thinking nothing - the plot's own balloon says what it wants; with a floor's
 worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
 **Buildings ask for their own materials**: near one (`House.near`) its balloon
 (`House.ask`, a `Speech`) shows what the next stage still `needs()` - its costs
@@ -522,8 +522,10 @@ its tree. No body, ever.
 balloon of `Bubble.GLYPHS` over their head (`Villager.say`). `Village.ahead`
 (within `Village.TALK`, roughly in front - `Player.AHEAD`, shared with `_target`) wins over props in `_on_gather_requested` and
 `_aim` lights them. Materials are shown as a count and one picture
-(`Folk.signs` puts an int before the glyph; `Speech` writes it "10x" in the theme
-font at `COUNT_SCALE`).
+(`Folk.signs` puts an int before the glyph; `Speech` paints it "10x" in dabs of the
+plus glyph's ochre and charcoal, `DIGITS`, not in the font). Balloons undo the
+day's tint (`Clock.tint`, inverted in `Speech._process`) so they stay as pale
+as the thought at night. The HUD's energy bar draws the `energy` glyph beside it.
 **Teachers** (`teaches` in `Folk.KINDS`) are not streamed until
 `Village.lessons[who]` reaches `Folk.ASKING`; Urko (`Folk.ELDER`, sheet
 `villager_20.png`) is set `COMING` (`Village.send_for`) by the first night slept

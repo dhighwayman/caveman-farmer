@@ -331,9 +331,6 @@ func _wake() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
-	# On his feet, what he wants first: a roof, and what it takes.
-	await _player.action_hit
-	_thought.think(&"casa")
 
 
 func _process(_delta: float) -> void:
