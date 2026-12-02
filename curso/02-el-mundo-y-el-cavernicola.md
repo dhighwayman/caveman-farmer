@@ -1,7 +1,8 @@
 # 2. La rejilla, el mundo y el cavernícola
 
 Al terminar esta lección tendrás un mundo de 280×280 casillas con llanura,
-bosque, cantera, nieve, páramo, marisma, playa, un río y el mar, y un cavernícola
+bosque, cantera, nieve, páramo, marisma, ciénaga, playa, lagos, riscos, un río y
+el mar, y un cavernícola
 que lo recorre andando en ocho direcciones con la cámara detrás. Es la lección más
 larga del curso porque es la que pone los cimientos: casi todo lo que viene después
 es añadir filas a tablas que se crean aquí.
@@ -674,8 +675,8 @@ static func _hash(i: int, seed: int) -> float:
 
 Es largo, así que vamos por partes. (La cabecera del fichero y algunos
 comentarios ya hablan de cosas que llegan más tarde —puentes, accesorios,
-muros—: es el fichero tal como quedará al final del curso. Y donde dice *trece
-zonas* son quince.)
+muros—: es el fichero tal como quedará al final del curso. Donde dice *sixteen
+zones*, de momento son quince: la decimosexta, el arroyo, llega en la lección 5.)
 
 ### La tabla de zonas
 
@@ -982,8 +983,8 @@ func _physics_process(delta: float) -> void:
 		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
-		# movement, it is a blurred sprite - which is the same reason the game is
-		# set to integer scaling in the first place.
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0
@@ -1203,9 +1204,9 @@ func _limit_camera() -> void:
 ```
 <!-- /código -->
 
-Abre `scenes/main.tscn` (la de la lección 0) y completa el árbol:
+Crea la escena principal (**Escena → Nueva escena**):
 
-1. A `Main` asígnale `scripts/main.gd`.
+1. Nodo raíz: `Node2D`, renómbralo `Main` y asígnale `scripts/main.gd`.
 2. Hijo de `Main`: un `Node2D` llamado `Ground`, con `scripts/ground.gd`.
 3. Otro hijo de `Main`, **después** de `Ground`: un `Node2D` llamado `Entities`,
    con **Y Sort Enabled** activado. Aquí irá todo lo que está de pie en el mundo,
@@ -1215,7 +1216,7 @@ Abre `scenes/main.tscn` (la de la lección 0) y completa el árbol:
    instanciarlo dentro.
 
 El orden importa: los hijos se dibujan en orden, así que `Ground` va primero y
-queda debajo de todo.
+queda debajo de todo. Guárdala como `scenes/main.tscn`:
 
 <!-- código: scenes/main.tscn -->
 **`scenes/main.tscn`**
@@ -1243,10 +1244,15 @@ y_sort_enabled = true
 > Si pegas los `.tscn` en vez de hacerlos a mano, los `uid` no coincidirán con
 > los de tus ficheros. Godot avisa y usa la ruta (`path`), que sí coincide.
 
+Por último, dile a Godot con qué escena arranca el juego: **Proyecto →
+Configuración del proyecto → Application → Run → Main Scene**, y elige
+`scenes/main.tscn`. (Si no lo haces, la primera vez que pulses F5 te lo
+preguntará.)
+
 ## Pruébalo
 
-Pulsa **F5**. Apareces en la llanura, mirando al este. El río queda unas
-cincuenta casillas al norte, con el vado más cercano casi encima de ti. Muévete con `WASD` o las flechas: el cavernícola anda en ocho
+Pulsa **F5**. Apareces en la llanura, mirando al este. El río queda unas sesenta
+casillas al norte, y el primer vado está justo en línea recta hacia arriba. Muévete con `WASD` o las flechas: el cavernícola anda en ocho
 direcciones, gira pasando por las intermedias y, al soltar, se queda quieto
 respirando. La cámara le sigue con suavidad.
 

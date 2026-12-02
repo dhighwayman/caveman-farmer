@@ -174,7 +174,7 @@ extends Control
 
 ## The eight moments drawn as a ring of stones, with the sun or the moon inside.
 ##
-## Drawn rather than a sprite, for the same reason the tile highlight is: it is
+## Drawn rather than a sprite, for the same reason the energy bar is: it is
 ## eight squares and two circles, and a script that draws them cannot go out of
 ## step with `Clock.PHASES` the way a hand-made image would.
 

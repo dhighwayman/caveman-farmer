@@ -510,7 +510,7 @@ static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
 ## everything else here: a clump of daisies you noticed is still there tomorrow.
 ##
 ## The roll comes before the zone and the field, because it is the cheap question
-## and it says no to more than half the cells before anything is eased.
+## and it says no to nearly half the cells before anything is eased.
 static func adorn_at(cell: Vector2i) -> int:
 	var dice := roll(cell, 86028121)
 	if dice >= _likeliest():

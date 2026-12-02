@@ -31,12 +31,14 @@ en código, sin escena: un fondo, un `Node2D` (`_canvas`) que pinta el cuadro, u
 Lo que conviene entender:
 
 - **La línea de tiempo son constantes.** `FADE_IN`, `DESCENT_AT`, `DESCENT`,
-  `PUSH` y `REVEAL` dicen cuánto dura cada parte, y `_process` sólo avanza
-  `_time` y deja que `_draw_shot` lo traduzca a posiciones.
+  `PUSH` y `REVEAL` dicen cuánto dura cada parte. `_process` avanza `_time`,
+  funde el velo y las líneas y, al acabar el acercamiento, llama a `_reveal`;
+  `_draw_shot` traduce ese tiempo a posiciones.
 - **La profundidad es cuánto viaja cada capa.** `SKY_TRAVEL`, `MOUNTAINS_TRAVEL`
   y `MOOR_TRAVEL` son el borde superior de cada capa al principio y al final de
-  la bajada. Todas tardan lo mismo y recorren distancias distintas: el cielo
-  casi no se mueve y el páramo sube desde muy abajo. No hay más paralaje que eso.
+  la bajada. Todas tardan lo mismo y recorren distancias distintas: el cielo es
+  el que menos se mueve y el páramo sube desde muy abajo. No hay más paralaje
+  que eso.
 - **El acercamiento es una sola transformación.** `draw_set_transform` sobre todo
   el lienzo, centrada en la hoguera, en vez de mover capa por capa: así todas
   las capas están de acuerdo en dónde está el fuego.
@@ -122,7 +124,7 @@ const REVEAL := 1.2
 
 ## Each layer's top edge at the start of the descent and at the end of it. They
 ## travel different distances in the same time, and that difference is the whole
-## of the depth: the sky barely moves, the moor comes up from far below.
+## of the depth: the sky moves least, the moor comes up from far below.
 const SKY_TRAVEL := Vector2(0.0, -280.0)
 const MOUNTAINS_TRAVEL := Vector2(262.0, -42.0)
 const MOOR_TRAVEL := Vector2(480.0, -12.0)

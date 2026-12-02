@@ -68,7 +68,7 @@ func _draw() -> void:
 - `deny()` la hace parpadear en rojo con un `Tween`. Nada más en pantalla puede
   explicar por qué el golpe no ha salido, así que tiene que hacerlo la barra.
 
-En `scenes/hud.tscn`, añade como hijo de `HUD` un **`PanelContainer`** llamado
+En `scenes/hud.tscn`, añade como primer hijo de `HUD` (antes de `Clock`) un **`PanelContainer`** llamado
 **`Panel`** con los cuatro *offsets* a `4` (arriba a la izquierda, separado del
 borde); dentro, un **`VBoxContainer`** llamado **`Box`** con
 *Theme Overrides → Constants → Separation* a `4`; y dentro de `Box`, un
@@ -322,8 +322,8 @@ func _physics_process(delta: float) -> void:
 		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
-		# movement, it is a blurred sprite - which is the same reason the game is
-		# set to integer scaling in the first place.
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0

@@ -461,7 +461,7 @@ horizontal_alignment = 1
 En `scenes/main.tscn`, instancia `quit_dialog.tscn` como hijo de `Main` justo
 después de `HUD` y antes de `CraftMenu`, y en el inspector pon **Leaves To** en
 `res://scenes/menu.tscn`. El orden importa: Godot reparte `_unhandled_input` de
-abajo arriba, así que el taller, el banco y el mapa, que van después, ven el `Esc`
+abajo arriba, así que el inventario, el banco y el mapa, que van después, ven el `Esc`
 antes que el diálogo y pueden consumirlo para cerrarse sin que se abra también el
 diálogo de salir.
 
@@ -532,18 +532,17 @@ leaves_to = "res://scenes/menu.tscn"
 ## Las instrucciones
 
 La pantalla de instrucciones es la lista de teclas, para consultarla desde el menú.
-Ya no es donde se aprenden (eso lo hacen los pensamientos, en el momento en que una
+No es donde se aprenden (eso lo hacen los pensamientos, en el momento en que una
 tecla sirve para algo); es la referencia a la que se vuelve. Por eso puede repetir
 la misma tecla muchas veces: `E` es casi todo el juego. Con las manos vacías tala,
 rompe, recoge, cosecha, habla y construye junto a una obra; en un surco siembra; con
 la azada labra, con la caña pesca, con la hoguera la deja en el suelo, con la lanza
 caza; en la orilla tiende un puente; y junto a una hoguera encendida, o junto al
-hogar encendido de tu casa, duerme hasta el amanecer. Ya no hay tecla de
-construir, ni de sembrar, ni de dormir (ni acciones `build`, `plant` y `rest` en
-el Input Map): la misma tecla hace lo que tiene
-sentido donde estás. La tabla `KEYS` son datos: añadir una tecla es una línea
-y nada más. Las etiquetas se crean en `_ready`, dos por fila, dentro de un
-`GridContainer` de dos columnas.
+hogar encendido de tu casa, duerme hasta el amanecer. No hay tecla de construir,
+ni de sembrar, ni de dormir: la misma tecla hace lo que tiene sentido donde estás.
+La tabla `KEYS` son datos: añadir una tecla es una línea y nada más. Las
+etiquetas se crean en `_ready`, dos por fila, dentro de un `GridContainer` de dos
+columnas.
 
 No pausa nada (se abre desde el menú), pero consume el `Esc` que la cierra, o ese
 mismo `Esc` abriría a continuación el diálogo de salir.
@@ -763,8 +762,8 @@ La escena `scenes/menu.tscn` es un `Control` **`Menu`** a pantalla completa con
 - Un `TextureRect` **`Background`** a pantalla completa con
   `assets/ui/menu_bg.png`, **Expand Mode** `Ignore Size` y **Stretch Mode**
   `Keep Aspect Covered`.
-- Un `CenterContainer` **`Center`** con un `VBoxContainer` **`Box`**: el emblema
-  (`assets/ui/emblem.png`) y un `PanelContainer` **`Card`** con un
+- Un `CenterContainer` **`Center`** con un `VBoxContainer` **`Box`**: un
+  `TextureRect` **`Emblem`** con `assets/ui/emblem.png` y un `PanelContainer` **`Card`** con un
   `VBoxContainer` **`Inner`** que tiene el título y los cuatro botones,
   **`Continue`**, **`Play`**, **`Help`** y **`Quit`**.
 - Las instancias de `quit_dialog.tscn` (sin **Leaves To**: desde el menú, «sí»
@@ -875,8 +874,8 @@ ni emite una señal que haya que conectar. Crea un `InputEventAction` y lo mete 
 tubería de entrada de Godot con `Input.parse_input_event`, así que
 `_unhandled_input` lo ve exactamente igual que el teclado. Todas las reglas sobre
 qué hace una tecla (que `E` lanza la caña si la llevas, que en la orilla tiende un
-puente, que junto al fuego te acuesta, que el taller se cierra solo porque está en pausa) siguen funcionando
-sin saber que existen botones, y no hay un segundo camino que mantener a la par.
+puente, que junto al fuego te acuesta, que el inventario se cierra solo porque
+está en pausa) siguen funcionando sin saber que existen botones, y no hay un segundo camino que mantener a la par.
 `Input.action_press()` parece lo mismo pero no lo es: cambia el estado que se
 consulta con `Input.get_axis`, pero no despacha ningún evento, y nada de lo que
 escucha en `_unhandled_input` se enteraría.
@@ -886,8 +885,7 @@ soltar, la acción se quedaría pulsada para siempre.
 
 Los botones se construyen desde la tabla `PADS`, con la palabra, la tecla y un
 icono de 24 píxeles (`icon_act.png`, `icon_workshop.png`, `icon_map.png`). Nunca
-cogen el foco
-(`FOCUS_NONE`): un botón con foco se tragaría la misma tecla que representa, y
+cogen el foco (`FOCUS_NONE`): un botón con foco se tragaría la misma tecla que representa, y
 después de pulsar «Actuar» una vez con el ratón cada `E` sería «activar el botón»
 en vez de «golpear».
 
@@ -1431,7 +1429,7 @@ Los surcos se vuelven a dibujar en el suelo, las hogueras se vuelven a poner (o 
 reanuda la del claro, que ya está), los puentes se vuelven a tender con
 `_place_bridge`, y los edificios de los maestros se vuelven a fundar y a subir
 etapa a etapa. Al final se refresca todo lo que se ve: contadores, energía,
-herramientas, semillas y el taller.
+herramientas, semillas y el inventario.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)

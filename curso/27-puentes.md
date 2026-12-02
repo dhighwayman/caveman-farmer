@@ -4,9 +4,8 @@ El río es el único muro de verdad del mapa: separa la llanada en la que empiez
 del bosque y la cantera, y hasta ahora sólo los dos vados (`World.FORDS`) dejaban
 cruzarlo. En esta lección aprendes a tender un puente propio. Plantado en la orilla
 con el agua delante, la tecla de acción (E) pone tablones casilla a casilla hasta la
-otra orilla. Se
-paga por casilla, así que el río estrecho cerca del nacimiento sale barato y la
-desembocadura no, y elegir *dónde* cruzar pasa a ser una decisión.
+otra orilla. Se paga por casilla, así que el río estrecho cerca del nacimiento
+sale barato y la desembocadura no, y elegir *dónde* cruzar pasa a ser una decisión.
 
 ## El puente
 
@@ -384,10 +383,9 @@ gana antes (`_build`), como gana a todo lo demás.
 `_lay_bridge` prueba los cuatro lados; en una orilla sólo uno tiene agua con tierra
 detrás. Si no hay ninguno, no hace nada: la tecla, lejos del agua y con las manos
 vacías, sigue sin significar nada. Si no puedes pagarlo, la respuesta es el
-rechazo. La función devuelve si había un puente que tender, aunque ahora que es
-la última pregunta de la tecla nadie mira la respuesta. Si puedes, `_place_bridge`
-lo pone como hijo de `Ground`, por encima del suelo y por debajo de las entidades, que es justo donde va
-un tablero: lo pisas y nunca te tapa. Después hay que volver a pasar el `Streamer`
+rechazo. Si puedes, `_place_bridge` lo pone como hijo de `Ground`, por encima
+del suelo y por debajo de las entidades, que es justo donde va un tablero: lo
+pisas y nunca te tapa. Después hay que volver a pasar el `Streamer`
 (`_stream`), porque los muros del río se levantaron cuando esas casillas aún eran
 agua.
 
@@ -563,8 +561,8 @@ func _pay_for(stage: Dictionary) -> bool:
 
 Pulsa **F5**. Junta madera: cada casilla de puente cuesta `Bridge.WOOD_PER_CELL`
 (3) de madera y 2 de energía. Busca un tramo estrecho del río y ponte en la orilla,
-de cara al agua, sin la caña ni la azada en las manos (con la caña, **E** junto
-al agua es lanzar). Pulsa **E**: si te llega, aparecen los tablones de una orilla a la
+de cara al agua, sin la hoguera, la caña ni la azada en las manos (con la caña,
+**E** junto al agua es lanzar). Pulsa **E**: si te llega, aparecen los tablones de una orilla a la
 otra y puedes cruzar andando, sin huellas sobre la madera. Si no te llega,
 destellan los contadores que faltan y debajo se ve cuánto. En la parte más ancha
 del río, más de catorce casillas, **E** no tiende nada: toca

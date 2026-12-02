@@ -257,7 +257,7 @@ pregunta sobre él:
 
 - `lit()` es si le queda alguna noche. Si no, `_draw` dibuja la fila `OUT` de
   `campfire.png` (el anillo frío, sin luz ni llamas). La fila `EMBERS` (brasas)
-  sigue en el dibujo pero ya no se usa: con una sola noche no hay una última
+  está en el dibujo pero no se usa: con una sola noche no hay una última
   noche distinta de las demás que avisar.
 - `burn()` quita una noche; con la última, apaga el `_process`, porque en un
   anillo frío no se mueve nada. `relight()` le devuelve las `NIGHTS` noches y

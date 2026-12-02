@@ -423,7 +423,7 @@ against `Bag.stock()` (bag + stores) and paid by `_pay` (`Bag.take`: bag first, 
 stored wood is spendable anywhere. Reaching for more of something the bag is full
 of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.STRAIN` (PixelLab
 `v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes.
-`Player.GIVE` (PixelLab `offer`, rows 80-87; `WAKE` is 11 and borrows `REST`)
+`Player.GIVE` (PixelLab `offer`, rows 80-87; `THROW` is 11, PixelLab `throw`; `WAKE` is 12 and borrows `REST`)
 is both arms held out, for paying a teacher and taking the tool back. The HUD
 counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
 `_show_stock` updates both. Stores are filled with `E` beside the heap in the

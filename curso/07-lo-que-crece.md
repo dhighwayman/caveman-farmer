@@ -111,7 +111,7 @@ extends Node2D
 ## Anything in the field you can work on: trees and ore that take several hits,
 ## loose wood and stones you just pick up, and bushes you strip of herbs.
 ##
-## The six of them behave the same way - take a hit, maybe hand something over,
+## All of them behave the same way - take a hit, maybe hand something over,
 ## maybe turn into something else - so one script and one table covers them all.
 ## What each looks like is `LOOKS`: a row of props.png each, several to a kind,
 ## and most of them moving.
@@ -142,7 +142,7 @@ const STUMP := 6
 ## What a kind turns into when it has nothing left to turn into.
 const GONE := -1
 
-## Everything the five differ in. `hits` is how many times you have to work it,
+## Everything they differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `gives`/`amount` what the last hit hands over, `becomes` what
 ## it leaves behind, `after` how long that takes to happen on its own - in the
 ## clock's seconds, and counted by `main.gd`, see `_regrow` - and `solid` whether
@@ -291,7 +291,7 @@ const LIT_LOW := Color(1.12, 1.08, 0.96)
 ## How long one breath of that pulse takes, one way.
 const PULSE := 0.75
 
-## Which of the six this one is. Set it before adding the node to the tree.
+## Which of them this one is. Set it before adding the node to the tree.
 @export var kind := TREE
 ## Which of its kind's looks, as a number from 0 to 99 that is the cell's own -
 ## `main.gd` rolls it from the cell, so a tree you walk away from is the same tree
@@ -799,7 +799,7 @@ pasada trae ahora los accesorios:
   pueda quitar sólo el suyo. Un disco por tronco y no una caja por casilla: dos
   árboles juntos son dos troncos con sitio para pasar entre ellos, no un muro.
 
-`kind_at` y `taken` son `Callable`: funciones que `main.gd` le pasa al crearlo. El
+`kind_at` y `taken` son `Callable`: funciones que `main.gd` le pasa en `_ready`. El
 `Streamer` no sabe qué has cambiado tú del mapa ni dónde hay edificios, y en vez de
 guardarse una copia lo pregunta a quien lo sabe. Por eso la cabecera insiste en que
 no guarda nada.
@@ -942,8 +942,8 @@ func _player_cell() -> Vector2i:
 
 `_stand_in_front` pone al jugador el último de `Entities`. `Entities` ordena por
 `y` lo que contiene, y cuando dos cosas tienen la misma `y` gana la que va
-después. Al trabajar algo estarás pegado a ello, y sin esto el árbol taparía el
-hachazo entero. Ser el último es justo «estar delante», y no cuesta nada: lo que de
+después. Para trabajar una mata (y más adelante un cultivo o una hoguera) te
+pones encima, a la misma `y`, y sin esto la mata podría tapar el golpe. Ser el último es justo «estar delante», y no cuesta nada: lo que de
 verdad está más abajo sigue teniendo mayor `y` y se dibuja encima. (El `Streamer`
 hace lo mismo al terminar cada barrido.)
 

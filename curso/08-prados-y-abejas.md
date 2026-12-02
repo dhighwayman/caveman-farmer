@@ -22,9 +22,6 @@ cuántas filas tiene cada especie, en orden: cuatro dibujos de margarita, tres d
 diente de león y tres de flor morada. `DECOR_CELL` y `DECOR_BASE` dicen el tamaño
 de cada dibujo y a qué altura tiene el pie, como los imprime `pixellab.py`.
 
-(El comentario de `ADORNS` dice que las flores se dibujan con el suelo, debajo de
-todo. Era así; ahora son sprites ordenados por su pie, como verás en `ground.gd`.)
-
 <!-- código: scripts/world.gd DECOR DECOR_CELL DECOR_BASE DECOR_FRAMES ADORNS MEADOWS MIXED -->
 **`scripts/world.gd`** (cambios)
 
@@ -86,8 +83,8 @@ fuera de los prados sólo un `stray` por ciento, la flor suelta. Eso es `_chance
 `adorn_at` va descartando de lo más barato a lo más caro:
 
 1. La tirada de la casilla contra el `thick` más alto de toda la tabla
-   (`_likeliest`, calculado una vez). Eso dice que no a más de la mitad de las
-   casillas antes de calcular ningún ruido.
+   (`_likeliest`, calculado una vez). Eso descarta casi la mitad de las casillas
+   antes de calcular ningún ruido.
 2. La zona, y luego el campo de densidad. Salvo en el claro: el pueblo no es un
    prado, así que dentro de él sólo crece la flor suelta, a la tasa `stray`, y
    ninguna sobre una parcela del pueblo ni en la casilla de alrededor (`_on_plot`:
@@ -125,7 +122,7 @@ static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
 ## everything else here: a clump of daisies you noticed is still there tomorrow.
 ##
 ## The roll comes before the zone and the field, because it is the cheap question
-## and it says no to more than half the cells before anything is eased.
+## and it says no to nearly half the cells before anything is eased.
 static func adorn_at(cell: Vector2i) -> int:
 	var dice := roll(cell, 86028121)
 	if dice >= _likeliest():
@@ -330,8 +327,8 @@ func _draw() -> void:
 
 Cada nodo `Bees` es hijo de la flor que visita, así que nace y muere con ella y no
 cuesta nada donde no estás mirando. Sólo algunas flores tienen (`SHARE`, una de
-cada diez), y sólo durante una parte de cada visita (`STAY` de cada `VISIT`
-segundos): llegan volando desde un lado, revolotean sobre la flor y se van. Cada
+cada diez), y sólo durante una parte de cada ciclo (`STAY`, el 40% de cada
+`VISIT` de dieciséis segundos): llegan volando desde un lado, revolotean sobre la flor y se van. Cada
 flor está en su propio punto del ciclo (`salt`), así que en un prado hay una abeja
 aquí y otra allá, nunca todas a la vez. Vuelan un poco por encima de las flores
 (`HOVER`), porque una abeja ámbar sobre un diente de león no la ve nadie.

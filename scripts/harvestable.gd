@@ -4,7 +4,7 @@ extends Node2D
 ## Anything in the field you can work on: trees and ore that take several hits,
 ## loose wood and stones you just pick up, and bushes you strip of herbs.
 ##
-## The six of them behave the same way - take a hit, maybe hand something over,
+## All of them behave the same way - take a hit, maybe hand something over,
 ## maybe turn into something else - so one script and one table covers them all.
 ## What each looks like is `LOOKS`: a row of props.png each, several to a kind,
 ## and most of them moving.
@@ -35,7 +35,7 @@ const STUMP := 6
 ## What a kind turns into when it has nothing left to turn into.
 const GONE := -1
 
-## Everything the five differ in. `hits` is how many times you have to work it,
+## Everything they differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
 ## it leaves behind, `after` how long that takes to happen on its own - in the
@@ -43,8 +43,8 @@ const GONE := -1
 ## you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
-## loop - tree, then log - read as work followed by reward. And the six
-## situations need only two animations: you swing at what is standing and stoop
+## loop - tree, then log - read as work followed by reward. And every one of
+## them needs only one of two animations: you swing at what is standing and stoop
 ## for what is lying about.
 ##
 ## **A felled tree pays twice**, and that is where most of the wood in the game
@@ -190,7 +190,7 @@ const LIT_LOW := Color(1.12, 1.08, 0.96)
 ## How long one breath of that pulse takes, one way.
 const PULSE := 0.75
 
-## Which of the six this one is. Set it before adding the node to the tree.
+## Which of them this one is. Set it before adding the node to the tree.
 @export var kind := TREE
 ## Which of its kind's looks, as a number from 0 to 99 that is the cell's own -
 ## `main.gd` rolls it from the cell, so a tree you walk away from is the same tree

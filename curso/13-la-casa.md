@@ -228,7 +228,7 @@ func _draw() -> void:
 <!-- /código -->
 
 En `scenes/hud.tscn`, el `Energy` pasa a tener *Custom Minimum Size* `(0, 30)`:
-la altura de un pictograma, y sin anchura propia, porque ya la dan los contadores; y debajo de `Counters` hay un **`Label`** nuevo
+la altura de un pictograma, y sin anchura propia, porque ya la dan los contadores; y debajo de `Energy` hay un **`Label`** nuevo
 llamado **`Short`**, invisible, con el color de fuente
 `Color(1, 0.62, 0.5)` en *Theme Overrides → Colors → Font Color*. Es la línea que
 dirá cuánto falta («Faltan 2 madera y 1 piedra»).
@@ -1400,8 +1400,8 @@ func _physics_process(delta: float) -> void:
 		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
-		# movement, it is a blurred sprite - which is the same reason the game is
-		# set to integer scaling in the first place.
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0
@@ -1450,7 +1450,7 @@ Ahora `scripts/main.gd`. Recuerda que en un bloque de cambios cada función que 
 existe se sustituye entera y las nuevas van donde indica el bloque.
 
 La casa existe desde el principio: `_ready` la coloca en `World.PLOT` con
-`_found_house`, antes que nada, así que `_house` nunca es nulo. `_all` es la lista
+`_found_house`, antes de poner en marcha el `Streamer`, así que `_house` nunca es nulo. `_all` es la lista
 de todos los edificios (de momento uno). Las casillas que cubre un edificio ya no
 dan objetos ni animales: `taken` y `untouched` del `Streamer` preguntan a
 `_covered`. En `_process`, cada edificio decide si desvanecer el tejado, si

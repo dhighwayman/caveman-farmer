@@ -1,6 +1,10 @@
 # 24 - El campo: Bruk y la azada, semillas en la barra, surcos y cultivos que
 # maduran por días.
 CUTS = {
+    "scenes/craft_menu.tscn": [
+        cut('text = "1-5 coge una herramienta, 6-9 una semilla. Para sembrar hace falta la azada."',
+            'text = "1-5 coge una herramienta."'),
+    ],
     "scripts/crop.gd": [gone()],
     "scenes/crop.tscn": [gone()],
     "scripts/plot.gd": [gone()],

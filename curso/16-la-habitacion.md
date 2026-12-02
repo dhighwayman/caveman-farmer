@@ -575,9 +575,9 @@ func _on_stepped() -> void:
 
 ## Encender el hogar y dormir junto a él
 
-La tecla de acción (`gather`, E) dentro de una habitación no recoge nada:
-`_on_gather_requested` la manda a `_act_indoors`, que de momento sólo sabe hacer
-algo junto al hogar (`at_hearth`), y es la misma regla que fuera: si está frío, lo
+`_act_indoors`, la tecla de acción (`gather`, **E**) dentro de una habitación,
+de momento sólo sabe hacer algo junto al hogar (`at_hearth`), y es la misma regla
+que fuera: si está frío, lo
 enciende; si arde y la habitación es la tuya (`House.HOME`; más adelante habrá
 habitaciones de otros), te tumbas a dormir. Encenderlo es el primer fuego que
 enciendes tú, y trae lo que cuesta:
@@ -756,10 +756,11 @@ func _act_indoors() -> void:
 
 Pulsa **F5** y termina la casa.
 Camina hasta la puerta: la pantalla parpadea y estás dentro de la choza, con la
-cámara quieta. Choca con las vasijas, las cestas y la leña; la cama no te para.
+cámara quieta. Choca con las vasijas, las cestas, la leña y el círculo de piedras; la cama no
+te para.
 Acércate al círculo de piedras sin leña y verás el bocadillo que la pide (dos
 troncos, flecha, fuego); pulsa **E** y sólo destella el contador de madera. Con
 dos troncos en la bolsa, pulsa **E**: se agacha y el hogar se enciende. Pulsa
 **E** otra vez junto al fuego: se tumba, duerme, y despierta con la barra de
 energía llena y el hogar apagado. Sal por el
-hueco de abajo y apareces delante de la puerta, mirando al camino.
+hueco de abajo y apareces delante de la puerta, de espaldas a ella.

@@ -298,8 +298,8 @@ func _physics_process(delta: float) -> void:
 		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
-		# movement, it is a blurred sprite - which is the same reason the game is
-		# set to integer scaling in the first place.
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0
@@ -493,7 +493,7 @@ func _unhandled_input(event: InputEvent) -> void:
 Lo nuevo, por partes:
 
 - **Las acciones son constantes numeradas** (`SWING`, `PICK`, `PLANT`, `CHOP`...)
-  y su número es su bloque en la hoja. Son once; de momento sólo usarás dos:
+  y su número es su bloque en la hoja. Son diez; de momento sólo usarás dos:
   `SWING`, el golpe con los puños, y `PICK`, agacharse a coger algo. Las demás
   (talar con hacha, picar, pescar, dormir...) ya están en la tabla porque están en
   el dibujo, y cada una se irá usando en su lección.
@@ -504,7 +504,7 @@ Lo nuevo, por partes:
   una columna porque cada animación de PixelLab va a su ritmo: los puños bajan en
   el sexto fotograma, el hacha muerde en el séptimo. Y es el fotograma en que la
   mano **llega**, no en el que empieza a bajar, porque es cuando debe saltar la
-  astilla. `REST` y `CAST` usan las demás columnas; las verás cuando lleguen.
+  astilla. `CAST`, `WAIT` y `REST` usan las demás columnas; las verás cuando lleguen.
 - **`act(action)`** empieza una acción y devuelve `false` si ya hay otra en marcha.
   Esa negativa hace dos cosas: toda acción que empieza termina y emite exactamente
   una señal `action_hit`, así que quien la espera nunca se queda colgado; y talar
@@ -538,7 +538,7 @@ tocón (`becomes`) y la roca se desgasta golpe a golpe.
 **`scripts/harvestable.gd`** (cambios)
 
 ```gdscript
-## Everything the five differ in. `hits` is how many times you have to work it,
+## Everything they differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
 ## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
 ## it leaves behind, `after` how long that takes to happen on its own - in the
@@ -546,8 +546,8 @@ tocón (`becomes`) y la roca se desgasta golpe a golpe.
 ## you can walk through it.
 ##
 ## Felling costs and picking up barely does, which is what makes the two-step
-## loop - tree, then log - read as work followed by reward. And the six
-## situations need only two animations: you swing at what is standing and stoop
+## loop - tree, then log - read as work followed by reward. And every one of
+## them needs only one of two animations: you swing at what is standing and stoop
 ## for what is lying about.
 ##
 ## **A felled tree pays twice**, and that is where most of the wood in the game
@@ -723,7 +723,7 @@ func play(name: StringName) -> void:
 ```
 <!-- /código -->
 
-En `scenes/main.tscn`, añade como hijo de `Main` un nodo **`Node`** llamado
+En `scenes/main.tscn`, añade como primer hijo de `Main` un nodo **`Node`** llamado
 **`Sound`** y ponle el script `scripts/sound.gd`:
 
 <!-- código: scenes/main.tscn -->
@@ -855,8 +855,8 @@ siguiente trozo. Con `emptied` apunta que la casilla está vacía.
 **`_regrows`** es la otra mitad del mismo dato: hasta cuándo. Un matorral pelado
 (`PICKED_BUSH`) tiene `after` de un día; al pelarlo se apunta cuándo vuelve a
 crecer, y `_regrow`, en cada cambio de momento del día, hace crecer lo que ya ha
-esperado bastante: a través del objeto si lo tienes delante, para que lo veas
-cambiar, o directamente en `_worked` si no.
+esperado bastante: a través del objeto si está en el cuadrado vivo, para que lo
+veas cambiar, o directamente en `_worked` si no.
 
 **`_target(cell)`** es la casilla a la que apunta la tecla de acción. Primero la
 que pisas; si en ella no hay nada que trabajar, el objeto trabajable más cercano
@@ -866,10 +866,12 @@ la casilla de enfrente, y quedarte medio paso torcido convertía la tecla en una
 tecla que no hacía nada.
 
 **`_aim`** ilumina eso mismo, con el pulso cálido de `highlight`, y nada cuando no
-hay nada. Mira en el mismo orden que `_on_gather_requested`: si los dos no
-coincidieran, el brillo mentiría sobre lo que hace la tecla. Por eso `_process`
-la llama cada fotograma, y por eso girar sobre el sitio cuenta como llegar a una
-casilla nueva (`_look`): pegado a un árbol, tu casilla no cambia nunca.
+hay nada. Usa el mismo `_target` que `_on_gather_requested`: si los dos no
+coincidieran, el brillo mentiría sobre lo que hace la tecla. `_process` la llama
+cada fotograma. Y girar sobre el sitio cuenta como llegar a una casilla nueva
+(`_look`), porque pegado a un árbol tu casilla no cambia nunca; de momento sólo
+decide cuándo sigue el resto de `_process`, pero lo que reaccione a dónde llegas
+(los pensamientos, en la lección 14) lo necesitará.
 
 **`_on_gather_requested`** es la tecla de acción: busca el objetivo, se gira hacia
 él si está al lado, pide la acción de la fila (`act`) y **espera a `action_hit`**
@@ -1293,4 +1295,4 @@ queda pelado. Aporrear la tecla no acelera nada.
 
 Aléjate, vuelve, y todo sigue como lo dejaste. Espera un día de juego y el
 matorral vuelve a crecer. Escucha los pasos al pasar de la hierba a
-la arena de la orilla.
+la arena del vado, o a la piedra de la cantera.

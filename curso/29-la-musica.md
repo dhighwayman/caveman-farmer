@@ -9,8 +9,8 @@ la nueva, y cruzar una frontera suena a llegar a algún sitio.
 
 Hay dieciséis zonas y no dieciséis piezas: eso sería un disco, no un juego. Las
 zonas se agrupan por cómo se sienten y no por lo que son, así que la cantera, las
-cumbres y el páramo comparten la misma música de vacío frío, y el río, el mar, la
-playa y las pozas comparten una de agua abierta. Cuál le toca a cada zona es una
+cumbres, el páramo y los riscos comparten la misma música de vacío frío, y el río,
+el mar, el lago, la playa y la poza comparten una de agua abierta. Cuál le toca a cada zona es una
 columna más de `World.ZONES`, `music`, junto a todo lo demás de la zona: una zona
 nueva llega con su música por ser una fila.
 
@@ -164,11 +164,10 @@ segundos: con medio segundo se nota la maquinaria, con dos se nota el sitio. Y
 tiene que ir por debajo de todo lo demás.
 
 Pedir la pieza que ya suena no hace nada. Eso deja a quien llama pedirla a cada
-paso sin tener que acordarse de qué pidió la última vez. `hush` lo apaga todo con
-un fundido.
+paso sin tener que acordarse de qué pidió la última vez.
 
 El nodo y sus reproductores van con `PROCESS_MODE_ALWAYS`: la música no se para
-con el taller ni con el mapa. Una pausa que calla el mundo es una pausa que suena a
+con el inventario ni con el mapa. Una pausa que calla el mundo es una pausa que suena a
 que el juego se ha colgado.
 
 Crea `scripts/jukebox.gd`:
@@ -267,7 +266,7 @@ func play(track: StringName) -> void:
 <!-- /código -->
 
 En `scenes/main.tscn` añade un `Node` llamado **`Jukebox`** con ese script, como
-hijo de `Main`, justo debajo de `Sound`:
+primer hijo de `Main`, justo encima de `Sound`:
 
 <!-- código: scenes/main.tscn -->
 **`scenes/main.tscn`**
@@ -333,9 +332,8 @@ y_sort_enabled = true
 
 En `main.gd`, `_zone` es la zona en la que estás, para su música; empieza en `-1`,
 ninguna, para que el primer fotograma pida la pieza del sitio donde estés. En
-`_process`, cada vez
-que cambias de casilla se mira la zona. Si es `quiet` (un arroyo), cuenta como la
-zona de la que venías. Si es otra distinta, se le pide al tocadiscos su pieza.
+`_process`, cada vez que cambias de casilla se mira la zona. Si es `quiet` (un
+arroyo), cuenta como la zona de la que venías. Si es otra distinta, se le pide al tocadiscos su pieza.
 
 Pero `_process` no corre mientras el juego está en pausa, y la cinemática del
 principio lo pausa entero. Para que la música de la llanada empiece con el cuadro
@@ -477,6 +475,7 @@ func _process(_delta: float) -> void:
 ## Pruébalo
 
 Pulsa **F5**. La música de la llanada entra poco a poco con la cinemática, y
-sigue sonando cuando despiertas. Camina hasta el bosque: al cruzar la frontera una pieza se apaga mientras sube la otra, sin
-cortes. Ve hasta el río y sonará la del agua; vadea un arroyo y la música no
-cambia. Abre el taller o el mapa: el juego se para, pero la música sigue sonando.
+sigue sonando cuando despiertas. Camina hasta el bosque: al cruzar la frontera
+una pieza se apaga mientras sube la otra, sin cortes. Baja a la playa, o cruza el
+río por un puente, y sonará la del agua; vadea un arroyo y la música no cambia.
+Abre el inventario o el mapa: el juego se para, pero la música sigue sonando.

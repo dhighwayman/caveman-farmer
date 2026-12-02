@@ -414,8 +414,8 @@ func _physics_process(delta: float) -> void:
 		_walk.frame = _walk_row() * _walk.hframes + STANDING
 		_breath_time += delta
 		# A whole pixel or none. At this scale half a pixel is not a smaller
-		# movement, it is a blurred sprite - which is the same reason the game is
-		# set to integer scaling in the first place.
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0
@@ -1269,7 +1269,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 
 Después viene lo que se ve. `_exchange` le pone de cara, quieto, con los brazos
 extendidos (`GIVE`); los materiales vuelan pieza a pieza; cuando llega el último,
-Urko se inclina y el hacha vuelve volando a sus manos. El sonido y la barra se
+Urko se inclina y el hacha vuelve volando a las tuyas. El sonido y la barra se
 actualizan al aterrizar, no antes. Luego Urko dibuja el hacha, y `_show_site`
 lleva el `offset` de la cámara hasta el solar nuevo en `SHOW_GO` segundos, lo
 deja ahí `SHOW_HOLD` mientras late y pide, y vuelve en `SHOW_BACK`: un solar
@@ -1444,8 +1444,9 @@ debajo de `_raise`.
 ## Hacer herramientas
 
 Por último, el banco. `_open_bench` lo abre con lo que tienes. Al pulsar
-«Crear», `_on_craft_requested` **vuelve a comprobarlo todo** en vez de fiarse
-del botón apagado: el banco decide qué dibujar, esto decide qué pasa. Paga,
+«Crear», `_on_craft_requested` **vuelve a comprobar** que ese maestro enseña
+esa herramienta y que te alcanza, en vez de fiarse del botón apagado: el banco
+decide qué dibujar, esto decide qué pasa. Paga,
 hace la herramienta (`Bag.make`: una que ya llevas vuelve como nueva), cierra el
 banco y deja que lo veas cambiar de manos con el mismo `_exchange`.
 

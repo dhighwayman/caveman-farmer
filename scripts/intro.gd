@@ -53,7 +53,7 @@ const REVEAL := 1.2
 
 ## Each layer's top edge at the start of the descent and at the end of it. They
 ## travel different distances in the same time, and that difference is the whole
-## of the depth: the sky barely moves, the moor comes up from far below.
+## of the depth: the sky moves least, the moor comes up from far below.
 const SKY_TRAVEL := Vector2(0.0, -280.0)
 const MOUNTAINS_TRAVEL := Vector2(262.0, -42.0)
 const MOOR_TRAVEL := Vector2(480.0, -12.0)

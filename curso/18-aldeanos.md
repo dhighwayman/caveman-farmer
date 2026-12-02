@@ -401,10 +401,11 @@ shape = SubResource("CircleShape2D_1")
 ```
 <!-- /código -->
 
-Crea `scripts/villager.gd` y asígnaselo al nodo raíz. El dibujo se monta igual
-que el del jugador (ocho columnas, una fila por dirección en el mismo orden,
-los pies en el nodo), porque sale de la misma exportación de PixelLab y del
-mismo lienzo de 48 píxeles: son de su misma especie, y miden lo mismo. Lo que
+Crea `scripts/villager.gd` y asígnaselo al nodo raíz. El dibujo se monta como
+el del jugador (una fila por dirección en el mismo orden, los pies en el nodo),
+porque sale del mismo lienzo de 48 píxeles de PixelLab: son de su misma especie,
+y miden lo mismo. Sólo cambian las columnas: los aldeanos andan con la plantilla
+de ocho fotogramas de PixelLab, y el jugador con un paso de nueve. Lo que
 no comparte es la forma de moverse. Un aldeano anda **una casilla entera cada
 vez** y sólo hacia una casilla por la que ha preguntado antes, así que no
 necesita física propia. Su cuerpo es un `StaticBody2D` que el nodo arrastra
@@ -440,9 +441,9 @@ Las piezas del script:
   nunca recorre el mundo, y un sitio al otro lado del río sin vado dentro de
   esa caja es un sitio al que no va.
 
-El paseo es lo único del juego que **no** sale de la casilla en que ocurre:
-todo lo que sabe `World` se puede olvidar y volver a preguntar, y esto se olvida
-y no se pregunta. No importa, porque nada tiene que estar de acuerdo después con
+El paseo es lo único del juego que **no** se deduce de la casilla: es azar
+(`randf`, `shuffle`). Todo lo que sabe `World` se puede olvidar y volver a
+preguntar; un paseo, una vez olvidado, no se puede repetir. No importa, porque nada tiene que estar de acuerdo después con
 dónde estaba alguien. A cambio, los aldeanos no andan al paso unos de otros.
 
 <!-- código: scripts/villager.gd -->
@@ -1155,7 +1156,7 @@ func _blocked(cell: Vector2i) -> bool:
 
 ## Pruébalo
 
-Pulsa **F5** y camina hacia el suroeste de la hoguera, unas ocho casillas a la
+Pulsa **F5** y camina hacia el suroeste de la hoguera, unas nueve casillas a la
 izquierda y once hacia abajo: ahí está la casa de Ameka, y ella paseando
 alrededor. Ponte en su camino: no te empuja, espera a que te apartes, y si
 chocas con ella no la atraviesas. Mira detrás de los dos: las huellas aparecen

@@ -37,7 +37,8 @@ lección 25.
 
 El número de cada herramienta es también su hueco en la barra: el hacha es la 1
 y va en la tecla `2`. No hay tabla de correspondencias que mantener; una sexta
-herramienta sería una fila aquí y una línea más en el Input Map.
+herramienta sería una fila más aquí (la lanza, en la lección 26), y su tecla, `6`,
+ya está en el Input Map desde la lección 1.
 
 `DISCOUNT` es la mitad. La energía es la única moneda de verdad del juego:
 ahorrar la mitad es razón de sobra para llevar un hacha, y deja las manos
@@ -683,13 +684,13 @@ está aquí: lo dice él mismo, en su bocadillo. Es una sola, y no una hoja de p
 dos contestan a lo mismo: qué tengo. Fabricar no está aquí: las herramientas las
 hace quien sabe hacerlas.
 
-Como el diálogo de salir, es una `CanvasLayer` autónoma con `open()` y
-`close()` que **pausa el árbol** mientras está abierta (leer una lista no es
-algo para hacer mientras pasa el día), y por eso tiene que cerrarse ella misma:
-un nodo en pausa no recibe teclas, así que `main.gd` puede abrirla pero no
-oiría la tecla que la cierra. Por eso su `process_mode` es *Always*. Al cerrar
-devuelve el foco a quien lo tenía, y consume la tecla `Esc` para que no siga
-hasta el diálogo de salir.
+Es una `CanvasLayer` autónoma con `open()` y `close()` que **pausa el árbol**
+mientras está abierta (leer una lista no es algo para hacer mientras pasa el
+día), y por eso tiene que cerrarse ella misma: un nodo en pausa no recibe
+teclas, así que `main.gd` puede abrirla pero no oiría la tecla que la cierra.
+Por eso su `process_mode` es *Always*. Se cierra con la misma `craft` o con
+`Esc`, y consume la tecla, para que no llegue a nada más (en la lección 30, al
+diálogo de salir). Al cerrar devuelve el foco a quien lo tenía.
 
 Crea `scripts/craft_menu.gd`. `show_state` lo rellena todo de una vez (lo que
 tienes, las herramientas, la que llevas en las manos, la energía y el día),
@@ -986,7 +987,7 @@ theme_override_constants/separation = 10
 [node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "1-5 coge una herramienta, 6-9 una semilla. Para sembrar hace falta la azada."
+text = "1-5 coge una herramienta."
 vertical_alignment = 1
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
@@ -1639,9 +1640,9 @@ cosas.
 
 `_target` cambia por una razón más sutil. Con la azada, la hoguera o la caña en
 las manos, la tecla habla del suelo que pisas (labrar, plantar la hoguera,
-lanzar), así que sólo se busca alrededor lo que no podrías pisar
-(`Harvestable.reachable`): un arbusto a tu lado no debe ganarle al surco que
-querías cavar.
+lanzar), así que alrededor sólo cuenta lo que está de pie y lo que deja al
+caer, tocones y piedras (`Harvestable.reachable`): un arbusto a tu lado no debe
+ganarle al surco que querías cavar.
 
 <!-- código: scripts/main.gd _target _on_gather_requested -->
 **`scripts/main.gd`** (cambios)
@@ -2054,8 +2055,7 @@ func _raise(site: House) -> void:
 Pulsa **F5**. Abajo, bajo la fila de la bolsa, hay cinco huecos numerados del 1
 al 5, con el dibujo de cada herramienta en fantasma. Pulsa **I**: se abre el
 inventario con el día, la energía, lo que llevas y los cinco huecos; el mundo se
-para. **Esc** lo cierra sin abrir el
-diálogo de salir.
+para. **Esc** o **I** lo cierran.
 
 Termina tu casa, entra, enciende el hogar y duerme a su lado (**E**). Al salir por la mañana, Urko aparece por
 un lado de la pantalla y viene andando deprisa hasta tu puerta; si te alejas, te

@@ -562,8 +562,8 @@ func learn(id: StringName) -> Array:
 
 ## Las hogueras en main.gd
 
-`scripts/main.gd` va en tres bloques de cambios. En el primero, `_ready` pone
-la hoguera del claro con `_place_fire(World.HEARTH)` antes que nada, partida
+Los cambios de `scripts/main.gd` van en tres tandas. En la primera, `_ready` pone
+la hoguera del claro con `_place_fire(World.HEARTH)` antes que la casa, partida
 guardada o no: es parte del lugar, no algo que hayas hecho tú. `_fires` es casilla
 → hoguera, y como la casa, una casilla con fuego no da objetos ni animales.
 `_place_fire` la crea, aparta las flores y, si el `Streamer` ya ha empezado, le
@@ -752,9 +752,6 @@ con un fuego al lado, pero así la regla está entera en un sitio. Con fuego:
    mala noche te llena hasta lo que permite el suelo, no te quita lo que te
    quedaba. El 60 % es generoso a propósito: el fuego ya es imprescindible, así
    que el techo tiene que merecer la pena, no ser obligatorio.
-
-El comentario de `ROUGH_SLEEP` habla de «un techo de cien», de cuando la energía
-máxima era 100; hoy es 200.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)

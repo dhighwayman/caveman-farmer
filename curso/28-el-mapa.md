@@ -9,12 +9,10 @@ que aún no has visto queda bajo una niebla.
 
 ## Un mapa dibujado desde el mundo
 
-El mapa pasó por dos versiones antes de ésta. Primero se *muestreaba* el mundo:
-la zona de cada pocas casillas, en un color plano. Era siempre correcto y bastante
-feo, bloques de color con bordes en escalera. Luego fue una acuarela, bonita pero de
-otro juego: andabas entre las baldosas de PixelLab y abrías un mapa pintado.
-
-Ahora es el mundo otra vez, pero dibujado. El script `tools/draw_map.gd` le pide a
+Pintar el mapa con un color plano por zona sería siempre correcto, pero saldrían
+bloques de color con bordes en escalera; pintarlo aparte, a mano, sería otro juego
+distinto del que pisas. Así que el mapa es el propio mundo, dibujado en pequeño. El
+script `tools/draw_map.gd` le pide a
 `World.ground_of` la baldosa de cada una de las 78.400 casillas, la reduce a unos
 pocos píxeles, pone encima los árboles del bosque y las rocas de la cantera con sus
 propios dibujos encogidos y escribe `assets/ui/map.png` (420×420, el mundo entero)
@@ -57,15 +55,14 @@ mapa (toda, salvo que el mundo entero quepa con sitio de sobra, como a 1,5), y
 salirse del mundo y redondeado a un píxel entero del dibujo. `_place` convierte
 una casilla en un punto de la ventana a partir de esos dos.
 
-Las marcas son cuadrados con un contorno oscuro (`MARK`, `EDGE`). En el mapa de
-colores planos bastaba un cuadradito marrón de tres píxeles; sobre la hierba con
-textura desaparece, porque es el mismo marrón. El contorno hace que una marca sea
-una marca y no una mota del terreno.
+Las marcas son cuadrados con un contorno oscuro (`MARK`, `EDGE`): un cuadradito
+marrón sin contorno desaparecería sobre la hierba con textura, que es del mismo
+marrón. El contorno hace que una marca sea una marca y no una mota del terreno.
 
 Tú no eres una cruz: eres el cavernícola, sacado de la fila de frente de
 `player_walk.png`, sin arte nuevo. El tamaño de cada fotograma se mide de la hoja
-(`_you_cell`) en vez de escribirse a mano, porque ese número escrito a mano ya se
-quedó viejo una vez, cuando la hoja se redibujó más ancha. Debajo de los pies lleva
+(`_you_cell`) en vez de escribirse a mano, para que siga valiendo si la hoja se
+redibuja con otro tamaño. Debajo de los pies lleva
 una sombra, que es lo único que está exactamente en tu casilla, y sube y baja un
 píxel (`BOB`): con tanto detalle detrás, lo único que se encuentra solo es lo que se
 mueve.
@@ -424,8 +421,8 @@ quien lo tenía.
 El zoom también lo oye aquí: `Z` o la rueda hacia arriba acercan, `X` o la rueda
 hacia abajo alejan, y las dos cosas llaman a `zoom` del `Chart`. Son teclas
 físicas leídas directamente, no acciones del Input Map, porque sólo significan
-algo con el mapa abierto. La cabecera ya habla de las otras capas y del diálogo de salir, que
-llegan en la lección 30.
+algo con el mapa abierto. La cabecera ya habla de las otras capas y del diálogo
+de salir, que llegan en la lección 30.
 
 No guarda nada entre aperturas: todo lo que sale en el mapa es de `main.gd`, que se
 lo pasa a `open` cada vez.
@@ -807,8 +804,8 @@ cavernícola respira de pie sobre su sombra, y alrededor sólo se ve lo que ten�
 pantalla; el resto está bajo la niebla. Muévete con las flechas o WASD. Pulsa **X**
 (o baja la rueda) dos veces para ver el mundo entero, y **Z** (o sube la rueda)
 para volver a acercarte, hasta ver cada árbol grande; el centro de la ventana se
-queda donde estaba y el dibujo nunca se ve borroso. Abajo pone en qué zona estás. Cierra con **M** o **Esc**:
-mientras estaba abierto, el reloj no ha avanzado.
+queda donde estaba y el dibujo nunca se ve borroso. Abajo pone en qué zona estás.
+Cierra con **M** o **Esc**: mientras estaba abierto, el reloj no ha avanzado.
 
 Camina un rato y vuelve a abrirlo: la zona que has recorrido se ha despejado, con
 los bordes suaves. Si tienes una hoguera o un puente, aparecen como cuadrados

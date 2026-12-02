@@ -12,8 +12,8 @@ CUTS = {
 ## goes about it, `gives`/`amount` what''', '''## `energy` what one of those hits takes out of you, `gives`/`amount` what'''),
         cut('''##
 ## Felling costs and picking up barely does, which is what makes the two-step
-## loop - tree, then log - read as work followed by reward. And the six
-## situations need only two animations: you swing at what is standing and stoop
+## loop - tree, then log - read as work followed by reward. And every one of
+## them needs only one of two animations: you swing at what is standing and stoop
 ## for what is lying about.
 '''),
     ],

@@ -135,8 +135,7 @@ metido en la casilla: los que quedan sobre el lado compartido se quitan, porque
 una raya que volviese por ese lado haría un gancho en la esquina. `_draw` la traza
 con `draw_polyline`, `LIP` píxeles de gruesa, justo después del polígono. En el
 mismo grupo de constantes llega `PATH_LIP`, la raya de los caminos, que no se usa
-hasta la lección siguiente. (El comentario de `_frontier` todavía habla de
-`[texture, points, uvs]`: los dos últimos son la raya.)
+hasta la lección siguiente.
 
 <!-- código: scripts/ground.gd -->
 **`scripts/ground.gd`** (cambios)
@@ -425,7 +424,8 @@ casillas. `NOWHERE` es una casilla en la que nunca está nadie, para que la prim
 comparación siempre dé distinto y el primer fotograma cuente como «acabo de
 llegar».
 
-`_ready` crea el `Streamer` y le pasa lo que necesita:
+`_streamer` se crea en su misma declaración (`Streamer.new()`); `_ready` le pasa
+lo que necesita y lo añade como hijo:
 
 <!-- código: scripts/main.gd _ready -->
 **`scripts/main.gd`** (cambios)
@@ -498,9 +498,8 @@ func _player_cell() -> Vector2i:
 ```
 <!-- /código -->
 
-`Streamer` es un `Node` sin escena: `main.gd` lo crea con `Streamer.new()` y lo
-añade como hijo. Es el único que lo llama, y el `Streamer` no decide nada que te
-cueste: sólo pone en el mundo lo que el mundo dice que hay.
+`Streamer` es un `Node` sin escena, y `main.gd` es el único que lo llama. No
+decide nada que te cueste: sólo pone en el mundo lo que el mundo dice que hay.
 
 ## Pruébalo
 

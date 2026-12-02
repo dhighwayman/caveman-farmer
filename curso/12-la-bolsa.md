@@ -228,17 +228,17 @@ En `scenes/hud.tscn` hay dos grupos nuevos. Los iconos son
 `assets/ui/icon_wood.png`, `icon_stone.png`, `icon_herb.png` e
 `icon_fish.png`.
 
-- Dentro de `Panel/Box`, debajo de `Energy`, un **`HBoxContainer`** llamado
-  **`Counters`** (separación `10`) con cuatro **`HBoxContainer`** (`Wood`, `Stone`,
-  `Herb`, `Fish`, separación `3`). Cada uno lleva un **`TextureRect`** `Icon` con
-  su icono y *Stretch Mode* `Keep Centered`, y un **`Label`** `Count` con texto
-  `0` y alineación vertical centrada. Esta fila es lo que por fin da anchura a la
-  barra de energía.
+- Dentro de `Panel/Box`, encima de `Energy` (el primer hijo de `Box`), un
+  **`HBoxContainer`** llamado **`Counters`** (separación `10`) con cuatro
+  **`HBoxContainer`** (`Wood`, `Stone`, `Herb`, `Fish`, separación `3`). Cada uno
+  lleva un **`TextureRect`** `Icon` con su icono y *Stretch Mode* `Keep Centered`,
+  y un **`Label`** `Count` con texto `0` y alineación vertical centrada. La barra
+  de energía, debajo, se estira hasta lo ancho que sea esta fila.
 - Abajo en el centro, como hijo de `HUD`, un **`PanelContainer`** llamado
   **`Hotbar`** anclado abajo al centro (*Anchors Preset* `Center Bottom`, offsets
-  arriba y abajo a `-4`), con un **`VBoxContainer`** `Rows` y dentro un
-  **`HBoxContainer`** `Bag` (separación `12`, centrado) con los mismos cuatro
-  grupos de icono y `Label`, esta vez con texto `0/10`. Se llama `Hotbar` porque
+  arriba y abajo a `-4`), con un **`VBoxContainer`** `Rows` (separación `3`) y
+  dentro un **`HBoxContainer`** `Bag` (separación `12`, centrado) con los mismos
+  cuatro grupos de icono y `Label` (separación `2`), esta vez con texto `0/10`. Se llama `Hotbar` porque
   más adelante tendrá también la barra de herramientas.
 
 <!-- código: scenes/hud.tscn -->
@@ -654,8 +654,8 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 
 ## Pruébalo
 
-Pulsa **F5**. Arriba a la izquierda, la barra de energía tiene ya su anchura y
-debajo cuatro contadores a cero; abajo, cuatro `0/10`.
+Pulsa **F5**. Arriba a la izquierda hay cuatro contadores a cero y, debajo, la
+barra de energía con su misma anchura; abajo en el centro, cuatro `0/10`.
 
 Tala un árbol: al caer, los dos contadores de madera destellan y marcan 3.
 Recoge su tocón: 5. Sigue hasta llegar a 10 y pulsa **E** sobre otro tronco:

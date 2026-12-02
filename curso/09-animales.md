@@ -11,8 +11,8 @@ en su sitio.
 Un animal es como un árbol: el mundo decide dónde está sin guardarlo en ningún
 sitio. `World.critter_at(cell)` responde qué animal tiene su madriguera en una
 casilla, con una tirada sobre diez mil (`roll`, la misma que ya usan los
-objetos) contra la columna `share` de cada tipo y la lista de zonas donde vive.
-Sólo en suelo abierto: ni sobre un objeto, ni en una orilla, ni en un camino, ni
+accesorios) contra la columna `share` de cada tipo y la lista de zonas donde vive.
+Sólo en suelo abierto: ni sobre un accesorio, ni en una orilla, ni en un camino, ni
 en el claro, que es donde vivirá la gente. La ardilla además necesita un árbol al
 lado para subirse; `World.refuge(cell)` lo busca en el anillo de vecinas y, si no
 hay, devuelve la propia casilla, que quiere decir «ninguno».
@@ -74,10 +74,10 @@ extends Node2D
 ##
 ## Where they live is the world's to say, like everything else growing on it:
 ## `World.critter_at` answers which animal has its home on a cell, from a roll
-## and the zone, without being asked first. `main.gd` brings them into being
-## with the live square and lets them go with it, the way it does the props, and
-## keeps the one thing the world cannot know - that this one has already run off
-## today - in `_fled`.
+## and the zone, without being asked first. The `Streamer` brings them into
+## being with the live square and lets them go with it, the way it does the
+## props, and keeps the one thing the world cannot know - that this one has
+## already run off today - in its `fled`.
 ##
 ## They are a row each in `KINDS`, the same as every other variant here. A rabbit
 ## sits in the open, nibbling and looking about, and when you get within `SCARE`
@@ -357,7 +357,7 @@ Lo importante:
 
 ## Traerlos y llevárselos
 
-Los animales se traen con el cuadrado vivo, igual que los objetos. En
+Los animales se traen con el cuadrado vivo, igual que los accesorios. En
 `scripts/streamer.gd`, `critters` guarda los que hay (madriguera → animal) y
 `fled` cuándo huyó por última vez el de cada madriguera, para que no reaparezca
 en cuanto te das la vuelta: vuelve cuando han pasado `Critter.HIDES` segundos de
@@ -370,7 +370,7 @@ mundo. Ahora mismo no se puede cambiar nada, así que la respuesta es siempre
 que sí; más adelante, cuando talar y arar dejen huella, `main.gd` le dará una
 respuesta de verdad.
 
-En `stream`, los animales se apuntan en la misma pasada que los objetos pero se
+En `stream`, los animales se apuntan en la misma pasada que los accesorios pero se
 crean al final, porque el árbol de una ardilla puede estar más abajo en el
 cuadrado que su madriguera. `_add_critter` coloca el animal un poco descentrado
 en su casilla y, si trepa y su árbol sigue en pie, le da su posición como

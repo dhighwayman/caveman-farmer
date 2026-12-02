@@ -5,10 +5,10 @@ extends Node2D
 ##
 ## Where they live is the world's to say, like everything else growing on it:
 ## `World.critter_at` answers which animal has its home on a cell, from a roll
-## and the zone, without being asked first. `main.gd` brings them into being
-## with the live square and lets them go with it, the way it does the props, and
-## keeps the one thing the world cannot know - that this one has already run off
-## today - in `_fled`.
+## and the zone, without being asked first. The `Streamer` brings them into
+## being with the live square and lets them go with it, the way it does the
+## props, and keeps the one thing the world cannot know - that this one has
+## already run off today - in its `fled`.
 ##
 ## They are a row each in `KINDS`, the same as every other variant here. A rabbit
 ## sits in the open, nibbling and looking about, and when you get within `SCARE`

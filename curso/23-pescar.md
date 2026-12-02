@@ -1,8 +1,8 @@
 # 23. Pescar
 
-Ameka, la pescadora, ya vive junto al lago desde la lección 18, pero hasta ahora
+Ameka, la pescadora, ya vive en el pueblo desde la lección 18, pero hasta ahora
 sólo pasea. En esta lección se convierte en maestra: llega cuando Tarsa te ha
-enseñado el pico, te enseña la caña y te pide un pesquero a la orilla. Y con la
+enseñado el pico, te enseña la caña y te pide un pesquero. Y con la
 caña en las manos se pesca de verdad: el agua burbujea donde hay peces, la caña
 se dibuja en sus puños, el sedal vuela hasta el banco y, al rato, pican o no.
 
@@ -11,7 +11,8 @@ se dibuja en sus puños, el sedal vuela hasta el banco y, al rato, pican o no.
 Igual que cada zona del mundo dice qué crece en ella (`finds`), ahora dice
 también cuántos peces tiene. La columna nueva de `World.ZONES` es `fish`: el
 porcentaje de casillas de esa zona que tienen un banco de peces. Vale cero en
-toda la tierra firme y algo más en el río, el mar, el lago y la ciénaga.
+toda la tierra firme y algo más en el río, el mar, la poza, el lago y el
+arroyo.
 
 Dos funciones nuevas lo preguntan casilla a casilla. `watery` dice si en una
 casilla hay peces en absoluto, y `has_shoal` si esa casilla concreta tiene un
@@ -1363,7 +1364,8 @@ var stored := {}
 Pulsa **F5**. Ameka sólo viene cuando Tarsa te ha enseñado el pico, así que hay que
 llegar hasta ahí (o empezar una partida en la que ya lo hayas hecho). Cuando
 llegue, habla con ella con **E**: te pedirá madera y hierba. Vuelve con ellas, te
-hace la caña y señala el sitio del pesquero junto al lago.
+hace la caña y la cámara te enseña el sitio del pesquero, en la fila sur del
+pueblo.
 
 Con la caña en la barra (tecla **4**), acércate al agua. Verás burbujas en algunos
 puntos, y con la caña en la mano un anillo alrededor de las que alcanzas. Pulsa

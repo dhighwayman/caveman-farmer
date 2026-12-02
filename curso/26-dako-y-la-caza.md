@@ -2,8 +2,8 @@
 
 Los conejos y las ardillas de la lección 9 sólo huyen. En esta lección llega Dako,
 el cazador y el último de los maestros, que viene después de Ruma: te enseña la
-lanza y te pide un ahumadero. Con la lanza en la mano, la tecla de recoger la lanza
-hacia el animal más cercano; si acierta, te llevas su carne, un material nuevo que
+lanza y te pide un ahumadero. Con la lanza en la mano, la tecla de acción (E) la
+lanza hacia el animal más cercano; si acierta, te llevas su carne, un material nuevo que
 va en la bolsa como los demás y que el ahumadero guarda.
 
 ## La lanza
@@ -550,7 +550,7 @@ func deny_catch(resource := &"fish") -> void:
 ```
 <!-- /código -->
 
-En el taller pasa lo mismo: un contador más en la columna de la bolsa,
+En el inventario pasa lo mismo: un contador más en la columna de la bolsa,
 `Center/Panel/Box/Columns/Bag/Counters/Meat`, con icono, número y nombre. La
 línea de ayuda de abajo cambia las teclas a `1-6` y `7-0`.
 

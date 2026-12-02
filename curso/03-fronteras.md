@@ -639,7 +639,7 @@ Cómo funciona:
   La profundidad (`_depth`) depende de **dónde está el punto en el mapa**, no de
   la casilla, así que la casilla siguiente de la misma frontera recoge el borde
   justo donde ésta lo deja. Donde la frontera dobla una esquina y se acaba, la
-  profundidad se reduce a cero en los últimos píxeles (`_continues`), y una punta
+  profundidad se reduce a cero a lo largo de media casilla (`_continues`), y una punta
   de un suelo metida en otro acaba en punta y no en cuadrado.
 - La textura del polígono es la baldosa del vecino **reflejada** sobre el lado
   común (`_fold`): el píxel justo dentro de esta casilla es el justo dentro de la
