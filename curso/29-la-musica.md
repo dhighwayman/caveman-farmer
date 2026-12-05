@@ -388,6 +388,10 @@ func _wake() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
+	await tween.finished
+	# Then the first thing there is to do: the camera goes in on the empty plot,
+	# and on the way back he says what it wants.
+	_show_site(_house, PLOT_ZOOM, &"casa")
 
 
 func _process(_delta: float) -> void:
@@ -402,10 +406,15 @@ func _process(_delta: float) -> void:
 		# a tree lights up when it would fell it: otherwise a store is a corner of
 		# a picture you would have to be told about. And it wins over the one
 		# who works here, whose bench is never far from it.
-		_room.store_lit = _storable() != &""
+		_room.store_lit = not _storable().is_empty()
 		if host:
 			host.highlight(not _room.store_lit and _village.ahead(true) == host)
-		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# Quiet while he is talking: the two balloons hang in the same place.
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -413,6 +422,10 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
@@ -439,7 +452,10 @@ func _process(_delta: float) -> void:
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
 		var shown := building == _showing
-		building.ask(shown or not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it,
 		# and while the camera has gone over to show it to you.
 		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()

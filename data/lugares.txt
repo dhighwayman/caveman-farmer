@@ -8,4 +8,13 @@
 # hoguera del claro está en 90,178.
 
 hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
 laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+pedregal     81,163     # rocas al norte de la cantería, para Tarsa
+matorral     105,190    # matas al este del granero, para Bruk
+leñera       88,194     # árboles al sur del pueblo, para la leña de Ruma
+cazadero     104,198    # llanada abierta al sureste, donde caza Dako

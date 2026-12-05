@@ -54,6 +54,8 @@ var untouched: Callable
 var decked: Callable
 ## Every fire there is.
 var fires: Callable
+## Where fish have moved lately (`World.has_shoal`).
+var moved: Callable
 ## Called with each prop brought in and its cell, to listen to it.
 var wire: Callable
 
@@ -105,7 +107,7 @@ func stream(live: Rect2i) -> void:
 						and now - fled.get(cell, -Critter.HIDES) >= Critter.HIDES \
 						and untouched.call(cell):
 					homes.append([cell, animal])
-			if not decked.call(cell) and World.has_shoal(cell):
+			if not decked.call(cell) and World.has_shoal(cell, moved.call()):
 				spots.append(Grid.cell_to_world(cell))
 
 	# Animals after props, because a squirrel's tree may be further down the
@@ -120,6 +122,18 @@ func stream(live: Rect2i) -> void:
 			add_fire_wall(fire)
 	shoals.show_spots(spots)
 	entities.move_child(player, -1)
+
+
+## The bubbles again, for the square: a shoal fished out has moved.
+func reshoal(live: Rect2i) -> void:
+	var spots := []
+	var fished: Dictionary = moved.call()
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
+			var cell := Vector2i(x, y)
+			if World.watery(cell) and not decked.call(cell) and World.has_shoal(cell, fished):
+				spots.append(Grid.cell_to_world(cell))
+	shoals.show_spots(spots)
 
 
 ## A felled tree's trunk out of the way, or a grown one back in it, without

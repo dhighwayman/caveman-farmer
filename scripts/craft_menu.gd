@@ -1,7 +1,10 @@
 extends CanvasLayer
 
-## The inventory: who you are and what you carry. What a building still wants,
-## it says itself, in a balloon over it.
+## The inventory: who you are, what you carry, and what you are in the middle
+## of - two tabs, `Mochila` and `Misiones`, switched with the mouse or `Tab`.
+## What a building still wants it says itself, in a balloon over it, but only
+## while you are near it; the missions tab is the list you take with you, and
+## the one you follow (`mission_tracked`) goes on the HUD.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made
@@ -10,10 +13,12 @@ extends CanvasLayer
 ## list is not something to do while the day turns.
 
 signal tool_picked(kind: int)
-## Which crop the hoe should be set to sow next.
+## Which crop to sow next: the seed slot of the quick bar holds it from then on.
 signal seed_picked(kind: int)
-
-const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
+## Which mission to follow on the HUD: its `id`.
+signal mission_tracked(id: int)
+## A dish clicked on the shelf: eaten, there and then.
+signal dish_eaten(kind: int)
 
 @onready var _counts := {
 	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
@@ -27,8 +32,25 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 @onready var _day: Label = $Center/Panel/Box/Columns/Who/Day
 @onready var _energy: Control = $Center/Panel/Box/Columns/Who/Energy
 @onready var _close: Button = $Center/Panel/Box/Footer/Close
+@onready var _columns: Control = $Center/Panel/Box/Columns
 
-var _seed_rows := {}  # Crop kind -> [Label, Button]
+## A mission: a title, the step it is on, and a line per thing it still wants - its icon, how many of it you have and how many it wants, green
+## once you have enough. A mission is `main.gd`'s to work out (`_missions`);
+## this only lays it out, so a mission wanting something other than materials
+## is a line with a different icon and nothing new here.
+const DONE := Color(0.62, 0.86, 0.45)
+const STEP := Color(0.72, 0.66, 0.55)
+const TITLE := Color(1.00, 0.86, 0.55)
+var _missions: VBoxContainer
+## The two pages and their tabs.
+var _pages: Array[Control] = []
+var _tabs: Array[Button] = []
+var _page := 0
+
+var _seed_slots := {}  # Crop kind -> ToolSlot
+var _seed_title: Label
+var _harvest_slots := {}  # Crop kind -> ToolSlot
+var _dish_slots := {}  # Dish kind -> ToolSlot
 var _was_focused: Control = null
 
 
@@ -37,6 +59,18 @@ func _ready() -> void:
 	_close.pressed.connect(close)
 	_tools.tool_picked.connect(tool_picked.emit)
 	_build_seeds()
+	_build_harvest()
+	_build_missions()
+	_build_tabs()
+
+
+## `Tab` turns the page. In `_input`, before the GUI, because `Tab` is also
+## what moves keyboard focus, and here it should not.
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode == KEY_TAB:
+		_turn_to((_page + 1) % _pages.size())
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -50,6 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	# Always on the bag, whichever page it was closed on: the inventory is
+	# opened to look at what you have.
+	_turn_to(0)
 	_was_focused = get_viewport().gui_get_focus_owner()
 	visible = true
 	get_tree().paused = true
@@ -66,44 +103,184 @@ func close() -> void:
 ## Everything on the screen at once, because everything on it comes from the same
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE) -> void:
+		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
+		missions := [], harvest := {}, dishes := {}) -> void:
+	_show_missions(missions)
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	for kind in _seed_rows:
-		var count: int = seeds.get(kind, 0)
-		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
-		_seed_rows[kind][0].modulate = Color.WHITE if count > 0 else COST_TONE
-		# Greyed with none of it, and pressed-looking with the hoe already set to
-		# it: the button says both what you can choose and what you chose.
-		_seed_rows[kind][1].disabled = count <= 0 or kind == sowing
-		_seed_rows[kind][1].text = "Puesta" if kind == sowing else "Sembrar"
+	# Ghosted with none of it, framed in gold when it is the one you sow: the
+	# shelf says both what you can choose and what you chose, and its title says
+	# the name the pictures do not.
+	for kind in _seed_slots:
+		_seed_slots[kind].show_tool(seeds.get(kind, 0), kind == sowing)
+	_seed_title.text = "Semillas" if sowing == Crop.NONE \
+		else "Semillas - %s" % Crop.KINDS[sowing]["name"]
+	for kind in _harvest_slots:
+		_harvest_slots[kind].show_tool(harvest.get(kind, 0), false)
+	for kind in _dish_slots:
+		_dish_slots[kind].show_tool(dishes.get(kind, 0), false)
 
 
-## The seed shelf: one row per crop, with what you have of it and a button that
-## points the hoe at it.
+func _build_missions() -> void:
+	_missions = VBoxContainer.new()
+	_missions.add_theme_constant_override("separation", 4)
+	_missions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(_missions)
+	scroll.visible = false
+	_columns.get_parent().add_child(scroll)
+	_columns.get_parent().move_child(scroll, _columns.get_index() + 1)
+	_pages = [_columns, scroll]
+
+
+## The tabs, under the title: one button a page, one of them pressed. They
+## never take the keyboard, so `Cerrar` keeps it.
+func _build_tabs() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	var group := ButtonGroup.new()
+	for name in ["Mochila", "Misiones"]:
+		var tab := Button.new()
+		tab.text = name
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size.x = 90.0
+		tab.pressed.connect(_turn_to.bind(_tabs.size()))
+		row.add_child(tab)
+		_tabs.append(tab)
+	_columns.get_parent().add_child(row)
+	_columns.get_parent().move_child(row, _columns.get_index())
+	_turn_to(0)
+
+
+## Shows a page. The missions page takes the bag page's size, measured while
+## it was up, so the window does not jump from one to the other.
+func _turn_to(page: int) -> void:
+	if _pages[0].visible and _columns.size != Vector2.ZERO:
+		_pages[1].custom_minimum_size = _columns.size
+	_page = page
+	for i in _pages.size():
+		_pages[i].visible = i == page
+		# The theme draws a pressed button barely apart from the others, so the
+		# open tab says so in the titles' gold.
+		if i == page:
+			_tabs[i].add_theme_color_override("font_color", TITLE)
+			_tabs[i].add_theme_color_override("font_pressed_color", TITLE)
+		else:
+			_tabs[i].remove_theme_color_override("font_color")
+			_tabs[i].remove_theme_color_override("font_pressed_color")
+	_tabs[page].button_pressed = true
+
+
+## Lays the missions out again from scratch: there are a handful, and they
+## change a stage at a time.
+func _show_missions(missions: Array) -> void:
+	for child in _missions.get_children():
+		child.queue_free()
+	if missions.is_empty():
+		_missions.add_child(_label("Nada pendiente.", STEP))
+	for mission: Dictionary in missions:
+		if mission != missions[0]:
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 6.0
+			_missions.add_child(gap)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		var title := _label(mission["title"], TITLE)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(title)
+		if mission["tracked"]:
+			head.add_child(_label("En el HUD", DONE))
+		else:
+			var follow := Button.new()
+			follow.text = "Seguir"
+			follow.pressed.connect(mission_tracked.emit.bind(mission["id"]))
+			head.add_child(follow)
+		_missions.add_child(head)
+		_missions.add_child(_label(mission["step"], STEP))
+		for need: Dictionary in mission["needs"]:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 4)
+			var icon := TextureRect.new()
+			icon.texture = need["icon"]
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			line.add_child(icon)
+			var enough: bool = need["have"] >= need["want"]
+			var count := _label("%d/%d %s" % [mini(need["have"], need["want"]), need["want"],
+				need["name"]], DONE if enough else Color.WHITE)
+			count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			line.add_child(count)
+			_missions.add_child(line)
+
+
+func _label(text: String, colour: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", colour)
+	return label
+
+
+## The seed shelf: a box per crop, the grain drawn in it and how much you have
+## under it, the same slot the quick bar's seed is. Clicking one is choosing it:
+## it goes into the bar's seed slot and into your hands, with no button to say
+## so, because picking the grain up is what saying so would mean.
 ##
-## Built here rather than laid out in the scene for the same reason the recipes
-## are - `Crop.KINDS` decides how many rows there are, so a fifth crop is a row in
-## a table and nothing else. And it lives in the bag column rather than on the
-## bench because a seed is something you carry, not something you make.
+## Built here rather than laid out in the scene - `Crop.KINDS` decides how many
+## boxes there are, so a fifth crop is a row in a table and nothing else. And it
+## lives in the bag column rather than on the bench because a seed is something
+## you carry, not something you make.
 func _build_seeds() -> void:
-	var title := Label.new()
-	title.text = "Semillas"
-	_bag.add_child(title)
+	_seed_title = Label.new()
+	_bag.add_child(_seed_title)
+	var shelf := HBoxContainer.new()
+	shelf.add_theme_constant_override("separation", 4)
 	for kind in Crop.KINDS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var name_label := Label.new()
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(name_label)
-		var button := Button.new()
-		button.custom_minimum_size.x = 58.0
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		button.pressed.connect(seed_picked.emit.bind(kind))
-		row.add_child(button)
-		_bag.add_child(row)
-		_seed_rows[kind] = [name_label, button]
+		var slot := ToolSlot.new()
+		slot.holds = ToolSlot.SEED
+		slot.kind = kind
+		slot.keyed = false
+		slot.tooltip_text = Crop.KINDS[kind]["name"]
+		slot.picked.connect(seed_picked.emit)
+		shelf.add_child(slot)
+		_seed_slots[kind] = slot
+	_bag.add_child(shelf)
+
+
+## What the field gave besides its seed, and what the cook made of it: two more
+## shelves of the same boxes, a picture each and how many under it. Clicking a
+## dish is eating it - the one way to get your strength back without a night's
+## sleep - and clicking a crop does nothing, because a crop is for the cook.
+func _build_harvest() -> void:
+	_harvest_slots = _shelf("Cosecha", Crop.KINDS, Dish.CROP_ICONS,
+		func(kind: int) -> String: return Crop.KINDS[kind]["name"])
+	_dish_slots = _shelf("Platos (clic para comer)", Dish.KINDS, Dish.ICONS,
+		func(kind: int) -> String:
+			return "%s: +%d energía" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]])
+	for kind: int in _dish_slots:
+		_dish_slots[kind].picked.connect(dish_eaten.emit)
+
+
+func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable) -> Dictionary:
+	var label := Label.new()
+	label.text = title
+	_bag.add_child(label)
+	var shelf := HBoxContainer.new()
+	shelf.add_theme_constant_override("separation", 4)
+	var slots := {}
+	for kind: int in table:
+		var slot := ToolSlot.new()
+		slot.holds = ToolSlot.PICTURE
+		slot.picture = pictures[kind]
+		slot.kind = kind
+		slot.keyed = false
+		slot.tooltip_text = tip.call(kind)
+		shelf.add_child(slot)
+		slots[kind] = slot
+	_bag.add_child(shelf)
+	return slots

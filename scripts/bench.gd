@@ -10,6 +10,9 @@ extends CanvasLayer
 ## and this is theirs - their face, their name, and a row for each thing they
 ## make, with its price and what of it you are short.
 ##
+## The cook's bench is the same screen with dishes on it instead of a tool
+## (`Folk.KINDS`' `cooks`, `Dish.KINDS`): priced in crops, and nothing to renew.
+##
 ## It stops the world while it is open, like the inventory, and closes itself on
 ## its own key or `Esc` for the same reason the inventory does: a paused node
 ## hears nothing, so `main.gd` can open it but not close it.
@@ -23,8 +26,10 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 @onready var _rows_box: VBoxContainer = $Center/Panel/Box/Rows
 @onready var _close: Button = $Center/Panel/Box/Footer/Close
 
-## Toolkit kind -> [row, price label, button], for whoever is at the bench now.
+## Toolkit (or Dish) kind -> [row, price label, button], for whoever is at the
+## bench now, and whether it is the cook's.
 var _rows := {}
+var _cooks := false
 var _was_focused: Control = null
 
 
@@ -44,8 +49,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Opens on `who`'s bench, with what you have (`stock`) and the tools you carry.
-func open(who: int, stock: Dictionary, tools: Dictionary) -> void:
+## Opens on `who`'s bench, with what you have (`stock`), the tools you carry
+## and the crops you have (`harvest`), which are what the cook's prices are in.
+func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_name.text = row["name"]
 	# Their own drawing, standing and facing you: frame 0 of the south row, on
@@ -59,9 +65,10 @@ func open(who: int, stock: Dictionary, tools: Dictionary) -> void:
 	for kind: int in _rows:
 		_rows[kind][0].queue_free()
 	_rows.clear()
-	for kind: int in [row["teaches"]]:
+	_cooks = row.has("cooks")
+	for kind: int in Dish.KINDS if _cooks else [row["teaches"]]:
 		_rows[kind] = _build_row(kind)
-	show_state(stock, tools)
+	show_state(stock, tools, harvest)
 	_was_focused = get_viewport().gui_get_focus_owner()
 	visible = true
 	get_tree().paused = true
@@ -82,8 +89,15 @@ func close() -> void:
 ## What each row costs against what you have. Greyed either because you are
 ## short, or because the one you carry is already as good as new: making one you
 ## own renews it, and renewing a new one is not a choice worth having.
-func show_state(stock: Dictionary, tools: Dictionary) -> void:
+func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 	for kind: int in _rows:
+		if _cooks:
+			var price: Dictionary = Dish.KINDS[kind]["costs"]
+			var short := Bag.missing(harvest, price)
+			_rows[kind][1].text = Dish.bill(price) if short.is_empty() \
+				else "%s (faltan %s)" % [Dish.bill(price), Dish.listed(short)]
+			_rows[kind][2].disabled = not short.is_empty()
+			continue
 		var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
 		var missing := Bag.missing(stock, costs)
 		_rows[kind][1].text = Bag.bill(costs) if missing.is_empty() \
@@ -97,6 +111,9 @@ func _build_row(kind: int) -> Array:
 	row.add_theme_constant_override("separation", 6)
 	var icon := ToolSlot.new()
 	icon.kind = kind
+	if _cooks:
+		icon.holds = ToolSlot.PICTURE
+		icon.picture = Dish.ICONS[kind]
 	icon.in_bar = false
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
@@ -105,14 +122,15 @@ func _build_row(kind: int) -> Array:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var title := Label.new()
-	title.text = Toolkit.KINDS[kind]["name"]
+	title.text = "%s (+%d energía)" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]] \
+		if _cooks else Toolkit.KINDS[kind]["name"]
 	var price := Label.new()
 	price.modulate = COST_TONE
 	text.add_child(title)
 	text.add_child(price)
 	row.add_child(text)
 	var button := Button.new()
-	button.text = "Crear"
+	button.text = "Cocinar" if _cooks else "Crear"
 	button.custom_minimum_size.x = 52.0
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(craft_requested.emit.bind(kind))

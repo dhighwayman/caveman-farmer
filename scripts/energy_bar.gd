@@ -15,7 +15,7 @@ const LOW := Color(0.82, 0.28, 0.24)
 ## `main.gd` reads it as the line where you are *tired*, rather than keeping a
 ## number of its own: a bar that goes red at one threshold while your legs give
 ## out at another would be a bar that lies.
-const WARN := 0.35
+const WARN := 0.12
 
 ## The bar's own height, centred beside the glyph, and the gap between them.
 const BAR := 7.0

@@ -46,7 +46,7 @@ const RISE := 5.0
 const SIGNS := preload("res://assets/ui/glyphs.png")
 const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
 	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired",
-	&"spear", &"meat"]
+	&"spear", &"meat", &"hello", &"bag", &"store", &"fist"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
 const ROCK := Color(0.80, 0.71, 0.55, 0.96)
@@ -59,6 +59,17 @@ var pop := 1.0:
 	set(value):
 		pop = value
 		queue_redraw()
+
+
+## One pictogram centred in `box`, cut down to it where its cell is bigger: the
+## drawing sits in the middle of its canvas, so only empty canvas is lost. For
+## the places that show one outside a balloon, like the hands' slot in the
+## quick bar, at its own size like every other picture.
+static func draw_glyph(canvas: CanvasItem, name: StringName, box: Rect2) -> void:
+	var size := GLYPH.min(box.size)
+	var cell := Rect2((Vector2(GLYPHS.find(name) * GLYPH.x, 0.0) + (GLYPH - size) * 0.5).round(), size)
+	canvas.draw_texture_rect_region(SIGNS,
+		Rect2((box.position + (box.size - size) * 0.5).round(), size), cell)
 
 
 ## Thinks a row of pictures: names from `GLYPHS`, left to right.

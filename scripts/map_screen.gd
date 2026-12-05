@@ -44,10 +44,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func open(you: Vector2i, house: Array, fires: Array, decks: Array, people: Dictionary,
-		seen := PackedByteArray()) -> void:
+func open(you: Vector2i, buildings: Array, fires: Array, decks: Array, people: Dictionary,
+		seen := PackedByteArray(), mission := {}) -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_chart.show_world(you, house, fires, decks, people, seen)
+	_chart.show_world(you, buildings, fires, decks, people, seen, mission)
 	visible = true
 	get_tree().paused = true
 

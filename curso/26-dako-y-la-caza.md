@@ -38,33 +38,36 @@ const SPEAR := 5
 ##
 ## `sign` is its pictogram (`Bubble.GLYPHS`), for when somebody draws it.
 ##
+## `verb` is the action button's word while it is the tool that decides what the
+## key does: a rod in your hands and water near makes the key "Pescar".
+##
 ## Nobody knows how to make any of them to begin with. Each is learnt from a
 ## person: a villager with a `teaches` column in `Folk.KINDS` shows him how, and
 ## after that it is made at their side (`main.gd`'s `_bench`). Which tools he
 ## knows is read off how far those lessons have got (`Village.taught`), so it is
 ## not kept twice.
 const KINDS := {
-	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
+	FIRE: {"name": "Hoguera", "verb": "Encender", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png"),
 		"sign": &"fire"},
-	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
+	AXE: {"name": "Hacha", "verb": "Talar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
 		"icon": preload("res://assets/ui/icon_axe.png"),
 		"sign": &"axe"},
-	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
+	PICK: {"name": "Pico", "verb": "Picar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
 		"icon": preload("res://assets/ui/icon_pick.png"),
 		"sign": &"pick"},
-	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
+	ROD: {"name": "Caña", "verb": "Pescar", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png"),
 		"sign": &"rod"},
-	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
+	HOE: {"name": "Azada", "verb": "Arar", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
 		"sign": &"hoe"},
-	SPEAR: {"name": "Lanza", "costs": {&"wood": 2, &"stone": 1},
+	SPEAR: {"name": "Lanza", "verb": "Cazar", "costs": {&"wood": 2, &"stone": 1},
 		"uses": 15, "helps": Harvestable.GONE, "acts": Player.THROW,
 		"icon": preload("res://assets/ui/icon_spear.png"),
 		"sign": &"spear"},
@@ -156,65 +159,16 @@ const WALKS := 7
 ```
 <!-- /código -->
 
-Seis herramientas y cuatro semillas son diez casillas, y la fila de números del
-teclado tiene diez teclas. Las herramientas pasan a `1`-`6` y las semillas a `7`,
-`8`, `9` y `0` (`SEED_KEY` vale ahora 7, y la acción `slot_10` es la tecla `0`).
-La casilla escribe su tecla como `key() % 10`, para que la décima diga `0` como el
-teclado. Por eso no hay undécima de nada.
+Con una herramienta más, las herramientas pasan a `1`-`6` y la semilla a `7`
+(`SEED_KEY` vale ahora 7, y la acción `slot_7` ya está en el Input Map desde la
+lección 1). Las manos siguen en el `0`.
 
 <!-- código: scripts/tool_slot.gd -->
 **`scripts/tool_slot.gd`** (cambios)
 
 ```gdscript
-## Where the seed keys start. Six tools take `1` to `6`, so the four crops take
-## `7` to `0` - the tenth key, written `0` the way the keyboard has it - which is
-## why a kind's number can still be its key with two tables sharing one row of
-## keys, and why there is no eleventh of anything.
+## The seed's, after the tools: six tools take `1` to `6`, so it is `7`.
 const SEED_KEY := 7
-
-
-func _draw() -> void:
-	var top := 0.0
-	if in_bar:
-		top = KEY_HEIGHT
-		var font := get_theme_default_font()
-		var font_size := get_theme_default_font_size()
-		draw_string(font, Vector2(0.0, font.get_ascent(font_size)),
-			str(key() % 10), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
-			FRAME_HELD if _held else KEY)
-
-	var box := Rect2(0.0, top, WIDTH, BOX_HEIGHT)
-	draw_rect(box, BACK_HELD if _held else BACK)
-	draw_rect(box, FRAME_HELD if _held else FRAME, false, 1.0)
-	var faint := 1.0 if _uses > 0 or not in_bar else GHOST
-	if holds == SEED:
-		Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
-	else:
-		Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
-
-	if not in_bar or _uses <= 0:
-		return
-
-	# What is left, under the box. A tool gets a bar and a seed gets a number, and
-	# the difference is not a style choice: a tool's life is a fraction of a known
-	# whole, which a bar says at a glance, and a handful of grain has no maximum to
-	# be a fraction of - a bar would need one invented.
-	if holds == SEED:
-		var font := get_theme_default_font()
-		var font_size := get_theme_default_font_size()
-		draw_string(font, Vector2(0.0, box.end.y + font.get_ascent(font_size) - 1.0),
-			str(_uses), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
-			FRAME_HELD if _held else KEY)
-		return
-
-	# The wear bar, the same shape as the energy bar and for the same reason:
-	# a number would make you read, where a bar you take in while walking.
-	var most: int = Toolkit.KINDS[kind]["uses"]
-	var left := float(_uses) / most
-	var bar := Rect2(1.0, box.end.y + 1.0, WIDTH - 2.0, BAR_HEIGHT)
-	draw_rect(bar, WEAR_BACK)
-	draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * left), bar.size.y)),
-		WEAR_LOW if left <= WARN else WEAR_FULL)
 ```
 <!-- /código -->
 
@@ -253,7 +207,7 @@ un `HBoxContainer` **`Meat`** dentro de `Panel/Box/Counters` y otro dentro de
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -264,6 +218,15 @@ un `HBoxContainer` **`Meat`** dentro de `Panel/Box/Counters` y otro dentro de
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_store"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(560, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -278,76 +241,161 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Meat" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Meat" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Meat"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Meat"]
 layout_mode = 2
 texture = ExtResource("12_meat")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Meat"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Meat"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Store" type="HBoxContainer" parent="Panel/Box"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Sign" type="TextureRect" parent="Panel/Box/Store"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_store")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Wood"]
+layout_mode = 2
+texture = ExtResource("2_wood")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Wood"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Stone"]
+layout_mode = 2
+texture = ExtResource("3_stone")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Stone"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Herb"]
+layout_mode = 2
+texture = ExtResource("4_herb")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Herb"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Fish"]
+layout_mode = 2
+texture = ExtResource("8_fish")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Fish"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Meat" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Meat"]
+layout_mode = 2
+texture = ExtResource("12_meat")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Meat"]
 layout_mode = 2
 text = "0"
 vertical_alignment = 1
@@ -413,84 +461,14 @@ grow_vertical = 0
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Meat" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Meat"]
-layout_mode = 2
-texture = ExtResource("12_meat")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Meat"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
 [node name="Bar" type="HBoxContainer" parent="Hotbar/Rows"]
 layout_mode = 2
 theme_override_constants/separation = 10
+
+[node name="Hands" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
+layout_mode = 2
+script = ExtResource("7_row")
+holds = 1
 
 [node name="Slots" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
 layout_mode = 2
@@ -501,7 +479,7 @@ script = ExtResource("7_row")
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("7_row")
-holds = 1
+holds = 2
 
 [node name="Fade" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -523,21 +501,21 @@ falla son el mismo «no» en el mismo sitio.
 **`scripts/hud.gd`** (cambios)
 
 ```gdscript
-@onready var _counts := {
-	&"wood": $Panel/Box/Counters/Wood/Count,
-	&"stone": $Panel/Box/Counters/Stone/Count,
-	&"herb": $Panel/Box/Counters/Herb/Count,
-	&"fish": $Panel/Box/Counters/Fish/Count,
-	&"meat": $Panel/Box/Counters/Meat/Count,
+@onready var _bag := {
+	&"wood": $Panel/Box/Bag/Wood/Count,
+	&"stone": $Panel/Box/Bag/Stone/Count,
+	&"herb": $Panel/Box/Bag/Herb/Count,
+	&"fish": $Panel/Box/Bag/Fish/Count,
+	&"meat": $Panel/Box/Bag/Meat/Count,
 }
 
 
-@onready var _bag := {
-	&"wood": $Hotbar/Rows/Bag/Wood/Count,
-	&"stone": $Hotbar/Rows/Bag/Stone/Count,
-	&"herb": $Hotbar/Rows/Bag/Herb/Count,
-	&"fish": $Hotbar/Rows/Bag/Fish/Count,
-	&"meat": $Hotbar/Rows/Bag/Meat/Count,
+@onready var _stored := {
+	&"wood": $Panel/Box/Store/Wood/Count,
+	&"stone": $Panel/Box/Store/Stone/Count,
+	&"herb": $Panel/Box/Store/Herb/Count,
+	&"fish": $Panel/Box/Store/Fish/Count,
+	&"meat": $Panel/Box/Store/Meat/Count,
 }
 
 
@@ -546,13 +524,12 @@ falla son el mismo «no» en el mismo sitio.
 func deny_catch(resource := &"fish") -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_counts[resource], MISS)
+	_flash(_bag[resource], MISS)
 ```
 <!-- /código -->
 
 En el inventario pasa lo mismo: un contador más en la columna de la bolsa,
-`Center/Panel/Box/Columns/Bag/Counters/Meat`, con icono, número y nombre. La
-línea de ayuda de abajo cambia las teclas a `1-6` y `7-0`.
+`Center/Panel/Box/Columns/Bag/Counters/Meat`, con icono, número y nombre.
 
 <!-- código: scenes/craft_menu.tscn -->
 **`scenes/craft_menu.tscn`**
@@ -572,7 +549,7 @@ línea de ayuda de abajo cambia las teclas a `1-6` y `7-0`.
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
-region = Rect2(0, 96, 46, 48)
+region = Rect2(0, 104, 54, 52)
 
 [node name="CraftMenu" type="CanvasLayer"]
 layer = 9
@@ -621,7 +598,7 @@ layout_mode = 2
 text = "Cavernícola"
 
 [node name="Portrait" type="TextureRect" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(46, 48)
+custom_minimum_size = Vector2(54, 52)
 layout_mode = 2
 texture = SubResource("AtlasTexture_portrait")
 expand_mode = 1
@@ -764,13 +741,7 @@ script = ExtResource("2_row")
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "1-6 coge una herramienta, 7-0 una semilla. Para sembrar hace falta la azada."
-vertical_alignment = 1
+alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
 custom_minimum_size = Vector2(56, 0)
@@ -812,28 +783,31 @@ const ICONS := {
 ```
 <!-- /código -->
 
-Y los bocadillos necesitan dos pictogramas más, `spear` y `meat`, que están al
-final de `assets/ui/glyphs.png`: Dako dibuja la lanza para decir qué enseña, y la
-carne tiene su pictograma como los demás materiales, para cuando un bocadillo la
-cuente.
-
-<!-- código: scripts/bubble.gd -->
-**`scripts/bubble.gd`** (cambios)
-
-```gdscript
-const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
-	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired",
-	&"spear", &"meat"]
-```
-<!-- /código -->
+Los bocadillos ya saben dibujar la lanza y la carne: `spear` y `meat` están en
+`assets/ui/glyphs.png` y en `Bubble.GLYPHS` desde la lección 13. Dako dibuja la
+lanza para decir qué enseña, y la carne tiene su pictograma como los demás
+materiales, para cuando un bocadillo la cuente.
 
 ## Los animales
 
 Cada animal da una cantidad de carne, que es una columna nueva de `Critter.KINDS`
 (`meat`: dos un conejo, una una ardilla). Además, `Critter` contesta a dos cosas
 nuevas. `running` dice si ya está huyendo o trepando, porque así es más difícil de
-acertar. `hunted` es la lanza que le da: el animal deja de moverse, rueda de lado,
-se desvanece y desaparece. Antes emite `fled`, la misma señal de un animal asustado,
+acertar. `hunted` es la lanza que le da, y le dice desde dónde vino. Lo que hace
+es una pequeña historia en tres tiempos, porque un animal que se ladeaba donde
+estaba y se desvanecía parecía un animal que había decidido tumbarse:
+
+- **El golpe**: destella en blanco (`STRUCK`) y sale despedido `KNOCK` píxeles
+  en sentido contrario a la lanza, por el aire (`TOSS` de alto), girando hasta
+  quedar de lado (`_tumble`, en `TUMBLE` segundos). Gira sobre sus pies, que es
+  donde está clavado el dibujo.
+- **La caída**: `_thud` lo aplasta un instante contra el suelo, como al aterrizar
+  de un salto, y levanta una nube de polvo que `_draw` pinta (`_dust`, `DUST`,
+  `DUST_TINT`).
+- **La quietud**: se queda tendido `LIE` segundos sin moverse, que es lo que dice
+  que está muerto, y luego se hunde un poco mientras se desvanece (`SINK`).
+
+Antes de todo emite `fled`, la misma señal de un animal asustado,
 y así el `Streamer` deja su casilla vacía un rato (`Critter.HIDES`) y el siguiente
 no está allí en cuanto vuelves la vista.
 
@@ -870,19 +844,87 @@ func running() -> bool:
 	return _running
 
 
-## Struck by a spear: it rolls over and is gone, and its cell stays empty for as
-## long as a frightened one's would (`fled`), so the next is not there the
-## moment you look back.
-func hunted() -> void:
+## Struck by a spear thrown from `from`: a flash, a toss up and over away from
+## the blow, a thud onto its side in a puff of dust, a moment lying there, and it
+## sinks out of sight. Its cell stays empty for as long as a frightened one's
+## would (`fled`), so the next is not there the moment you look back.
+##
+## It used to tip over a quarter turn where it sat and fade, which read as the
+## animal deciding to lie down: what says *struck* is the flash and being
+## knocked off its feet, and what says *dead* is the stillness before it goes.
+func hunted(from := Vector2.INF) -> void:
 	set_process(false)
+	_running = false
 	fled.emit()
-	_sprite.position.y = 0.0
+	var away := Vector2.RIGHT if from == Vector2.INF else (position - from).normalized()
+	var side := 1.0 if away.x >= 0.0 else -1.0
+	_sprite.frame_coords = Vector2i(0, _heading)
+	_sprite.position = Vector2.ZERO
+	_sprite.scale = Vector2.ONE
 	var fall := create_tween()
-	fall.tween_property(_sprite, "rotation", PI * 0.5 * (1.0 if randf() < 0.5 else -1.0), FADE)
-	fall.tween_interval(0.4)
-	fall.tween_property(self, "modulate:a", 0.0, FADE)
+	fall.tween_property(_sprite, "modulate", Color.WHITE, STRUCK).from(Color(4.0, 4.0, 4.0))
+	fall.parallel().tween_property(self, "position", (position + away * KNOCK).round(),
+		TUMBLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fall.parallel().tween_method(_tumble.bind(side), 0.0, 1.0, TUMBLE)
+	fall.tween_callback(_thud)
+	fall.tween_interval(LIE)
+	fall.tween_property(_sprite, "modulate:a", 0.0, SINK)
+	fall.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
 	await fall.finished
 	queue_free()
+
+
+## How it goes down: how long the flash takes to fade, how far it is knocked and
+## how high it is tossed, how long that takes, how long it lies still and how
+## long it takes to sink away; and the dust it raises landing.
+const STRUCK := 0.25
+const KNOCK := 10.0
+const TOSS := 8.0
+const TUMBLE := 0.32
+const LIE := 0.9
+const SINK := 0.6
+const DUST := 0.45
+const DUST_TINT := Color(0.72, 0.62, 0.45)
+
+## How far the dust has spread, 0 to 1, or below 0 for none.
+var _dust := -1.0
+
+
+## Partway through being knocked over: up and back down on an arc, turning onto
+## its side round its feet, which is where the sprite is pinned.
+func _tumble(part: float, side: float) -> void:
+	_sprite.position.y = -roundf(sin(part * PI) * TOSS)
+	_sprite.rotation = side * PI * 0.5 * part
+	queue_redraw()
+
+
+## On the ground: a squash and a puff of dust.
+func _thud() -> void:
+	_sprite.position.y = 0.0
+	create_tween().tween_property(_sprite, "scale", Vector2.ONE, LAND * 2.0).from(SQUASH)
+	var dust := create_tween()
+	dust.tween_method(func(part: float) -> void:
+		_dust = part
+		queue_redraw(), 0.0, 1.0, DUST)
+	dust.tween_callback(func() -> void:
+		_dust = -1.0
+		queue_redraw())
+
+
+## Its shadow, which stays on the ground when it leaves it, and shrinks.
+func _draw() -> void:
+	var high: float = -_sprite.position.y / KINDS[kind]["lift"] if _sprite else 0.0
+	var size := SHADOW * (1.0 - 0.3 * high)
+	draw_set_transform(Vector2(0.0, -1.0), 0.0, Vector2(1.0, size.y / size.x))
+	draw_circle(Vector2.ZERO, size.x, Color(SHADOW_TINT, SHADOW_TINT.a * (1.0 - 0.4 * high)))
+	draw_set_transform(Vector2.ZERO)
+	if _dust < 0.0:
+		return
+	# Six specks kicked out sideways and fading, whole pixels.
+	for i in 6:
+		var way := Vector2.from_angle(PI + i * PI / 5.0) * Vector2(1.0, 0.5)
+		var at := (way * (4.0 + 10.0 * _dust)).round()
+		draw_rect(Rect2(at, Vector2(2.0, 2.0)), Color(DUST_TINT, 1.0 - _dust))
 ```
 <!-- /código -->
 
@@ -914,113 +956,79 @@ const HIT_RUNNING := 30
 <!-- /código -->
 
 Segundo, la tecla. Con la lanza en las manos, un animal a tiro es para lo que sirve
-`gather` (E), y eso va antes que trabajar lo que tienes a los pies:
+`gather` (E): en `_intent` va justo después de la persona que tengas delante y
+antes que trabajar lo que tienes a los pies, con la palabra de la lanza,
+«Cazar»:
 
-<!-- código: scripts/main.gd _on_gather_requested -->
+<!-- código: scripts/main.gd _intent -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
+		return _intent_indoors()
 	var person := _village.ahead(false)
 	if person:
-		_talk(person)
-		return
-	# With a spear in your hands, an animal in range is what the key is for.
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
 		var prey := _prey()
 		if prey:
-			_hunt(prey)
-			return
+			return [Toolkit.KINDS[Toolkit.SPEAR]["verb"], _hunt.bind(prey)]
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
-	# A ripe plant comes first: it is standing on a cell nothing else can be on,
-	# so there is nothing to be ambiguous about.
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	# A ripe plant: it is standing on a cell nothing else can be on, so there is
+	# nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
 	if crop and crop.ripe():
-		_harvest(cell, crop)
-		return
+		return ["Cosechar", _harvest.bind(cell, crop)]
 	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
 	# on a cell nothing else can be on, and before the tool in your hands, because
 	# lighting a new fire beside a dead one is not what anybody means.
 	var cold := _cold_fire(cell)
 	if cold:
-		_relight(cold)
-		return
-
+		return ["Encender", _relight.bind(cold)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed and the hoe breaks new ground. One key for all of
-		# it, because what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	# Priced with whatever is in your hands, and the tool wears the moment the
-	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both. The right tool also changes how he goes
-	# about it, so what you are holding is finally something you can see rather
-	# than a number you have to remember.
-	var helping := _bag.helping(prop.kind)
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if helping != Toolkit.NONE:
-		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-		action = Toolkit.KINDS[helping]["acts"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-	if helping != Toolkit.NONE:
-		_wear(helping)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The hoguera goes in the ground.
+	if held == Toolkit.FIRE:
+		return [Toolkit.KINDS[held]["verb"], _light_fire.bind(cell)]
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	# An open furrow takes the seed in your hands, and the hoe breaks new ground.
+	if _bag.held == Bag.GRAIN and _tilled.has(cell) and not _crops.has(cell):
+		return ["Sembrar", _sow.bind(cell)]
+	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
+		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	return []
 ```
 <!-- /código -->
 
@@ -1032,7 +1040,8 @@ La probabilidad se decide en ese momento, según si el animal corría.
 
 En el golpe del gesto, la lanza sale volando hacia donde estaba el animal con
 `Handover.throw`, el mismo arco que hace un material al entregarlo. Al caer, o le
-da (suena `golpe`, el animal cae y la carne va a la bolsa con `_on_gathered`) o no
+da (suena `golpe`, `hunted` tumba al animal lejos de ti y la carne va a la bolsa
+con `_on_gathered`) o no
 (destella el contador de carne en frío y el animal sigue a lo suyo, así que
 puedes volver a intentarlo). Entre `await` y `await` el animal puede haber desaparecido, así que se
 comprueba con `is_instance_valid` antes de tocarlo.
@@ -1041,7 +1050,7 @@ comprueba con `is_instance_valid` antes de tocarlo.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _cast(cell: Vector2i) -> void:
+func _move_shoal(from: Vector2i) -> void:
 	...
 
 
@@ -1087,7 +1096,7 @@ func _hunt(prey: Critter) -> void:
 	if randi() % 100 < chance:
 		_sound.play(&"golpe")
 		var meat: int = Critter.KINDS[prey.kind]["meat"]
-		prey.hunted()
+		prey.hunted(_player.position)
 		_on_gathered(&"meat", meat)
 	else:
 		_hud.deny_catch(&"meat")
@@ -1098,7 +1107,10 @@ func _hunt(prey: Critter) -> void:
 
 Dako es la fila `HUNTER` de `Folk.KINDS`, número 23 (`villager_23.png`). Enseña la
 lanza, viene después de Ruma (`after: FIREKEEPER`) y quiere el ahumadero en
-`World.VILLAGE[&"ahumadero"]`.
+`World.VILLAGE[&"ahumadero"]`. Su oficio no tiene nada en qué trabajar: caza en
+campo abierto, así que no tiene `props`, ni nada que salte de los golpes. Tiene
+`spear`, y su último golpe de cada viaje es la lanza saliendo volando
+(`Villager._blow`); vuelve a casa con carne.
 
 <!-- código: scripts/folk.gd -->
 **`scripts/folk.gd`**
@@ -1165,8 +1177,9 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
 ## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
-## what they are about, more or less.
+## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
+## less - under `tells`, the same in words. `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -1175,34 +1188,79 @@ extends RefCounted
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
 ##
-## `comes` and `after` say when a teacher sets off to find you: `&"cama"` the
-## morning after your first night in your own bed, or `after` another teacher
-## has taught you their tool, a little while after.
+## `comes` and `after` say when a teacher sets off to find you: `&"casa"` a
+## little while after your house is finished, or `after` another teacher has
+## taught you their tool, a little while after.
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
+##
+## `works` is their trade, plied once that building is up (or, for one who
+## builds nothing, once they have taught you): what their routine's `trabajar`
+## goes out to do. `props` is what they work at - `Harvestable` kinds, the
+## nearest few to the routine's place - or `water` for somewhere to fish, and
+## neither for a hunter, who works the open ground; `chips` is what flies off
+## each blow (a `Puff` row), `carries` the material they take home (hugged on
+## the way, `laden_of`, and its HUD icon flying in at the door), and `rod` and
+## `spear` what they are seen to work with.
+## Nothing they make is yours: it is a village going about its life.
 const KINDS := {
 	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
 		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
-		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON},
+		"meets": "Soy Ameka. En el agua hay peces, y con una caña puedes sacarlos. Yo sé hacerlas.",
+		"tells": "Los peces se mueven: si dejan de picar, prueba más allá en la orilla.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi pesquero. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado.",
+		"bench": "Aquí te hago una caña cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas rejillas puedes dejar tu pescado. Acércate con él y déjalo {gather}: lo guardado lo puedes gastar en cualquier sitio.",
+		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
+		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	FARMER: {"name": "Bruk", "home": World.VILLAGE[&"granero"] + DOORSTEP,
 		"focus": &"campo", "roam": 5, "says": [&"hoe", &"plot"], "teaches": Toolkit.HOE,
-		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER},
+		"meets": "Soy Bruk. Con una azada abres surcos en la tierra y puedes sembrar.",
+		"tells": "Ara {gather} con la azada, siembra {gather} y espera unos días: la cosecha te da más semillas.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi granero. Entra siempre que quieras: allí te hago azadas, y puedes guardar tus semillas y tu hierba.",
+		"bench": "Aquí te hago una azada cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas tinajas puedes guardar tus semillas y tu hierba. Acércate y déjalas {gather}: lo guardado lo puedes sembrar o gastar en cualquier sitio.",
+		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
+		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
+			"chips": Puff.LEAVES, "carries": &"herb"}},
 	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera.",
+		"bench": "Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y esa pila es para tu madera. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
-		"site": World.VILLAGE[&"carpintería"], "comes": &"cama"},
+		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
+		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
 	MASON: {"name": "Tarsa", "home": World.VILLAGE[&"cantería"] + DOORSTEP,
 		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
+		"meets": "Soy Tarsa. Urko me ha hablado de ti. Con un pico sacarás piedra de las rocas sin dejarte las manos.",
+		"tells": "Trabajo la piedra. Si necesitas otro pico, búscame en la cantería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantería. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra.",
+		"bench": "Aquí te hago un pico cuando lo necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y ese montón es para tu piedra. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
-		"site": World.VILLAGE[&"cantería"], "after": ELDER},
+		"site": World.VILLAGE[&"cantería"], "after": ELDER,
+		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
 	FIREKEEPER: {"name": "Ruma", "home": Vector2i(93, 177), "focus": &"fuego",
-		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER},
+		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
+		"meets": "Soy Ruma, guardo el fuego. Te enseño a hacer una hoguera que puedas llevar contigo.",
+		"tells": "Una hoguera arde una noche. Dormir {gather} junto a ella te devuelve las fuerzas.",
+		"works": {"props": [Harvestable.TREE, Harvestable.STUMP, Harvestable.WOOD],
+			"chips": Puff.WOOD, "carries": &"wood"}},
 	HUNTER: {"name": "Dako", "home": World.VILLAGE[&"ahumadero"] + DOORSTEP,
 		"focus": &"caza", "roam": 4, "says": [&"spear"], "teaches": Toolkit.SPEAR,
+		"meets": "Soy Dako, cazador. Con una lanza puedes cazar conejos y ardillas, y tener carne.",
+		"tells": "Acércate despacio: un animal quieto es más fácil de cazar {gather} que uno que huye.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi ahumadero. Entra siempre que quieras: allí te hago lanzas, y puedes guardar tu carne.",
+		"bench": "Aquí te hago una lanza cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y ahí cuelga la carne. Acércate con la tuya y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"builds": House.SMOKEHOUSE, "site": World.VILLAGE[&"ahumadero"],
-		"after": FIREKEEPER},
+		"after": FIREKEEPER,
+		"works": {"chips": Puff.NONE, "carries": &"meat", "spear": true}},
 }
 
 ## Where somebody who builds lives before their building is up: on the doorstep
@@ -1238,12 +1296,20 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## What a teacher draws when you first talk to them: the tool, and then what it
-## is made of making it. The bill is the tool's own row, so the pictures and the
-## price cannot disagree.
-static func asking(kind: int) -> Array:
+## What a teacher says when you first talk to them: who they are over the tool,
+## and then what it is made of making it. The bill is the tool's own row, so
+## the words, the pictures and the price cannot disagree.
+static func asking(who: int) -> Array:
+	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	return [[KINDS[who]["meets"], tool],
+		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+
+
+## What they are about, in words and pictures.
+static func telling(who: int) -> Array:
+	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
@@ -1252,6 +1318,67 @@ static func asking(kind: int) -> Array:
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d.png" % who)
+
+
+## The same walk with what they take home from work in their arms, for the way
+## back (`Villager._carry`): a PixelLab state of the same person, walked with the
+## same template, in the same rows.
+static func laden_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_carry.png" % who)
+```
+<!-- /código -->
+
+En `scripts/villager.gd`, `_blow` lanza la lanza en el último golpe de quien
+lleva `spear`: el mismo `Handover.throw` que la tuya, el icono de la lanza
+volando dos casillas en la dirección en que mira.
+
+<!-- código: scripts/villager.gd -->
+**`scripts/villager.gd`** (cambios)
+
+```gdscript
+## One blow at the work: they lean into it and something flies off it. The
+## last of a hunter's is the spear going.
+func _blow(last: bool) -> void:
+	var at := Grid.cell_to_world(_facing_cell)
+	reach_out(at)
+	var chips: int = trade.get("chips", Puff.NONE)
+	if chips != Puff.NONE and (last or chips != Puff.SPLASH):
+		var puff := Puff.of(chips)
+		puff.position = at + Vector2(0.0, Puff.BASE * 0.5 if chips == Puff.SPLASH else 0.0)
+		get_parent().add_child(puff)
+	if last and trade.get("spear", false):
+		Handover.throw(get_parent(), Toolkit.KINDS[Toolkit.SPEAR]["icon"], position,
+			position + Vector2.from_angle(_row * TAU / Player.HEADINGS) * 64.0)
+```
+<!-- /código -->
+
+Caza en el cazadero, una llanada abierta al sureste: la última línea de
+`data/lugares.txt`.
+
+<!-- código: data/lugares.txt -->
+**`data/lugares.txt`**
+
+```text
+# Lugares con nombre para las rutinas de los aldeanos.
+#
+# Una línea por lugar: un nombre sin espacios y una casilla x,y del mundo.
+# Lo que va detrás de # no cuenta.
+#
+# Las rutinas entienden además «casa», que es la casa de cada aldeano, y una
+# casilla escrita tal cual, como 96,126. Donde despiertas es 89,178, y la
+# hoguera del claro está en 90,178.
+
+hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
+laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+pedregal     81,163     # rocas al norte de la cantería, para Tarsa
+matorral     105,190    # matas al este del granero, para Bruk
+leñera       88,194     # árboles al sur del pueblo, para la leña de Ruma
+cazadero     104,198    # llanada abierta al sureste, donde caza Dako
 ```
 <!-- /código -->
 
@@ -1264,9 +1391,9 @@ Crea `data/rutinas/dako.txt`:
 # La rutina de Dako, el cazador. Mira data/rutinas/ameka.txt para lo que
 # significa cada cosa.
 
-Amanecer:   casa       pasear
-Atardecer:  hoguera    quieto
-Noche:      casa       quieto
+Amanecer:   cazadero   trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
@@ -1322,40 +1449,44 @@ const SMOKEHOUSE := 5
 ## pixels down the cell); `walled` the first picture he can hide behind, and
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
-## `chimney` where smoke comes out, or nowhere; `stores` the material its
-## room keeps (`Interior.ROOMS`' `store`), or nothing.
+## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
+## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
+## farmer's herbs with the seed - or nothing.
 ##
-## Every building but the house is a shed with no front wall (the granary has
-## one, but it is a doorway on stilts), so their `door` is not a gap in one: it
-## is the middle of the open front, under the roof, where walking in is going
-## in. `OUTSIDE` is where he comes out of every one.
+## The sheds have no front wall, so their `door` is not a gap in one: it is
+## their whole open front, under the roof, and walking in anywhere is going in.
+## The stoneyard's front is stone wall on one side and block heap on the other,
+## so it is walled at the corners and entered by the gap between
+## (`STONEYARD_WALLS`, `STONEYARD_DOOR`); the granary, a hut on stilts with a
+## real doorway, has the house's walls and door. `OUTSIDE` is where he comes out
+## of every one.
 const KINDS := {
 	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
 		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
 		"walls": WALLED_IN, "door": DOOR, "inside": INSIDE, "chimney": CHIMNEY,
-		"stores": &""},
+		"stores": []},
 	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood"]},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
-		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+		"walls": STONEYARD_WALLS,
+		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone"]},
 	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
-		"base": 176.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": Bag.SEEDS},
+		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
+		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb"]},
 	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
 		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"fish"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"fish"]},
 	SMOKEHOUSE: {"name": "ahumadero", "stages": SMOKEHOUSE_STAGES,
 		"sheet": preload("res://assets/smokehouse.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"meat"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"meat"]},
 }
 ```
 <!-- /código -->
@@ -1423,7 +1554,9 @@ te hará la lanza.
 
 Cógela (**6**) y busca un conejo en la llanada o una ardilla junto a un árbol.
 Acércate sin llegar a asustarlo y pulsa **E**: se gira, lanza, y la lanza vuela en
-arco hasta el animal. Si acierta, el animal rueda y desaparece y la carne sube; si
-falla, el contador de carne destella en azul. Contra uno que ya corre fallarás
+arco hasta el animal. Si acierta, el animal destella, sale despedido hacia atrás
+dando media vuelta en el aire, cae de lado en una nube de polvo, se queda quieto
+un momento y se hunde en la hierba, y la carne sube; si falla, el contador de carne destella en azul. Contra uno que ya corre fallarás
 más. Cuando el ahumadero esté terminado, entra con carne en la bolsa y déjala en
-sus rejillas con **E**.
+sus rejillas con **E**. Desde entonces Dako sale por la mañana al cazadero, lanza
+y vuelve a casa con carne en los brazos.

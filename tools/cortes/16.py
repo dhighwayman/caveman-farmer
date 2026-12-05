@@ -4,8 +4,14 @@ CUTS = {
     "scripts/interior.gd": [gone()],
     "scripts/thought.gd": [
         cut('''
-	&"bajo_techo": {"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"],
-		"text": "Durmiendo bajo mi techo las recupero todas."},'''),
+	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+		"draws": [&"house"]},
+	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
+		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
+	&"hogar": {"says": "Con un poco de madera enciendo el fuego {gather}.",
+		"draws": [&"wood", &"arrow", &"fire"]},
+	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
+		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"]},'''),
     ],
     "scripts/house.gd": [
         drop("const DOOR", "const OUTSIDE", "func at_door"),
@@ -18,7 +24,7 @@ CUTS = {
         drop("var _rooms", "var _room", "var _inside_of", "var _indoors", "var _crossing",
              "func _go_in", "func _go_out", "func _frame_camera", "func _light_hearth",
              "const RELIGHT", "func _pay", "const FIRE_ENERGY",
-             "func _act_indoors"),
+             "func _intent_indoors"),
         cut('''	# Under the entities, so he is drawn over the floor.
 	_rooms = Interior.build_all()
 	for kind: int in _rooms:
@@ -32,6 +38,10 @@ CUTS = {
 			_go_out()
 			return
 		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -45,11 +55,8 @@ CUTS = {
 		return
 ''', '''func _on_stepped() -> void:
 '''),
-        cut('''func _on_gather_requested() -> void:
-	if _indoors:
-		_act_indoors()
-		return
-''', '''func _on_gather_requested() -> void:
+        cut('''	if _indoors:
+		return _intent_indoors()
 '''),
         cut('''	# Indoors the fire is the hearth, which whoever sent him to bed has
 	# already seen burning; the room with the roof over it is the whole of a
@@ -57,8 +64,9 @@ CUTS = {
 	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
 	if not fire and not _indoors:''', '''	var fire := _fire_near(_player_cell())
 	if not fire:'''),
-        cut("	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))",
-            "	var indoors := _house.finished() and _house.inside(_player.position)"),
+        cut('''
+	if site == _house and site.finished():
+		_thought.think(&"casa_hecha")'''),
         cut('''	# The hearth burns through the night and is ash by morning.
 	_rooms[House.HOME].lit = false
 '''),

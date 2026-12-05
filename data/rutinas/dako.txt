@@ -1,6 +1,6 @@
 # La rutina de Dako, el cazador. Mira data/rutinas/ameka.txt para lo que
 # significa cada cosa.
 
-Amanecer:   casa       pasear
-Atardecer:  hoguera    quieto
-Noche:      casa       quieto
+Amanecer:   cazadero   trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir

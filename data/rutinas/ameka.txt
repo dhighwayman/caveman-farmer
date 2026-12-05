@@ -6,17 +6,23 @@
 # Anochecer, Noche, Medianoche, Madrugada (da igual mayúsculas o tildes).
 # Un momento que no aparece sigue con lo del anterior.
 #
-# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y.
+# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y. Una
+# ronda nombra varios, uno detrás de otro: casa>hoguera>laguna.
 #
 # Qué hace:
-#   pasear   da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
-#   quieto   se queda en el sitio
+#   pasear     da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
+#   quieto     se queda en el sitio
+#   ronda      va de un lugar al siguiente, se para un rato, y vuelta a empezar
+#   trabajar   va al lugar, hace su oficio («works» en scripts/folk.gd) y lleva
+#              lo que saca a su casa, una y otra vez; mientras no tiene casa,
+#              solo va y vuelve
+#   corro      se sienta en corro alrededor del lugar, cada uno en su sitio
+#              (SEATS en scripts/routine.gd), mirando al centro
+#   dormir     va a su casa y entra: no se le ve hasta el siguiente momento
 #
 # Si no pones qué hace, pasea. Un aldeano sin fichero pasea por su casa todo
 # el día.
 
-Amanecer:   casa       pasear
-Mediodía:   laguna     quieto
-Tarde:      hoguera    quieto
-Atardecer:  hoguera    pasear
-Noche:      casa       quieto
+Amanecer:   laguna     trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir

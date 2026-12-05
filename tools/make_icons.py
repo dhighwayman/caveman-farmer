@@ -205,9 +205,157 @@ MEAT = [
     "......................",
 ]
 
+# The bin on a saved game's slot: a wicker basket, the one thing to throw
+# something into that a cave would have, with a gnawed bone over the rim so it
+# reads as rubbish rather than as a basket of anything worth keeping. Bands of
+# light and dark weave, a darker cord every third row.
+BASKET_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "r": (122, 84, 46, 255),     # rim and foot
+    "w": (214, 172, 104, 255),   # wicker in the light
+    "m": (170, 124, 68, 255),    # wicker in shadow
+    "d": (110, 74, 40, 255),     # the cord between bands
+    "b": (232, 226, 210, 255),   # bone
+    "k": (188, 180, 160, 255),   # bone in shadow
+}
+BASKET = [
+    "......................",
+    "......................",
+    "...........bb.........",
+    "..........bkkb........",
+    "...........kb.........",
+    "............bb........",
+    "....rrrrrrrrbkrrrr....",
+    "...rwwwwwwwwwwwwwwr...",
+    "...rddddddddddddddr...",
+    "....wmwmwmwmwmwmwm....",
+    "....mwmwmwmwmwmwmw....",
+    "....dddddddddddddd....",
+    "....wmwmwmwmwmwmwm....",
+    ".....wmwmwmwmwmwm.....",
+    ".....dddddddddddd.....",
+    ".....wmwmwmwmwmwm.....",
+    ".....mwmwmwmwmwmw.....",
+    ".....dddddddddddd.....",
+    "......wmwmwmwmwm......",
+    "......rrrrrrrrrr......",
+    "......................",
+    "......................",
+]
+
+# What a crop gives besides its seed, for the cantina: a sheaf of ears for the
+# two cereals and a heap of pods for the two pulses. One drawing each, coloured
+# per crop, the way a crop's seed is one heap of grain in four colours
+# (`Crop.draw_seeds`); the sheaf is not the grain, so the shelf of what you
+# harvested never reads as a second shelf of seed.
+SHEAF = [
+    "......................",
+    "......................",
+    "........e..e..e.......",
+    ".......eEe.Ee.eE......",
+    "......eEe.eEe.eEe.....",
+    "......Ee.eEeEe.Ee.....",
+    ".......EeEeEeEeE......",
+    "........EeEeEeE.......",
+    ".........sEsEs........",
+    "..........sss.........",
+    "..........sss.........",
+    ".........ttttt........",
+    "..........sss.........",
+    ".........sssss........",
+    "........ss.s.ss.......",
+    ".......ss..s..ss......",
+    "......ss...s...ss.....",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+]
+PODS = [
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "...........s..........",
+    "..........s...........",
+    ".......EEEEe..........",
+    "......EeoeoeE.........",
+    ".....EeoeoeoE..s......",
+    ".....EEEEEEEE.s.......",
+    "........EEEEEeE.......",
+    ".......EeoeoeoeE......",
+    "......EeoeoeoeoE......",
+    "...EEEEEEEEEEEEE......",
+    "..EeoeoeoeE...........",
+    "..EeoeoeoeE...........",
+    "...EEEEEEE............",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+]
+
+
+def crop_palette(light, dark, stalk, tie=(122, 84, 46, 255), seed=None):
+    return {".": (0, 0, 0, 0), "e": light, "E": dark, "s": stalk, "t": tie,
+            "o": seed or dark}
+
+
+SHEAF_WHEAT = crop_palette((236, 196, 98, 255), (184, 136, 52, 255), (160, 132, 60, 255))
+SHEAF_BARLEY = crop_palette((226, 220, 150, 255), (168, 160, 92, 255), (150, 146, 84, 255))
+PODS_LENTIL = crop_palette((186, 146, 84, 255), (120, 88, 46, 255), (104, 120, 60, 255),
+                           seed=(176, 96, 58, 255))
+PODS_PEA = crop_palette((150, 196, 92, 255), (82, 128, 50, 255), (82, 128, 50, 255),
+                        seed=(196, 228, 120, 255))
+
+# A cooked dish, for the cantina: an earthenware bowl with the food heaped in
+# it, steam over it. One bowl, four fillings - what tells them apart is the
+# colour of what is in it, and its name beside it.
+BOWL = [
+    "......................",
+    "......................",
+    ".........v...v........",
+    "........v...v.........",
+    ".........v...v........",
+    "........v...v.........",
+    "......................",
+    ".......ffffffff.......",
+    ".....ffFfFffFfFff.....",
+    "...ffFfFffFffFffFff...",
+    "..rrrrrrrrrrrrrrrrrr..",
+    "..cllllllllllllllllc..",
+    "...cllllllllllllllc...",
+    "...ccllllllllllllcc...",
+    "....cccllllllllccc....",
+    ".....cccccccccccc.....",
+    ".......cccccccc.......",
+    "........rrrrrr........",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+]
+
+
+def bowl_palette(food, lump):
+    return {".": (0, 0, 0, 0), "v": (236, 232, 222, 150), "f": food, "F": lump,
+            "r": (122, 70, 40, 255), "l": (196, 116, 64, 255), "c": (150, 84, 46, 255)}
+
+
+BOWL_PORRIDGE = bowl_palette((238, 220, 170, 255), (204, 176, 112, 255))
+BOWL_CAKE = bowl_palette((214, 168, 92, 255), (170, 118, 56, 255))
+BOWL_MASH = bowl_palette((150, 196, 92, 255), (104, 150, 60, 255))
+BOWL_STEW = bowl_palette((150, 92, 52, 255), (196, 228, 120, 255))
+
 ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE),
          ("icon_hoe", HOE, TOOL_PALETTE), ("icon_spear", SPEAR, TOOL_PALETTE),
-         ("icon_meat", MEAT, MEAT_PALETTE)]
+         ("icon_meat", MEAT, MEAT_PALETTE), ("icon_bin", BASKET, BASKET_PALETTE),
+         ("icon_crop_0", SHEAF, SHEAF_WHEAT), ("icon_crop_1", SHEAF, SHEAF_BARLEY),
+         ("icon_crop_2", PODS, PODS_LENTIL), ("icon_crop_3", PODS, PODS_PEA),
+         ("icon_dish_0", BOWL, BOWL_PORRIDGE), ("icon_dish_1", BOWL, BOWL_CAKE),
+         ("icon_dish_2", BOWL, BOWL_MASH), ("icon_dish_3", BOWL, BOWL_STEW)]
 
 
 def to_frame(rows, palette):

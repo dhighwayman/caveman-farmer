@@ -52,7 +52,7 @@ signal action_hit
         drop("const ACTION_SOUNDS", "const REACH", "var _sound", "var _worked",
              "var _regrows", "var _lit", "var _look", "func _aim", "func _target",
              "func _on_stepped", "func _wire_prop", "func _regrow", "func _prop_kind",
-             "func _on_gather_requested"),
+             "func _on_gather_requested", "func _intent", "func _work"),
         cut('''
 # --------------------------------------------------------------------------
 # Working the land

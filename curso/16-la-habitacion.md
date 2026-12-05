@@ -311,11 +311,18 @@ func _draw() -> void:
 ```
 <!-- /código -->
 
-## Un pensamiento nuevo
+## Cuatro pensamientos nuevos
 
-La primera vez que entras en tu casa terminada piensa en dibujos que bajo su
-techo se duerme y se recupera todo. Es una fila más de `HINTS` en
-`scripts/thought.gd`.
+La casa terminada le da cuatro cosas en que pensar, cuatro filas más de `HINTS`
+en `scripts/thought.gd`, cada una en su momento:
+
+- `casa_hecha`, al poner la última etapa: ya está, y se puede entrar.
+- `dentro`, la primera vez que cruza la puerta: aquí está a cubierto, y con el
+  hogar encendido podrá descansar.
+- `hogar`, la primera vez que se acerca al hogar frío: con un poco de madera se
+  enciende.
+- `dormir_casa`, la primera vez que se acerca a él ardiendo: durmiendo a su lado,
+  bajo su techo, recupera todas las fuerzas.
 
 <!-- código: scripts/thought.gd -->
 **`scripts/thought.gd`** (cambios)
@@ -327,14 +334,26 @@ techo se duerme y se recupera todo. Es una fila más de `HINTS` en
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
-	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
-		"text": "No me tengo en pie. Me hace falta una hoguera."},
-	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
-		"text": "Durmiendo junto al fuego recupero fuerzas."},
-	&"bajo_techo": {"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"],
-		"text": "Durmiendo bajo mi techo las recupero todas."},
+	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
+		"draws": [&"fist", &"arrow", &"wood"]},
+	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
+		"draws": [&"fist", &"arrow", &"stone"]},
+	&"empezar": {"says": "Con estos materiales puedo empezar a construir {gather}.",
+		"draws": [&"bag", &"arrow", &"plot"]},
+	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
+		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
+	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",
+		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
+	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
+		"text": "Durmiendo junto al fuego las recupero todas."},
+	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+		"draws": [&"house"]},
+	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
+		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
+	&"hogar": {"says": "Con un poco de madera enciendo el fuego {gather}.",
+		"draws": [&"wood", &"arrow", &"fire"]},
+	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
+		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"]},
 }
 ```
 <!-- /código -->
@@ -375,6 +394,8 @@ var _crossing := false
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -430,7 +451,7 @@ func _ready() -> void:
 (`_hud.blink`), y con la pantalla en negro mueve al jugador a `arrival()`, le
 hace mirar hacia arriba, oculta el suelo y **desactiva su proceso**. `Ground`
 dibuja las casillas que ve la cámara, y la cámara está a punto de estar donde el
-mundo no tiene nada que dibujar. Si es tu casa, piensa `bajo_techo`. `_go_out`
+mundo no tiene nada que dibujar. Si es tu casa, piensa `dentro`. `_go_out`
 deshace todo eso y lo deja en `House.OUTSIDE` mirando hacia abajo, con los
 límites de cámara de siempre (`_limit_camera`).
 
@@ -440,7 +461,8 @@ cámara a una pantalla exacta centrada en la habitación. La cámara sigue al
 jugador como siempre, pero no tiene a dónde ir.
 
 En `_process`, mientras dura un cruce no se hace nada. Dentro, sólo se vigila la
-salida y se deja que el hogar pida su leña; nada más de lo que hace
+salida y se deja que el hogar pida su leña; y, junto al hogar de tu casa, piensa
+`hogar` si está frío o `dormir_casa` si arde. Nada más de lo que hace
 `_process` (zonas, apuntar, el mundo que se carga alrededor) tiene sentido en
 la habitación. Fuera, y si no está construyendo, cualquier edificio de `_all`
 con el jugador en su umbral lo mete dentro.
@@ -457,6 +479,10 @@ func _process(_delta: float) -> void:
 			_go_out()
 			return
 		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -483,7 +509,10 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it.
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
@@ -521,7 +550,7 @@ func _go_in(building: House) -> void:
 	_player.face(Vector2.UP)
 	_frame_camera(_room.view())
 	if building == _house:
-		_thought.think(&"bajo_techo")
+		_thought.think(&"dentro")
 	_crossing = false
 
 
@@ -557,8 +586,9 @@ func _frame_camera(room: Rect2) -> void:
 
 ## Las teclas dentro
 
-Dentro, la tecla de acción no construye ni trabaja el suelo: `_on_gather_requested`
-manda antes a `_act_indoors`, que se explica abajo. Los pasos suenan a piedra en
+Dentro, la tecla de acción no construye ni trabaja el suelo: lo primero que
+pregunta `_intent` es si estás dentro, y entonces la respuesta es de
+`_intent_indoors`, que se explica abajo. Los pasos suenan a piedra en
 `_on_stepped`, sin preguntarle al mundo qué zona pisa.
 
 <!-- código: scripts/main.gd _on_stepped -->
@@ -575,11 +605,10 @@ func _on_stepped() -> void:
 
 ## Encender el hogar y dormir junto a él
 
-`_act_indoors`, la tecla de acción (`gather`, **E**) dentro de una habitación,
-de momento sólo sabe hacer algo junto al hogar (`at_hearth`), y es la misma regla
-que fuera: si está frío, lo
-enciende; si arde y la habitación es la tuya (`House.HOME`; más adelante habrá
-habitaciones de otros), te tumbas a dormir. Encenderlo es el primer fuego que
+`_intent_indoors`, lo que hace la tecla de acción (`gather`, **E**) dentro de una
+habitación, de momento sólo sabe de una cosa, el hogar (`at_hearth`), y es la
+misma regla que fuera: si está frío, «Encender»; si arde y la habitación es la
+tuya (`House.HOME`; más adelante habrá habitaciones de otros), «Dormir». Encenderlo es el primer fuego que
 enciendes tú, y trae lo que cuesta:
 
 - `RELIGHT` es la leña de un fuego, dos troncos. Es el mismo diccionario que
@@ -597,9 +626,12 @@ enciendes tú, y trae lo que cuesta:
 
 Y `_sleep` aprende a dormir dentro. El fuego que exige fuera, dentro es el hogar,
 y quien te ha mandado a dormir ya lo ha visto arder, así que no lo busca:
-`fire` queda vacío si estás dentro (`_indoors`), y eso cuenta como bajo techo, la
-noche entera. Al despertar, el hogar se ha apagado (`lit` a falso): arde toda la
+`fire` queda vacío si estás dentro (`_indoors`), y la noche es entera como
+cualquier otra. Al despertar, el hogar se ha apagado (`lit` a falso): arde toda la
 noche y por la mañana es ceniza.
+
+Por último, `_raise` piensa `casa_hecha` cuando la etapa que acaba de levantar
+termina tu casa.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -614,67 +646,47 @@ const RELIGHT := {&"wood": 2}
 const FIRE_ASKS := 80.0
 
 
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
+		return _intent_indoors()
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot: beside a burning fire, the key lies you
-		# down to sleep - which is why sleeping needed no key of its own.
-		if _fire_near(cell):
-			_sleep()
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	return []
 
 
 ## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
 ##
 ## This is the one rule the night got: time no longer hands your energy back and
 ## neither does lying down on bare ground. A fire has to be burning next to you,
-## it burns one of its nights for the trouble, and a roof over the two of you is
-## what makes the difference between waking up whole and waking up most of the
-## way there.
+## and it burns one of its nights for the trouble. Any fire gives a whole night's
+## sleep, out in the open or on your own hearth: it used to be most of one in the
+## open, and a rule you could only learn by losing to it was a rule that read as
+## the game short-changing you. What the roof gives now is a fire that never has
+## to be carried.
 func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
@@ -691,8 +703,6 @@ func _sleep() -> void:
 		return
 	_resting = true
 
-	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
-
 	# He sits down, settles, and falls asleep. Only then does the screen go: the
 	# old cut came a third of a second after the key, which read as a teleport.
 	await _player.action_hit
@@ -701,12 +711,49 @@ func _sleep() -> void:
 	_clock.skip_to_dawn()
 	# The hearth burns through the night and is ash by morning.
 	_rooms[House.HOME].lit = false
-	# Never less than you lay down with. A rough night tops you up to what bare
-	# ground allows; it does not take away what an early night had left you.
-	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
+	_energy = MAX_ENERGY
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_resting = false
+
+
+## Builds the stage that has just been given everything it wanted, by walking round the house and
+## working at each side of it: the stage rises a quarter at a time, with every
+## blow, and goes up for good when he is back at the door. At the door and not
+## where he started, because where he started may be where a wall now stands.
+##
+## Paid first and built after, like every other job here, so a stage can never
+## be half-paid; saving in the middle of it saves it as built (`_save`), because
+## the price is already out of your bag.
+func _raise(site: House) -> void:
+	_building = true
+	_site = site
+	var stage: Dictionary = site.stages()[site.next_stage()]
+	var middle := site.position + House.PLAN.get_center()
+	var works := House.ROUND.filter(func(spot: Array) -> bool: return spot[1]).size()
+	var done := 0
+	site.hold_open(true)
+	for spot: Array in House.ROUND:
+		var at: Vector2 = site.position + spot[0]
+		_player.walk_to(at, BUILD_HURRY)
+		await _player.arrived
+		if not spot[1]:
+			continue
+		_player.face(middle - at)
+		_player.act(stage["acts"])
+		await _player.action_hit
+		_sound.play(ACTION_SOUNDS.get(stage["acts"], &"golpe"))
+		var chips := Puff.of(stage["chips"])
+		chips.position = at.lerp(middle, 0.35)
+		_entities.add_child(chips)
+		done += 1
+		site.rise(float(done) / works)
+	site.hold_open(false)
+	site.advance()
+	_building = false
+	_site = null
+	if site == _house and site.finished():
+		_thought.think(&"casa_hecha")
 
 
 func _covered(cell: Vector2i) -> bool:
@@ -740,27 +787,29 @@ func _light_hearth() -> void:
 	_room.lit = true
 
 
-## The action key in a room: the hearth.
-func _act_indoors() -> void:
-	# At the hearth: cold, the key lights it; burning, in your own room, you
-	# lie down beside it - the same rule as outside, a fire to sleep by.
+## The action key in a room: the hearth. Cold, the key lights it; burning, in
+## your own room, you lie down beside it - the same rule as outside, a fire to
+## sleep by.
+func _intent_indoors() -> Array:
 	if _room.at_hearth(_player.position):
 		if not _room.lit:
-			_light_hearth()
-		elif _room.kind == House.HOME:
-			_sleep()
+			return ["Encender", _light_hearth]
+		if _room.kind == House.HOME:
+			return ["Dormir", _sleep]
+	return []
 ```
 <!-- /código -->
 
 ## Pruébalo
 
-Pulsa **F5** y termina la casa.
+Pulsa **F5** y termina la casa: al poner la última etapa, piensa que ya puede
+entrar.
 Camina hasta la puerta: la pantalla parpadea y estás dentro de la choza, con la
-cámara quieta. Choca con las vasijas, las cestas, la leña y el círculo de piedras; la cama no
+cámara quieta, y piensa en el fuego y el descanso. Choca con las vasijas, las cestas, la leña y el círculo de piedras; la cama no
 te para.
-Acércate al círculo de piedras sin leña y verás el bocadillo que la pide (dos
-troncos, flecha, fuego); pulsa **E** y sólo destella el contador de madera. Con
-dos troncos en la bolsa, pulsa **E**: se agacha y el hogar se enciende. Pulsa
+Acércate al círculo de piedras sin leña: piensa en la madera, y verás el
+bocadillo que la pide (dos troncos, flecha, fuego); pulsa **E** y sólo destella el contador de madera. Con
+dos troncos en la bolsa, pulsa **E**: se agacha y el hogar se enciende, y piensa que a su lado se duerme. Pulsa
 **E** otra vez junto al fuego: se tumba, duerme, y despierta con la barra de
 energía llena y el hogar apagado. Sal por el
 hueco de abajo y apareces delante de la puerta, de espaldas a ella.

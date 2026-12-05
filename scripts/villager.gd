@@ -1,7 +1,7 @@
 class_name Villager
 extends Node2D
 
-## One of the twenty, wandering around where they live.
+## One of the twenty, going about their day where they live.
 ##
 ## Mounted exactly like the player - eight frames across, one row per heading
 ## down in `Player`'s clockwise order, feet on the node - because the sheets come
@@ -15,8 +15,11 @@ extends Node2D
 ## it shoving you is the question it asks before each step: `can_stand` is false
 ## on the cell you are in.
 ##
-## The wander is the one thing in this game that is *not* derived from the cell
-## it happens in. Everything `World` knows is a function so it can be forgotten
+## What they do with a part of the day is their routine's (`Routine.at`): stand
+## somewhere, wander round it, walk a round of places, or ply their trade - out
+## to where it is done, at it a while, and home with what it got, carried where
+## you can see it (`follow`). The wander is the one thing in this game that is
+## *not* derived from the cell it happens in. Everything `World` knows is a function so it can be forgotten
 ## and asked again; this is forgotten and not asked again, and that is fine,
 ## because nothing later has to agree with where somebody was standing. What it
 ## buys is that twenty villagers do not step in time with each other, which they
@@ -87,6 +90,49 @@ const LEAN_TIME := 0.18
 ## The cells still to walk to get to `anchor`, nearest first.
 var _path: Array[Vector2i] = []
 
+## What they are doing with this part of the day: a verb of `Routine.DOES`, the
+## stops of a round, which one they are making for, and whether they have
+## stopped at it yet.
+var _does := "pasear"
+var _stops: Array[Vector2i] = []
+var _stop := 0
+var _paused := false
+## Where a `corro` looks: the middle of the ring.
+var _looks_at := Vector2i.ZERO
+
+## How long they stop at each place of a round, in seconds, at least and at most.
+const STOP_PAUSE := Vector2(2.0, 5.0)
+
+## Their trade (`Folk.KINDS`' `works`), and the two things about it only the
+## village can answer: where to work, given the routine's place - `[stand,
+## face]`, or empty for anywhere there - and where what they bring home goes.
+var trade := {}
+var find_work := Callable()
+var drop_at := Vector2.ZERO
+
+## How far a trip to work has got, how many blows it has left, the cell they
+## work at, and the fisherwoman's rod.
+var _job := IDLE
+var _beats := 0
+var _facing_cell := Vector2i.ZERO
+var _tool: Rod
+
+## The legs of a trip to work: not on one, on the way out, at it, on the way
+## home with a load, and the breather at the door before setting out again.
+const IDLE := 0
+const GOING := 1
+const WORKING := 2
+const HOMING := 3
+const RESTING := 4
+
+## How many blows a load takes and how long each is, and how long they stop at
+## the door between trips.
+const BEATS := 5
+const BEAT := 0.9
+const DOOR_PAUSE := 2.5
+## The rows facing away from the camera, where what they hold is behind them.
+const AWAY := [Player.NORTH_WEST, Player.NORTH, Player.NORTH_EAST]
+
 @onready var _sprite: Sprite2D = $Walk
 var _speech: Speech
 
@@ -117,6 +163,10 @@ func _ready() -> void:
 	_speech = Speech.new()
 	_speech.finished.connect(finished_speaking.emit)
 	add_child(_speech)
+	if trade.get("rod", false):
+		_tool = Rod.new()
+		_tool.visible = false
+		add_child(_tool)
 
 
 func _process(delta: float) -> void:
@@ -157,7 +207,161 @@ func _stand(delta: float) -> void:
 		return
 	_rest -= delta
 	if _rest <= 0.0:
-		_pick()
+		_next()
+
+
+## Takes up a part of the day's plan (`Routine.at`): where to be and what to do
+## there. `working` is whether they have a trade to ply yet - until then a trip
+## to work is a walk there and back, a round of two.
+func follow(plan: Dictionary, working: bool) -> void:
+	_carry(false)
+	_show_tool(false)
+	_job = IDLE
+	_paused = false
+	_indoors(false)
+	_does = plan["does"]
+	_looks_at = plan.get("face", _cell)
+	_stops.assign(plan["stops"])
+	_stop = 0
+	if _does == "trabajar" and not (working and not trade.is_empty()):
+		_does = "ronda"
+		_stops.assign([home, plan["at"]])
+	match _does:
+		"ronda":
+			_head_to(_stops[0])
+		"trabajar":
+			_to_work()
+		_:
+			go(plan["at"], plan["reach"])
+			_does = plan["does"]
+
+
+## What to do next, standing where the last thing left them.
+func _next() -> void:
+	match _does:
+		"pasear":
+			_pick()
+		"ronda":
+			_round()
+		"trabajar":
+			_work()
+		"corro":
+			look_at_cell(_looks_at)
+		"dormir":
+			_indoors(true)
+		_:
+			_rest = rest_max
+
+
+## In for the night, or out again: home and out of sight, and out of the way -
+## their body would otherwise stand on their own doorstep all night.
+func _indoors(on: bool) -> void:
+	visible = not on
+	$Body/CollisionShape2D.set_deferred("disabled", on)
+
+
+## Whether they are in bed, out of sight: nobody to talk to.
+func asleep() -> bool:
+	return not visible
+
+
+## A round: at each stop a pause, looking about, then on to the next.
+func _round() -> void:
+	if not _paused:
+		_paused = true
+		_rest = randf_range(STOP_PAUSE.x, STOP_PAUSE.y)
+		_face(posmod(_row + (2 if randf() < 0.5 else -2), Player.HEADINGS))
+		return
+	_paused = false
+	_stop = (_stop + 1) % _stops.size()
+	_head_to(_stops[_stop])
+
+
+## A trip to work, one leg at a time.
+func _work() -> void:
+	match _job:
+		GOING:
+			_face(Player.heading_of(Vector2(_facing_cell - _cell)))
+			_job = WORKING
+			_beats = BEATS
+			_show_tool(true)
+			_rest = BEAT
+		WORKING:
+			if _beats > 0:
+				_beats -= 1
+				_blow(_beats == 0)
+				_rest = BEAT
+				return
+			_show_tool(false)
+			_carry(true)
+			_job = HOMING
+			_head_to(home)
+		HOMING:
+			_face(Player.NORTH)
+			if visible and is_inside_tree():
+				Handover.throw(get_parent(), Handover.ICONS[trade["carries"]], position,
+					drop_at - Handover.HANDS)
+			_carry(false)
+			_job = RESTING
+			_rest = DOOR_PAUSE
+		_:
+			_to_work()
+
+
+## Out to work: to a spot beside something of their trade near the routine's
+## place, or to the place itself if there is nothing there.
+func _to_work() -> void:
+	var place: Vector2i = _stops[0] if not _stops.is_empty() else anchor
+	var spot: Array = find_work.call(place) if find_work.is_valid() else []
+	if spot.is_empty():
+		spot = [place, place + Vector2i(randi_range(-1, 1), 1)]
+	_facing_cell = spot[1]
+	_job = GOING
+	_head_to(spot[0])
+
+
+## One blow at the work: they lean into it and something flies off it. The
+## last of a hunter's is the spear going.
+func _blow(last: bool) -> void:
+	var at := Grid.cell_to_world(_facing_cell)
+	reach_out(at)
+	var chips: int = trade.get("chips", Puff.NONE)
+	if chips != Puff.NONE and (last or chips != Puff.SPLASH):
+		var puff := Puff.of(chips)
+		puff.position = at + Vector2(0.0, Puff.BASE * 0.5 if chips == Puff.SPLASH else 0.0)
+		get_parent().add_child(puff)
+	if last and trade.get("spear", false):
+		Handover.throw(get_parent(), Toolkit.KINDS[Toolkit.SPEAR]["icon"], position,
+			position + Vector2.from_angle(_row * TAU / Player.HEADINGS) * 64.0)
+
+
+## The rod out over the water while they fish, and put away after.
+func _show_tool(on: bool) -> void:
+	if not _tool:
+		return
+	_tool.visible = on
+	_tool.heading = _row
+	_tool.target = (Grid.cell_to_world(_facing_cell) - position).round()
+	_tool.cast = 1.0
+	_tool.position.y = -1.0 if _row in AWAY else 1.0
+
+
+## Picks up what the work gave, or puts it down: home they walk hugging it, on a
+## sheet of their own (`Folk.laden_of`) - a log in Urko's arms, not a picture of
+## one floating at his chest, which is what it was and what it looked like. The
+## feet are measured again as in `_ready`, because PixelLab cut the laden walk
+## to its own box.
+func _carry(on: bool) -> void:
+	if not _sprite:
+		return
+	_sprite.texture = Folk.laden_of(who) if on and trade.has("carries") else Folk.sheet_of(who)
+	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
+
+
+func _head_to(cell: Vector2i) -> void:
+	anchor = cell
+	reach = 0
+	_path = _find(_cell, cell)
 
 
 ## Sends them somewhere for the next part of the day, to wander `stray` cells
@@ -165,6 +369,11 @@ func _stand(delta: float) -> void:
 ## there is none they stay where they are, which is better than walking into the
 ## river.
 func go(to: Vector2i, stray: int) -> void:
+	_indoors(false)
+	_carry(false)
+	_show_tool(false)
+	_job = IDLE
+	_does = "pasear" if stray > 0 else "quieto"
 	anchor = to
 	reach = stray
 	_path = _find(_cell, to)
@@ -204,7 +413,7 @@ func _step_to(next: Vector2i) -> void:
 	_cell = next
 	_rest = 0.0
 	_breath_time = 0.0
-	_row = Player.heading_of(Vector2(step))
+	_face(Player.heading_of(Vector2(step)))
 
 
 ## Where to put a foot next, or nowhere.
@@ -250,9 +459,40 @@ func reach_out(toward: Vector2) -> void:
 	tween.tween_property(_sprite, "position", Vector2.ZERO, LEAN_TIME).set_trans(Tween.TRANS_SINE)
 
 
+## Their balloon, for a spotlight to leave lit with them under it.
+func voice() -> Speech:
+	return _speech
+
+
 ## Says these rows of pictures over their head, one after another.
 func say(lines: Array) -> void:
 	_speech.say(lines)
+
+
+## Whether they have said hello to him since he last came up to them; `Village`
+## forgets it once he walks off.
+var met := false
+
+## How long the wave is up before what they have to say replaces it, and how
+## high the little hop that goes with it is.
+const GREETING := 0.9
+const WAVE_HOP := 3.0
+
+
+## Hello, the first time he comes up to them: a hand raised in the balloon and a
+## little hop on the spot, which is how a conversation begins when nobody has
+## words. Returns whether they waved, so the one talking to them can wait for
+## it; after that, the next thing they say cuts the hand off.
+func greet() -> bool:
+	if met:
+		return false
+	met = true
+	_speech.say([["¡Hola!", &"hello"]])
+	var hop := create_tween()
+	for i in 2:
+		hop.tween_property(_sprite, "position:y", -WAVE_HOP, 0.1)
+		hop.tween_property(_sprite, "position:y", 0.0, 0.1)
+	return true
 
 
 ## Whether they have got where they were going and are standing there.

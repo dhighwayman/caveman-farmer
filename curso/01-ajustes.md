@@ -85,8 +85,8 @@ para asignarle teclas (pulsa la tecla en el diálogo y acepta).
 | `gather` | `E` y `F` | la tecla de acción: golpear, coger, hablar, construir, sembrar, tender puentes, dormir |
 | `craft` | `I` y `C` | el inventario |
 | `map` | `M` | el mapa |
-| `slot_1` … `slot_9` | `1` … `9` | la barra rápida |
-| `slot_10` | `0` | la última casilla de la barra |
+| `slot_1` … `slot_7` | `1` … `7` | la barra rápida: las herramientas y la semilla |
+| `slot_10` | `0` | las manos vacías, la primera casilla de la barra |
 
 Son todas las del juego terminado. Las metemos ya para no tener que volver aquí:
 cada lección dirá cuál empieza a usar. No hay tecla de construir, ni de sembrar, ni de dormir:

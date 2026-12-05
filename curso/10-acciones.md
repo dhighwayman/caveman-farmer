@@ -540,7 +540,8 @@ tocón (`becomes`) y la roca se desgasta golpe a golpe.
 ```gdscript
 ## Everything they differ in. `hits` is how many times you have to work it,
 ## `energy` what one of those hits takes out of you, `action` how the caveman
-## goes about it, `gives`/`amount` what the last hit hands over, `becomes` what
+## goes about it, `gives`/`amount` what every hit hands over (bare-handed: the
+## right tool multiplies it, `Toolkit.YIELD`), `becomes` what
 ## it leaves behind, `after` how long that takes to happen on its own - in the
 ## clock's seconds, and counted by `main.gd`, see `_regrow` - and `solid` whether
 ## you can walk through it.
@@ -551,11 +552,10 @@ tocón (`becomes`) y la roca se desgasta golpe a golpe.
 ## for what is lying about.
 ##
 ## **A felled tree pays twice**, and that is where most of the wood in the game
-## comes from: the last blow hands over three, and the log it leaves is worth two
-## more. Putting the bulk of it on the *tree* rather than on the log is what keeps
-## a stray log lying in the grass worth picking up without making it the best
-## source of timber in the world - which is what raising the log's own yield would
-## have done, since the tree and the log are the same kind.
+## comes from: every blow hands over a log (two with the axe), and the stump it
+## leaves is worth one more. Putting the bulk of it on the *tree* rather than on
+## what lies about is what keeps a stray log in the grass worth picking up
+## without making it the best source of timber in the world.
 ##
 ## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
 ## a wood is three kinds of tree without being three kinds of thing. A felled tree
@@ -574,32 +574,36 @@ tocón (`becomes`) y la roca se desgasta golpe a golpe.
 ## see that a tree occupies space, so being stopped by it is what you expect;
 ## being stopped by a stone lying flat on the ground is not.
 ##
+## `verb` is what the action button says while it is the thing the key would
+## work: the word for the job, which is why a tree is felled and a log only
+## picked up.
+##
 ## `girth` is how much of it stops you, as a radius in pixels round its base: the
 ## trunk, not the canopy, and the foot of the rock. It used to be the whole cell
 ## and a margin, which made a wood a wall - two trees side by side were one long
 ## box you could not slip between, when what the picture shows is two trunks with
 ## room for a man between them. Zero for everything you walk over.
 const KINDS := {
-	TREE: {"hits": 3, "energy": 4, "action": Player.SWING,
-		"gives": &"wood", "amount": 3, "becomes": STUMP, "after": 0.0,
+	TREE: {"verb": "Talar", "hits": 3, "energy": 4, "action": Player.SWING,
+		"gives": &"wood", "amount": 1, "becomes": STUMP, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [0, 1, 2], "chips": Puff.WOOD},
-	WOOD: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+	WOOD: {"verb": "Recoger", "hits": 1, "energy": 1, "action": Player.PICK,
+		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [4], "chips": Puff.NONE},
-	ORE: {"hits": 4, "energy": 5, "action": Player.SWING,
-		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
+	ORE: {"verb": "Picar", "hits": 4, "energy": 5, "action": Player.SWING,
+		"gives": &"stone", "amount": 1, "becomes": STONE, "after": 0.0,
 		"solid": true, "girth": 11.0, "looks": [5], "chips": Puff.STONE},
-	STONE: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
+	STONE: {"verb": "Recoger", "hits": 1, "energy": 1, "action": Player.PICK,
+		"gives": &"stone", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [6], "chips": Puff.NONE},
-	BUSH: {"hits": 1, "energy": 1, "action": Player.PICK,
+	BUSH: {"verb": "Recolectar", "hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [7], "chips": Puff.NONE},
-	PICKED_BUSH: {"hits": 0, "energy": 0, "action": Player.PICK,
+	PICKED_BUSH: {"verb": "", "hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": BUSH, "after": Clock.DAY,
 		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
-	STUMP: {"hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+	STUMP: {"verb": "Arrancar", "hits": 1, "energy": 1, "action": Player.PICK,
+		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [3, 9, 10], "chips": Puff.NONE},
 }
 ```
@@ -778,7 +782,6 @@ Lo usará para el sonido de negarse; el comentario habla de cuatro funciones
 ## one place the refusal noise belongs.
 var _sound: Sound = null
 
-
 func use_sound(sound: Sound) -> void:
 	_sound = sound
 
@@ -866,16 +869,25 @@ la casilla de enfrente, y quedarte medio paso torcido convertía la tecla en una
 tecla que no hacía nada.
 
 **`_aim`** ilumina eso mismo, con el pulso cálido de `highlight`, y nada cuando no
-hay nada. Usa el mismo `_target` que `_on_gather_requested`: si los dos no
+hay nada. Usa el mismo `_target` que la tecla (`_intent`): si los dos no
 coincidieran, el brillo mentiría sobre lo que hace la tecla. `_process` la llama
 cada fotograma. Y girar sobre el sitio cuenta como llegar a una casilla nueva
 (`_look`), porque pegado a un árbol tu casilla no cambia nunca; de momento sólo
 decide cuándo sigue el resto de `_process`, pero lo que reaccione a dónde llegas
 (los pensamientos, en la lección 14) lo necesitará.
 
-**`_on_gather_requested`** es la tecla de acción: busca el objetivo, se gira hacia
-él si está al lado, pide la acción de la fila (`act`) y **espera a `action_hit`**
-para golpear. Después de la espera vuelve a buscar el objeto en vez de fiarse del
+**`_on_gather_requested`** es la tecla de acción, y no decide nada: le pregunta a
+**`_intent`** qué haría la tecla ahora mismo y lo hace. `_intent` contesta con un
+par, `[palabra, Callable]` —«Talar» y la función que tala—, o con nada. De
+momento sólo tiene una respuesta, el objeto al que apunta `_target`, con la
+palabra de su columna `verb`; las lecciones siguientes le irán poniendo
+preguntas delante (una persona, un edificio, un fuego apagado...), por orden de
+cuál gana. Separar la pregunta de la respuesta parece de más con una sola, pero
+en la lección 30 el botón de acción de la pantalla dirá esa misma palabra, y un
+botón que lee la misma respuesta que la tecla no puede mentir sobre lo que hará.
+
+**`_work(at)`** es el trabajo en sí: se gira hacia el objeto si está al lado, pide
+la acción de la fila (`act`) y **espera a `action_hit`** para golpear. Después de la espera vuelve a buscar el objeto en vez de fiarse del
 de antes, porque un árbol al que no le quedaban golpes se ha liberado mientras
 los brazos estaban en el aire. El sonido sale de `ACTION_SOUNDS`, que va por
 gesto y no por herramienta: un puñetazo y un hachazo al mismo árbol son dos
@@ -1242,16 +1254,36 @@ func _prop_kind(cell: Vector2i) -> int:
 # --------------------------------------------------------------------------
 
 func _on_gather_requested() -> void:
+	var intent := _intent()
+	if not intent.is_empty():
+		intent[1].call()
+
+
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	var cell := _player_cell()
 	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	if prop and prop.workable():
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	return []
+
+
+## Works the prop at `at`: a blow, a pull, a stoop, whatever it takes.
+func _work(at: Vector2i) -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
 		return
-
 	# Something beside you rather than under you: turn to it, so the blow lands
 	# where he is looking.
-	if at != cell:
+	if at != _player_cell():
 		_player.face(Grid.cell_to_world(at) - _player.position)
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	var action: int = recipe["action"]

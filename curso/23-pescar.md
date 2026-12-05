@@ -5,6 +5,9 @@ sólo pasea. En esta lección se convierte en maestra: llega cuando Tarsa te ha
 enseñado el pico, te enseña la caña y te pide un pesquero. Y con la
 caña en las manos se pesca de verdad: el agua burbujea donde hay peces, la caña
 se dibuja en sus puños, el sedal vuela hasta el banco y, al rato, pican o no.
+Desde cada trozo de orilla hay un solo banco al que lanzar, y el banco que
+pescas se va a otro sitio del agua. Cuando su pesquero está levantado, Ameka
+pesca también, y se la ve volver a casa con un pez.
 
 ## Dónde hay peces
 
@@ -21,7 +24,29 @@ que decide dónde hay un árbol, así que un trozo de orilla que descubres bueno
 sigue siéndolo mañana. Y como se calcula en el momento en vez de guardarse en una
 lista, el mar puede ser tan grande como es sin costar nada.
 
-En `scripts/world.gd` sustituye `ZONES` y añade las dos funciones al final:
+Pero un dado por casilla no basta: dejaría bancos de tres en tres, y desde la
+orilla tendrías que elegir sin saber a cuál iría el sedal. Así que el dado sólo
+dice si una casilla **se presenta** (`_in_the_running`, `SHOAL_THICK` veces más a
+menudo que el `fish` de su zona), y de las que se presentan, gana la de mejor
+puesto (`_shoal_rank`) en `SHOAL_APART` casillas a la redonda. Dos bancos nunca
+están más cerca que eso, que es más del doble de lo que alcanza la caña: desde
+cualquier sitio de la orilla hay uno, nunca tres.
+
+Y sólo se presenta una casilla de la **línea** donde se ponen los bancos
+(`on_shoal_line`): a `SHOAL_OUT` casillas de la orilla, dos, o, en un agua
+demasiado estrecha para tenerlas, como un arroyo, en su centro. Así todos los
+bancos están más o menos a la misma distancia de donde te pones a pescar, y el
+lance que dibujó PixelLab es el lance que llega; un banco a tus pies o en medio
+del lago haría que el sedal volara a donde la caña no apunta. `_out` mide esa
+distancia (hasta la casilla sin peces más cercana) y la recuerda en `_offshore`,
+porque `has_shoal` la pregunta muchas veces por las mismas casillas.
+
+El argumento `moved` es para cuando pesques uno: lo que `main.gd` apunta de
+adónde se han ido los peces, casilla → `[aquí, cuándo]`. Una casilla con `false`
+deja de presentarse, y una con `true` se presenta y pasa delante de todas. Con
+eso basta para que los peces se muevan en vez de acabarse.
+
+En `scripts/world.gd` sustituye `ZONES` y añade las funciones al final:
 
 <!-- código: scripts/world.gd -->
 **`scripts/world.gd`** (cambios)
@@ -146,14 +171,103 @@ static func watery(cell: Vector2i) -> bool:
 	return ZONES[zone_at(cell)]["fish"] > 0
 
 
-## Whether this particular cell of water has a shoal in it.
+## Whether this particular cell of water has a shoal in it, given where fish
+## have `moved` lately: cell -> `[here, when]`, true for where a fished-out shoal
+## went and false for where it was.
 ##
 ## Fixed per cell rather than rolled, so a stretch of bank you learn is a good
 ## spot stays a good spot - and worked out on the spot rather than listed, which
 ## is what lets the sea be as big as it is.
-static func has_shoal(cell: Vector2i) -> bool:
+##
+## A cell of water is in the running `SHOAL_THICK` times as often as its zone's
+## `fish`, and only out on the line where shoals sit (`on_shoal_line`); it has
+## the shoal only if no cell in the running within `SHOAL_APART` outranks it
+## (`_shoal_rank`). So no two shoals are ever nearer than that: from anywhere on
+## the bank there is one to cast at, never a choice of three, and the rod goes
+## to the one the ring is round - always about as far out, so the cast PixelLab
+## drew is the cast that reaches it. Fish one out and it drops out of
+## the running, and the place it moved to jumps the queue - which is all it
+## takes for fish to move rather than run out.
+static func has_shoal(cell: Vector2i, moved := {}) -> bool:
+	if not _in_the_running(cell, moved):
+		return false
+	var rank := _shoal_rank(cell, moved)
+	for dy in range(-SHOAL_APART, SHOAL_APART + 1):
+		for dx in range(-SHOAL_APART, SHOAL_APART + 1):
+			var other := cell + Vector2i(dx, dy)
+			if other != cell and _in_the_running(other, moved) \
+					and _shoal_rank(other, moved) < rank:
+				return false
+	return true
+
+
+## How much likelier than its `fish` a cell is to be in the running for a shoal,
+## and how far apart, in cells either way, two shoals always are: past twice
+## `main.gd`'s `SHOAL_REACH`, so a cast never has two to choose from.
+const SHOAL_THICK := 10
+const SHOAL_APART := 4
+
+
+static func _in_the_running(cell: Vector2i, moved: Dictionary) -> bool:
+	if moved.has(cell):
+		return moved[cell][0]
 	var chance: int = ZONES[zone_at(cell)]["fish"]
-	return chance > 0 and roll(cell, 45589) < chance
+	return chance > 0 and roll(cell, 45589) < chance * SHOAL_THICK and on_shoal_line(cell)
+
+
+## How far out from the bank a shoal sits, in cells: two, the far row of a
+## narrow river and a cast's length off any other shore, so every shoal is
+## fished with the same throw.
+const SHOAL_OUT := 2
+
+## Cell -> how far it is from the nearest cell without fish, up to one past
+## `SHOAL_OUT`; asked many times over for the same few cells by `has_shoal`.
+static var _offshore := {}
+
+
+## Whether a cell of water is where shoals sit: `SHOAL_OUT` cells from the bank,
+## or, in water too narrow to have such a cell - a brook - its middle, where
+## nothing beside it is further out. Never in the shallows of a wide water,
+## where the float would land at your feet.
+static func on_shoal_line(cell: Vector2i) -> bool:
+	if not watery(cell):
+		return false
+	var out := _out(cell)
+	if out != SHOAL_OUT:
+		if out > SHOAL_OUT:
+			return false
+		for side: Vector2i in SIDES:
+			if _out(cell + side) > out:
+				return false
+	return true
+
+
+static func _out(cell: Vector2i) -> int:
+	if _offshore.has(cell):
+		return _offshore[cell]
+	var out := SHOAL_OUT + 1
+	if not watery(cell):
+		out = 0
+	else:
+		for ring in range(1, SHOAL_OUT + 1):
+			for dy in range(-ring, ring + 1):
+				for dx in range(-ring, ring + 1):
+					if maxi(absi(dx), absi(dy)) == ring and out > ring \
+							and not watery(cell + Vector2i(dx, dy)):
+						out = ring
+			if out <= ring:
+				break
+	_offshore[cell] = out
+	return out
+
+
+## A cell's place in the queue for a shoal: a hash, with the cell itself to
+## break ties, so two neighbours never both win - and first of all for where
+## fish have just moved to.
+static func _shoal_rank(cell: Vector2i, moved: Dictionary) -> int:
+	if moved.has(cell):
+		return -1
+	return roll(cell, 7919) * 1000000 + (cell.x + SHIFT) % 1000 * 1000 + (cell.y + SHIFT) % 1000
 ```
 <!-- /código -->
 
@@ -302,7 +416,9 @@ y_sort_enabled = true
 Quién le dice a `Shoals` qué bancos hay es el `Streamer`, que ya recorre cada fila
 del cuadrado vivo buscando props y animales. En la misma pasada apunta las casillas
 con banco y al final se las pasa a `shoals.show_spots`. Así los bancos aparecen y
-desaparecen con el cuadrado vivo, como todo lo demás, sin un bucle propio.
+desaparecen con el cuadrado vivo, como todo lo demás, sin un bucle propio. Le
+pregunta a `moved` adónde se han ido los peces, y `reshoal` vuelve a buscar sólo
+los bancos, sin tocar nada más, para cuando uno se mueve delante de ti.
 
 <!-- código: scripts/streamer.gd -->
 **`scripts/streamer.gd`** (cambios)
@@ -310,6 +426,11 @@ desaparecen con el cuadrado vivo, como todo lo demás, sin un bucle propio.
 ```gdscript
 var walls: StaticBody2D
 var shoals: Node2D
+
+
+var fires: Callable
+## Where fish have moved lately (`World.has_shoal`).
+var moved: Callable
 
 
 ## Lets go of what has left the square and brings in what has come into it, in
@@ -359,7 +480,7 @@ func stream(live: Rect2i) -> void:
 						and now - fled.get(cell, -Critter.HIDES) >= Critter.HIDES \
 						and untouched.call(cell):
 					homes.append([cell, animal])
-			if World.has_shoal(cell):
+			if World.has_shoal(cell, moved.call()):
 				spots.append(Grid.cell_to_world(cell))
 
 	# Animals after props, because a squirrel's tree may be further down the
@@ -374,6 +495,18 @@ func stream(live: Rect2i) -> void:
 			add_fire_wall(fire)
 	shoals.show_spots(spots)
 	entities.move_child(player, -1)
+
+
+## The bubbles again, for the square: a shoal fished out has moved.
+func reshoal(live: Rect2i) -> void:
+	var spots := []
+	var fished: Dictionary = moved.call()
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
+			var cell := Vector2i(x, y)
+			if World.watery(cell) and World.has_shoal(cell, fished):
+				spots.append(Grid.cell_to_world(cell))
+	shoals.show_spots(spots)
 ```
 <!-- /código -->
 
@@ -641,11 +774,11 @@ la tecla cumple. Sólo vuelve a calcular cuando cambia tu casilla o lo que tiene
 la mano (`_reach_key`): son dos docenas de preguntas al mundo y la respuesta no se
 mueve mientras estás quieto.
 
-<!-- código: scripts/main.gd CAST_ENERGY CATCH_CHANCE SHOAL_REACH _shoals _reach_key _ready _process _mark_reach -->
+<!-- código: scripts/main.gd CAST_ENERGY CATCH_CHANCE SHOAL_REACH _shoals _reach_key _fished _ready _process _mark_reach -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-const ROUGH_SLEEP := 0.6
+const TIRED_BELOW := EnergyBar.WARN
 
 ## What a cast takes out of you, and how often the line comes back with something.
 const CAST_ENERGY := 2
@@ -664,9 +797,16 @@ const SHOAL_REACH := 2
 var _veiled := {}
 ## Where the shoal rings were last worked out for, and whether the rod was in hand.
 var _reach_key := []
+## Where fish have moved lately: cell -> `[here, when]` (`Clock.now`), false
+## for a shoal fished out and true for where it went (`World.has_shoal`). Both
+## go back after `FISH_BACK`. Not saved - a loaded game finds the water as it
+## was, which nobody could tell apart from fish that went home.
+var _fished := {}
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -677,6 +817,10 @@ func _ready() -> void:
 	# Footprints go on the ground, over the grass and under whatever stands on it.
 	_tracks = Tracks.new()
 	_ground.add_child(_tracks)
+	_says = Speech.new()
+	_player.add_child(_says)
+	# What he says out loud the first time.
+	_thought.use_voice(_says)
 	# The flowers stand among everything else, sorted by their base; the ground
 	# decides which there are, and puts them here.
 	var flowers := Node2D.new()
@@ -699,6 +843,7 @@ func _ready() -> void:
 	_village.room_for = _room_for_folk
 	_village.open = func(cell: Vector2i) -> bool: return _walkable(cell) and not _blocked(cell)
 	_village.footprint = _footprint
+	_village.kind_at = _prop_kind
 	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)
 	add_child(_village)
 	_streamer.entities = _entities
@@ -712,6 +857,7 @@ func _ready() -> void:
 	_streamer.untouched = func(cell: Vector2i) -> bool:
 		return not (_worked.has(cell) or _fires.has(cell) or _covered(cell))
 	_streamer.fires = func() -> Array: return _fires.values()
+	_streamer.moved = func() -> Dictionary: return _fished
 	_streamer.wire = _wire_prop
 	add_child(_streamer)
 	# Under the entities, so he is drawn over the floor.
@@ -733,7 +879,11 @@ func _ready() -> void:
 	_hud.tool_picked.connect(_hold)
 	_craft.tool_picked.connect(_hold)
 	_bench.craft_requested.connect(_on_craft_requested)
+	_craft.mission_tracked.connect(func(id: int) -> void:
+		_tracking = id
+		_refresh_craft())
 	_show_tools()
+	_refresh_craft()
 	_wake()
 
 
@@ -749,10 +899,15 @@ func _process(_delta: float) -> void:
 		# a tree lights up when it would fell it: otherwise a store is a corner of
 		# a picture you would have to be told about. And it wins over the one
 		# who works here, whose bench is never far from it.
-		_room.store_lit = _storable() != &""
+		_room.store_lit = not _storable().is_empty()
 		if host:
 			host.highlight(not _room.store_lit and _village.ahead(true) == host)
-		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# Quiet while he is talking: the two balloons hang in the same place.
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -760,6 +915,10 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
@@ -782,7 +941,10 @@ func _process(_delta: float) -> void:
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
 		var shown := building == _showing
-		building.ask(shown or not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it,
 		# and while the camera has gone over to show it to you.
 		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
@@ -820,17 +982,21 @@ func _mark_reach(cell: Vector2i) -> void:
 	var spots := []
 	if rod:
 		for step: Vector2i in _around(SHOAL_REACH):
-			if World.has_shoal(cell + step):
+			if World.has_shoal(cell + step, _fished):
 				spots.append(Grid.cell_to_world(cell + step))
 	_shoals.show_reach(spots)
 ```
 <!-- /código -->
 
+`_fished` es lo que se le pasa al mundo como `moved`, y el `Streamer` lo recibe
+en `_ready`.
+
 Ahora la tecla. Pescar no tiene tecla propia, como no la tiene dormir: es `gather`
-(E). Cuando no hay nada que trabajar bajo tus pies, dónde estás y lo que tienes en
-las manos deciden qué significa la tecla. Junto a un fuego encendido sigue siendo
-dormir, y eso va primero; si no, con la caña y agua cerca (`_water_near`) significa
-lanzar. Quien quiera pescar en la orilla de al lado de su hoguera tiene que
+(E). En `_intent`, cuando no hay nada que trabajar bajo tus pies, dónde estás y lo
+que tienes en las manos deciden qué significa la tecla. Junto a un fuego encendido
+sigue siendo dormir, y eso va primero; si no, con la caña y agua cerca
+(`_water_near`) es «Pescar», la palabra de la caña en `Toolkit.KINDS`. `held` es
+lo que llevas en las manos si te queda algo de ello. Quien quiera pescar en la orilla de al lado de su hoguera tiene que
 apartarse un paso del fuego.
 
 `_cast` busca el banco más cercano a tu alcance (`_shoal_by`), para que el sedal
@@ -848,84 +1014,89 @@ y con `CATCH_CHANCE` pica un pez y va a la bolsa; si no, el contador de peces
 destella en frío. Es lo único del juego que cuesta energía y puede no dar nada, y
 ese fallo también tiene que decir algo.
 
-<!-- código: scripts/main.gd _on_gather_requested _water_near NO_SHOAL _shoal_by _cast -->
+Piquen o no, ese banco se ha acabado: `_move_shoal` lo apunta como ido y busca
+otra casilla de la línea de los bancos a entre `FISH_MOVE` casillas (fuera del alcance de donde
+estás, pero no tan lejos que haya que ir a buscarla) donde no haya otro banco
+cerca, y lo apunta allí. `reshoal` lo enseña en el momento. Y `_regrow`, al
+cambiar el momento del día, olvida lo apuntado hace más de `FISH_BACK`: el banco
+vuelve a su sitio de siempre.
+
+<!-- código: scripts/main.gd _intent _water_near NO_SHOAL _shoal_by _cast FISH_BACK FISH_MOVE _move_shoal _regrow -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_gather_requested() -> void:
+const SHOAL_REACH := 2
+
+## How long a shoal you fished out stays gone, in clock seconds, and how far
+## along the water it goes, in cells: out of the reach of where you stood, and
+## not so far you have to go looking.
+const FISH_BACK := Clock.DAY * 0.5
+const FISH_MOVE := Vector2i(3, 7)
+
+
+## Grows back whatever has waited long enough. Through the prop when it is
+## standing near you, so it is seen to change and `became` writes it down; straight
+## into `_worked` when it is not, and the stream finds it grown when you return.
+## Fish come back to a shoal fished out long enough ago, too, seen next time the
+## water is streamed.
+func _regrow() -> void:
+	var now := _clock.now()
+	for cell: Vector2i in _fished.keys():
+		if now - _fished[cell][1] >= FISH_BACK:
+			_fished.erase(cell)
+	for cell: Vector2i in _regrows.keys():
+		if _regrows[cell] > now:
+			continue
+		_regrows.erase(cell)
+		var prop: Harvestable = _streamer.props.get(cell)
+		if prop:
+			prop.grow_back()
+		else:
+			_worked[cell] = Harvestable.KINDS[_worked[cell]]["becomes"]
+
+
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
+		return _intent_indoors()
 	var person := _village.ahead(false)
 	if person:
-		_talk(person)
-		return
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, and the rod casts a line - which is why neither sleeping nor
-		# fishing needed a key of its own.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	# Priced with whatever is in your hands, and the tool wears the moment the
-	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both. The right tool also changes how he goes
-	# about it, so what you are holding is finally something you can see rather
-	# than a number you have to remember.
-	var helping := _bag.helping(prop.kind)
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if helping != Toolkit.NONE:
-		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-		action = Toolkit.KINDS[helping]["acts"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-	if helping != Toolkit.NONE:
-		_wear(helping)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	return []
 
 
 func _tired() -> bool:
@@ -957,7 +1128,7 @@ func _shoal_by(cell: Vector2i) -> Vector2i:
 	var best := NO_SHOAL
 	var near := 1 << 30
 	for step: Vector2i in _around(SHOAL_REACH):
-		if World.has_shoal(cell + step) and step.length_squared() < near:
+		if World.has_shoal(cell + step, _fished) and step.length_squared() < near:
 			best = cell + step
 			near = step.length_squared()
 	return best
@@ -1000,8 +1171,36 @@ func _cast(cell: Vector2i) -> void:
 	if randi() % 100 < CATCH_CHANCE:
 		_sound.play(&"pica")
 		_on_gathered(&"fish", 1)
+		# Those fish are caught or scared off: the shoal moves along the water.
+		_move_shoal(shoal)
+		_streamer.reshoal(_live())
+		_reach_key = []
 	else:
 		_hud.deny_catch()
+
+
+## The shoal at `from` is gone, and comes up somewhere along the water a few
+## cells off, where no shoal is near enough to make two to choose between - or
+## nowhere, if the water is too small for that.
+func _move_shoal(from: Vector2i) -> void:
+	var now := _clock.now()
+	_fished[from] = [false, now]
+	var far := FISH_MOVE.y + World.SHOAL_APART
+	var shoals := []
+	for step: Vector2i in _around(far):
+		if World.has_shoal(from + step, _fished):
+			shoals.append(from + step)
+	var options := []
+	for step: Vector2i in _around(FISH_MOVE.y):
+		var cell := from + step
+		if maxi(absi(step.x), absi(step.y)) < FISH_MOVE.x or not World.on_shoal_line(cell):
+			continue
+		if shoals.all(func(other: Vector2i) -> bool:
+				var off: Vector2i = (other - cell).abs()
+				return maxi(off.x, off.y) > World.SHOAL_APART):
+			options.append(cell)
+	if not options.is_empty():
+		_fished[options.pick_random()] = [true, now]
 ```
 <!-- /código -->
 
@@ -1028,7 +1227,7 @@ func deny_materials(missing := {}) -> void:
 func deny_catch() -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_counts[&"fish"], MISS)
+	_flash(_bag[&"fish"], MISS)
 ```
 <!-- /código -->
 
@@ -1036,8 +1235,10 @@ func deny_catch() -> void:
 
 Hacer de Ameka una maestra es rellenar su fila de `Folk.KINDS` con las columnas que
 ya usan Urko y Tarsa: `teaches` (la caña), `builds` (el pesquero), `site` (dónde
-lo quiere, `World.VILLAGE[&"pesquero"]`) y `after: MASON`, que la hace venir cuando
-Tarsa ya te ha enseñado. No hace falta ni una línea de código nuevo: toda la cadena
+lo quiere, `World.VILLAGE[&"pesquero"]`), `after: MASON`, que la hace venir cuando
+Tarsa ya te ha enseñado, y su oficio (`works`): `water`, porque trabaja en el agua
+y no en un objeto, salpicaduras (`Puff.SPLASH`), pescado, y `rod`, para que se le
+vea la caña. No hace falta ni una línea de código nuevo: toda la cadena
 de maestros de las lecciones 21 y 22 funciona leyendo estas columnas.
 
 <!-- código: scripts/folk.gd -->
@@ -1105,8 +1306,9 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
 ## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
-## what they are about, more or less.
+## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
+## less - under `tells`, the same in words. `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -1115,25 +1317,53 @@ extends RefCounted
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
 ##
-## `comes` and `after` say when a teacher sets off to find you: `&"cama"` the
-## morning after your first night in your own bed, or `after` another teacher
-## has taught you their tool, a little while after.
+## `comes` and `after` say when a teacher sets off to find you: `&"casa"` a
+## little while after your house is finished, or `after` another teacher has
+## taught you their tool, a little while after.
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
+##
+## `works` is their trade, plied once that building is up (or, for one who
+## builds nothing, once they have taught you): what their routine's `trabajar`
+## goes out to do. `props` is what they work at - `Harvestable` kinds, the
+## nearest few to the routine's place - or `water` for somewhere to fish, and
+## neither for a hunter, who works the open ground; `chips` is what flies off
+## each blow (a `Puff` row), `carries` the material they take home (hugged on
+## the way, `laden_of`, and its HUD icon flying in at the door), and `rod` and
+## `spear` what they are seen to work with.
+## Nothing they make is yours: it is a village going about its life.
 const KINDS := {
 	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
 		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
-		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON},
+		"meets": "Soy Ameka. En el agua hay peces, y con una caña puedes sacarlos. Yo sé hacerlas.",
+		"tells": "Los peces se mueven: si dejan de picar, prueba más allá en la orilla.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi pesquero. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado.",
+		"bench": "Aquí te hago una caña cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas rejillas puedes dejar tu pescado. Acércate con él y déjalo {gather}: lo guardado lo puedes gastar en cualquier sitio.",
+		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
+		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera.",
+		"bench": "Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y esa pila es para tu madera. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
-		"site": World.VILLAGE[&"carpintería"], "comes": &"cama"},
+		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
+		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
 	MASON: {"name": "Tarsa", "home": World.VILLAGE[&"cantería"] + DOORSTEP,
 		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
+		"meets": "Soy Tarsa. Urko me ha hablado de ti. Con un pico sacarás piedra de las rocas sin dejarte las manos.",
+		"tells": "Trabajo la piedra. Si necesitas otro pico, búscame en la cantería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantería. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra.",
+		"bench": "Aquí te hago un pico cuando lo necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y ese montón es para tu piedra. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
-		"site": World.VILLAGE[&"cantería"], "after": ELDER},
+		"site": World.VILLAGE[&"cantería"], "after": ELDER,
+		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
 }
 
 ## Where somebody who builds lives before their building is up: on the doorstep
@@ -1163,12 +1393,20 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## What a teacher draws when you first talk to them: the tool, and then what it
-## is made of making it. The bill is the tool's own row, so the pictures and the
-## price cannot disagree.
-static func asking(kind: int) -> Array:
+## What a teacher says when you first talk to them: who they are over the tool,
+## and then what it is made of making it. The bill is the tool's own row, so
+## the words, the pictures and the price cannot disagree.
+static func asking(who: int) -> Array:
+	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	return [[KINDS[who]["meets"], tool],
+		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+
+
+## What they are about, in words and pictures.
+static func telling(who: int) -> Array:
+	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
@@ -1177,10 +1415,177 @@ static func asking(kind: int) -> Array:
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d.png" % who)
+
+
+## The same walk with what they take home from work in their arms, for the way
+## back (`Villager._carry`): a PixelLab state of the same person, walked with the
+## same template, in the same rows.
+static func laden_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_carry.png" % who)
 ```
 <!-- /código -->
 
-Su rutina la lleva a mediodía a la laguna, a pescar, quieta. El sitio es nuevo en
+Para que pesque, `_work_spot` en `scripts/village.gd` aprende a buscar agua: con
+`water` en el oficio vale cualquier casilla con peces (`World.watery`), y el
+sitio desde el que trabajar tiene que ser tierra.
+
+<!-- código: scripts/village.gd -->
+**`scripts/village.gd`** (cambios)
+
+```gdscript
+## Where to stand to work, near `place`: beside one of the nearest few things
+## of their trade, picked at random so it is not always the same tree - `[stand,
+## face]` - or empty if there is nothing of it there.
+func _work_spot(place: Vector2i, who: int) -> Array:
+	var trade: Dictionary = Folk.KINDS[who]["works"]
+	var found := []
+	for y in range(-WORK_LOOKS, WORK_LOOKS + 1):
+		for x in range(-WORK_LOOKS, WORK_LOOKS + 1):
+			var cell := place + Vector2i(x, y)
+			var fits: bool = World.watery(cell) if trade.get("water", false) \
+				else kind_at.call(cell) in trade.get("props", [])
+			if not fits:
+				continue
+			for side: Vector2i in World.SIDES:
+				if open.call(cell + side) and not World.watery(cell + side):
+					found.append([cell + side, cell])
+					break
+	if found.is_empty():
+		return []
+	found.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0].distance_squared_to(place) < b[0].distance_squared_to(place))
+	return found[randi() % mini(found.size(), 4)]
+```
+<!-- /código -->
+
+Y en `scripts/villager.gd`, quien tiene `rod` en el oficio lleva una caña, la
+misma `Rod` que dibuja la del cavernícola: `_show_tool` la saca con el sedal
+tendido hasta la casilla de agua en la que trabaja mientras da sus golpes, y la
+guarda al volver.
+
+<!-- código: scripts/villager.gd -->
+**`scripts/villager.gd`** (cambios)
+
+```gdscript
+var _facing_cell := Vector2i.ZERO
+var _tool: Rod
+
+
+func _ready() -> void:
+	_sprite.texture = Folk.sheet_of(who)
+	# Feet on the node. Measured from the sheet rather than written in the scene,
+	# because PixelLab cuts each person's cell to what they reach - a broad man is
+	# a taller cell than a slight woman - and the cell's bottom edge is the floor.
+	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
+	_cell = Grid.world_to_cell(position)
+	if reach == 0 and anchor == Vector2i.ZERO:
+		anchor = home
+		reach = Folk.KINDS[who]["roam"]
+	_rest = randf_range(rest_min, rest_max)
+	# Staggered on purpose: without it every villager in a village starts its
+	# first step on the same frame and the place looks mechanical for as long as
+	# it takes them to drift apart.
+	_walk_time = randf() * _sprite.hframes
+	_face(Player.SOUTH)
+	_speech = Speech.new()
+	_speech.finished.connect(finished_speaking.emit)
+	add_child(_speech)
+	if trade.get("rod", false):
+		_tool = Rod.new()
+		_tool.visible = false
+		add_child(_tool)
+
+
+## Takes up a part of the day's plan (`Routine.at`): where to be and what to do
+## there. `working` is whether they have a trade to ply yet - until then a trip
+## to work is a walk there and back, a round of two.
+func follow(plan: Dictionary, working: bool) -> void:
+	_carry(false)
+	_show_tool(false)
+	_job = IDLE
+	_paused = false
+	_indoors(false)
+	_does = plan["does"]
+	_looks_at = plan.get("face", _cell)
+	_stops.assign(plan["stops"])
+	_stop = 0
+	if _does == "trabajar" and not (working and not trade.is_empty()):
+		_does = "ronda"
+		_stops.assign([home, plan["at"]])
+	match _does:
+		"ronda":
+			_head_to(_stops[0])
+		"trabajar":
+			_to_work()
+		_:
+			go(plan["at"], plan["reach"])
+			_does = plan["does"]
+
+
+## A trip to work, one leg at a time.
+func _work() -> void:
+	match _job:
+		GOING:
+			_face(Player.heading_of(Vector2(_facing_cell - _cell)))
+			_job = WORKING
+			_beats = BEATS
+			_show_tool(true)
+			_rest = BEAT
+		WORKING:
+			if _beats > 0:
+				_beats -= 1
+				_blow(_beats == 0)
+				_rest = BEAT
+				return
+			_show_tool(false)
+			_carry(true)
+			_job = HOMING
+			_head_to(home)
+		HOMING:
+			_face(Player.NORTH)
+			if visible and is_inside_tree():
+				Handover.throw(get_parent(), Handover.ICONS[trade["carries"]], position,
+					drop_at - Handover.HANDS)
+			_carry(false)
+			_job = RESTING
+			_rest = DOOR_PAUSE
+		_:
+			_to_work()
+
+
+func _blow(last: bool) -> void:
+	...
+
+
+## The rod out over the water while they fish, and put away after.
+func _show_tool(on: bool) -> void:
+	if not _tool:
+		return
+	_tool.visible = on
+	_tool.heading = _row
+	_tool.target = (Grid.cell_to_world(_facing_cell) - position).round()
+	_tool.cast = 1.0
+	_tool.position.y = -1.0 if _row in AWAY else 1.0
+
+
+## Sends them somewhere for the next part of the day, to wander `stray` cells
+## round it once they get there. Walked, cell by cell, along a path found now; if
+## there is none they stay where they are, which is better than walking into the
+## river.
+func go(to: Vector2i, stray: int) -> void:
+	_indoors(false)
+	_carry(false)
+	_show_tool(false)
+	_job = IDLE
+	_does = "pasear" if stray > 0 else "quieto"
+	anchor = to
+	reach = stray
+	_path = _find(_cell, to)
+```
+<!-- /código -->
+
+Su rutina la lleva desde el amanecer a la laguna, a pescar, y al atardecer al
+corro del fuego, como a todos; al anochecer, a dormir. El sitio es nuevo en
 `data/lugares.txt`:
 
 <!-- código: data/lugares.txt -->
@@ -1197,7 +1602,13 @@ Su rutina la lleva a mediodía a la laguna, a pescar, quieta. El sitio es nuevo 
 # hoguera del claro está en 90,178.
 
 hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
 laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+pedregal     81,163     # rocas al norte de la cantería, para Tarsa
 ```
 <!-- /código -->
 
@@ -1213,20 +1624,26 @@ laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
 # Anochecer, Noche, Medianoche, Madrugada (da igual mayúsculas o tildes).
 # Un momento que no aparece sigue con lo del anterior.
 #
-# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y.
+# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y. Una
+# ronda nombra varios, uno detrás de otro: casa>hoguera>laguna.
 #
 # Qué hace:
-#   pasear   da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
-#   quieto   se queda en el sitio
+#   pasear     da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
+#   quieto     se queda en el sitio
+#   ronda      va de un lugar al siguiente, se para un rato, y vuelta a empezar
+#   trabajar   va al lugar, hace su oficio («works» en scripts/folk.gd) y lleva
+#              lo que saca a su casa, una y otra vez; mientras no tiene casa,
+#              solo va y vuelve
+#   corro      se sienta en corro alrededor del lugar, cada uno en su sitio
+#              (SEATS en scripts/routine.gd), mirando al centro
+#   dormir     va a su casa y entra: no se le ve hasta el siguiente momento
 #
 # Si no pones qué hace, pasea. Un aldeano sin fichero pasea por su casa todo
 # el día.
 
-Amanecer:   casa       pasear
-Mediodía:   laguna     quieto
-Tarde:      hoguera    quieto
-Atardecer:  hoguera    pasear
-Noche:      casa       quieto
+Amanecer:   laguna     trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
@@ -1272,31 +1689,34 @@ const FISHERY := 4
 ## pixels down the cell); `walled` the first picture he can hide behind, and
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
-## `chimney` where smoke comes out, or nowhere; `stores` the material its
-## room keeps (`Interior.ROOMS`' `store`), or nothing.
+## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
+## (`Interior.ROOMS`' `store`): its materials, or none.
 ##
-## Every building but the house is a shed with no front wall, so their `door`
-## is not a gap in one: it is the middle of the open front, under the roof,
-## where walking in is going in. `OUTSIDE` is where he comes out of every one.
+## The sheds have no front wall, so their `door` is not a gap in one: it is
+## their whole open front, under the roof, and walking in anywhere is going in.
+## The stoneyard's front is stone wall on one side and block heap on the other,
+## so it is walled at the corners and entered by the gap between
+## (`STONEYARD_WALLS`, `STONEYARD_DOOR`). `OUTSIDE` is where he comes out of
+## every one.
 const KINDS := {
 	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
 		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
 		"walls": WALLED_IN, "door": DOOR, "inside": INSIDE, "chimney": CHIMNEY,
-		"stores": &""},
+		"stores": []},
 	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood"]},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
-		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+		"walls": STONEYARD_WALLS,
+		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone"]},
 	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
 		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"fish"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"fish"]},
 }
 ```
 <!-- /código -->
@@ -1371,4 +1791,12 @@ Con la caña en la barra (tecla **4**), acércate al agua. Verás burbujas en al
 puntos, y con la caña en la mano un anillo alrededor de las que alcanzas. Pulsa
 **E**: se gira hacia el banco, la caña sale de detrás del hombro, el flotador vuela
 y cabecea, y al rato el contador de peces sube o destella en azul. Lanzar donde no
-hay burbujas sólo da el destello, sin gastar energía.
+hay burbujas sólo da el destello, sin gastar energía. Muévete por la orilla: el
+anillo rodea siempre una sola burbuja, la que el sedal va a buscar.
+
+Pesca en un banco: piquen o no, las burbujas se van de allí y aparecen unos pasos
+más allá por el agua. Medio día después, el banco de siempre vuelve.
+
+Levanta el pesquero. A partir de entonces, por la mañana, Ameka está en la orilla
+de la laguna con la caña tendida, salpicando, y vuelve a casa con un pez en los
+brazos.

@@ -5,18 +5,23 @@ CUTS = {
         drop("var decked"),
         cut("inside and not decked.call(cell) and not World.walkable(cell)",
             "inside and not World.walkable(cell)"),
-        cut("if not decked.call(cell) and World.has_shoal(cell):",
-            "if World.has_shoal(cell):"),
+        cut("if not decked.call(cell) and World.has_shoal(cell, moved.call()):",
+            "if World.has_shoal(cell, moved.call()):"),
+        cut("if World.watery(cell) and not decked.call(cell) and World.has_shoal(cell, fished):",
+            "if World.watery(cell) and World.has_shoal(cell, fished):"),
     ],
     "scripts/main.gd": [
-        drop("var _bridges", "var _decks", "func _lay_bridge", "func _place_bridge",
-             "func _pay_for"),
+        drop("var _bridges", "var _decks", "func _bridge_from", "func _lay_bridge",
+             "func _place_bridge", "func _pay_for"),
         lines("_streamer.decked = "),
-        cut("if not _decks.has(cell + step) and World.has_shoal(cell + step):",
-            "if World.has_shoal(cell + step):"),
-        cut('''		if not _decks.has(cell + step) and World.has_shoal(cell + step) \\
+        cut("if not _decks.has(cell + step) and World.has_shoal(cell + step, _fished):",
+            "if World.has_shoal(cell + step, _fished):"),
+        cut('''		if not _decks.has(cell + step) and World.has_shoal(cell + step, _fished) \\
 				and step.length_squared() < near:''',
-            '''		if World.has_shoal(cell + step) and step.length_squared() < near:'''),
+            '''		if World.has_shoal(cell + step, _fished) and step.length_squared() < near:'''),
+        cut('''		if maxi(absi(step.x), absi(step.y)) < FISH_MOVE.x or not World.on_shoal_line(cell) \\
+				or _decks.has(cell):''',
+            '''		if maxi(absi(step.x), absi(step.y)) < FISH_MOVE.x or not World.on_shoal_line(cell):'''),
         cut('''## A footprint where someone has just put a foot down, unless it is on planks.
 func _footprint(walker: Node2D) -> void:
 	var cell := Grid.world_to_cell(walker.position)
@@ -34,39 +39,9 @@ func _walkable(cell: Vector2i) -> bool:
 ## what you put on it.
 func _walkable(cell: Vector2i) -> bool:
 	if not World.walkable(cell):'''),
-        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed, the hoe breaks new ground, and on a bank with
-		# nothing else to do it lays a bridge. One key for all of it, because
-		# what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		else:
-			_lay_bridge(cell)
-		return''', '''		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed and the hoe breaks new ground. One key for all of
-		# it, because what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return'''),
+        cut('''	# On a bank, it lays a bridge.
+	if not _bridge_from(cell).is_empty():
+		return ["Puente", _lay_bridge.bind(cell)]
+'''),
     ],
 }

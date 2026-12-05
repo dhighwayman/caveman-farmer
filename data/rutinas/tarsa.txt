@@ -5,7 +5,6 @@
 #
 # Mira data/rutinas/ameka.txt para lo que significa cada cosa.
 
-Amanecer:   casa       pasear
-Mediodía:   casa       quieto
-Tarde:      hoguera    pasear
-Noche:      casa       quieto
+Amanecer:   pedregal   trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir

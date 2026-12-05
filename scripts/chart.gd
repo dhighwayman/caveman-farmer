@@ -66,10 +66,12 @@ const EDGE := 1.0
 ## pass pose was *measured* out of the sheet and a copy of that number here is a
 ## copy that goes stale the day the sheet is redrawn.
 ##
-## Drawn at exactly its own size, like the map and like the tool icons: a
-## sprite resampled at draw time is the one thing on this screen that would look
-## like a different game.
+## Drawn at three quarters of its size: whole, he stood a head taller than the
+## houses round him and twice the height of the villagers beside him, and the
+## map is about where he is, not how big. Still a step bigger than everybody
+## else (`PERSON`), so the one you look for is the one you find first.
 const YOU_SHEET := preload("res://assets/player_walk.png")
+const YOU := 0.75
 
 ## Measured off the sheet rather than written down: eight frames of walk across,
 ## one row per heading down. It was written down once, as 26x36, and the map cut
@@ -81,7 +83,7 @@ var _you_cell := YOU_SHEET.get_size() / Vector2(Player.WALK_FRAMES, Player.HEADI
 ## the map that is actually at your cell is this: a dark smudge under his feet.
 const SOLE := Vector2(9.0, 3.0)
 ## How big somebody else is on the map, next to you. The one thing on the map
-## drawn smaller than its picture, on purpose: a village of full-size people
+## drawn at half its picture, on purpose: a village of full-size people
 ## would hide the village.
 const PERSON := 0.5
 const SHADOW := Color(0.07, 0.06, 0.05, 0.55)
@@ -91,14 +93,25 @@ const FRAME := Color(0.72, 0.62, 0.44)
 const INK := Color(0.97, 0.94, 0.86)
 const FADED := Color(0.97, 0.94, 0.86, 0.55)
 const OUTLINE := Color(0.07, 0.06, 0.05)
-const HOUSE := Color(0.85, 0.55, 0.30)
-const FIRE := Color(1.00, 0.52, 0.16)
+## A fire on the map is the fire's own picture, burning, never narrower than
+## this: at the map's true scale it would be a few pixels of orange.
+const FIRE_LEAST := 12.0
 const BRIDGE := Color(0.62, 0.45, 0.27)
 
 ## The margin round the map inside its panel, and the room left under it for the
 ## two lines of text.
 const PAD := 10.0
 const FOOTER := 26.0
+## The line over the map that names the mission you are following.
+const HEADER := 18.0
+
+## The mission's mark: a ring that breathes round where it is, in the gold the
+## inventory and the HUD name missions in, or an arrow at the window's edge
+## pointing the way when it is off it.
+const GOAL := Color(0.98, 0.82, 0.36)
+const GOAL_RING := 7.0
+const GOAL_BREATH := 3.0
+const GOAL_ARROW := 6.0
 
 ## How fast he breathes on the map, in radians a second. The marker used to blink
 ## for the same reason the player breathes: with this much detail drawn behind
@@ -124,7 +137,8 @@ var _level := OPENS
 ## The cell in the middle of the window.
 var _view := Vector2.ZERO
 var _you := Vector2i.ZERO
-var _house_at := []
+var _buildings := []
+var _mission := {}
 var _fires := []
 var _decks := []
 ## Who -> the cell they are on (`Village.whereabouts`), and their sheets, loaded
@@ -143,14 +157,15 @@ func _ready() -> void:
 
 ## Everything that is yours, handed over when the map is opened. Nothing is kept
 ## between openings, because `main.gd` is where all of it lives.
-func show_world(you: Vector2i, house: Array, fires: Array, decks: Array,
-		people: Dictionary, seen := PackedByteArray()) -> void:
+func show_world(you: Vector2i, buildings: Array, fires: Array, decks: Array,
+		people: Dictionary, seen := PackedByteArray(), mission := {}) -> void:
 	_fog = _mist(seen, MAP.get_size()) if not seen.is_empty() else null
 	_fog_detail = _mist(seen, DETAIL_MAP.get_size()) if not seen.is_empty() else null
 	_you = you
 	_level = OPENS
 	_view = Vector2(you) + Vector2(0.5, 0.5)
-	_house_at = house
+	_buildings = buildings
+	_mission = mission
 	_fires = fires
 	_decks = decks
 	_people = people
@@ -219,11 +234,11 @@ func _place(cell: Vector2i) -> Vector2:
 func _draw() -> void:
 	var span := _span()
 	var panel := Rect2(((size - span) * 0.5).round()
-		- Vector2(PAD, PAD), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER))
+		- Vector2(PAD, PAD + HEADER), span + Vector2(PAD * 2.0, PAD * 2.0 + FOOTER + HEADER))
 	draw_rect(panel, BACK)
 	draw_rect(panel, FRAME, false, 1.0)
 
-	var at := panel.position + Vector2(PAD, PAD)
+	var at := panel.position + Vector2(PAD, PAD + HEADER)
 	var times := _scale() / _native()
 	var region := Rect2(_corner() / times, span / times)
 	var detail := _source() == DETAIL_MAP
@@ -235,15 +250,29 @@ func _draw() -> void:
 	for deck: Vector2i in _decks:
 		_mark(at, deck, BRIDGE)
 	for fire: Vector2i in _fires:
-		_mark(at, fire, FIRE)
-	for cell: Vector2i in _house_at:
-		_mark(at, cell, HOUSE)
+		draw_building(self, fire_shot(fire), at - _corner(), _scale(), Rect2(at, span),
+			FIRE_LEAST)
+	var window := Rect2(at, span)
+	var origin := at - _corner()
+	for shot: Dictionary in _buildings:
+		draw_building(self, shot, origin, _scale(), window)
 	for who: int in _people:
 		_mark_person(at, who, _people[who])
 	_mark_you(at)
+	if _mission.has("at"):
+		draw_goal(self, origin + to_map(_mission["at"], _scale()), window, _time)
 
 	var font := get_theme_default_font()
 	var font_size := get_theme_default_font_size()
+	var head := panel.position + Vector2(PAD, PAD + font.get_ascent(font_size))
+	if _mission.is_empty():
+		draw_string(font, head, "Sin misiones", HORIZONTAL_ALIGNMENT_LEFT, span.x,
+			font_size, FADED)
+	else:
+		draw_string(font, head, "Misión: %s" % _mission["title"],
+			HORIZONTAL_ALIGNMENT_LEFT, span.x, font_size, GOAL)
+		draw_string(font, head, _mission["step"], HORIZONTAL_ALIGNMENT_RIGHT, span.x,
+			font_size, FADED)
 	var line := at + Vector2(0.0, span.y + 9.0 + font.get_ascent(font_size))
 	draw_string(font, line, "Estoy en %s"
 		% World.ZONES[World.zone_at(_you)]["name"],
@@ -288,15 +317,16 @@ func _mark_you(at: Vector2) -> void:
 	var middle := (at + _place(_you)).round()
 	if not Rect2(at, _span()).has_point(middle):
 		return
-	draw_rect(Rect2(middle - SOLE * 0.5, SOLE), SHADOW)
+	draw_rect(Rect2(middle - SOLE * YOU * 0.5, SOLE * YOU), SHADOW)
 
 	var frame: int = Player.STANDING
 	var cut := Rect2(Vector2(frame, Player.SOUTH) * _you_cell, _you_cell)
+	var size := (_you_cell * YOU).round()
 	# Whole pixels, always: half a pixel of offset resamples the sprite.
-	var box := Vector2(middle.x - _you_cell.x * 0.5,
-		middle.y - _you_cell.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
+	var box := Vector2(middle.x - size.x * 0.5,
+		middle.y - size.y + floor(sin(_time * BOB) + 1.0) - 1.0).round()
 	box.y = maxf(box.y, at.y)
-	draw_texture_rect_region(YOU_SHEET, Rect2(box, _you_cell), cut)
+	draw_texture_rect_region(YOU_SHEET, Rect2(box, size), cut)
 
 
 ## Somebody else, small: their own sheet's front row, standing, at half size
@@ -317,3 +347,74 @@ func _mark_person(at: Vector2, who: int, cell: Vector2i) -> void:
 	box.y = maxf(box.y, at.y)
 	draw_texture_rect_region(sheet, Rect2(box, small),
 		Rect2(Vector2(Villager.STANDING, Player.SOUTH) * frame, frame))
+
+
+## Where a point in the world lands on a map `scale` pixels a cell, from the
+## world's own corner: a cell is centred on its world position, so half a cell
+## in.
+static func to_map(world: Vector2, scale: float) -> Vector2:
+	return world / Grid.TILE_SIZE.x * scale + Vector2.ONE * scale * 0.5
+
+
+## Small pictures of buildings, made once per picture and size: shrunk smoothly
+## rather than sampled, because a 200-pixel drawing taken down to twenty by
+## picking pixels is noise, and smoothed it is still the building.
+static var _thumbs := {}
+
+
+## A building drawn as it stands - its own picture, the stage it is at - at the
+## map's scale, `origin` being where the world's corner is on `canvas`, and cut
+## to `window`.
+##
+## `least` is the narrowest it may be, grown from its foot if it would be
+## smaller: a fire at true size is a speck on the whole-world map.
+static func draw_building(canvas: CanvasItem, shot: Dictionary, origin: Vector2,
+		scale: float, window: Rect2, least := 0.0) -> void:
+	var rect: Rect2 = shot["rect"]
+	var shrink := scale / Grid.TILE_SIZE.x
+	var to := Rect2((origin + to_map(rect.position, scale)).round(),
+		(rect.size * shrink).round().max(Vector2.ONE))
+	if to.size.x < least:
+		var foot := Vector2(to.get_center().x, to.end.y)
+		to.size = (to.size * least / to.size.x).round()
+		to.position = (foot - Vector2(to.size.x * 0.5, to.size.y)).round()
+	var shown := to.intersection(window)
+	if not shown.has_area():
+		return
+	var region: Rect2 = shot["region"]
+	var key := "%s:%s:%s" % [shot["sheet"].get_rid(), region.position, to.size]
+	if not _thumbs.has(key):
+		var image: Image = (shot["sheet"] as Texture2D).get_image().get_region(Rect2i(region))
+		image.resize(int(to.size.x), int(to.size.y), Image.INTERPOLATE_LANCZOS)
+		_thumbs[key] = ImageTexture.create_from_image(image)
+	canvas.draw_texture_rect_region(_thumbs[key], shown,
+		Rect2(shown.position - to.position, shown.size))
+
+
+## Where the mission is: a breathing ring round `at` if it is inside `window`,
+## otherwise an arrow on the window's edge pointing at it.
+static func draw_goal(canvas: CanvasItem, at: Vector2, window: Rect2, time: float) -> void:
+	var breath := GOAL_BREATH * (0.5 + 0.5 * sin(time * 4.0))
+	if window.grow(-2.0).has_point(at):
+		canvas.draw_arc(at.round(), GOAL_RING + breath, 0.0, TAU, 24, OUTLINE, 3.0)
+		canvas.draw_arc(at.round(), GOAL_RING + breath, 0.0, TAU, 24, GOAL, 1.5)
+		return
+	var middle := window.get_center()
+	var toward := (at - middle).normalized()
+	var half := window.size * 0.5 - Vector2.ONE * (GOAL_ARROW + 3.0)
+	var reach := minf(half.x / maxf(absf(toward.x), 0.001), half.y / maxf(absf(toward.y), 0.001))
+	var tip := middle + toward * (reach + breath * 0.5)
+	var side := toward.orthogonal() * GOAL_ARROW * 0.7
+	var back := tip - toward * GOAL_ARROW * 1.4
+	var arrow := PackedVector2Array([tip, back + side, back - side])
+	canvas.draw_colored_polygon(arrow, GOAL)
+	canvas.draw_polyline(arrow + PackedVector2Array([tip]), OUTLINE, 1.0)
+
+
+## A fire as a picture for `draw_building`: its burning frame, standing where
+## `Campfire` stands it on its cell.
+static func fire_shot(cell: Vector2i) -> Dictionary:
+	var size := Campfire.SHEET.get_size() / Vector2(Campfire.FRAMES, Campfire.ROWS)
+	return {"sheet": Campfire.SHEET,
+		"region": Rect2(Vector2(0, Campfire.BURNING) * size, size),
+		"rect": Rect2(Grid.cell_to_world(cell) + Vector2(-size.x * 0.5, -Campfire.BASE), size)}

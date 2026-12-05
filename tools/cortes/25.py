@@ -2,10 +2,15 @@
 # planta donde haga falta.
 CUTS = {
     "data/rutinas/ruma.txt": [gone()],
+    "data/lugares.txt": [lines("leñera ")],
     "scripts/folk.gd": [
         cut('''
 	FIREKEEPER: {"name": "Ruma", "home": Vector2i(93, 177), "focus": &"fuego",
-		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER},'''),
+		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
+		"meets": "Soy Ruma, guardo el fuego. Te enseño a hacer una hoguera que puedas llevar contigo.",
+		"tells": "Una hoguera arde una noche. Dormir {gather} junto a ella te devuelve las fuerzas.",
+		"works": {"props": [Harvestable.TREE, Harvestable.STUMP, Harvestable.WOOD],
+			"chips": Puff.WOOD, "carries": &"wood"}},'''),
         cut('''## The fisherwoman, who teaches the rod once Tarsa has taught the pick and wants
 ## a fishing hut by the pond; the farmer, who teaches the hoe after her and
 ## wants a granary; and the fire-keeper, who teaches the fire you can carry and
@@ -17,6 +22,7 @@ CUTS = {
     "scripts/campfire.gd": [
         drop("const NIGHTS", "var _nights", "var _asked",
              "func ask", "func lit", "func burn", "func relight"),
+        lines("	_light.visible = lit()"),
         cut('''	if not lit():
 		draw_texture_rect_region(SHEET, Rect2(Vector2(-size.x * 0.5, -BASE), size),
 			Rect2(Vector2(0, OUT) * size, size))
@@ -46,9 +52,7 @@ CUTS = {
 	# lighting a new fire beside a dead one is not what anybody means.
 	var cold := _cold_fire(cell)
 	if cold:
-		_relight(cold)
-		return
-
+		return ["Encender", _relight.bind(cold)]
 '''),
         cut('''		if fire and fire.lit():
 			return fire''', '''		if fire:
@@ -56,34 +60,9 @@ CUTS = {
         cut('''	if fire:
 		fire.burn()
 '''),
-        cut('''		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed and the hoe breaks new ground. One key for all of
-		# it, because what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return''', '''		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, an open furrow takes a seed and the hoe
-		# breaks new ground. One key for all of it, because what he can do is
-		# always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return'''),
+        cut('''	# The hoguera goes in the ground.
+	if held == Toolkit.FIRE:
+		return [Toolkit.KINDS[held]["verb"], _light_fire.bind(cell)]
+'''),
     ],
 }

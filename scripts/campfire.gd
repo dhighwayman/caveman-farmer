@@ -81,6 +81,8 @@ var _time := 0.0
 var _balloon: Speech
 ## What a cold one asked for last, so it only speaks up when that changes.
 var _asked := {}
+## Its light at night, on only while it burns.
+var _light: NightLight
 
 
 func _ready() -> void:
@@ -93,6 +95,10 @@ func _ready() -> void:
 	_balloon = Speech.new()
 	_balloon.above = ASK_ABOVE
 	add_child(_balloon)
+	_light = NightLight.fire()
+	_light.position = Vector2(0.0, -6.0)
+	_light.visible = lit()
+	add_child(_light)
 
 
 ## Says something over itself, once: a row of pictograms.
@@ -133,6 +139,8 @@ func lit() -> bool:
 func resume(nights: int) -> void:
 	_nights = nights
 	set_process(lit())
+	if _light:
+		_light.visible = lit()
 	queue_redraw()
 
 
@@ -145,6 +153,7 @@ func burn() -> void:
 	if _nights <= 0:
 		# Nothing moves on a cold hearth, so there is nothing to redraw.
 		set_process(false)
+		_light.visible = false
 		queue_redraw()
 
 
@@ -155,6 +164,7 @@ func relight() -> void:
 	_nights = NIGHTS
 	_time = 0.0
 	set_process(true)
+	_light.visible = true
 
 
 ## Back to front, which is the whole of why it reads as a hearth: the light, the

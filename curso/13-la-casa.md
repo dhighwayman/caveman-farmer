@@ -1,8 +1,9 @@
 # 13. La casa
 
 Al terminar esta lección, en el claro hay una parcela marcada con cuatro
-estacas: el sitio de la casa. Cuando te acercas, un bocadillo encima te dice con
-dibujos lo que le falta a la siguiente etapa (tantas piedras y tantos troncos).
+estacas: el sitio de la casa. Encima, siempre a la vista, un bocadillo te dice
+con dibujos lo que le falta a la siguiente etapa (tantas piedras y tantos
+troncos).
 Con la tecla de acción (**E**) le entregas lo que lleves de eso en la bolsa, una
 bolsa cada vez; cuando ya no le falta nada, la misma tecla gasta la energía y el cavernícola da la
 vuelta a la casa trabajando en cada lado, y la etapa sube golpe a golpe: el
@@ -10,14 +11,18 @@ suelo, las paredes, el tejado. Acabada, sale humo y el tejado se vuelve
 transparente cuando estás dentro.
 
 También llegan los **pictogramas**: los dibujos con que se dice todo en este
-juego, porque nadie tiene palabras todavía. El primero que se ve es el rayo que
+juego, y lo único con que se dice nada hasta la lección 19, cuando lleguen unas
+pocas palabras encima de ellos. El primero que se ve es el rayo que
 ahora acompaña a la barra de energía.
 
 ## Los pictogramas
 
 `assets/ui/glyphs.png` es una fila de dibujos de PixelLab, ocre y carbón como
 pinturas de una cueva: casa, madera, piedra, hierba, parcela, flecha, más, las
-herramientas, fuego, sueño, energía, lleno y cansado. Crea `scripts/bubble.gd`:
+herramientas, fuego, sueño, energía, lleno, cansado, la lanza y la carne, una
+mano que saluda, una bolsa y un almacén. Algunos no se usarán hasta mucho más
+adelante, pero la lista es la de la imagen entera, de una vez, para que el número
+de cada dibujo no cambie nunca. Crea `scripts/bubble.gd`:
 es el bocadillo de los pensamientos, que usarás en la lección siguiente, pero en
 esta lección lo que importa son sus constantes. `SIGNS` es la imagen, `GLYPHS`
 los nombres en el orden de las columnas (el número de un dibujo es su posición en
@@ -75,7 +80,8 @@ const RISE := 5.0
 ## `plus` as "and".
 const SIGNS := preload("res://assets/ui/glyphs.png")
 const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
-	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired"]
+	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired",
+	&"spear", &"meat", &"hello", &"bag", &"store", &"fist"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
 const ROCK := Color(0.80, 0.71, 0.55, 0.96)
@@ -191,7 +197,7 @@ const LOW := Color(0.82, 0.28, 0.24)
 ## `main.gd` reads it as the line where you are *tired*, rather than keeping a
 ## number of its own: a bar that goes red at one threshold while your legs give
 ## out at another would be a bar that lies.
-const WARN := 0.35
+const WARN := 0.12
 
 ## The bar's own height, centred beside the glyph, and the gap between them.
 const BAR := 7.0
@@ -237,7 +243,7 @@ dirá cuánto falta («Faltan 2 madera y 1 piedra»).
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
@@ -246,6 +252,11 @@ dirá cuánto falta («Faltan 2 madera y 1 piedra»).
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -260,64 +271,69 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
 [node name="Energy" type="Control" parent="Panel/Box"]
@@ -361,82 +377,6 @@ text = "Día 1"
 [node name="Moment" type="Label" parent="Clock/Box/Text"]
 layout_mode = 2
 text = "Amanecer"
-
-[node name="Hotbar" type="PanelContainer" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_top = -4.0
-offset_bottom = -4.0
-grow_horizontal = 2
-grow_vertical = 0
-
-[node name="Rows" type="VBoxContainer" parent="Hotbar"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
 ```
 <!-- /código -->
 
@@ -454,8 +394,11 @@ const SHORT := Color(2.0, 0.6, 0.5)
 ## How long the line saying what is missing stays up, and how long it takes to go.
 const SHORT_FOR := 2.6
 const SHORT_FADE := 0.5
+```
 
+**`scripts/hud.gd`** (cambios)
 
+```gdscript
 @onready var _bag := {
 	...
 @onready var _short: Label = $Panel/Box/Short
@@ -480,9 +423,9 @@ func deny_energy() -> void:
 func deny_materials(missing := {}) -> void:
 	if _sound:
 		_sound.play(&"negar")
-	for resource in _counts:
+	for resource in _bag:
 		if missing.is_empty() or missing.has(resource):
-			_flash(_counts[resource], SHORT)
+			_flash(_bag[resource], SHORT)
 	if missing.is_empty():
 		return
 	_short.text = Bag.lacking(missing)
@@ -511,11 +454,15 @@ aldeano, o aquí, un edificio que pide sus materiales).
 class_name Speech
 extends Node2D
 
-## What somebody says to him, over their own head.
+## What somebody says, over their own head - him included.
 ##
-## Nobody here has words yet, so what people say is drawn: the same pictograms he
-## thinks in (`Bubble.GLYPHS`, on the same slab of rock), in a balloon over the
-## one saying them with a tail pointing down at them. A thought (`bubble.gd`) is
+## People talk in pictures and, now, in a few words as well: the same pictograms
+## he thinks in (`Bubble.GLYPHS`, on the same slab of rock), in a balloon over the
+## one saying them with a tail pointing down at them, and any words over the
+## pictures they are about. A word is a `String` in the row, a picture a glyph's
+## name: `["Me dará madera", &"fist", &"arrow", &"wood"]` is one line said, the
+## words wrapped to `WRAP` on top and the pictures in a row under them. A
+## texture is a picture too, for what has no pictogram - the map's own icon. A thought (`bubble.gd`) is
 ## his, so it sits at the top of the screen trailing dots down to him in the
 ## middle; this is somebody else's, so it hangs over *them*, wherever they are
 ## standing, and walks with them, being their child.
@@ -978,8 +925,15 @@ var _rising := 0.0
 var _beckon: Tween
 var _glow := Color.WHITE
 ## The walls' body, and whether it is held open while he builds: the walk round
-## the house starts wherever he pressed the key, which may well be indoors.
+## the house starts wherever he pressed the key, which may be on the plot.
+##
+## Its last shape is the whole floor (`PLAN`), and it is the only one that
+## stops you until the building is finished: a building going up is somewhere
+## you walk round, not into. Its walls came up round you a stage at a time, and
+## between two stages there was nothing to stop you walking in through the gap
+## left for the door and finding yourself walled in when the next one went up.
 var _body: StaticBody2D
+var _site_shape: CollisionShape2D
 var _open := false
 var _time := 0.0
 var _roof := 1.0
@@ -1005,6 +959,8 @@ func _ready() -> void:
 	_body = StaticBody2D.new()
 	for wall: Rect2 in row()["walls"]:
 		_body.add_child(Grid.box(wall))
+	_site_shape = Grid.box(PLAN)
+	_body.add_child(_site_shape)
 	add_child(_body)
 	_solidify()
 	_asking = Speech.new()
@@ -1027,6 +983,12 @@ func solid() -> bool:
 	return _built > row()["solid_after"] and not _open
 
 
+## Whether it is going up: something built, not finished, and not being built
+## right now - when the whole floor stops you (`_site_shape`).
+func under_way() -> bool:
+	return _built > 0 and not finished() and not _open
+
+
 ## Holds the walls open while he walks round building, or shuts them again.
 func hold_open(open: bool) -> void:
 	_open = open
@@ -1037,7 +999,10 @@ func _solidify() -> void:
 	if not _body:
 		return
 	for hold: CollisionShape2D in _body.get_children():
-		hold.set_deferred("disabled", not solid())
+		if hold == _site_shape:
+			hold.set_deferred("disabled", not under_way())
+		else:
+			hold.set_deferred("disabled", not solid() or not finished())
 
 
 ## Whether a point of the world is indoors.
@@ -1045,11 +1010,9 @@ func inside(at: Vector2) -> bool:
 	return row()["inside"].has_point(at - position)
 
 
-## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for the action key to give it to it. One
-## question for both: when the key's reach was a step and the balloon's was a
-## few, the balloon asked from where the key could not answer, and the stone
-## stayed in the bag.
+## Whether he is close enough for the action key to give it what it wants - a
+## few steps from where it stands. The balloon saying what that is is up from
+## anywhere; this is how near you have to be to answer it.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
@@ -1057,7 +1020,7 @@ func near(at: Vector2) -> bool:
 ## Whether a cell is taken up by the house for someone walking round it: the
 ## cells whose middle is on its floor, once the walls are up.
 func blocks(cell: Vector2i) -> bool:
-	return solid() and PLAN.has_point(Grid.cell_to_world(cell) - position)
+	return (solid() or under_way()) and PLAN.has_point(Grid.cell_to_world(cell) - position)
 
 
 ## Only for the smoke, so only once there is a roof for it to come out of.
@@ -1248,9 +1211,9 @@ Las ideas que hay que entender:
   paredes (detrás, los lados y el frente a cada lado de la puerta), en un
   `StaticBody2D`. Mientras construye se abren (`hold_open`), porque la vuelta
   puede empezar desde dentro.
-- **`near(at)`** responde a dos preguntas a la vez: si está lo bastante cerca para
-  que la casa le pida, y si la tecla de acción le llega. Cuando eran dos distancias distintas,
-  la casa pedía desde donde la tecla no alcanzaba.
+- **`near(at)`** dice si la tecla de acción le llega: unos pasos alrededor de
+  donde se apoya. El bocadillo no depende de eso; está siempre, y `near` sólo
+  decide desde dónde se le contesta.
 - **`beckon(on)`** hace latir la parcela vacía, con el mismo pulso que un objeto
   apuntado, mientras llevas algo que le sirve.
 - **`show_inside`** desvanece el tejado y las paredes mientras estás dentro, y
@@ -1455,6 +1418,9 @@ de todos los edificios (de momento uno). Las casillas que cubre un edificio ya n
 dan objetos ni animales: `taken` y `untouched` del `Streamer` preguntan a
 `_covered`. En `_process`, cada edificio decide si desvanecer el tejado, si
 pedir y si latir; `_carries_any` dice si la bolsa lleva algo de lo que pide.
+Pide siempre, desde donde se vea, salvo el que se está levantando, que ya lo
+tiene todo: una lista que había que ir a leer de cerca era una lista que se
+olvidaba por el camino.
 
 <!-- código: scripts/main.gd BUILD_HURRY _house _all _site _building _ready _process _carries_any -->
 **`scripts/main.gd`** (cambios)
@@ -1532,7 +1498,10 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it.
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
@@ -1569,13 +1538,14 @@ func _carries_any(wanted: Dictionary) -> bool:
 <!-- /código -->
 
 Construir no tiene tecla propia: es la misma tecla de acción, `gather` (**E**),
-que ya golpea y recoge. `_on_gather_requested` empieza preguntando a `_build` si
-hay a mano un edificio con algo por levantar, y si lo hay, la tecla es suya y no
-llega a los objetos. «A mano» es lo bastante cerca para que el edificio esté
-pidiendo (`near`): una casa que se pudiese acabar desde la otra punta del campo
-sería una opción de menú, no un sitio.
+que ya golpea y recoge. `_intent` gana una pregunta delante de los objetos:
+`_site_at_hand` busca un edificio a mano con algo por levantar, y si lo hay, la
+tecla es suya. «A mano» es lo bastante cerca (`near`): una casa que se pudiese
+acabar desde la otra punta del campo sería una opción de menú, no un sitio. La
+palabra depende de lo que vaya a pasar: «Entregar» si llevas algo de lo que
+pide, «Construir» si ya no le falta nada.
 
-`_build` devuelve si había edificio, haga lo que haga con él. Primero le entrega
+`_build(site)` es lo que hace la tecla. Primero le entrega
 de la bolsa lo que pide (`Bag.take_out`). Si aún le falta algo: si has entregado
 algo, se agacha a dejarlo y el bocadillo se encoge; si no tenías nada, la
 negativa con lo que falta. Y si ya no le falta nada, comprueba y gasta la energía
@@ -1583,55 +1553,32 @@ de la etapa y la levanta. Mientras da la vuelta construyendo, la tecla no hace
 nada: el jugador anda solo (`walking_to`) y no emite `gather_requested`. Los
 comentarios hablan de los almacenes y de los maestros, que aún no existen.
 
-<!-- código: scripts/main.gd _on_gather_requested _build -->
+<!-- código: scripts/main.gd _intent _site_at_hand _build -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	return []
 
 
 func _tired() -> bool:
@@ -1642,20 +1589,20 @@ func _tired() -> bool:
 # Fire, shelter and sleep
 # --------------------------------------------------------------------------
 
-## The action key at a building that still has something to put up: it hands
-## over what the next stage wants, and once nothing is missing, puts it up.
-## Returns whether there was one at hand - close enough for it to be asking,
-## because a house you can finish from across the field is a menu entry, not a
-## place.
-func _build() -> bool:
-	# Yours, or a teacher's once they have shown you where.
-	var site: House = null
+## The building that still has something to put up close enough for the
+## action key to reach - yours, or a teacher's once they have shown you where -
+## or null. Close, because a house you can finish from across the field is a
+## menu entry, not a place.
+func _site_at_hand() -> House:
 	for building: House in _all:
 		if not building.finished() and building.near(_player.position):
-			site = building
-			break
-	if not site:
-		return false
+			return building
+	return null
+
+
+## The action key at a building that still has something to put up: it hands
+## over what the next stage wants, and once nothing is missing, puts it up.
+func _build(site: House) -> void:
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
@@ -1675,16 +1622,15 @@ func _build() -> bool:
 			site.ask(true)
 		else:
 			_hud.deny_materials(missing)
-		return true
+		return
 	# Everything is there: the work itself, if there is the strength for it.
 	var stage: Dictionary = site.stages()[site.next_stage()]
 	if not _has_energy(stage["energy"]):
-		return true
+		return
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	site.ask(false)
 	_raise(site)
-	return true
 ```
 <!-- /código -->
 
@@ -1699,7 +1645,7 @@ etapa nunca queda pagada a medias.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _build() -> bool:
+func _build(site: House) -> void:
 	...
 
 
@@ -1784,8 +1730,8 @@ func _covered(cell: Vector2i) -> bool:
 ## Pruébalo
 
 Pulsa **F5**. En el claro está la parcela con sus estacas, y a la izquierda
-de la barra de energía, el rayo. Acércate: encima de la parcela aparece un
-bocadillo con «8x [piedra] + 2x [madera] [flecha] [casa]». Pulsa **E** junto a ella con la
+de la barra de energía, el rayo. Encima de la parcela hay un bocadillo con
+«8x [piedra] + 2x [madera] [flecha] [casa]», y sigue ahí aunque te alejes. Pulsa **E** junto a ella con la
 bolsa vacía: suena la negativa, destellan los contadores y debajo pone lo que falta.
 
 Ve a buscar piedras y madera. Con la bolsa cargada la parcela late. Pulsa **E**

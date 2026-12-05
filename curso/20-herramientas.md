@@ -2,15 +2,17 @@
 
 Al terminar esta lección el juego sabe qué es una herramienta: hay cinco
 (hoguera, hacha, pico, caña y azada) en una tabla, una barra rápida abajo con un
-hueco para cada una en las teclas `1` a `5`, el cavernícola anda con la
+hueco para cada una en las teclas `1` a `5` y otro, el `0`, para las manos
+vacías, la tecla de acción dice «Golpear» con un puño cuando vas a por un árbol
+o una roca sin su herramienta, el cavernícola anda con la
 herramienta en las manos, el hacha cuesta la mitad de energía al talar y se
 gasta con cada golpe, y la tecla del inventario (`craft`, I) abre una pantalla
 con lo que llevas.
 
 Y hay quien te enseña a hacerla. En este juego las herramientas no se fabrican
-con una receta: las enseña a hacer alguien que sabe. La primera mañana después
-de dormir en tu propia casa, un viejo viene andando a buscarte: Urko. Si le
-hablas, te dibuja un hacha y lo que cuesta; si se lo das, el hacha es tuya.
+con una receta: las enseña a hacer alguien que sabe. En cuanto terminas tu casa,
+un viejo viene andando a buscarte: Urko. Si le hablas, se presenta, te dibuja un
+hacha y te dice lo que cuesta; si se lo das, el hacha es tuya.
 
 ## La tabla de las herramientas
 
@@ -74,6 +76,11 @@ const HOE := 4
 ## and still leaves bare hands as a way to work.
 const DISCOUNT := 0.5
 
+## And what it multiplies the yield of each blow by: a tree gives a log a blow
+## to your fists and two to an axe. The tool pays twice - less sweat and more
+## wood - so the first one you make is felt at once.
+const YIELD := 2
+
 ## Everything the five differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
@@ -92,29 +99,32 @@ const DISCOUNT := 0.5
 ##
 ## `sign` is its pictogram (`Bubble.GLYPHS`), for when somebody draws it.
 ##
+## `verb` is the action button's word while it is the tool that decides what the
+## key does: a rod in your hands and water near makes the key "Pescar".
+##
 ## Nobody knows how to make any of them to begin with. Each is learnt from a
 ## person: a villager with a `teaches` column in `Folk.KINDS` shows him how, and
 ## after that it is made at their side (`main.gd`'s `_bench`). Which tools he
 ## knows is read off how far those lessons have got (`Village.taught`), so it is
 ## not kept twice.
 const KINDS := {
-	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
+	FIRE: {"name": "Hoguera", "verb": "Encender", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png"),
 		"sign": &"fire"},
-	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
+	AXE: {"name": "Hacha", "verb": "Talar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
 		"icon": preload("res://assets/ui/icon_axe.png"),
 		"sign": &"axe"},
-	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
+	PICK: {"name": "Pico", "verb": "Picar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
 		"icon": preload("res://assets/ui/icon_pick.png"),
 		"sign": &"pick"},
-	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
+	ROD: {"name": "Caña", "verb": "Pescar", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png"),
 		"sign": &"rod"},
-	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
+	HOE: {"name": "Azada", "verb": "Arar", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
 		"sign": &"hoe"},
@@ -164,7 +174,8 @@ se **borra**, no se deja a cero, y así `has()` es la única pregunta.
 
 ```gdscript
 var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0}
-## Toolkit kind -> uses left, and which one is in your hands.
+## Toolkit kind -> uses left, and what is in your hands: a tool, or nothing
+## (`Toolkit.NONE`, `0` in the quick bar).
 var tools := {}
 var held := Toolkit.NONE
 
@@ -245,6 +256,36 @@ herramienta o no, y si no la tienes dibuja un fantasma (`GHOST`): la barra te
 dice qué irá en el `3` antes de que tengas un pico que poner ahí. Con `in_bar`
 a falso es sólo el dibujo, sin tecla ni barrita.
 
+Un hueco puede ser también **las manos vacías** (`holds` a `HANDS`): la tecla `0`
+(`HANDS_KEY`, la décima, que en el teclado se escribe `0`), al principio de la
+barra, con un puño. Soltarlo todo es una elección como coger el hacha, y con las
+manos se trabaja igual: golpeando, más caro. Las manos no se gastan, así que no
+llevan barrita. El puño es un pictograma más de `glyphs.png` (`fist`, al final
+de `GLYPHS`), dibujado con un `Bubble.draw_glyph` nuevo que pone uno solo en una
+caja, centrado y recortado a ella: el dibujo está en medio de su lienzo de 28×30
+y la caja mide 28×26, así que sólo se pierde lienzo vacío, nunca se escala. La
+tecla se escribe como `key() % 10`, para que la décima diga `0` como el teclado.
+
+<!-- código: scripts/bubble.gd -->
+**`scripts/bubble.gd`** (cambios)
+
+```gdscript
+var pop := 1.0:
+	...
+
+
+## One pictogram centred in `box`, cut down to it where its cell is bigger: the
+## drawing sits in the middle of its canvas, so only empty canvas is lost. For
+## the places that show one outside a balloon, like the hands' slot in the
+## quick bar, at its own size like every other picture.
+static func draw_glyph(canvas: CanvasItem, name: StringName, box: Rect2) -> void:
+	var size := GLYPH.min(box.size)
+	var cell := Rect2((Vector2(GLYPHS.find(name) * GLYPH.x, 0.0) + (GLYPH - size) * 0.5).round(), size)
+	canvas.draw_texture_rect_region(SIGNS,
+		Rect2((box.position + (box.size - size) * 0.5).round(), size), cell)
+```
+<!-- /código -->
+
 <!-- código: scripts/tool_slot.gd -->
 **`scripts/tool_slot.gd`**
 
@@ -258,6 +299,11 @@ extends Control
 ## The slot always knows what it is for, whether or not you own any, and draws a
 ## ghost of it when you do not — so the quick bar tells you what `3` will hold
 ## before you have a pick to put there.
+##
+## It holds a **tool** or the empty **hands**, which is one widget with a branch
+## in it rather than two widgets, and that is deliberate: the whole point of
+## putting bare hands in the quick bar is that putting everything down should
+## look exactly like taking up an axe.
 
 ## Emitted when the slot is clicked with something in it.
 signal picked(kind: int)
@@ -287,14 +333,24 @@ const FOOT_HEIGHT := 10.0
 const BAR_HEIGHT := 3.0
 const PADDING := 3.0
 
-## What this slot is for. Set it before adding the node to the tree.
+## What this slot reads: `Toolkit.KINDS`, or nothing at all.
+const TOOL := 0
+const HANDS := 1
+
+## The hands' key: the tenth, written `0` the way the keyboard has it, at the
+## start of the row - putting everything down is where you begin.
+const HANDS_KEY := 10
+
+## What this slot is for, and which table that means. Set both before adding the
+## node to the tree.
 var kind := Toolkit.NONE
+var holds := TOOL
 
 ## Whether this is a place in the quick bar — which is what puts a key number
 ## over it and a wear bar under it — or just the picture beside a recipe.
 var in_bar := true
 
-## How many jobs the tool has left.
+## How many jobs the tool has left (and one for the hands, which never run out).
 var _uses := 0
 var _held := false
 
@@ -313,8 +369,11 @@ func show_tool(uses: int, held: bool) -> void:
 	queue_redraw()
 
 
-## The key this slot answers to: its number in the table, counted from one.
+## The key this slot answers to: a tool's number counted from one, or the hands'
+## own.
 func key() -> int:
+	if holds == HANDS:
+		return HANDS_KEY
 	return kind + 1
 
 
@@ -332,16 +391,20 @@ func _draw() -> void:
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
 		draw_string(font, Vector2(0.0, font.get_ascent(font_size)),
-			str(key()), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
+			str(key() % 10), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
 			FRAME_HELD if _held else KEY)
 
 	var box := Rect2(0.0, top, WIDTH, BOX_HEIGHT)
 	draw_rect(box, BACK_HELD if _held else BACK)
 	draw_rect(box, FRAME_HELD if _held else FRAME, false, 1.0)
 	var faint := 1.0 if _uses > 0 or not in_bar else GHOST
-	Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
+	match holds:
+		HANDS:
+			Bubble.draw_glyph(self, &"fist", box)
+		_:
+			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
 
-	if not in_bar or _uses <= 0:
+	if not in_bar or _uses <= 0 or holds == HANDS:
 		return
 
 	# The wear bar, the same shape as the energy bar and for the same reason:
@@ -357,9 +420,11 @@ func _draw() -> void:
 
 Crea `scripts/tool_row.gd`. Una `ToolRow` es una fila de huecos construida en el
 orden de la tabla, así que la posición de cada hueco **es** su tecla. Se usa en
-dos sitios sin cambiar una línea: la barra rápida y el inventario. Son dos
-colocaciones de la misma fila, y por eso lo que coges mientras trabajas y lo que
-miras en el inventario no pueden enseñar cosas distintas.
+tres sitios: las manos y las herramientas de la barra rápida, y el inventario.
+Son colocaciones de la misma fila, y por eso lo que coges mientras trabajas y lo
+que miras en el inventario no pueden enseñar cosas distintas. `holds` dice de
+qué es: de herramientas, un hueco por fila de la tabla, o de las manos, un hueco
+solo (`_kinds`).
 
 <!-- código: scripts/tool_row.gd -->
 **`scripts/tool_row.gd`**
@@ -370,27 +435,41 @@ extends HBoxContainer
 
 ## A row of slots, built in table order so a slot's position *is* its key.
 ##
-## Used twice without a line changed: the five tools of the quick bar, and the
-## tool half of the workshop's bag. Two placements of one row rather than two
-## widgets, so what you reach for while working and what you look at while
-## crafting can never show different things.
+## Used three times: the empty hands and the tools of the quick bar, and the
+## tools in the inventory. Placements of one row rather than separate
+## widgets, so what you reach for while working and what you look at in the
+## inventory can never show different things.
+##
+## `holds` picks what the row is of, and that is the whole difference: the
+## tools, a slot each in table order, or a single slot for the hands.
 
 signal tool_picked(kind: int)
+
+## What this row is for: `ToolSlot.TOOL` or `HANDS`. Exported so the hands are
+## a setting in the scene rather than a second script.
+@export var holds := ToolSlot.TOOL
 
 var _slots := {}  # kind -> ToolSlot
 
 
 func _ready() -> void:
-	for kind in Toolkit.KINDS:
+	for kind in _kinds():
 		var slot := ToolSlot.new()
 		slot.kind = kind
+		slot.holds = holds
 		slot.picked.connect(tool_picked.emit)
 		add_child(slot)
 		_slots[kind] = slot
 
 
+func _kinds() -> Array:
+	if holds == ToolSlot.HANDS:
+		return [Toolkit.NONE]
+	return Toolkit.KINDS.keys()
+
+
 ## `tools` is kind -> uses left, holding only what you actually have; `held` is
-## the one in your hands.
+## what is in your hands. The hands' row is the same call with `{NONE: 1}`.
 func show_tools(tools: Dictionary, held: int) -> void:
 	for kind in _slots:
 		_slots[kind].show_tool(tools.get(kind, 0), kind == held)
@@ -399,17 +478,20 @@ func show_tools(tools: Dictionary, held: int) -> void:
 
 ## La barra rápida en el HUD
 
-Abre `scenes/hud.tscn`. Dentro de `Hotbar/Rows`, debajo de la fila de la bolsa
-(`Bag`), añade un `HBoxContainer` llamado **`Bar`** con separación `10`, y
-dentro otro `HBoxContainer` llamado **`Slots`** con separación `4` y el script
-`scripts/tool_row.gd`. Está dentro de otra caja porque en la lección 24 la
-misma barra tendrá al lado las semillas.
+Abre `scenes/hud.tscn`. Abajo en el centro, como hijo de `HUD` y delante de
+`Fade`, un **`PanelContainer`** llamado **`Hotbar`** anclado abajo al centro
+(*Anchors Preset* `Center Bottom`, offsets arriba y abajo a `-4`), con un
+**`VBoxContainer`** `Rows` (separación `3`). Dentro, un `HBoxContainer` llamado
+**`Bar`** con separación `10`, y dentro dos `HBoxContainer` con el script
+`scripts/tool_row.gd`: **`Hands`**, con **Holds** a `1` (las manos), y
+**`Slots`**, con separación `4`, las herramientas. `Bar` es una caja dentro de
+otra porque en la lección 24 la misma barra tendrá al final la semilla.
 
 <!-- código: scenes/hud.tscn -->
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -419,6 +501,11 @@ misma barra tendrá al lado las semillas.
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -433,64 +520,69 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
 [node name="Energy" type="Control" parent="Panel/Box"]
@@ -550,70 +642,14 @@ grow_vertical = 0
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
 [node name="Bar" type="HBoxContainer" parent="Hotbar/Rows"]
 layout_mode = 2
 theme_override_constants/separation = 10
+
+[node name="Hands" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
+layout_mode = 2
+script = ExtResource("7_row")
+holds = 1
 
 [node name="Slots" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
 layout_mode = 2
@@ -633,7 +669,8 @@ color = Color(0, 0, 0, 0)
 
 En `scripts/hud.gd`, el HUD reenvía la señal de la fila (`tool_picked`) para que
 `main.gd` se entere de un clic en un hueco sin saber los nombres de los nodos
-del HUD, y `show_tools` le pasa a la fila lo que hay.
+del HUD (con `Toolkit.NONE` si es el de las manos), y `show_tools` le pasa a
+las filas lo que hay; a la de las manos, `{NONE: 1}`: siempre las tienes.
 
 <!-- código: scripts/hud.gd -->
 **`scripts/hud.gd`** (cambios)
@@ -644,14 +681,18 @@ extends CanvasLayer
 ## Everything drawn over the world: what you have, what you carry, what you have
 ## left in you, where the day is, and what is in your hands.
 ##
-## Two counts of each material, because there are two answers now. The counters
-## in the corner are everything you have - the bag and the stores together, which
-## is what a price is paid out of - and the bag in the quick bar is what is on his
-## back, out of how much he can carry, which is what decides whether he can pick
-## up one more.
+## Two counts of each material, because there are two answers, and they are two
+## rows in the corner, each behind the picture of where it is: the bag
+## (`Bubble.GLYPHS`' `bag`), what is on his back out of how much he can carry,
+## which decides whether he can pick up one more; and the stores (`store`), what
+## is put by in the buildings, a material at a time as its store is built. A
+## price is paid out of both. They used to be the sum of the two in the corner
+## and the bag over the quick bar, which said "you have twelve" and "you have
+## three" about the same logs, and left you to work out where the other nine were.
 
 ## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
-## without having to know the HUD's node names.
+## without having to know the HUD's node names: a tool, or `Toolkit.NONE` for
+## the hands.
 signal tool_picked(kind: int)
 
 const BLINK := 0.45
@@ -659,13 +700,19 @@ const BLINK := 0.45
 
 @onready var _moment: Label = $Clock/Box/Text/Moment
 @onready var _hotbar: ToolRow = $Hotbar/Rows/Bar/Slots
+@onready var _hands: ToolRow = $Hotbar/Rows/Bar/Hands
+```
 
+**`scripts/hud.gd`** (cambios)
 
-var _short_tween: Tween
-
-
+```gdscript
 func _ready() -> void:
 	_hotbar.tool_picked.connect(tool_picked.emit)
+	_hands.tool_picked.connect(tool_picked.emit)
+
+
+func use_sound(sound: Sound) -> void:
+	...
 
 
 func show_day(day: int) -> void:
@@ -674,6 +721,7 @@ func show_day(day: int) -> void:
 
 func show_tools(tools: Dictionary, held: int) -> void:
 	_hotbar.show_tools(tools, held)
+	_hands.show_tools({Toolkit.NONE: 1}, held)
 ```
 <!-- /código -->
 
@@ -705,8 +753,11 @@ lección siguiente.
 ```gdscript
 extends CanvasLayer
 
-## The inventory: who you are and what you carry. What a building still wants,
-## it says itself, in a balloon over it.
+## The inventory: who you are, what you carry, and what you are in the middle
+## of - two tabs, `Mochila` and `Misiones`, switched with the mouse or `Tab`.
+## What a building still wants it says itself, in a balloon over it, but only
+## while you are near it; the missions tab is the list you take with you, and
+## the one you follow (`mission_tracked`) goes on the HUD.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made
@@ -715,8 +766,6 @@ extends CanvasLayer
 ## list is not something to do while the day turns.
 
 signal tool_picked(kind: int)
-
-const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 
 @onready var _counts := {
 	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
@@ -786,13 +835,13 @@ crearla a mano o pegar el bloque:
   - `Title`, una `Label` «Inventario».
   - `Columns`, un `HBoxContainer` con dos columnas (`VBoxContainer`):
     - `Who`: «Cavernícola», un retrato (`TextureRect` con un `AtlasTexture` de
-      `player_walk.png`, región `0, 96, 46, 48`: el primer fotograma mirando al
+      `player_walk.png`, región `0, 104, 54, 52`: el primer fotograma mirando al
       sur), el día y una barra de energía (un `Control` con
       `scripts/energy_bar.gd`, mínimo 104×30).
     - `Bag`: «Mochila», `Counters` con una fila por material (icono, `Count`,
       nombre), «Herramientas» y `Tools`, un `HBoxContainer` con
       `scripts/tool_row.gd`.
-  - `Footer`: una pista de las teclas y el botón `Close`, «Cerrar».
+  - `Footer`, alineado a la derecha, con el botón `Close`, «Cerrar».
 
 <!-- código: scenes/craft_menu.tscn -->
 **`scenes/craft_menu.tscn`**
@@ -811,7 +860,7 @@ crearla a mano o pegar el bloque:
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
-region = Rect2(0, 96, 46, 48)
+region = Rect2(0, 104, 54, 52)
 
 [node name="CraftMenu" type="CanvasLayer"]
 layer = 9
@@ -860,7 +909,7 @@ layout_mode = 2
 text = "Cavernícola"
 
 [node name="Portrait" type="TextureRect" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(46, 48)
+custom_minimum_size = Vector2(54, 52)
 layout_mode = 2
 texture = SubResource("AtlasTexture_portrait")
 expand_mode = 1
@@ -982,13 +1031,7 @@ script = ExtResource("2_row")
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "1-5 coge una herramienta."
-vertical_alignment = 1
+alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
 custom_minimum_size = Vector2(56, 0)
@@ -1050,8 +1093,10 @@ tienen los maestros:
 
 - `teaches`: la herramienta que sabe hacer y tú no. Es la columna que convierte
   a un aldeano en algo más que paisaje.
-- `comes`: cuándo sale a buscarte. `&"cama"` es la mañana siguiente a tu
-  primera noche en tu cama.
+- `comes`: cuándo sale a buscarte. `&"casa"` es poco después de que termines tu
+  casa: la ha visto levantarse.
+- `meets`: cómo se presenta la primera vez, en palabras, sobre la herramienta
+  que viene a enseñar.
 
 Su `home` es la puerta del solar de la carpintería en la aldea
 (`World.VILLAGE[&"carpintería"]` más `DOORSTEP`). De momento ahí no hay nada:
@@ -1061,8 +1106,9 @@ Y las fases de una lección, en orden, para que «ya me ha enseñado» sea
 `>= TAUGHT`: `COMING` (viene hacia ti), `ASKING` (te ha dicho lo que quiere) y
 `TAUGHT`. Que no haya fase es «todavía no»: no ha venido.
 
-`asking` es lo que dibuja la primera vez que le hablas: la herramienta, y luego
-los materiales, una flecha y la herramienta. La cuenta sale de la fila de la
+`asking(who)` es lo que dice la primera vez que le hablas: su `meets` con la
+herramienta, y luego «Tráeme ..., dámelo (E) y te enseño» con los materiales,
+una flecha y la herramienta. La cuenta sale de la fila de la
 herramienta en `Toolkit.KINDS`, así que los dibujos y el precio no pueden
 discrepar.
 
@@ -1133,8 +1179,9 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
 ## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
-## what they are about, more or less.
+## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
+## less - under `tells`, the same in words. `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -1143,14 +1190,17 @@ extends RefCounted
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
 ##
-## `comes` says when a teacher sets off to find you: `&"cama"`, the morning
-## after your first night in your own bed.
+## `comes` says when a teacher sets off to find you: `&"casa"`, a little
+## while after your house is finished.
 const KINDS := {
 	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
-		"focus": &"pesca", "roam": 4, "says": [&"rod"]},
+		"focus": &"pesca", "roam": 4, "says": [&"rod"],
+		"tells": "Vivo junto a la laguna. Algún día te enseñaré lo que sé del agua."},
 	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
-		"teaches": Toolkit.AXE, "comes": &"cama"},
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a verme.",
+		"teaches": Toolkit.AXE, "comes": &"casa"},
 }
 
 ## Where somebody who builds lives before their building is up: on the doorstep
@@ -1173,12 +1223,20 @@ const ASKING := 1
 const TAUGHT := 2
 
 
-## What a teacher draws when you first talk to them: the tool, and then what it
-## is made of making it. The bill is the tool's own row, so the pictures and the
-## price cannot disagree.
-static func asking(kind: int) -> Array:
+## What a teacher says when you first talk to them: who they are over the tool,
+## and then what it is made of making it. The bill is the tool's own row, so
+## the words, the pictures and the price cannot disagree.
+static func asking(who: int) -> Array:
+	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	return [[KINDS[who]["meets"], tool],
+		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+
+
+## What they are about, in words and pictures.
+static func telling(who: int) -> Array:
+	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
@@ -1190,7 +1248,36 @@ static func sheet_of(who: int) -> Texture2D:
 ```
 <!-- /código -->
 
-Su rutina, `data/rutinas/urko.txt`. No se usa hasta que ha venido a verte:
+Su rutina usa un lugar nuevo, `arboleda`: unos árboles al norte de su parcela,
+donde trabajará. Añádelo a `data/lugares.txt`, con un comentario que dice para
+qué son los lugares de ese grupo:
+
+<!-- código: data/lugares.txt -->
+**`data/lugares.txt`**
+
+```text
+# Lugares con nombre para las rutinas de los aldeanos.
+#
+# Una línea por lugar: un nombre sin espacios y una casilla x,y del mundo.
+# Lo que va detrás de # no cuenta.
+#
+# Las rutinas entienden además «casa», que es la casa de cada aldeano, y una
+# casilla escrita tal cual, como 96,126. Donde despiertas es 89,178, y la
+# hoguera del claro está en 90,178.
+
+hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+```
+<!-- /código -->
+
+Y su rutina, `data/rutinas/urko.txt`. No se usa hasta que ha venido a verte.
+Desde el amanecer va a la arboleda a `trabajar` (de momento, ir y volver de
+casa); al atardecer se sienta en corro alrededor del fuego, con los demás, y al
+anochecer se va a dormir:
 
 <!-- código: data/rutinas/urko.txt -->
 **`data/rutinas/urko.txt`**
@@ -1203,10 +1290,9 @@ Su rutina, `data/rutinas/urko.txt`. No se usa hasta que ha venido a verte:
 #
 # Mira data/rutinas/ameka.txt para lo que significa cada cosa.
 
-Amanecer:   casa       pasear
-Mediodía:   hoguera    pasear
-Atardecer:  hoguera    quieto
-Noche:      casa       quieto
+Amanecer:   arboleda   trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
@@ -1224,13 +1310,17 @@ Noche:      casa       quieto
   su rutina.
 - `send_for` empieza la lección: se pone en camino. `due` dice cuándo puede
   aparecer, para que los maestros no lleguen pisándose los talones.
-- `tend` se llama en cada fotograma fuera de casa. A un maestro que viene y no
-  está cargado lo trae (`_fetch`): aparece justo fuera de la pantalla
-  (`COME_FROM`), por el lado de su casa, y anda deprisa (`HURRY_PACE`) hacia tu
-  puerta, para que lo veas llegar en vez de aparecer. Si ya está, y te has ido
-  lejos, te sigue hasta quedarse a tu lado (`COME_CLOSE`). Entonces espera a que
-  le hables: ha venido a decirte algo, y te lo dice cuando preguntas. Nunca
-  mientras estás construyendo.
+- `tend`, además de olvidar saludos, trae a un maestro que viene y no está
+  cargado (`_fetch`), pero sólo si estás cerca de tu puerta (`FETCH_NEAR`),
+  porque es a tu puerta adonde viene: aparece justo fuera de la pantalla
+  (`COME_FROM`), por el lado de su casa, y anda deprisa (`HURRY_PACE`) hasta
+  quedarse junto a ella, para que lo veas llegar en vez de aparecer. Allí espera
+  a que le hables: ha venido a decirte algo, y te lo dice cuando preguntas. No te
+  sigue: hubo un tiempo en que sí, y era alguien sin nada mejor que hacer que
+  pisarte los talones. Nunca llega mientras estás construyendo (`busy`).
+- `come_to` es la llegada en sí, separada para que sirva para cualquier sitio:
+  alguien se acerca deprisa a una casilla, andando desde donde está si está
+  cerca, o desde justo fuera de la pantalla si no.
 - `send_home` lo manda de vuelta a su rutina cuando ha terminado contigo.
 - `_free_near` busca la casilla libre más cercana en anillos crecientes, con
   `open`, que le da `main.gd`: cualquiera puede estar ocupando el sitio que
@@ -1263,9 +1353,9 @@ const VillagerScene := preload("res://scenes/villager.tscn")
 ## pixels from feet to feet: arm's reach and a bit, a little more than a prop's,
 ## because a person is not something you stand on.
 const TALK := 64.0
-## How close somebody coming to see you gets before they stop and wait for you
-## to speak, in pixels.
-const COME_CLOSE := 72.0
+## How far you have to walk off before somebody you said hello to would say it
+## again, in pixels.
+const FORGET := 192.0
 ## How far from you a teacher first appears on the way to you, in cells: just
 ## past the edge of the screen, so you see them walk in rather than appear.
 const COME_FROM := 16
@@ -1275,6 +1365,9 @@ const HURRY_PACE := 36.0
 const HURRY_FPS := 11.0
 ## How far a visitor waits to the side of your door, in cells.
 const BESIDE_DOOR := Vector2i(3, 0)
+## How near your door you have to be, in cells, for a teacher on their way to
+## turn up there: they come to your door, not to wherever you are.
+const FETCH_NEAR := 24.0
 
 ## Teacher (`Folk` number) -> how far their lesson has got (`Folk.COMING` to
 ## `HOUSED`). Only those whose lesson has begun; saved. Which tools he knows from
@@ -1327,13 +1420,12 @@ func stream(live: Rect2i) -> void:
 		# A teacher is nowhere until they have come to you.
 		if Folk.KINDS[who].has("teaches") and state(who) < Folk.ASKING:
 			continue
-		var spot: Array = _spot_of(who, phase)
-		if folk.has(who) or not live.has_point(spot[0]):
+		var plan: Dictionary = _spot_of(who, phase)
+		if folk.has(who) or not live.has_point(plan["at"]):
 			continue
-		var person := _spawn(who, Grid.cell_to_world(spot[0]), room_for)
-		person.anchor = spot[0]
-		person.reach = spot[1]
+		var person := _spawn(who, Grid.cell_to_world(plan["at"]), room_for)
 		folk[who] = person
+		person.follow(plan)
 
 
 ## A new part of the day: everybody in sight sets off for where their routine
@@ -1343,58 +1435,69 @@ func send(phase: int) -> void:
 	for who: int in folk:
 		if state(who) == Folk.COMING:
 			continue
-		var spot: Array = _spot_of(who, phase)
-		folk[who].go(spot[0], spot[1])
+		folk[who].follow(_spot_of(who, phase))
 
 
 ## Sends somebody home to their routine, wherever they are.
 func send_home(who: int) -> void:
 	var person: Villager = folk.get(who)
 	if person:
-		var spot: Array = Routine.at(who, clock.moment()[1])
-		person.go(spot[0], spot[1])
+		person.follow(Routine.at(who, clock.moment()[1]))
 
 
-## Where somebody is for a part of the day: their routine's place, except for a
+## Where somebody is for a part of the day: their routine's plan, except for a
 ## teacher waiting on you, who waits by your door whatever the time.
-func _spot_of(who: int, phase: int) -> Array:
-	if state(who) == Folk.ASKING:
-		return [_free_near(door + BESIDE_DOOR), 0]
+func _spot_of(who: int, phase: int) -> Dictionary:
+	if state(who) <= Folk.ASKING and lessons.has(who):
+		return Routine.plan(_free_near(door + BESIDE_DOOR), 0, "quieto")
 	return Routine.at(who, phase)
 
 
-## Every frame you are outdoors: whoever is coming to see you keeps coming,
-## wherever you have got to, until they are beside you. Then they wait for you to
-## speak to them: they came to say something, and they say it when you ask. A
-## teacher sent for is fetched once their time is due, and never while you are
-## busy building.
+## Every frame you are outdoors. Somebody you said hello to forgets it once you
+## have walked off. A teacher sent for turns up once their time is due - never
+## while you are busy building, and only near your door, because that is where
+## they come to: they walk in and wait beside it for you to speak to them. They
+## used to follow you about until you did, which was a person with nothing
+## better to do than tread on your heels.
 func tend(busy: bool) -> void:
+	for person: Villager in folk.values():
+		if person.met and person.position.distance_to(player.position) > FORGET:
+			person.met = false
 	var here := Grid.world_to_cell(player.position)
+	if busy or Vector2(here - door).length() > FETCH_NEAR:
+		return
 	for who: int in lessons:
-		if lessons[who] != Folk.COMING:
-			continue
-		if not folk.has(who):
-			if not busy and Time.get_ticks_msec() >= due.get(who, 0):
-				_fetch(who, here)
-			continue
-		var person: Villager = folk[who]
-		if person.settled() and person.position.distance_to(player.position) > COME_CLOSE:
-			var side := 1 if person.position.x >= player.position.x else -1
-			person.go(_free_near(here + Vector2i(side, 0)), 0)
+		if lessons[who] == Folk.COMING and not folk.has(who) \
+				and Time.get_ticks_msec() >= due.get(who, 0):
+			_fetch(who)
 
 
 ## A teacher walks in from just off the screen, from the side their home is on,
 ## to wait beside your door.
-func _fetch(who: int, here: Vector2i) -> void:
-	var wait := _free_near(door + BESIDE_DOOR)
-	var home: Vector2i = Folk.KINDS[who]["home"]
-	var side := 1 if home.x >= wait.x else -1
-	var from := _free_near(here + Vector2i(side * COME_FROM, 0))
-	var person := _spawn(who, Grid.cell_to_world(from), room_for)
+func _fetch(who: int) -> void:
+	come_to(who, door + BESIDE_DOOR)
+
+
+## Somebody hurries over to stand near `cell`: from where they are if that is
+## near enough to walk, or else in from just off the screen, from the side
+## their home is on - the walk from across the village is not worth watching.
+func come_to(who: int, cell: Vector2i) -> Villager:
+	var wait := _free_near(cell)
+	var person: Villager = folk.get(who)
+	if person and Vector2(Grid.world_to_cell(person.position) - wait).length() > COME_FROM:
+		person.queue_free()
+		folk.erase(who)
+		person = null
+	if not person:
+		var home: Vector2i = Folk.KINDS[who]["home"]
+		var side := 1 if home.x >= wait.x else -1
+		var from := _free_near(wait + Vector2i(side * COME_FROM, 0))
+		person = _spawn(who, Grid.cell_to_world(from), room_for)
+		folk[who] = person
 	person.pace = HURRY_PACE
 	person.walk_fps = HURRY_FPS
-	folk[who] = person
 	person.go(wait, 0)
+	return person
 
 
 ## Starts somebody's lesson: they are on their way. `after` is how long they
@@ -1421,6 +1524,8 @@ func ahead(indoors: bool) -> Villager:
 	var nearest := INF
 	var people: Array = [] if indoors else folk.values()
 	for person: Villager in people:
+		if person.asleep():
+			continue
 		var off := person.position - player.position
 		if off.length() > TALK:
 			continue
@@ -1473,8 +1578,9 @@ inventario) a `_hold`, y se enseña la barra.
 `_unhandled_input` llega ahora a `main.gd`, entero, y no al jugador: lo que tienes
 está aquí. No atiende nada mientras construyes (`_building`), porque la vuelta a la
 casa no debe pararse a medias por abrir una pantalla. `craft` (**I**) abre el
-inventario y las teclas `slot_1` a `slot_5` cogen la herramienta de su número:
-`"slot_%d" % (kind + 1)`, sin tabla.
+inventario, las teclas `slot_1` a `slot_5` cogen la herramienta de su número
+(`"slot_%d" % (kind + 1)`, sin tabla) y `slot_10`, el `0`, deja las manos
+vacías. Las junta todas en un diccionario de tecla a lo que coge (`keys`).
 
 <!-- código: scripts/main.gd _craft _ready _unhandled_input -->
 **`scripts/main.gd`** (cambios)
@@ -1485,6 +1591,8 @@ inventario y las teclas `slot_1` a `slot_5` cogen la herramienta de su número:
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -1495,6 +1603,10 @@ func _ready() -> void:
 	# Footprints go on the ground, over the grass and under whatever stands on it.
 	_tracks = Tracks.new()
 	_ground.add_child(_tracks)
+	_says = Speech.new()
+	_player.add_child(_says)
+	# What he says out loud the first time.
+	_thought.use_voice(_says)
 	# The flowers stand among everything else, sorted by their base; the ground
 	# decides which there are, and puts them here.
 	var flowers := Node2D.new()
@@ -1564,24 +1676,30 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Building is a walk the game takes for you, and nothing starts until it is
 	# over - not even the workshop, which would pause him halfway round.
-	if _building:
+	if _building or _handing:
 		return
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
 		get_viewport().set_input_as_handled()
 		return
-	# A slot and a key per tool: a kind's number is its key.
+	# A key for each thing the hands can hold: `0` for nothing, and a tool's
+	# number plus one for the tool.
+	var keys := {"slot_%d" % ToolSlot.HANDS_KEY: Toolkit.NONE}
 	for kind in Toolkit.KINDS:
-		if event.is_action_pressed("slot_%d" % (kind + 1)):
-			_hold(kind)
+		keys["slot_%d" % (kind + 1)] = kind
+	for key: String in keys:
+		if event.is_action_pressed(key):
+			_hold(keys[key])
 			get_viewport().set_input_as_handled()
 			return
 ```
 <!-- /código -->
 
-`_hold` pone la herramienta en las manos, o la suelta si ya estaba; un hueco sin
-herramienta no hace nada. `_wear` gasta un uso. Las dos pasan por
+`_hold` pone en las manos lo que le digan: una herramienta que tengas, o nada
+(`Toolkit.NONE`). Volver a pulsar la tecla de la misma herramienta ya no la
+suelta: para eso está el `0`, y así cada tecla hace siempre lo mismo. Una
+herramienta que no tienes no hace nada. `_wear` gasta un uso. Las dos pasan por
 `_show_tools`, que es por donde pasa **todo** cambio de lo que llevas en las
 manos (coger, soltar, gastar, y más adelante cargar partida), y por eso es el
 único sitio que le dice al jugador con qué andar. `_refresh_craft` rellena el
@@ -1591,12 +1709,14 @@ inventario.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## Puts a tool in your hands, or back down if it was already there. Reaching for
-## a slot you have made nothing for does nothing at all.
+## Puts something in your hands: a tool, or nothing (`Toolkit.NONE`, the `0`
+## key) - which is what bare-handed work is done with, so it is a choice of its
+## own rather than pressing a tool's key again to put it down. Reaching for a
+## tool you have not made does nothing at all.
 func _hold(kind: int) -> void:
-	if not _bag.tools.has(kind):
+	if kind >= 0 and not _bag.tools.has(kind):
 		return
-	_bag.held = Toolkit.NONE if _bag.held == kind else kind
+	_bag.held = kind
 	_show_tools()
 	_refresh_craft()
 
@@ -1627,12 +1747,15 @@ func _on_day_changed(day: int) -> void:
 
 ## El descuento y el desgaste
 
-En `_on_gather_requested`, el precio sale de lo que tienes en las manos.
+En `_work`, el precio sale de lo que tienes en las manos.
 `helping` dice si la herramienta sirve para esto; si sirve, la energía se
 reduce a la mitad (nunca por debajo de 1) y la acción pasa a ser la de la
 herramienta, de modo que con el hacha en la mano se le ve talar con el hacha.
 Descuento y animación se eligen en el mismo `if` porque contestan a la misma
-pregunta.
+pregunta. Y la herramienta paga dos veces: cuando el golpe llega, `hit` recibe
+`Toolkit.YIELD` (dos), y cada golpe con el hacha da el doble de troncos que con
+los puños. Menos sudor y más madera, así que la primera herramienta se nota en
+seguida.
 
 La herramienta se gasta en el momento de pagar el golpe y no cuando llega: es el
 mismo instante en que se gasta la energía, y así una sola negativa cubre las dos
@@ -1644,7 +1767,7 @@ lanzar), así que alrededor sólo cuenta lo que está de pie y lo que deja al
 caer, tocones y piedras (`Harvestable.reachable`): un arbusto a tu lado no debe
 ganarle al surco que querías cavar.
 
-<!-- código: scripts/main.gd _target _on_gather_requested -->
+<!-- código: scripts/main.gd _target _work -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -1687,35 +1810,15 @@ func _target(cell: Vector2i) -> Vector2i:
 	return best
 
 
-func _on_gather_requested() -> void:
-	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
-	var person := _village.ahead(false)
-	if person:
-		_talk(person)
-		return
-	var cell := _player_cell()
-	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
-	var at := _target(cell)
+## Works the prop at `at`: a blow, a pull, a stoop, whatever it takes.
+func _work(at: Vector2i) -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
-		# Nothing to work underfoot: beside a burning fire, the key lies you
-		# down to sleep - which is why sleeping needed no key of its own.
-		if _fire_near(cell):
-			_sleep()
 		return
-
 	# Something beside you rather than under you: turn to it, so the blow lands
 	# where he is looking.
-	if at != cell:
+	if at != _player_cell():
 		_player.face(Grid.cell_to_world(at) - _player.position)
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	# A bag full of what this gives: he reaches for it and cannot. Before the
@@ -1752,7 +1855,7 @@ func _on_gather_requested() -> void:
 	# a tree that ran out of hits freed itself while the arms were in the air.
 	var still: Harvestable = _streamer.props.get(at)
 	if still:
-		still.hit()
+		still.hit(Toolkit.YIELD if helping != Toolkit.NONE else 1)
 	# Whatever the swing was, the noise it makes is the gesture's rather than the
 	# tool's - the axe and the bare fists both hit a tree, and they hit it
 	# differently.
@@ -1762,15 +1865,17 @@ func _on_gather_requested() -> void:
 
 ## Urko se pone en camino
 
-Lo que lo hace salir es dormir bajo techo por primera vez. Al final de `_sleep`,
-si la noche ha sido bajo techo, cualquier maestro cuya columna
-`comes` sea `cama` y que todavía no haya empezado se manda a buscar
-(`send_for`). Ha visto levantarse la casa, y viene por la mañana, cuando sales.
+Lo que lo hace salir es tu casa terminada. Al final de `_raise`, cuando la etapa
+que acaba de subir termina tu casa, `_send_for_neighbours` manda a buscar
+(`send_for`) a cualquier maestro cuya columna `comes` sea `casa` y que todavía
+no haya empezado, con `NEIGHBOUR_COMES` milisegundos de margen (seis segundos):
+lo justo para que mires tu casa antes de que llegue nadie. Las dos cosas van en
+el último bloque de la lección.
 
 Y para que ande, `_process` llama a `tend` en cada fotograma fuera de casa,
 pasándole `_building`: mientras levantas una fase, nadie viene a interrumpirte.
 
-<!-- código: scripts/main.gd _sleep _process -->
+<!-- código: scripts/main.gd _process -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -1781,7 +1886,12 @@ func _process(_delta: float) -> void:
 		if _room.leaving(_player.position):
 			_go_out()
 			return
-		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# Quiet while he is talking: the two balloons hang in the same place.
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -1789,6 +1899,10 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
@@ -1809,9 +1923,14 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
-		# The plot nobody has started on pulses while you carry something for it.
-		building.beckon(building.next_stage() == 0 and building.given.is_empty()
+		var shown := building == _showing
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
+		# The plot nobody has started on pulses while you carry something for it,
+		# and while the camera has gone over to show it to you.
+		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
 
 	# Turning on the spot changes what the key would act on, so it counts as
@@ -1827,54 +1946,6 @@ func _process(_delta: float) -> void:
 		_chunk = chunk
 		_stream()
 	_notice(cell)
-
-
-## Sleeps until dawn, beside a fire, because there is nowhere else to sleep.
-##
-## This is the one rule the night got: time no longer hands your energy back and
-## neither does lying down on bare ground. A fire has to be burning next to you,
-## it burns one of its nights for the trouble, and a roof over the two of you is
-## what makes the difference between waking up whole and waking up most of the
-## way there.
-func _sleep() -> void:
-	# The animation and the blink are both awaited, so guard against lying down
-	# twice while they play.
-	if _resting:
-		return
-	# Indoors the fire is the hearth, which whoever sent him to bed has
-	# already seen burning; the room with the roof over it is the whole of a
-	# night's sleep.
-	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
-	if not fire and not _indoors:
-		_hud.deny_energy()
-		return
-	if not _player.act(Player.REST):
-		return
-	_resting = true
-
-	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
-
-	# He sits down, settles, and falls asleep. Only then does the screen go: the
-	# old cut came a third of a second after the key, which read as a teleport.
-	await _player.action_hit
-	await _hud.blink()
-
-	_clock.skip_to_dawn()
-	# The hearth burns through the night and is ash by morning.
-	_rooms[House.HOME].lit = false
-	# Never less than you lay down with. A rough night tops you up to what bare
-	# ground allows; it does not take away what an early night had left you.
-	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
-	_hud.show_energy(_energy, MAX_ENERGY)
-	_player.tired = _tired()
-	_resting = false
-	if indoors:
-		# The first night under his own roof. The old man has seen the house go
-		# up, and comes round in the morning, when he steps out.
-		for who: int in Folk.KINDS:
-			if Folk.KINDS[who].get("comes", &"") == &"cama" \
-					and not _village.lessons.has(who):
-				_village.send_for(who)
 ```
 <!-- /código -->
 
@@ -1883,8 +1954,8 @@ func _sleep() -> void:
 `_talk` deja de ser una línea. Según la fase de la lección:
 
 1. Si no es maestro, o ya te enseñó: dice su `says`, como hasta ahora.
-2. Si viene (`COMING`): pasa a `ASKING`, se queda donde está y dibuja lo que
-   quiere (`Folk.asking`).
+2. Si viene (`COMING`): pasa a `ASKING`, se queda donde está, se presenta y
+   dice lo que quiere (`Folk.asking(who)`).
 3. Si no llevas lo que pide: te dibuja lo que te falta (`Speech.signs` de
    `shortfall`), y el HUD lo marca.
 4. Si lo llevas: `_learn`.
@@ -1893,30 +1964,36 @@ func _sleep() -> void:
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## The action key on a person: they turn to you and say their piece, in
+## The action key on a person: they turn to you, wave, and say their piece, in
 ## pictures. A teacher says theirs: what they want, the first time; after that,
 ## either what you are still short of or - with it in your bag - nothing, because
 ## you hand it over and they get on with it.
 func _talk(person: Villager) -> void:
 	_player.face(person.position - _player.position)
 	person.look_at_cell(_player_cell())
+	# Hello first: nobody has words, so a conversation begins with a raised
+	# hand, and what they have to say comes after it.
+	if person.greet():
+		await get_tree().create_timer(Villager.GREETING).timeout
+		if not is_instance_valid(person):
+			return
 	var who := person.who
 	var row: Dictionary = Folk.KINDS[who]
 	var state := _village.state(who)
 	if not row.has("teaches") or state >= Folk.TAUGHT:
-		person.say([row["says"]])
+		person.say([Folk.telling(who)])
 		return
 	var kind: int = row["teaches"]
 	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
 	if state == Folk.COMING:
 		_village.lessons[who] = Folk.ASKING
 		person.go(Grid.world_to_cell(person.position), 1)
-		person.say(Folk.asking(kind))
+		person.say(Folk.asking(who))
 		return
 	if not _bag.can_pay(costs):
 		var missing := _bag.shortfall(costs)
 		_hud.deny_materials(missing)
-		person.say([Speech.signs(missing)])
+		person.say([[Bag.lacking(missing) + "."] + Speech.signs(missing)])
 		return
 	_learn(who, person, kind, costs)
 ```
@@ -1951,34 +2028,100 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	_refresh_craft()
 	_sound.play(&"craftear")
 	_show_tools()
-	person.say([[Toolkit.KINDS[kind]["sign"]]])
+	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if is_instance_valid(person):
 		_village.send_home(who)
 ```
 <!-- /código -->
 
-Por último, construir gasta materiales, y el inventario enseña cuánto te queda:
-`_build` (la tecla de acción junto a una obra) y `_raise` lo refrescan.
+Por último, `_intent` sabe ya si llevas la herramienta de lo que tienes delante
+(`_bag.helping`): un árbol o una roca, que se trabajan a golpes (`Player.SWING`),
+sin el hacha o el pico no se talan ni se pican, se aporrean, y la tecla lo dice:
+«Golpear»; con la herramienta en la mano, dice lo de siempre, «Talar» o
+«Picar». Y construir gasta materiales, y el inventario enseña cuánto te queda:
+`_build` (la tecla de acción junto a una obra) y `_raise` lo refrescan. `_raise`,
+además, manda a buscar a Urko cuando termina tu casa (`_send_for_neighbours`).
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
+const PLOT_ZOOM := 1.6
+## How long after the house is finished the old man sets off, in real
+## milliseconds: time to say so, and to go in and look round.
+const NEIGHBOUR_COMES := 6000
+
+
+## Points out whatever is worth pointing out about where you have just walked.
+##
+## Called once per cell you step into, and in order of importance: `think`
+## returns whether the thought was news, so the first thing he has not worked out
+## yet is the only thing he says. Everything he could notice is something this
+## file already knew - which is why the thoughts need no state of their own.
+func _notice(cell: Vector2i) -> void:
+	# The first tree and the first rock he could beat at with his fists: he says
+	# what is in them, and the key that does it lights up.
+	var prop: Harvestable = _streamer.props.get(_target(cell))
+	if prop and prop.workable() and Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+			and _bag.helping(prop.kind) == Toolkit.NONE:
+		if _thought.think(StringName("golpear_%s" % Harvestable.KINDS[prop.kind]["gives"])):
+			return
+	# The first time he is at the plot with something it wants.
+	if _site_at_hand() == _house and _house.given.is_empty() and _carries_any(_house.needs()):
+		if _thought.think(&"empezar"):
+			return
+	# A floor's worth in the bag is the moment to say where it goes. The plot
+	# pulses as well (`_process`), so the picture has somewhere to point.
+	if _house.next_stage() == House.FLOOR and _house.given.is_empty() \
+			and Bag.enough(_bag.carried, _house.needs()):
+		_thought.think(&"cimientos")
+
+
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
+	if _indoors:
+		return _intent_indoors()
+	var person := _village.ahead(false)
+	if person:
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
+	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	return []
+
+
 ## The action key at a building that still has something to put up: it hands
 ## over what the next stage wants, and once nothing is missing, puts it up.
-## Returns whether there was one at hand - close enough for it to be asking,
-## because a house you can finish from across the field is a menu entry, not a
-## place.
-func _build() -> bool:
-	# Yours, or a teacher's once they have shown you where.
-	var site: House = null
-	for building: House in _all:
-		if not building.finished() and building.near(_player.position):
-			site = building
-			break
-	if not site:
-		return false
+func _build(site: House) -> void:
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
@@ -1998,17 +2141,16 @@ func _build() -> bool:
 			site.ask(true)
 		else:
 			_hud.deny_materials(missing)
-		return true
+		return
 	# Everything is there: the work itself, if there is the strength for it.
 	var stage: Dictionary = site.stages()[site.next_stage()]
 	if not _has_energy(stage["energy"]):
-		return true
+		return
 	_spend(stage["energy"])
 	_sound.play(&"construir")
 	site.ask(false)
 	_refresh_craft()
 	_raise(site)
-	return true
 
 
 ## Builds the stage that has just been given everything it wanted, by walking round the house and
@@ -2047,25 +2189,37 @@ func _raise(site: House) -> void:
 	_building = false
 	_site = null
 	_refresh_craft()
+	if site == _house and site.finished():
+		_thought.think(&"casa_hecha")
+		_send_for_neighbours()
+
+
+## The house is up: the old man has seen it go up, and comes round a little
+## later - to the door, once he is outside.
+func _send_for_neighbours() -> void:
+	for who: int in Folk.KINDS:
+		if Folk.KINDS[who].get("comes", &"") == &"casa" and not _village.lessons.has(who):
+			_village.send_for(who, NEIGHBOUR_COMES)
 ```
 <!-- /código -->
 
 ## Pruébalo
 
-Pulsa **F5**. Abajo, bajo la fila de la bolsa, hay cinco huecos numerados del 1
+Pulsa **F5**. Abajo en el centro hay cinco huecos numerados del 1
 al 5, con el dibujo de cada herramienta en fantasma. Pulsa **I**: se abre el
 inventario con el día, la energía, lo que llevas y los cinco huecos; el mundo se
 para. **Esc** o **I** lo cierran.
 
-Termina tu casa, entra, enciende el hogar y duerme a su lado (**E**). Al salir por la mañana, Urko aparece por
-un lado de la pantalla y viene andando deprisa hasta tu puerta; si te alejas, te
-sigue. Háblale (**E**): dibuja un hacha, y luego un tronco, dos piedras, una
-flecha y el hacha. Sin eso en la bolsa, te dibuja lo que te falta y el HUD lo
+Termina tu casa. Unos segundos después, Urko aparece por un lado de la pantalla
+y viene andando deprisa hasta tu puerta, y allí te espera. Háblale (**E**): te
+saluda con la mano, dice quién es sobre un hacha, y luego te pide un tronco y
+dos piedras, con la flecha y el hacha. Sin eso en la bolsa, te dibuja lo que te falta y el HUD lo
 marca. Recoge un tronco y dos piedras y háblale otra vez: los materiales bajan,
 suena el golpe, el hueco `2` se ilumina con su barrita verde, él anda con el
 hacha en las manos y Urko dibuja el hacha y se va.
 
-Golpea un árbol: lo tala con el hacha, la energía baja la mitad que con los
-puños, y la barrita se acorta con cada golpe. Pulsa **2** para soltarla y vuelve
-a andar con las manos vacías. Si la gastas entera, desaparece: de momento no hay
+Ponte delante de un árbol: el botón de acción dice «Talar» con el hacha en la
+mano. Lo tala, la energía baja la mitad que con los puños, cada golpe da dos troncos,
+y la barrita se acorta con cada golpe. Pulsa **0** para soltarla: vuelves a andar con las manos vacías,
+el hueco del puño se ilumina y delante del árbol el botón dice «Golpear». Si la gastas entera, desaparece: de momento no hay
 dónde hacer otra. Eso es lo que trae la lección siguiente.

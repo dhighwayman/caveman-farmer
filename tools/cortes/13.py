@@ -68,7 +68,7 @@ signal arrived
     "scripts/main.gd": [
         drop("const BUILD_HURRY", "var _house", "var _all", "var _site", "var _building",
              "func _carries_any", "func _build", "func _raise",
-             "func _found_house", "func _found", "func _covered"),
+             "func _found_house", "func _found", "func _covered", "func _site_at_hand"),
         cut('''
 # --------------------------------------------------------------------------
 # Fire, shelter and sleep
@@ -90,15 +90,22 @@ signal arrived
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it.
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
 '''),
         cut('''	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
 '''),
         cut('''
 # --------------------------------------------------------------------------

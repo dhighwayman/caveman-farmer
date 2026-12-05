@@ -2,9 +2,9 @@
 
 Al terminar esta lección, lo que suelta cada golpe ya no se pierde: va a la
 bolsa del cavernícola, que admite diez de cada material como mucho. Arriba a la
-izquierda, junto a la barra de energía, unos contadores dicen cuánto tienes de
-cada cosa; abajo en el centro, otra fila dice cuánto llevas encima de las diez
-que caben. Con la bolsa llena de algo, intentar coger más hace que se doble bajo
+izquierda, encima de la barra de energía y detrás del dibujo de una bolsa, una
+fila de contadores dice cuánto llevas de cada cosa de las diez que caben. Con la
+bolsa llena de algo, intentar coger más hace que se doble bajo
 el peso, se seque la frente y le salten unas gotas de sudor.
 
 ## La bolsa
@@ -224,28 +224,30 @@ func _draw() -> void:
 
 ## Los contadores
 
-En `scenes/hud.tscn` hay dos grupos nuevos. Los iconos son
+En `scenes/hud.tscn` hay una fila nueva. Los iconos son
 `assets/ui/icon_wood.png`, `icon_stone.png`, `icon_herb.png` e
-`icon_fish.png`.
+`icon_fish.png`, y la bolsa es uno de los pictogramas de `assets/ui/glyphs.png`
+(los de la lección 13).
 
 - Dentro de `Panel/Box`, encima de `Energy` (el primer hijo de `Box`), un
-  **`HBoxContainer`** llamado **`Counters`** (separación `10`) con cuatro
-  **`HBoxContainer`** (`Wood`, `Stone`, `Herb`, `Fish`, separación `3`). Cada uno
-  lleva un **`TextureRect`** `Icon` con su icono y *Stretch Mode* `Keep Centered`,
-  y un **`Label`** `Count` con texto `0` y alineación vertical centrada. La barra
-  de energía, debajo, se estira hasta lo ancho que sea esta fila.
-- Abajo en el centro, como hijo de `HUD`, un **`PanelContainer`** llamado
-  **`Hotbar`** anclado abajo al centro (*Anchors Preset* `Center Bottom`, offsets
-  arriba y abajo a `-4`), con un **`VBoxContainer`** `Rows` (separación `3`) y
-  dentro un **`HBoxContainer`** `Bag` (separación `12`, centrado) con los mismos
-  cuatro grupos de icono y `Label` (separación `2`), esta vez con texto `0/10`. Se llama `Hotbar` porque
-  más adelante tendrá también la barra de herramientas.
+  **`HBoxContainer`** llamado **`Bag`** (separación `8`). Su primer hijo es un
+  **`TextureRect`** `Sign` con *Stretch Mode* `Keep Centered` y, de textura, un
+  **`AtlasTexture`** de `glyphs.png` con la región `532, 0, 28, 30`: la bolsa.
+- Detrás, cuatro **`HBoxContainer`** (`Wood`, `Stone`, `Herb`, `Fish`,
+  separación `3`). Cada uno lleva un **`TextureRect`** `Icon` con su icono y
+  *Stretch Mode* `Keep Centered`, y un **`Label`** `Count` con texto `0/10` y
+  alineación vertical centrada. La barra de energía, debajo, se estira hasta lo
+  ancho que sea esta fila.
+
+El dibujo delante de la fila no es adorno. En la lección 22 llegarán los
+almacenes, con su propia fila debajo detrás de su propio dibujo, y lo que hay en
+la bolsa y lo que hay guardado tienen que distinguirse de un vistazo.
 
 <!-- código: scenes/hud.tscn -->
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
@@ -254,6 +256,11 @@ En `scenes/hud.tscn` hay dos grupos nuevos. Los iconos son
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -268,64 +275,69 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
 [node name="Energy" type="Control" parent="Panel/Box"]
@@ -364,88 +376,11 @@ text = "Día 1"
 [node name="Moment" type="Label" parent="Clock/Box/Text"]
 layout_mode = 2
 text = "Amanecer"
-
-[node name="Hotbar" type="PanelContainer" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_top = -4.0
-offset_bottom = -4.0
-grow_horizontal = 2
-grow_vertical = 0
-
-[node name="Rows" type="VBoxContainer" parent="Hotbar"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
 ```
 <!-- /código -->
 
-En `scripts/hud.gd`, `show_amount` pone los dos números de un material, el total
-de arriba y el `n/10` de abajo, y hace destellar (`_flash`) sólo el que ha
-cambiado: un número que cambia en una esquina es fácil de perder de vista
+En `scripts/hud.gd`, `show_amount` pone el número de un material, el `n/10` de la
+bolsa, y lo hace destellar (`_flash`) sólo si ha cambiado: un número que cambia en una esquina es fácil de perder de vista
 mientras miras a tus pies. `deny_bag` es la negativa de la bolsa llena: el mismo
 sonido que todas, y el destello rojo en el contador de la bolsa, porque lo que
 falla es la bolsa.
@@ -458,17 +393,11 @@ falla es la bolsa.
 const GAIN := Color(2.0, 1.8, 0.6)
 const SHORT := Color(2.0, 0.6, 0.5)
 
-@onready var _counts := {
-	&"wood": $Panel/Box/Counters/Wood/Count,
-	&"stone": $Panel/Box/Counters/Stone/Count,
-	&"herb": $Panel/Box/Counters/Herb/Count,
-	&"fish": $Panel/Box/Counters/Fish/Count,
-}
 @onready var _bag := {
-	&"wood": $Hotbar/Rows/Bag/Wood/Count,
-	&"stone": $Hotbar/Rows/Bag/Stone/Count,
-	&"herb": $Hotbar/Rows/Bag/Herb/Count,
-	&"fish": $Hotbar/Rows/Bag/Fish/Count,
+	&"wood": $Panel/Box/Bag/Wood/Count,
+	&"stone": $Panel/Box/Bag/Stone/Count,
+	&"herb": $Panel/Box/Bag/Herb/Count,
+	&"fish": $Panel/Box/Bag/Fish/Count,
 }
 @onready var _energy: EnergyBar = $Panel/Box/Energy
 
@@ -477,13 +406,9 @@ func use_sound(sound: Sound) -> void:
 	...
 
 
-## How much of something you have, bag and stores together, and how much of it
-## is in the bag, out of `most`. Each flashes only when it changed, so putting
-## wood in the store lights the bag and leaves the corner alone.
-func show_amount(resource: StringName, amount: int, carried: int, most: int) -> void:
-	if _counts[resource].text != str(amount):
-		_flash(_counts[resource], GAIN)
-	_counts[resource].text = str(amount)
+## How much of something is in the bag, out of `most`. It flashes only when it
+## changed.
+func show_amount(resource: StringName, carried: int, most: int) -> void:
 	var bag := "%d/%d" % [carried, most]
 	if _bag[resource].text != bag:
 		_flash(_bag[resource], GAIN)
@@ -514,11 +439,11 @@ func _flash(label: Label, tone: Color) -> void:
 
 En `scripts/main.gd`, `_bag` es la bolsa. `_wire_prop` conecta ahora también la
 señal `gathered` de cada objeto, que hasta ahora no escuchaba nadie. Y en
-`_on_gather_requested`, antes de nada, `_full` pregunta si la bolsa tiene sitio
+`_work`, antes de nada, `_full` pregunta si la bolsa tiene sitio
 para lo que da el objeto (la columna `gives`). Va **antes** de comprobar la
 energía: una negativa no puede costarte nada.
 
-<!-- código: scripts/main.gd _bag _wire_prop _on_gather_requested -->
+<!-- código: scripts/main.gd _bag _wire_prop _work -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -551,17 +476,15 @@ func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
 		_streamer.forget(cell))
 
 
-func _on_gather_requested() -> void:
-	var cell := _player_cell()
-	var at := _target(cell)
+## Works the prop at `at`: a blow, a pull, a stoop, whatever it takes.
+func _work(at: Vector2i) -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
 		return
-
 	# Something beside you rather than under you: turn to it, so the blow lands
 	# where he is looking.
-	if at != cell:
+	if at != _player_cell():
 		_player.face(Grid.cell_to_world(at) - _player.position)
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	# A bag full of what this gives: he reaches for it and cannot. Before the
@@ -598,7 +521,7 @@ func _on_gather_requested() -> void:
 `_full` es la negativa entera: si la bolsa está llena de eso, el jugador hace
 `STRAIN`, salen tres gotas de sudor (`_sweat`, una tras otra y a lados
 alternos) y el contador de la bolsa destella. `_on_gathered` mete en la bolsa lo
-que ha soltado el golpe y actualiza los dos números con `_show_stock`. Que
+que ha soltado el golpe y actualiza su contador con `_show_stock`. Que
 `_full` pregunte antes de empezar el trabajo hace que aquí sólo haya que recortar
 la última brazada: tres troncos de un árbol con dos huecos en la bolsa.
 
@@ -610,9 +533,9 @@ func _tired() -> bool:
 	...
 
 
-## The corner's count of a material and the bag's, from the bag.
+## The corner's count of a material, from the bag.
 func _show_stock(resource: StringName) -> void:
-	_hud.show_amount(resource, _bag.stock()[resource], _bag.carried[resource], Bag.CARRY)
+	_hud.show_amount(resource, _bag.carried[resource], Bag.CARRY)
 
 
 ## Whether the bag has no room for any more of this, and if so, says so: he
@@ -654,10 +577,10 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 
 ## Pruébalo
 
-Pulsa **F5**. Arriba a la izquierda hay cuatro contadores a cero y, debajo, la
-barra de energía con su misma anchura; abajo en el centro, cuatro `0/10`.
+Pulsa **F5**. Arriba a la izquierda, detrás de la bolsa, hay cuatro `0/10` y,
+debajo, la barra de energía con su misma anchura.
 
-Tala un árbol: al caer, los dos contadores de madera destellan y marcan 3.
+Tala un árbol: al caer, el contador de madera destella y marca `3/10`.
 Recoge su tocón: 5. Sigue hasta llegar a 10 y pulsa **E** sobre otro tronco:
 el cavernícola se dobla, le saltan gotas de sudor, el `10/10` destella en rojo y
 no gasta energía. Las piedras y la hierba siguen entrando, cada una con su

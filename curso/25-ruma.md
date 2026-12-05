@@ -15,7 +15,9 @@ es `villager_22.png`. Como los demás maestros tiene `teaches` (la hoguera,
 `Toolkit.FIRE`) y `after: FARMER`, que la hace venir cuando Bruk te ha enseñado la
 azada. Pero no tiene `builds` ni `site`: no te pide ningún edificio. Sin taller
 propio, te enseña y te hace la hoguera allí donde la encuentres, como Ameka y Bruk
-(lección 21, `_bench`).
+(lección 21, `_bench`). Y su oficio es la leña: árboles, tocones y troncos, que
+lleva a la hoguera del claro (quien no tiene edificio deja lo suyo en el fuego,
+`World.HEARTH`), y empieza en cuanto te ha enseñado.
 
 <!-- código: scripts/folk.gd -->
 **`scripts/folk.gd`**
@@ -82,8 +84,9 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
 ## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
-## what they are about, more or less.
+## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
+## less - under `tells`, the same in words. `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -92,30 +95,69 @@ extends RefCounted
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
 ##
-## `comes` and `after` say when a teacher sets off to find you: `&"cama"` the
-## morning after your first night in your own bed, or `after` another teacher
-## has taught you their tool, a little while after.
+## `comes` and `after` say when a teacher sets off to find you: `&"casa"` a
+## little while after your house is finished, or `after` another teacher has
+## taught you their tool, a little while after.
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
+##
+## `works` is their trade, plied once that building is up (or, for one who
+## builds nothing, once they have taught you): what their routine's `trabajar`
+## goes out to do. `props` is what they work at - `Harvestable` kinds, the
+## nearest few to the routine's place - or `water` for somewhere to fish, and
+## neither for a hunter, who works the open ground; `chips` is what flies off
+## each blow (a `Puff` row), `carries` the material they take home (hugged on
+## the way, `laden_of`, and its HUD icon flying in at the door), and `rod` and
+## `spear` what they are seen to work with.
+## Nothing they make is yours: it is a village going about its life.
 const KINDS := {
 	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
 		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
-		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON},
+		"meets": "Soy Ameka. En el agua hay peces, y con una caña puedes sacarlos. Yo sé hacerlas.",
+		"tells": "Los peces se mueven: si dejan de picar, prueba más allá en la orilla.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi pesquero. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado.",
+		"bench": "Aquí te hago una caña cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas rejillas puedes dejar tu pescado. Acércate con él y déjalo {gather}: lo guardado lo puedes gastar en cualquier sitio.",
+		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
+		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	FARMER: {"name": "Bruk", "home": World.VILLAGE[&"granero"] + DOORSTEP,
 		"focus": &"campo", "roam": 5, "says": [&"hoe", &"plot"], "teaches": Toolkit.HOE,
-		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER},
+		"meets": "Soy Bruk. Con una azada abres surcos en la tierra y puedes sembrar.",
+		"tells": "Ara {gather} con la azada, siembra {gather} y espera unos días: la cosecha te da más semillas.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi granero. Entra siempre que quieras: allí te hago azadas, y puedes guardar tus semillas y tu hierba.",
+		"bench": "Aquí te hago una azada cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas tinajas puedes guardar tus semillas y tu hierba. Acércate y déjalas {gather}: lo guardado lo puedes sembrar o gastar en cualquier sitio.",
+		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
+		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
+			"chips": Puff.LEAVES, "carries": &"herb"}},
 	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera.",
+		"bench": "Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y esa pila es para tu madera. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
-		"site": World.VILLAGE[&"carpintería"], "comes": &"cama"},
+		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
+		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
 	MASON: {"name": "Tarsa", "home": World.VILLAGE[&"cantería"] + DOORSTEP,
 		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
+		"meets": "Soy Tarsa. Urko me ha hablado de ti. Con un pico sacarás piedra de las rocas sin dejarte las manos.",
+		"tells": "Trabajo la piedra. Si necesitas otro pico, búscame en la cantería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantería. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra.",
+		"bench": "Aquí te hago un pico cuando lo necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y ese montón es para tu piedra. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
-		"site": World.VILLAGE[&"cantería"], "after": ELDER},
+		"site": World.VILLAGE[&"cantería"], "after": ELDER,
+		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
 	FIREKEEPER: {"name": "Ruma", "home": Vector2i(93, 177), "focus": &"fuego",
-		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER},
+		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
+		"meets": "Soy Ruma, guardo el fuego. Te enseño a hacer una hoguera que puedas llevar contigo.",
+		"tells": "Una hoguera arde una noche. Dormir {gather} junto a ella te devuelve las fuerzas.",
+		"works": {"props": [Harvestable.TREE, Harvestable.STUMP, Harvestable.WOOD],
+			"chips": Puff.WOOD, "carries": &"wood"}},
 }
 
 ## Where somebody who builds lives before their building is up: on the doorstep
@@ -149,12 +191,20 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## What a teacher draws when you first talk to them: the tool, and then what it
-## is made of making it. The bill is the tool's own row, so the pictures and the
-## price cannot disagree.
-static func asking(kind: int) -> Array:
+## What a teacher says when you first talk to them: who they are over the tool,
+## and then what it is made of making it. The bill is the tool's own row, so
+## the words, the pictures and the price cannot disagree.
+static func asking(who: int) -> Array:
+	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	return [[KINDS[who]["meets"], tool],
+		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+
+
+## What they are about, in words and pictures.
+static func telling(who: int) -> Array:
+	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
@@ -163,11 +213,47 @@ static func asking(kind: int) -> Array:
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d.png" % who)
+
+
+## The same walk with what they take home from work in their arms, for the way
+## back (`Villager._carry`): a PixelLab state of the same person, walked with the
+## same template, in the same rows.
+static func laden_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_carry.png" % who)
 ```
 <!-- /código -->
 
-Su rutina la tiene junto a la hoguera del claro al amanecer y al atardecer, y en
-casa el resto del día. Crea `data/rutinas/ruma.txt`:
+Trabaja en la leñera, unos árboles al sur del pueblo: otra línea en
+`data/lugares.txt`.
+
+<!-- código: data/lugares.txt -->
+**`data/lugares.txt`**
+
+```text
+# Lugares con nombre para las rutinas de los aldeanos.
+#
+# Una línea por lugar: un nombre sin espacios y una casilla x,y del mundo.
+# Lo que va detrás de # no cuenta.
+#
+# Las rutinas entienden además «casa», que es la casa de cada aldeano, y una
+# casilla escrita tal cual, como 96,126. Donde despiertas es 89,178, y la
+# hoguera del claro está en 90,178.
+
+hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
+laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+pedregal     81,163     # rocas al norte de la cantería, para Tarsa
+matorral     105,190    # matas al este del granero, para Bruk
+leñera       88,194     # árboles al sur del pueblo, para la leña de Ruma
+```
+<!-- /código -->
+
+Su rutina: haciendo leña en la leñera desde el amanecer, en el corro del fuego al
+atardecer y en casa, durmiendo, desde el anochecer. Crea `data/rutinas/ruma.txt`:
 
 <!-- código: data/rutinas/ruma.txt -->
 **`data/rutinas/ruma.txt`**
@@ -176,10 +262,9 @@ casa el resto del día. Crea `data/rutinas/ruma.txt`:
 # La rutina de Ruma, que cuida el fuego. Mira data/rutinas/ameka.txt para lo
 # que significa cada cosa.
 
-Amanecer:   hoguera    quieto
-Mediodía:   casa       pasear
-Atardecer:  hoguera    quieto
-Medianoche: casa       quieto
+Amanecer:   leñera     trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
@@ -201,7 +286,7 @@ herramienta: lo que llevas es leña para un hogar, y deja de ser tuya ahí. Desp
 del gesto, `_place_fire` hace el resto. Esa función ya existe desde la lección 15
 y es la misma que pone la hoguera del claro: añade el `Campfire` a `Entities`,
 quita las flores de la casilla y pone sus piedras como obstáculo. La tecla que la
-llama llega más abajo, con `_on_gather_requested`.
+llama llega más abajo, en `_intent`.
 
 Recuerda que en un bloque de cambios cada función que aparece se sustituye entera;
 `_light_fire` es nueva.
@@ -290,6 +375,22 @@ var _balloon: Speech
 var _asked := {}
 
 
+func _ready() -> void:
+	# Always, so a fire keeps flickering behind the workshop screen. It costs
+	# nothing and a frozen fire under a paused menu looks broken.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Already roaring: nobody saw it catch.
+	if everlasting:
+		_time = float(FRAMES) / FPS
+	_balloon = Speech.new()
+	_balloon.above = ASK_ABOVE
+	add_child(_balloon)
+	_light = NightLight.fire()
+	_light.position = Vector2(0.0, -6.0)
+	_light.visible = lit()
+	add_child(_light)
+
+
 func say(signs: Array) -> void:
 	...
 
@@ -325,6 +426,7 @@ func burn() -> void:
 	if _nights <= 0:
 		# Nothing moves on a cold hearth, so there is nothing to redraw.
 		set_process(false)
+		_light.visible = false
 		queue_redraw()
 
 
@@ -335,6 +437,7 @@ func relight() -> void:
 	_nights = NIGHTS
 	_time = 0.0
 	set_process(true)
+	_light.visible = true
 
 
 ## Back to front, which is the whole of why it reads as a hearth: the light, the
@@ -379,10 +482,15 @@ func _process(_delta: float) -> void:
 		# a tree lights up when it would fell it: otherwise a store is a corner of
 		# a picture you would have to be told about. And it wins over the one
 		# who works here, whose bench is never far from it.
-		_room.store_lit = _storable() != &""
+		_room.store_lit = not _storable().is_empty()
 		if host:
 			host.highlight(not _room.store_lit and _village.ahead(true) == host)
-		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# Quiet while he is talking: the two balloons hang in the same place.
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -390,6 +498,10 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
@@ -416,7 +528,10 @@ func _process(_delta: float) -> void:
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
 		var shown := building == _showing
-		building.ask(shown or not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it,
 		# and while the camera has gone over to show it to you.
 		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
@@ -450,9 +565,11 @@ func _fire_near(cell: Vector2i) -> Campfire:
 ##
 ## This is the one rule the night got: time no longer hands your energy back and
 ## neither does lying down on bare ground. A fire has to be burning next to you,
-## it burns one of its nights for the trouble, and a roof over the two of you is
-## what makes the difference between waking up whole and waking up most of the
-## way there.
+## and it burns one of its nights for the trouble. Any fire gives a whole night's
+## sleep, out in the open or on your own hearth: it used to be most of one in the
+## open, and a rule you could only learn by losing to it was a rule that read as
+## the game short-changing you. What the roof gives now is a fire that never has
+## to be carried.
 func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
@@ -469,8 +586,6 @@ func _sleep() -> void:
 		return
 	_resting = true
 
-	var indoors := _indoors or (_house.finished() and _house.inside(_player.position))
-
 	# He sits down, settles, and falls asleep. Only then does the screen go: the
 	# old cut came a third of a second after the key, which read as a teleport.
 	await _player.action_hit
@@ -481,25 +596,16 @@ func _sleep() -> void:
 	_clock.skip_to_dawn()
 	# The hearth burns through the night and is ash by morning.
 	_rooms[House.HOME].lit = false
-	# Never less than you lay down with. A rough night tops you up to what bare
-	# ground allows; it does not take away what an early night had left you.
-	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
+	_energy = MAX_ENERGY
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_resting = false
-	if indoors:
-		# The first night under his own roof. The old man has seen the house go
-		# up, and comes round in the morning, when he steps out.
-		for who: int in Folk.KINDS:
-			if Folk.KINDS[who].get("comes", &"") == &"cama" \
-					and not _village.lessons.has(who):
-				_village.send_for(who)
 ```
 <!-- /código -->
 
 ## Volver a encenderla
 
-Todo pasa por la tecla de acción. En `_on_gather_requested`, antes que nada,
+Todo pasa por la tecla de acción. En `_intent`, antes que los objetos,
 `_cold_fire` busca una hoguera apagada en los dos sitios donde mira `_target`,
 bajo los pies y delante, en el mismo orden. Va antes de los objetos porque en la
 casilla de un fuego no puede haber otra cosa, y antes de lo que llevas en las
@@ -510,8 +616,9 @@ Si no hay ninguna, la tecla sigue la misma regla que con la caña, el surco y la
 azada: cuando no hay nada que trabajar bajo tus pies, dónde estás y lo que llevas
 en las manos deciden qué significa. La rama de las manos vacías gana una pregunta,
 y el orden queda así: junto a un fuego encendido, duermes (`_sleep`, que sigue
-yendo primero); con la hoguera en las manos, `_light_fire` la planta; con la caña
-junto al agua, lanza; sobre un surco abierto, siembra; con la azada, labra. La
+yendo primero); con la hoguera en las manos, `_light_fire` la planta
+(«Encender», la palabra de la hoguera en `Toolkit.KINDS`); con la caña junto al
+agua, pescas; sobre un surco abierto, siembras; con la azada, aras. La
 hoguera va antes que las otras herramientas porque llevarla en las manos no tiene
 otro sentido que ponerla en el suelo; para plantarla, apártate un paso de la que
 ya arde, o la tecla te acostará. Ni dormir, ni pescar, ni sembrar, ni encender un
@@ -525,101 +632,67 @@ al llegar el gesto, suena y prende.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
+		return _intent_indoors()
 	var person := _village.ahead(false)
 	if person:
-		_talk(person)
-		return
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
-	# A ripe plant comes first: it is standing on a cell nothing else can be on,
-	# so there is nothing to be ambiguous about.
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	# A ripe plant: it is standing on a cell nothing else can be on, so there is
+	# nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
 	if crop and crop.ripe():
-		_harvest(cell, crop)
-		return
+		return ["Cosechar", _harvest.bind(cell, crop)]
 	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
 	# on a cell nothing else can be on, and before the tool in your hands, because
 	# lighting a new fire beside a dead one is not what anybody means.
 	var cold := _cold_fire(cell)
 	if cold:
-		_relight(cold)
-		return
-
+		return ["Encender", _relight.bind(cold)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed and the hoe breaks new ground. One key for all of
-		# it, because what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	# Priced with whatever is in your hands, and the tool wears the moment the
-	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both. The right tool also changes how he goes
-	# about it, so what you are holding is finally something you can see rather
-	# than a number you have to remember.
-	var helping := _bag.helping(prop.kind)
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if helping != Toolkit.NONE:
-		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-		action = Toolkit.KINDS[helping]["acts"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-	if helping != Toolkit.NONE:
-		_wear(helping)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The hoguera goes in the ground.
+	if held == Toolkit.FIRE:
+		return [Toolkit.KINDS[held]["verb"], _light_fire.bind(cell)]
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	# An open furrow takes the seed in your hands, and the hoe breaks new ground.
+	if _bag.held == Bag.GRAIN and _tilled.has(cell) and not _crops.has(cell):
+		return ["Sembrar", _sow.bind(cell)]
+	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
+		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	return []
 
 
 func _fire_near(cell: Vector2i) -> Campfire:
@@ -670,3 +743,6 @@ troncos, flecha, fuego), y a su lado ya no puedes dormir. Con dos troncos en la
 bolsa, pulsa **E** junto a él: se agacha, el fuego vuelve a prender y el bocadillo
 desaparece; esa noche puedes volver a dormir a su lado. La hoguera del claro, mientras
 tanto, sigue ardiendo como siempre.
+
+Por la mañana, Ruma hace leña en los árboles al sur del pueblo y vuelve con un
+tronco en los brazos, que echa junto a la hoguera del claro.

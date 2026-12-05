@@ -25,6 +25,11 @@ const SPEAR := 5
 ## and still leaves bare hands as a way to work.
 const DISCOUNT := 0.5
 
+## And what it multiplies the yield of each blow by: a tree gives a log a blow
+## to your fists and two to an axe. The tool pays twice - less sweat and more
+## wood - so the first one you make is felt at once.
+const YIELD := 2
+
 ## Everything the six differ in. `costs` is what making one takes out of your
 ## bag, `uses` how many jobs it survives before it breaks, `helps` which
 ## harvestable it halves the energy of — `Harvestable.GONE` for the two that help
@@ -43,33 +48,36 @@ const DISCOUNT := 0.5
 ##
 ## `sign` is its pictogram (`Bubble.GLYPHS`), for when somebody draws it.
 ##
+## `verb` is the action button's word while it is the tool that decides what the
+## key does: a rod in your hands and water near makes the key "Pescar".
+##
 ## Nobody knows how to make any of them to begin with. Each is learnt from a
 ## person: a villager with a `teaches` column in `Folk.KINDS` shows him how, and
 ## after that it is made at their side (`main.gd`'s `_bench`). Which tools he
 ## knows is read off how far those lessons have got (`Village.taught`), so it is
 ## not kept twice.
 const KINDS := {
-	FIRE: {"name": "Hoguera", "costs": {&"wood": 3, &"herb": 1},
+	FIRE: {"name": "Hoguera", "verb": "Encender", "costs": {&"wood": 3, &"herb": 1},
 		"uses": 1, "helps": Harvestable.GONE, "acts": Player.PLANT,
 		"icon": preload("res://assets/ui/icon_fire.png"),
 		"sign": &"fire"},
-	AXE: {"name": "Hacha", "costs": {&"wood": 1, &"stone": 2},
+	AXE: {"name": "Hacha", "verb": "Talar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.TREE, "acts": Player.CHOP,
 		"icon": preload("res://assets/ui/icon_axe.png"),
 		"sign": &"axe"},
-	PICK: {"name": "Pico", "costs": {&"wood": 1, &"stone": 2},
+	PICK: {"name": "Pico", "verb": "Picar", "costs": {&"wood": 1, &"stone": 2},
 		"uses": 30, "helps": Harvestable.ORE, "acts": Player.MINE,
 		"icon": preload("res://assets/ui/icon_pick.png"),
 		"sign": &"pick"},
-	ROD: {"name": "Caña", "costs": {&"wood": 1, &"herb": 1},
+	ROD: {"name": "Caña", "verb": "Pescar", "costs": {&"wood": 1, &"herb": 1},
 		"uses": 25, "helps": Harvestable.GONE, "acts": Player.CAST,
 		"icon": preload("res://assets/ui/icon_rod.png"),
 		"sign": &"rod"},
-	HOE: {"name": "Azada", "costs": {&"wood": 2, &"stone": 2},
+	HOE: {"name": "Azada", "verb": "Arar", "costs": {&"wood": 2, &"stone": 2},
 		"uses": 40, "helps": Harvestable.GONE, "acts": Player.TILL,
 		"icon": preload("res://assets/ui/icon_hoe.png"),
 		"sign": &"hoe"},
-	SPEAR: {"name": "Lanza", "costs": {&"wood": 2, &"stone": 1},
+	SPEAR: {"name": "Lanza", "verb": "Cazar", "costs": {&"wood": 2, &"stone": 1},
 		"uses": 15, "helps": Harvestable.GONE, "acts": Player.THROW,
 		"icon": preload("res://assets/ui/icon_spear.png"),
 		"sign": &"spear"},

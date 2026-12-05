@@ -5,7 +5,10 @@ mirándola. Al terminar esta lección empieza con un cuadro: un cielo de noche, 
 líneas de texto, la cámara que baja por delante de las montañas hasta el páramo y
 se acerca a una hoguera. Esa hoguera se funde con la del juego, a la misma
 anchura y en el mismo punto de la pantalla, y la cámara se aleja mientras él se
-levanta del suelo.
+levanta del suelo. Luego la cámara se va sola hasta el solar vacío de su casa y,
+al volver, él piensa lo primero que hay que hacer: una casa. Y la primera vez que
+se queda sin fuerzas, la cámara le enseña la hoguera del pueblo, la que nunca se
+apaga.
 
 ## Un cuadro, no el mundo
 
@@ -410,6 +413,11 @@ duración. `WAKE` vale 12 y no 10 porque los números 10 y 11 son de dos accione
 que llegan más adelante en el curso; el comentario de las acciones ya habla de
 ellas.
 
+Y una cosa más, que usarán los paseos de cámara de abajo: `still`. Mientras
+vale `true`, el jugador no hace caso de las teclas de andar (la entrada se queda
+en cero) ni de la de acción. Es lo que le deja quieto mientras la cámara está en
+otra parte, enseñando algo.
+
 <!-- código: scripts/player.gd -->
 **`scripts/player.gd`** (cambios)
 
@@ -490,6 +498,80 @@ const ACTIONS := {
 }
 
 
+var _hurry := 1.0
+## Whether the keys are off for a moment while the game shows him something -
+## a tool changing hands, a new building site. He stands, breathing.
+var still := false
+
+
+func _physics_process(delta: float) -> void:
+	if _action != NONE:
+		# Feet planted while working. An action you can stroll out of halfway
+		# through does not read as effort.
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_animate_action(delta)
+		return
+
+	var input := Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
+	).normalized()
+	if still:
+		input = Vector2.ZERO
+
+	var pace := speed * (tired_pace if tired else 1.0)
+	var got_there := false
+	if _goal != NOWHERE:
+		pace *= _hurry
+		# Straight there, through whatever is in the way: the way round a house
+		# is clear by the time there is a house, and a walk the game takes for
+		# you must not be able to get stuck on a tree.
+		var way := _goal - position
+		if way.length() <= pace * delta:
+			position = _goal
+			_goal = NOWHERE
+			input = Vector2.ZERO
+			got_there = true
+		else:
+			input = way.normalized()
+			position += input * pace * delta
+	else:
+		velocity = input * pace
+		move_and_slide()
+
+	if input != Vector2.ZERO:
+		_want = heading_of(input)
+	_turn(delta)
+
+	if input == Vector2.ZERO:
+		_walk_time = 0.0
+		_last_step = -1
+		_walk.frame = _walk_row() * _walk.hframes + STANDING
+		_breath_time += delta
+		# A whole pixel or none. At this scale half a pixel is not a smaller
+		# movement, it is a blurred sprite, and the screen is scaled by any
+		# fraction, so nothing downstream would round it back.
+		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
+	else:
+		_breath_time = 0.0
+		_walk.position.y = 0.0
+		# Wind the cycle down with the pace, or a tired caveman would trudge
+		# along scrubbing his legs at full speed.
+		_walk_time += delta * walk_fps * (pace / speed)
+		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
+		_walk.frame = _walk_row() * _walk.hframes + step
+		# Only on the frame it *changes* to a footfall, or a slow tired walk would
+		# fire the same step several frames running.
+		if step != _last_step and step in FOOTFALLS:
+			stepped.emit()
+		_last_step = step
+	# Last, so that whoever was waiting can start an action straight away without
+	# this frame's walking drawing over it.
+	if got_there:
+		arrived.emit()
+
+
 ## How long an action will take, in seconds, chain and all. `main.gd` asks so that
 ## the screen can start fading at the moment he actually falls asleep instead of
 ## at the moment he sits down.
@@ -548,6 +630,13 @@ func _animate_action(delta: float) -> void:
 	# Clamped first, or the hold would wrap round to the start of the row and he
 	# would stand back up to sleep.
 	_act.frame = _frame_of(_action, first + mini(frame, playing - 1) % length)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if walking_to() or still:
+		return
+	if event.is_action_pressed("gather"):
+		gather_requested.emit()
 ```
 <!-- /código -->
 
@@ -565,17 +654,113 @@ Luego un `Tween` en paralelo lleva el zoom a 1 y el `offset` a cero en
 fundido no se mueve nada a ningún lado, y en ese instante es una sola hoguera
 vista de dos maneras. Después la cámara se aleja y se vuelve a centrar en él.
 
+## Llevar la cámara a otra parte
+
+Cuando el `Tween` termina (`await tween.finished`), `_wake` hace lo primero que
+hay que hacer en el juego: enseñarle el solar de su casa. Para eso hay una función
+nueva, `_show_place`, que es un paseo de cámara a cualquier sitio:
+
+1. Pone `_handing` a `true` y `_player.still` también: mientras la cámara está
+   fuera no se puede hacer nada, ni con el teclado ni con los botones.
+2. Un `Tween` lleva el `offset` de la cámara hasta el punto que se quiere
+   enseñar, en `SHOW_GO` segundos, y el zoom hasta `zoom` a la vez (`parallel`).
+3. Al llegar llama a `there`, si se le ha dado, para que lo enseñado hable.
+4. Espera `SHOW_HOLD` segundos y, si se le ha dado una línea (`line`), le pide a
+   `Thought` que la piense justo cuando la cámara emprende la vuelta.
+5. Vuelve a `offset` cero y zoom 1 en `SHOW_BACK` segundos, y le devuelve el
+   control.
+
+`_show_site` es el mismo paseo hacia un edificio: apunta al centro de su suelo
+(`House.PLAN`) y, mientras dura, lo apunta en `_showing`. En `_process`, el
+edificio que se está enseñando pide (`ask`) y late (`beckon`) aunque no lleves
+nada para él: si la cámara va hasta allí, que se vea por qué. `_wake` lo llama
+con `PLOT_ZOOM`, un poco más cerca de lo normal, y con la línea `casa`, que es
+la fila nueva de `Thought.HINTS`: madera más piedra, flecha, casa.
+
+## La primera vez que se agota
+
+En la lección 15, `_spend` pensaba `cansado` en cuanto se quedaba sin fuerzas.
+Ahora eso pasa muchas veces en mitad de un golpe o de una vuelta a la obra, que
+no es momento de llevarse la cámara. Así que `_spend` sólo apunta que toca
+(`_hearth_due`), y `_process` lo atiende en cuanto él vuelve a ser suyo: ni
+construyendo, ni enseñándose algo, ni durmiendo, ni andando solo hacia algún
+sitio. Entonces piensa `cansado` y, si era la primera vez, `_show_hearth`
+espera `HEARTH_LEAD` segundos (que se lea que va por él) y lleva la cámara a la
+hoguera del pueblo, donde la propia hoguera dice sobre sí misma para qué sirve:
+fuego más dormir, flecha, lleno. Esté donde esté, es el único fuego que siempre
+puede volver a encontrar. `_hearth_due` no se guarda: lo que se guarda es
+`cansado`, y eso ya dice que ha pasado.
+
+La fila nueva va en `scripts/thought.gd`, la primera de la tabla:
+
+<!-- código: scripts/thought.gd -->
+**`scripts/thought.gd`** (cambios)
+
+```gdscript
+## Every thought the game has, in roughly the order you meet them.
+##
+## Each is thought in pictures, `draws` - `Bubble.GLYPHS`, left to right - and
+## its `text` is only what they mean, for whoever reads this table: he has no
+## words to think them in.
+const HINTS := {
+	&"casa": {"says": "Necesito materiales para hacerme una casa.",
+		"draws": [&"wood", &"plus", &"stone", &"arrow", &"house"]},
+	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
+		"draws": [&"fist", &"arrow", &"wood"]},
+	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
+		"draws": [&"fist", &"arrow", &"stone"]},
+	&"empezar": {"says": "Con estos materiales puedo empezar a construir {gather}.",
+		"draws": [&"bag", &"arrow", &"plot"]},
+	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
+		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
+	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",
+		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
+	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
+		"text": "Durmiendo junto al fuego las recupero todas."},
+	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+		"draws": [&"house"]},
+	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
+		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
+	&"hogar": {"says": "Con un poco de madera enciendo el fuego {gather}.",
+		"draws": [&"wood", &"arrow", &"fire"]},
+	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
+		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"]},
+}
+```
+<!-- /código -->
+
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
+var _building := false
+## Whether something is being shown rather than played - a tool changing hands
+## (`_exchange`), the camera off at a new site (`_show_site`) - and which site.
+var _handing := false
+var _showing: House = null
+## Set the moment he is first spent, and acted on once he is free: the camera
+## goes to the village's hearth to show him where a night's sleep is. Not
+## saved - `cansado` is, and it is what says this has happened.
+var _hearth_due := false
+
+
 func _ready() -> void:
 	...
 
 
+## How long the camera takes to go over to a new building site, how long it
+## stays there, and how long it takes to come back.
+const SHOW_GO := 1.2
+const SHOW_HOLD := 2.0
+const SHOW_BACK := 0.9
+## How long he has been saying he is spent before the camera sets off for the
+## hearth: long enough to read that it is about him.
+const HEARTH_LEAD := 1.5
+
 ## How long the camera takes to pull back from the opening shot's fire to where
-## it stays.
+## it stays, and how close it then goes in on the plot his house goes on.
 const OPENING_OUT := 3.0
+const PLOT_ZOOM := 1.6
 
 
 ## The first morning: the opening shot, then he is asleep beside the hearth and
@@ -606,6 +791,141 @@ func _wake() -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
+	await tween.finished
+	# Then the first thing there is to do: the camera goes in on the empty plot,
+	# and on the way back he says what it wants.
+	_show_site(_house, PLOT_ZOOM, &"casa")
+
+
+func _process(_delta: float) -> void:
+	if _crossing:
+		return
+	if _indoors:
+		if _room.leaving(_player.position):
+			_go_out()
+			return
+		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
+		return
+	if not _building:
+		for building: House in _all:
+			if building.at_door(_player.position):
+				_go_in(building)
+				return
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
+	var cell := _player_cell()
+	_aim(cell)
+	_see_through(cell)
+	# A burning fire, the first time you come back to one, says over itself what
+	# a night beside it is worth - the fire's to explain, not his to think.
+	var beside: Campfire = null
+	for fire: Campfire in _fires.values():
+		if fire.position.distance_to(_player.position) < FIRE_ASKS:
+			beside = fire
+	if not beside:
+		_left_fire = true
+	elif _left_fire:
+		var line: Array = _thought.learn(&"junto_al_fuego")
+		if not line.is_empty():
+			beside.say(line)
+	for building: House in _all:
+		# Not while building it: walking round it is walking behind it, and the
+		# roof fading in and out on the way round is not something to watch.
+		building.show_inside(building.covers(cell) and not _building)
+		var wanted := building.needs()
+		var shown := building == _showing
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
+		# The plot nobody has started on pulses while you carry something for it,
+		# and while the camera has gone over to show it to you.
+		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
+			and not _building and _carries_any(wanted))
+
+	# Turning on the spot changes what the key would act on, so it counts as
+	# arriving somewhere new - and it has to, because a solid tree is a tree you
+	# can only ever face. Pressed up against one, your cell never changes again.
+	var look := _player.facing_step()
+	if cell == _cell and look == _look:
+		return
+	_cell = cell
+	_look = look
+	var chunk := _chunk_of(cell)
+	if chunk != _chunk:
+		_chunk = chunk
+		_stream()
+	_notice(cell)
+
+
+func _live() -> Rect2i:
+	...
+
+
+## A building just staked out is somewhere you have not looked yet: the camera
+## goes over to it, lets it pulse and ask for a moment, and comes back. He stands
+## and waits meanwhile, so you are looking at the plot and not at him. `zoom`
+## goes in closer while it is there, and `line` is a `Thought.HINTS` row he says
+## as the camera comes back to him.
+func _show_site(site: House, zoom := 1.0, line := &"") -> void:
+	_showing = site
+	await _show_place(site.position + House.PLAN.get_center(), zoom, line)
+	_showing = null
+
+
+## The camera's trip, to anywhere: over to `at`, a hold, and back to him, with
+## input off throughout. `line` is said as it turns back; `there` is called on
+## arriving, for whatever is shown to speak up.
+func _show_place(at: Vector2, zoom := 1.0, line := &"", there := Callable()) -> void:
+	_handing = true
+	_player.still = true
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera, "offset", at - _player.position, SHOW_GO)
+	tween.parallel().tween_property(camera, "zoom", Vector2.ONE * zoom, SHOW_GO)
+	if there.is_valid():
+		tween.tween_callback(there)
+	tween.tween_interval(SHOW_HOLD)
+	if line != &"":
+		tween.tween_callback(Callable(_thought, &"think").bind(line))
+	tween.tween_property(camera, "offset", Vector2.ZERO, SHOW_BACK)
+	tween.parallel().tween_property(camera, "zoom", Vector2.ONE, SHOW_BACK)
+	await tween.finished
+	_player.still = false
+	_handing = false
+
+
+## The first time he is spent: he says so, and while he says it the camera goes
+## to the village's hearth, which never goes out, and the fire says over itself
+## what it is for. Wherever he is, it is the one fire he can always find again.
+func _show_hearth() -> void:
+	var hearth: Campfire = _fires.get(World.HEARTH)
+	if not hearth or _indoors:
+		return
+	await get_tree().create_timer(HEARTH_LEAD).timeout
+	# He may have walked in a door meanwhile; the hearth will keep.
+	if _indoors or _building or _handing:
+		return
+	await _show_place(hearth.position, PLOT_ZOOM, &"",
+		hearth.say.bind([&"fire", &"plus", &"sleep", &"arrow", &"full"]))
+
+
+func _spend(amount: int) -> void:
+	_energy -= amount
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	# The one place energy leaves is the one place that can notice you are spent.
+	# Only noted here: tiredness lands mid-swing or mid-building, and the walk
+	# to the hearth waits until he is his own again (`_process`).
+	if _tired():
+		_hearth_due = true
 ```
 <!-- /código -->
 
@@ -616,6 +936,13 @@ partida nueva y empieza con la cinemática. Aparece el cielo de noche, las dos l
 de las montañas y el acercamiento a la hoguera del páramo. Al terminar, el cuadro
 se desvanece sobre la hoguera del claro, del mismo tamaño y en el mismo sitio; él
 sigue tumbado un momento, se levanta, y la cámara se aleja hasta el zoom normal.
+Después se va sola hasta el solar de la casa, un poco más cerca, que late y pide;
+al volver, él piensa madera, piedra y una casa. Mientras tanto las teclas no
+hacen nada.
+
+Golpea árboles hasta quedarte sin fuerzas: un momento después de pensarlo, la
+cámara va hasta la hoguera del claro, que dice sobre sí misma que dormir a su
+lado te devuelve las fuerzas, y vuelve contigo.
 Vuelve a empezar y pulsa cualquier tecla en mitad de la cinemática: salta
 directamente al fundido, y la tecla no hace nada en el juego. Cuando en la
 lección 30 lleguen las partidas guardadas, una partida cargada no la verá nunca:

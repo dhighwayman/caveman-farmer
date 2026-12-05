@@ -54,7 +54,9 @@ const WALLS := [
 ## quern. The fishing hut: the baskets of fish (the store), the drying racks, the
 ## fire pit, a pot, the nets, a stump and a bucket. The smokehouse: the racks of
 ## meat along the back wall (the store), the tripod, the fire ring, the hides,
-## the spears and the baskets.
+## the spears and the baskets. The cantina is the hut's picture again, for
+## now: the clay pots at the back are its store, and the hearth is where the
+## cook cooks, always burning.
 const ROOMS := {
 	House.HOME: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
@@ -81,6 +83,10 @@ const ROOMS := {
 		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
 			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
 		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF},
+	House.CANTINA: {"picture": preload("res://assets/interior/hut.png"),
+		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
+			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
+		"store": Rect2(140, 36, 48, 40), "master": Vector2(176, 104), "hearth": Vector2(128, 145)},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
@@ -189,6 +195,12 @@ func master_spot() -> Vector2:
 ## The middle of the store's heap, in the world: where what is put away goes.
 func store_spot() -> Vector2:
 	return position + (ROOMS[kind]["store"] as Rect2).get_center()
+
+
+## The store's heap, in the world, for a spotlight to light.
+func store_rect() -> Rect2:
+	var store: Rect2 = ROOMS[kind]["store"]
+	return Rect2(position + store.position, store.size)
 
 
 ## Whether he is close enough to the store to put something in it.

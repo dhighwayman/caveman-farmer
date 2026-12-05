@@ -3,25 +3,26 @@ extends HBoxContainer
 
 ## A row of slots, built in table order so a slot's position *is* its key.
 ##
-## Used three times without a line changed: the five tools of the quick bar, the
-## four seeds beside them, and the tool half of the workshop's bag. Three
-## placements of one row rather than three widgets, so what you reach for while
-## working and what you look at while crafting can never show different things.
+## Used four times: the empty hands, the tools and the seed of the quick bar, and
+## the tools in the inventory. Placements of one row rather than separate
+## widgets, so what you reach for while working and what you look at in the
+## inventory can never show different things.
 ##
-## `holds` picks the table, and that is the whole difference between the row of
-## tools and the row of seed. Two tables, one row, one set of keys.
+## `holds` picks what the row is of, and that is the whole difference: the
+## tools, a slot each in table order, or a single slot - the hands, or the seed,
+## which is whichever crop the inventory is set to.
 
 signal tool_picked(kind: int)
 
-## Which table this row is for: `ToolSlot.TOOL` or `ToolSlot.SEED`. Exported so
-## the seed row is a checkbox in the scene rather than a second script.
+## What this row is for: `ToolSlot.TOOL`, `HANDS` or `SEED`. Exported so the
+## other two are a setting in the scene rather than a second script.
 @export var holds := ToolSlot.TOOL
 
 var _slots := {}  # kind -> ToolSlot
 
 
 func _ready() -> void:
-	for kind in (Crop.KINDS if holds == ToolSlot.SEED else Toolkit.KINDS):
+	for kind in _kinds():
 		var slot := ToolSlot.new()
 		slot.kind = kind
 		slot.holds = holds
@@ -30,11 +31,24 @@ func _ready() -> void:
 		_slots[kind] = slot
 
 
-## `tools` is kind -> uses left, or crop -> grains in the bag, holding only what
-## you actually have; `held` is the one in your hands.
-##
-## One function for both, because both questions are "how many, and which one is
-## in use" - and the slot does not care which table the number came out of.
+func _kinds() -> Array:
+	if holds == ToolSlot.HANDS:
+		return [Toolkit.NONE]
+	if holds == ToolSlot.SEED:
+		return [Crop.NONE]
+	return Toolkit.KINDS.keys()
+
+
+## `tools` is kind -> uses left, holding only what you actually have; `held` is
+## what is in your hands. The hands' row is the same call with `{NONE: 1}`.
 func show_tools(tools: Dictionary, held: int) -> void:
 	for kind in _slots:
 		_slots[kind].show_tool(tools.get(kind, 0), kind == held)
+
+
+## The seed row's one slot: which crop, how many grains of it, and whether it is
+## in your hands.
+func show_seed(kind: int, grains: int, held: bool) -> void:
+	var slot: ToolSlot = _slots.values()[0]
+	slot.kind = kind
+	slot.show_tool(grains, held)

@@ -5,11 +5,16 @@ CUTS = {
     "scripts/bag.gd": [gone()],
     "scripts/sweat.gd": [gone()],
     "scenes/hud.tscn": [
-        node("Counters", "Panel/Box"), node("Hotbar"),
-        ext("8_fish"), ext("2_wood"), ext("3_stone"), ext("4_herb"),
+        node("Bag", "Panel/Box"),
+        cut('''
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
+'''),
+        ext("13_glyphs"), ext("8_fish"), ext("2_wood"), ext("3_stone"), ext("4_herb"),
     ],
     "scripts/hud.gd": [
-        drop("const GAIN", "const SHORT", "var _counts", "var _bag", "func show_amount",
+        drop("const GAIN", "const SHORT", "var _bag", "func show_amount",
              "func deny_bag", "func _flash"),
     ],
     "scripts/main.gd": [

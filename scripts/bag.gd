@@ -2,7 +2,7 @@ class_name Bag
 extends RefCounted
 
 ## What you have: what is on your back, what is in the stores, the tools you have
-## made and the seeds you carry.
+## made, the seeds you carry, what you harvested and what you have to eat.
 ##
 ## Only the arithmetic. `main.gd` owns one and is the only thing that calls it -
 ## it is still the one place that spends materials, it just does the sums here -
@@ -23,6 +23,9 @@ const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
 ## What a building's store keeps when it keeps seed rather than a material
 ## (`House.KINDS`' `stores`): every crop's grain at once, in `seed_store`.
 const SEEDS := &"seeds"
+## And when it keeps what the field gives besides its seed - the cantina's pots:
+## every crop at once, in `harvest_store`.
+const HARVEST := &"harvest"
 
 ## Material -> how many on your back. Always all five, even at nought, because
 ## the HUD shows all five.
@@ -30,9 +33,13 @@ var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0, &"meat": 0}
 ## Material -> how many put away in a store: the carpentry's log stack, the
 ## stoneyard's blocks, the fish on the racks and the meat in the smokehouse.
 var stored := {}
-## Toolkit kind -> uses left, and which one is in your hands.
+## Toolkit kind -> uses left, and what is in your hands: a tool, nothing
+## (`Toolkit.NONE`, `0` in the quick bar), or a handful of grain (`GRAIN`).
 var tools := {}
 var held := Toolkit.NONE
+## Seed in the hand, of whichever crop `sowing` says: the one thing held that is
+## not a tool. Below `Toolkit.NONE` so it can never be a tool's number.
+const GRAIN := -2
 ## Crop kind -> grains of it in the bag, at most `CARRY` of each like a
 ## material, and which crop the hoe is set to put in the ground. The grain *is*
 ## the seed: sowing spends one and harvesting hands several back. What does not
@@ -40,6 +47,17 @@ var held := Toolkit.NONE
 var seeds := {}
 var seed_store := {}
 var sowing := Crop.NONE
+## Crop kind -> how much of it harvested, the crop itself rather than its seed:
+## what the cook makes dishes of. At most `CARRY` of each in the bag, like seed;
+## the rest goes in the cantina's pots, `harvest_store`, which cooking takes from too.
+var harvest := {}
+var harvest_store := {}
+## Dish kind -> how many cooked and not yet eaten.
+var dishes := {}
+## Errand kind -> how many found and carried, and how many handed over: what the
+## villagers keep of what you brought them, for what they will make of it.
+var finds := {}
+var finds_given := {}
 
 
 ## Everything you have of each material, the bag and the stores together: what
@@ -102,6 +120,8 @@ func take_out(resource: StringName, most: int) -> int:
 func has_for(keeps: StringName) -> bool:
 	if keeps == SEEDS:
 		return not seeds.is_empty()
+	if keeps == HARVEST:
+		return not harvest.is_empty()
 	return carried.get(keeps, 0) > 0
 
 
@@ -115,6 +135,13 @@ func put_away(keeps: StringName) -> int:
 			grains += seeds[kind]
 		seeds.clear()
 		return grains
+	if keeps == HARVEST:
+		var gathered := 0
+		for kind: int in harvest:
+			harvest_store[kind] = harvest_store.get(kind, 0) + harvest[kind]
+			gathered += harvest[kind]
+		harvest.clear()
+		return gathered
 	var amount: int = carried[keeps]
 	carried[keeps] = 0
 	if amount > 0:
@@ -173,6 +200,9 @@ func take_seed(kind: int) -> void:
 		from.erase(kind)
 	if seeds_of(kind) <= 0:
 		sowing = first_seed()
+	# The last grain of everything sown: the hand is empty.
+	if sowing == Crop.NONE and held == GRAIN:
+		held = Toolkit.NONE
 
 
 ## Into the bag, as much as fits. The first seed you ever see is the one the hoe
@@ -198,10 +228,56 @@ func first_seed() -> int:
 	return Crop.NONE
 
 
+## Into the bag, as much of a harvest as fits.
+func give_harvest(kind: int, amount: int) -> void:
+	var room: int = CARRY - harvest.get(kind, 0)
+	if room > 0:
+		harvest[kind] = harvest.get(kind, 0) + mini(amount, room)
+
+
+## Every crop you have, the bag and the cantina's pots together: what the cook
+## checks a dish against.
+func all_harvest() -> Dictionary:
+	var out := {}
+	for kind in Crop.KINDS:
+		var have: int = harvest.get(kind, 0) + harvest_store.get(kind, 0)
+		if have > 0:
+			out[kind] = have
+	return out
+
+
+## Pays a dish's price in crops, out of the bag first and the pots after.
+## Check `enough(all_harvest(), costs)` first.
+func take_harvest(costs: Dictionary) -> void:
+	for kind: int in costs:
+		var rest: int = costs[kind]
+		for from: Dictionary in [harvest, harvest_store]:
+			var taken := mini(rest, from.get(kind, 0))
+			rest -= taken
+			if taken > 0:
+				from[kind] -= taken
+				if from[kind] <= 0:
+					from.erase(kind)
+
+
+## One more of a dish, cooked.
+func cook(kind: int) -> void:
+	dishes[kind] = dishes.get(kind, 0) + 1
+
+
+## One fewer, eaten.
+func eat(kind: int) -> void:
+	dishes[kind] -= 1
+	if dishes[kind] <= 0:
+		dishes.erase(kind)
+
+
 ## The bag for a saved game, under the keys saves have always used.
 func save() -> Dictionary:
 	return {"carried": carried, "stored": stored, "tools": tools, "held": held,
-		"seeds": seeds, "seed_store": seed_store, "sowing": sowing}
+		"seeds": seeds, "seed_store": seed_store, "sowing": sowing,
+		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
+		"finds": finds, "finds_given": finds_given}
 
 
 ## And back.
@@ -213,6 +289,12 @@ func restore(data: Dictionary) -> void:
 	seeds = data["seeds"]
 	seed_store = data["seed_store"]
 	sowing = data["sowing"]
+	# Games saved before the cantina have no harvest in them: nothing yet.
+	harvest = data.get("harvest", {})
+	harvest_store = data.get("harvest_store", {})
+	dishes = data.get("dishes", {})
+	finds = data.get("finds", {})
+	finds_given = data.get("finds_given", {})
 
 
 # --------------------------------------------------------------------------

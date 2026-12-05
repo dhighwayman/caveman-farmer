@@ -17,10 +17,11 @@ game by thinking out loud as he meets it.
 | --- | --- |
 | `WASD` / arrows | Walk |
 | `E` / `F` | Chop, break, pick up or harvest whatever is on it |
-| `1` - `5` | Take a tool from the quick bar, or put it away |
-| `6` - `9` | Choose which grain the next seed comes from |
+| `0` | Empty hands: work bare-handed ("Golpear") |
+| `1` - `6` | Take a tool from the quick bar |
+| `7` | Take seed, of the grain chosen in the inventory |
 | `E` / `F` | With the hoe, break the ground into a furrow |
-| `Space` / `Enter` | Drop a seed into the furrow, of whichever grain is chosen |
+| `E` / `F` | With seed in hand, drop one into the furrow |
 | `E` / `F` | With the rod, cast from the bank where the water ripples |
 | `E` / `F` | With the bonfire, set it down and light it |
 | `B` | Build the shelter one stage, or bridge the water in front of you |
@@ -53,11 +54,12 @@ that went in. That multiplication is the whole reason to clear ground.
 There are four crops, and the grain *is* the seed: wheat, barley, lentils and peas,
 the four founder crops of the actual Neolithic, which between them offer the one
 decision a seed has to offer. Barley is ready in half the time lentils take and
-pays 40% less. Which one the next seed comes from is chosen with `6` to `9`, four
-slots at the end of the quick bar beside the five tools — the same widget reading
-the other table. It used to be a setting in the workshop, which is the wrong place
-for a choice you make while working, three keys deep behind a screen that pauses the
-game.
+pays 40% less. Which one the next seed comes from is a setting, chosen in the
+inventory by clicking its box on a shelf of the same slots (no button: picking
+the grain is choosing it, and it goes into your hand); taking seed up to sow is the choice you make while working, so it is
+one slot at the end of the quick bar, `7`, beside the six tools and after the
+empty hands on `0` — the same widget reading another table. It used to be four
+slots, one per crop: four keys for one job.
 
 The world is covered in things to work: trees (3 hits), ore (4 hits), berry
 bushes, and loose logs and stones. Trees and ore don't hand you anything
@@ -836,7 +838,8 @@ vanishes. It outlines *outwards* and fills after now, which cannot eat itself.
 handed to it by `main.gd` when it opens, because they are `main.gd`'s.
 
 You are the caveman himself, taken from the front row of the walk sheet and drawn
-at his own size. He was a blinking cross first, and a cross is the honest answer
+at three quarters of his size (`YOU`): whole, he towered over the houses, and the
+villagers are at half, so he is still the biggest thing walking. He was a blinking cross first, and a cross is the honest answer
 while the map is flat blocks of colour: a dot the size of the house *is* the house,
 and a cross is the one shape nothing in the world draws. On a painting it is a pen
 mark on a landscape — it says where you are without saying that the thing there is
@@ -1358,8 +1361,11 @@ long one waits for a store.
 **Every building has a room.** `Interior` was the hut's; it is now a table,
 `ROOMS`, one PixelLab `create_room` per building kind, each far from the world
 and from each other (`AT`, `SPACING`). The sheds have no front wall, so their
-door (`House.SHED_DOOR`) is the middle of the open front: walk in under the roof
-and you are in. A teacher's room has its teacher in it, at their bench
+door (`House.SHED_DOOR`) is the whole open front: walk in under the roof
+anywhere and you are in. Two are drawn otherwise and follow their pictures: the
+stoneyard's front is a dry-stone stub and a heap of blocks with a gap between
+(`STONEYARD_WALLS`, `STONEYARD_DOOR`), and the granary is a hut with a real
+doorway, so it has the house's walls and door. A teacher's room has its teacher in it, at their bench
 (`master`), every time you come in - a `Villager` made on entering and dropped on
 leaving, not the one walking round outside, because whoever's house it is should
 be at home when you call. And the bench is where tools are made: the workshop
@@ -1515,7 +1521,7 @@ pictures each rather than six, at ten generations a picture.
 **Seed has a bag limit**, ten of each crop like every material, and the granary
 takes all of it at once; sowing spends from the bag first and the granary after.
 
-**Hunting.** The spear is the sixth tool (keys 1-6, seeds moved to 7-0). With
+**Hunting.** The spear is the sixth tool (keys 1-6, the seed moved to 7). With
 it in hand, `E` throws it at the nearest animal in range - a new PixelLab throw
 for the caveman, a walk carrying it, and the spear flying as a `Handover` - and
 a hit is meat, the fifth material: two off a rabbit, one off a squirrel. A

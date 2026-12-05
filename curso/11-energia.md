@@ -34,7 +34,7 @@ const LOW := Color(0.82, 0.28, 0.24)
 ## `main.gd` reads it as the line where you are *tired*, rather than keeping a
 ## number of its own: a bar that goes red at one threshold while your legs give
 ## out at another would be a bar that lies.
-const WARN := 0.35
+const WARN := 0.12
 
 var _level := 1.0
 
@@ -181,7 +181,7 @@ En `scripts/main.gd`:
 - **`_has_energy`** comprueba si llega y, si no, hace parpadear la barra.
   **`_spend`** es el único sitio por donde sale energía; actualiza el HUD y le
   dice al jugador si está cansado.
-- En **`_on_gather_requested`**, el coste es la columna `energy` del objeto. Se
+- En **`_work`**, el coste es la columna `energy` del objeto. Se
   comprueba **antes** de empezar la acción y se gasta en cuanto empieza. Y
   cansado no puedes golpear (`SWING`), pero sí recoger: lo que impide que el
   cansancio sea un callejón sin salida es que lo ligero sigue funcionando.
@@ -210,17 +210,15 @@ var _veiled := {}
 var _energy := MAX_ENERGY
 
 
-func _on_gather_requested() -> void:
-	var cell := _player_cell()
-	var at := _target(cell)
+## Works the prop at `at`: a blow, a pull, a stoop, whatever it takes.
+func _work(at: Vector2i) -> void:
 	var prop: Harvestable = _streamer.props.get(at)
 	# Asked before paying: a stripped bush must not cost anything to poke at.
 	if not prop or not prop.workable():
 		return
-
 	# Something beside you rather than under you: turn to it, so the blow lands
 	# where he is looking.
-	if at != cell:
+	if at != _player_cell():
 		_player.face(Grid.cell_to_world(at) - _player.position)
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	# Too worn out to swing at anything. Picking things up, planting and fishing

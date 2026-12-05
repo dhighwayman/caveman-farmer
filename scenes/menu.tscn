@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/quit_dialog.tscn" id="2_quit"]
@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/emblem.png" id="4_emblem"]
 [ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="5_help"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="6_jukebox"]
+[ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="7_slots"]
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -80,6 +81,8 @@ text = "Salir"
 [node name="QuitDialog" parent="." instance=ExtResource("2_quit")]
 
 [node name="Instructions" parent="." instance=ExtResource("5_help")]
+
+[node name="Slots" parent="." instance=ExtResource("7_slots")]
 
 [node name="Jukebox" type="Node" parent="."]
 script = ExtResource("6_jukebox")

@@ -33,22 +33,20 @@ extends BoxContainer
 ## the word is what you press with a mouse and the key is how you learn to stop.
 const PADS := {
 	&"do": [
-		{"label": "Actuar", "key": "E", "action": &"gather",
-			"icon": preload("res://assets/ui/icon_act.png")},
-	],
-	&"open": [
 		{"label": "Inventario", "key": "I", "action": &"craft",
 			"icon": preload("res://assets/ui/icon_workshop.png")},
 		{"label": "Mapa", "key": "M", "action": &"map",
 			"icon": preload("res://assets/ui/icon_map.png")},
+		{"label": "Actuar", "key": "E", "action": &"gather",
+			"icon": preload("res://assets/ui/icon_act.png")},
 	],
 }
 
 ## How big a button of each kind is. Both are 30 tall, because both carry a 24
 ## pixel icon: the picture is what you aim at with a mouse and the word is what
 ## tells you which one it is.
-const WIDE := {&"do": 104.0, &"open": 104.0}
-const TALL := {&"do": 30.0, &"open": 30.0}
+const WIDE := {&"do": 120.0}
+const TALL := {&"do": 30.0}
 
 ## Which of the two runs down the screen instead of across it.
 ##
@@ -57,17 +55,54 @@ const TALL := {&"do": 30.0, &"open": 30.0}
 ## Stacking them is not a workaround for that - it is the better shape anyway: the
 ## one you press all day stays under your right hand, and the ones you open things
 ## with are a column you scan rather than a row you read.
-const DOWN := &"open"
+const DOWN := &"do"
 
 ## Which group this row holds. Set it in the scene.
 @export var pad := &"do"
+
+## Action -> its button and its row, for `say` to find.
+var _buttons := {}
+var _keys := {}
 
 
 func _ready() -> void:
 	vertical = pad == DOWN
 	add_theme_constant_override("separation", 4)
 	for key in PADS[pad]:
-		add_child(_build(key))
+		_buttons[key["action"]] = _build(key)
+		_keys[key["action"]] = key
+		add_child(_buttons[key["action"]])
+
+
+## Puts a word on a key's button, and a picture: what pressing it would do right
+## now, or the row's own `label` and icon, faded, when it would do nothing.
+## `main.gd` says which - the button only shows it, so it cannot promise what the
+## key will not do.
+func say(action: StringName, word: String, sign: Texture2D = null) -> void:
+	var button: Button = _buttons.get(action)
+	if not button:
+		return
+	var key: Dictionary = _keys[action]
+	button.text = "%s  %s" % [word if word != "" else key["label"], key["key"]]
+	button.icon = sign if sign else key["icon"]
+	button.modulate.a = 1.0 if word != "" else 0.55
+
+
+## Where a key's button is, in the HUD's coordinates, for a spotlight to leave
+## it lit; empty if this row has no such key.
+func rect_of(action: StringName) -> Rect2:
+	var button: Button = _buttons.get(action)
+	return button.get_global_rect() if button else Rect2()
+
+
+## A line with its keys written in: `{gather}` becomes "(E)", `{map}` "(M)",
+## read off `PADS` so a line that tells you which key to press can never name a
+## different one from the button that presses it.
+static func keyed(text: String) -> String:
+	for group: StringName in PADS:
+		for key: Dictionary in PADS[group]:
+			text = text.replace("{%s}" % key["action"], "(%s)" % key["key"])
+	return text
 
 
 func _build(key: Dictionary) -> Button:

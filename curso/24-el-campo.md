@@ -3,7 +3,8 @@
 El juego se llama como se llama y todavía no se ha sembrado nada. En esta lección
 llega Bruk, el labrador, después de Ameka: te enseña la azada y te pide un granero.
 Con la azada se abren surcos en la llanada y la marisma, las semillas salen de los
-arbustos y se eligen en la barra rápida como una herramienta más, y lo sembrado
+arbustos, se elige cuál sembrar en el inventario y se cogen con una sola tecla de
+la barra rápida, como una herramienta más, y lo sembrado
 madura en días del reloj del juego, no en segundos tuyos. Al cosechar, cada planta
 devuelve varios granos de sí misma.
 
@@ -386,6 +387,11 @@ El granero guarda semillas y no un material, así que `has_for` y `put_away`
 aprenden un caso más: `SEEDS`, que vacía todos los granos de la bolsa en las
 tinajas de una vez.
 
+Y la semilla se puede llevar en la mano: `held` puede ser ahora también `GRAIN`
+(-2, por debajo de `Toolkit.NONE` para que nunca sea el número de una
+herramienta), un puñado del cultivo de `sowing`. Cuando `take_seed` gasta el
+último grano de todo, la mano se queda vacía.
+
 <!-- código: scripts/bag.gd -->
 **`scripts/bag.gd`** (cambios)
 
@@ -398,7 +404,15 @@ const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
 const SEEDS := &"seeds"
 
 
+## Toolkit kind -> uses left, and what is in your hands: a tool, nothing
+## (`Toolkit.NONE`, `0` in the quick bar), or a handful of grain (`GRAIN`).
+var tools := {}
+
+
 var held := Toolkit.NONE
+## Seed in the hand, of whichever crop `sowing` says: the one thing held that is
+## not a tool. Below `Toolkit.NONE` so it can never be a tool's number.
+const GRAIN := -2
 ## Crop kind -> grains of it in the bag, at most `CARRY` of each like a
 ## material, and which crop the hoe is set to put in the ground. The grain *is*
 ## the seed: sowing spends one and harvesting hands several back. What does not
@@ -460,6 +474,9 @@ func take_seed(kind: int) -> void:
 		from.erase(kind)
 	if seeds_of(kind) <= 0:
 		sowing = first_seed()
+	# The last grain of everything sown: the hand is empty.
+	if sowing == Crop.NONE and held == GRAIN:
+		held = Toolkit.NONE
 
 
 ## Into the bag, as much as fits. The first seed you ever see is the one the hoe
@@ -486,16 +503,20 @@ func first_seed() -> int:
 ```
 <!-- /código -->
 
-## Semillas en la barra rápida
+## La semilla en la barra rápida
 
-Elegir qué sembrar tenía que parecerse a elegir qué herramienta llevar, así que las
-semillas van en la barra rápida, a la derecha de las herramientas: cinco
-herramientas en las teclas `1`-`5` y cuatro cultivos en `6`-`9` (las acciones
-`slot_6` a `slot_9` del Input Map). No es un widget nuevo: `ToolSlot` aprende a
-leer una de dos tablas según `holds` (`TOOL` o `SEED`), y `SEED_KEY` desplaza las
-teclas de los cultivos más allá de las herramientas. Una herramienta muestra debajo
-una barra de desgaste; una semilla, un número, porque un puñado de grano no tiene
-un máximo del que ser fracción.
+Coger semilla para sembrar tenía que parecerse a coger una herramienta, así que la
+semilla tiene su hueco en la barra rápida, a la derecha de las herramientas, en la
+tecla `6` (`SEED_KEY`, la acción `slot_6` del Input Map). Un solo hueco, no uno
+por cultivo: **qué** cultivo es un ajuste, que se elige en el inventario, y lo
+que haces mientras trabajas es coger semilla, igual que coges la azada. Cuatro
+huecos de grano junto a las herramientas serían cuatro teclas para un solo
+trabajo.
+
+No es un widget nuevo: `ToolSlot` aprende un `holds` más, `SEED`, y su `kind` es
+el cultivo elegido, que cambia (sin semilla, `Crop.NONE`, una caja vacía). Una
+herramienta muestra debajo una barra de desgaste; la semilla, un número, porque
+un puñado de grano no tiene un máximo del que ser fracción.
 
 Los dos ficheros van enteros:
 
@@ -513,15 +534,15 @@ extends Control
 ## ghost of it when you do not — so the quick bar tells you what `3` will hold
 ## before you have a pick to put there.
 ##
-## It holds either a **tool** or a **seed**, which is one widget with a branch in
-## it rather than two widgets, and that is deliberate: the whole point of putting
-## seed in the quick bar is that choosing what to sow should look exactly like
-## choosing what to swing. Two widgets would drift apart, and the first thing to
-## drift would be the thing that matters.
+## It holds a **tool**, the **seed** or the empty **hands**, which is one widget
+## with a branch in it rather than three widgets, and that is deliberate: the
+## whole point of putting seed and bare hands in the quick bar is that taking
+## them up should look exactly like taking up an axe. Three widgets would drift
+## apart, and the first thing to drift would be the thing that matters.
 ##
-## The seed half exists because the crop you were about to sow used to be chosen
-## in the workshop, three keys deep, and shown as a line of text in the corner.
-## That is a setting, not a choice you make while working.
+## There is one seed slot, not one per crop: which crop is a setting, chosen in
+## the inventory, and having seed in your hands is the choice you make while
+## working. Four boxes of grain beside the tools were four keys for one job.
 
 ## Emitted when the slot is clicked with something in it.
 signal picked(kind: int)
@@ -556,26 +577,32 @@ const FOOT_HEIGHT := 10.0
 const BAR_HEIGHT := 3.0
 const PADDING := 3.0
 
-## Which of the two tables this slot reads: `Toolkit.KINDS` or `Crop.KINDS`.
+## What this slot reads: `Toolkit.KINDS`, nothing at all, or `Crop.KINDS`.
 const TOOL := 0
-const SEED := 1
+const HANDS := 1
+const SEED := 2
 
-## Where the seed keys start. Five tools take `1` to `5`, so the four crops take
-## `6` to `9` - which is why a kind's number can still be its key with two
-## tables sharing one row of keys.
+## The hands' key: the tenth, written `0` the way the keyboard has it, at the
+## start of the row - putting everything down is where you begin.
+const HANDS_KEY := 10
+## The seed's, after the tools: five tools take `1` to `5`, so it is `6`.
 const SEED_KEY := 6
 
-## What this slot is for, and which of the two tables that means. Set both before
-## adding the node to the tree.
+## What this slot is for, and which table that means. Set both before adding the
+## node to the tree; the seed slot's `kind` changes with the crop chosen.
 var kind := Toolkit.NONE
 var holds := TOOL
 
 ## Whether this is a place in the quick bar — which is what puts a key number
 ## over it and a wear bar under it — or just the picture beside a recipe.
 var in_bar := true
+## Whether the key goes over it. Not on the inventory's seed shelf: a box per
+## crop with one key between them, so a `7` over each would be wrong for three.
+var keyed := true
 
-## How many jobs the tool has left, or how many grains of the crop are in the bag.
-## One number either way, which is what lets one slot draw both.
+## How many jobs the tool has left, or how many grains of the crop are in the bag
+## (and one for the hands, which never run out). One number either way, which is
+## what lets one slot draw them all.
 var _uses := 0
 var _held := false
 
@@ -583,7 +610,9 @@ var _held := false
 func _ready() -> void:
 	var height := BOX_HEIGHT
 	if in_bar:
-		height += KEY_HEIGHT + FOOT_HEIGHT + 1.0
+		height += FOOT_HEIGHT + 1.0
+		if keyed:
+			height += KEY_HEIGHT
 	custom_minimum_size = Vector2(WIDTH, height)
 
 
@@ -594,10 +623,14 @@ func show_tool(uses: int, held: bool) -> void:
 	queue_redraw()
 
 
-## The key this slot answers to. Its number in whichever table it reads, shifted
-## past the tools if it is a seed.
+## The key this slot answers to: a tool's number counted from one, or the hands'
+## or the seed's own.
 func key() -> int:
-	return kind + (SEED_KEY if holds == SEED else 1)
+	if holds == HANDS:
+		return HANDS_KEY
+	if holds == SEED:
+		return SEED_KEY
+	return kind + 1
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -609,24 +642,29 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var top := 0.0
-	if in_bar:
+	if in_bar and keyed:
 		top = KEY_HEIGHT
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
 		draw_string(font, Vector2(0.0, font.get_ascent(font_size)),
-			str(key()), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
+			str(key() % 10), HORIZONTAL_ALIGNMENT_CENTER, WIDTH, font_size,
 			FRAME_HELD if _held else KEY)
 
 	var box := Rect2(0.0, top, WIDTH, BOX_HEIGHT)
 	draw_rect(box, BACK_HELD if _held else BACK)
 	draw_rect(box, FRAME_HELD if _held else FRAME, false, 1.0)
 	var faint := 1.0 if _uses > 0 or not in_bar else GHOST
-	if holds == SEED:
-		Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
-	else:
-		Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
+	match holds:
+		HANDS:
+			Bubble.draw_glyph(self, &"fist", box)
+		SEED:
+			# No seed yet: an empty box, the key still over it.
+			if kind != Crop.NONE:
+				Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
+		_:
+			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
 
-	if not in_bar or _uses <= 0:
+	if not in_bar or _uses <= 0 or holds == HANDS:
 		return
 
 	# What is left, under the box. A tool gets a bar and a seed gets a number, and
@@ -652,8 +690,9 @@ func _draw() -> void:
 ```
 <!-- /código -->
 
-`ToolRow` exporta `holds`, así que la fila de semillas es la misma fila con una
-casilla marcada en el inspector, no un segundo script:
+`ToolRow` exporta `holds`, así que el hueco de la semilla es la misma fila con
+otro valor en el inspector, no un segundo script; tiene un solo hueco, como la de
+las manos, y `show_seed` le dice qué cultivo, cuántos granos y si está en la mano:
 
 <!-- código: scripts/tool_row.gd -->
 **`scripts/tool_row.gd`**
@@ -664,25 +703,26 @@ extends HBoxContainer
 
 ## A row of slots, built in table order so a slot's position *is* its key.
 ##
-## Used three times without a line changed: the five tools of the quick bar, the
-## four seeds beside them, and the tool half of the workshop's bag. Three
-## placements of one row rather than three widgets, so what you reach for while
-## working and what you look at while crafting can never show different things.
+## Used four times: the empty hands, the tools and the seed of the quick bar, and
+## the tools in the inventory. Placements of one row rather than separate
+## widgets, so what you reach for while working and what you look at in the
+## inventory can never show different things.
 ##
-## `holds` picks the table, and that is the whole difference between the row of
-## tools and the row of seed. Two tables, one row, one set of keys.
+## `holds` picks what the row is of, and that is the whole difference: the
+## tools, a slot each in table order, or a single slot - the hands, or the seed,
+## which is whichever crop the inventory is set to.
 
 signal tool_picked(kind: int)
 
-## Which table this row is for: `ToolSlot.TOOL` or `ToolSlot.SEED`. Exported so
-## the seed row is a checkbox in the scene rather than a second script.
+## What this row is for: `ToolSlot.TOOL`, `HANDS` or `SEED`. Exported so the
+## other two are a setting in the scene rather than a second script.
 @export var holds := ToolSlot.TOOL
 
 var _slots := {}  # kind -> ToolSlot
 
 
 func _ready() -> void:
-	for kind in (Crop.KINDS if holds == ToolSlot.SEED else Toolkit.KINDS):
+	for kind in _kinds():
 		var slot := ToolSlot.new()
 		slot.kind = kind
 		slot.holds = holds
@@ -691,14 +731,27 @@ func _ready() -> void:
 		_slots[kind] = slot
 
 
-## `tools` is kind -> uses left, or crop -> grains in the bag, holding only what
-## you actually have; `held` is the one in your hands.
-##
-## One function for both, because both questions are "how many, and which one is
-## in use" - and the slot does not care which table the number came out of.
+func _kinds() -> Array:
+	if holds == ToolSlot.HANDS:
+		return [Toolkit.NONE]
+	if holds == ToolSlot.SEED:
+		return [Crop.NONE]
+	return Toolkit.KINDS.keys()
+
+
+## `tools` is kind -> uses left, holding only what you actually have; `held` is
+## what is in your hands. The hands' row is the same call with `{NONE: 1}`.
 func show_tools(tools: Dictionary, held: int) -> void:
 	for kind in _slots:
 		_slots[kind].show_tool(tools.get(kind, 0), kind == held)
+
+
+## The seed row's one slot: which crop, how many grains of it, and whether it is
+## in your hands.
+func show_seed(kind: int, grains: int, held: bool) -> void:
+	var slot: ToolSlot = _slots.values()[0]
+	slot.kind = kind
+	slot.show_tool(grains, held)
 ```
 <!-- /código -->
 
@@ -707,13 +760,13 @@ En `scenes/hud.tscn` añade dos nodos:
 - Un `Label` llamado **`Seed`** dentro de `Panel/Box`, debajo de los contadores,
   con el texto `Sin semillas`: el nombre del cultivo elegido.
 - Un `HBoxContainer` llamado **`Seeds`** dentro de `Hotbar/Rows/Bar`, después de
-  `Slots`, con `scripts/tool_row.gd`, **Holds** a `1` y separación `4`.
+  `Slots`, con `scripts/tool_row.gd`, **Holds** a `2` y separación `4`.
 
 <!-- código: scenes/hud.tscn -->
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -723,6 +776,15 @@ En `scenes/hud.tscn` añade dos nodos:
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_store"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(560, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -737,62 +799,133 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Store" type="HBoxContainer" parent="Panel/Box"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Sign" type="TextureRect" parent="Panel/Box/Store"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_store")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Wood"]
+layout_mode = 2
+texture = ExtResource("2_wood")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Wood"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Stone"]
+layout_mode = 2
+texture = ExtResource("3_stone")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Stone"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Herb"]
+layout_mode = 2
+texture = ExtResource("4_herb")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Herb"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Fish"]
+layout_mode = 2
+texture = ExtResource("8_fish")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Fish"]
 layout_mode = 2
 text = "0"
 vertical_alignment = 1
@@ -858,70 +991,14 @@ grow_vertical = 0
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
 [node name="Bar" type="HBoxContainer" parent="Hotbar/Rows"]
 layout_mode = 2
 theme_override_constants/separation = 10
+
+[node name="Hands" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
+layout_mode = 2
+script = ExtResource("7_row")
+holds = 1
 
 [node name="Slots" type="HBoxContainer" parent="Hotbar/Rows/Bar"]
 layout_mode = 2
@@ -932,7 +1009,7 @@ script = ExtResource("7_row")
 layout_mode = 2
 theme_override_constants/separation = 4
 script = ExtResource("7_row")
-holds = 1
+holds = 2
 
 [node name="Fade" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -945,57 +1022,63 @@ color = Color(0, 0, 0, 0)
 ```
 <!-- /código -->
 
-El HUD dice lo mismo dos veces a propósito: las cuatro casillas responden «qué
-tecla» y la línea `Seed` responde «cuál es ése», porque cuatro montoncitos de color
-se distinguen pero no se pueden nombrar. Hay también un rechazo nuevo:
-`deny_seed` hace destellar las semillas cuando vas a sembrar y no tienes del
-cultivo elegido. Un rechazo señala lo que falta.
+El HUD dice lo mismo dos veces a propósito: el hueco responde «qué tecla» y la
+línea `Seed` responde «cuál es ése», porque un montoncito de color se ve pero no
+se puede nombrar. Un clic en el hueco se reenvía como `tool_picked(Bag.GRAIN)`:
+para `main.gd` coger semilla es coger algo más. Hay también un rechazo nuevo:
+`deny_seed` hace destellar la semilla cuando vas a cogerla o a sembrar y no
+tienes del cultivo elegido. Un rechazo señala lo que falta.
 
 <!-- código: scripts/hud.gd -->
 **`scripts/hud.gd`** (cambios)
 
 ```gdscript
+## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
+## without having to know the HUD's node names: a tool, `Toolkit.NONE` for the
+## hands, `Bag.GRAIN` for the seed.
 signal tool_picked(kind: int)
-signal seed_picked(kind: int)
 
 
-@onready var _bag := {
-	...
+@onready var _stores: Control = $Panel/Box/Store
 @onready var _seed: Label = $Panel/Box/Seed
 
 
-@onready var _hotbar: ToolRow = $Hotbar/Rows/Bar/Slots
+@onready var _hands: ToolRow = $Hotbar/Rows/Bar/Hands
 @onready var _seedbar: ToolRow = $Hotbar/Rows/Bar/Seeds
 
 
 func _ready() -> void:
+	_mission = VBoxContainer.new()
+	_mission.add_theme_constant_override("separation", 2)
+	_mission.hide()
+	_box.add_child(_mission)
 	_hotbar.tool_picked.connect(tool_picked.emit)
-	_seedbar.tool_picked.connect(seed_picked.emit)
+	_hands.tool_picked.connect(tool_picked.emit)
+	_seedbar.tool_picked.connect(func(_crop: int) -> void: tool_picked.emit(Bag.GRAIN))
 
 
 func deny_catch() -> void:
 	...
 
 
-## What is in the bag and which of it you are about to sow, said twice on
-## purpose: four slots in the quick bar you can point at, and the name of the
-## chosen one in the corner.
+## Which seed you would sow and how much of it you have, said twice on purpose:
+## the seed slot in the quick bar, lit when it is in your hands, and its name in
+## the corner.
 ##
 ## Two places for one fact, which is usually the thing this codebase avoids - and
-## here it is right, because they answer different questions. The slots answer
-## "which key", and the four crops shrunk into a 22 pixel box are four coloured
-## heaps that you can tell apart but cannot *name*. The line answers "which one is
-## that", once, for the only one it matters for.
-func show_seeds(seeds: Dictionary, sowing: int) -> void:
-	_seedbar.show_tools(seeds, sowing)
+## here it is right, because they answer different questions. The slot answers
+## "which key", and a crop shrunk into a 22 pixel box is a coloured heap you can
+## see but cannot *name*. The line answers "which one is that".
+func show_seeds(seeds: Dictionary, sowing: int, in_hand: bool) -> void:
+	_seedbar.show_seed(sowing, seeds.get(sowing, 0), in_hand)
 	if sowing == Crop.NONE:
 		_seed.text = "Sin semillas"
 		return
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
 
 
-## Nothing in the bag to put in the furrow. The slots flash as well as the line,
-## because the slots are where you would go to fix it.
+## Nothing in the bag to put in the furrow. The slot flashes as well as the line,
+## because the slot is where you would go to fix it.
 func deny_seed() -> void:
 	if _sound:
 		_sound.play(&"negar")
@@ -1006,8 +1089,13 @@ func deny_seed() -> void:
 ```
 <!-- /código -->
 
-El inventario también enseña las semillas: bajo la mochila, una estantería con una
-fila por cultivo, cuántos granos tienes y un botón para ponerla en la azada. Se
+El inventario también enseña las semillas: bajo la mochila, una estantería con un
+cuadro por cultivo, el mismo `ToolSlot` que el hueco de la semilla de la barra,
+con el grano dibujado y cuántos tienes debajo. Sin botones: pinchar en uno es
+elegirlo, y el elegido se enmarca en dorado y da su nombre al título
+(«Semillas - Lentejas»). Es el único sitio donde se elige qué sembrar, y elegir
+uno te lo pone en la mano. Sobre esos cuadros no va la tecla, porque los cuatro
+comparten el `7`: `ToolSlot` gana `keyed` para no pintarla. Se
 construye en código desde `Crop.KINDS`, igual que las recetas del banco, para que
 un quinto cultivo sea sólo una fila más en la tabla. `show_state` recibe dos
 argumentos más, las semillas y el cultivo elegido, con valores por defecto.
@@ -1017,14 +1105,15 @@ argumentos más, las semillas y el cultivo elegido, con valores por defecto.
 
 ```gdscript
 signal tool_picked(kind: int)
-## Which crop the hoe should be set to sow next.
+## Which crop to sow next: the seed slot of the quick bar holds it from then on.
 signal seed_picked(kind: int)
 ```
 
 **`scripts/craft_menu.gd`** (cambios)
 
 ```gdscript
-var _seed_rows := {}  # Crop kind -> [Label, Button]
+var _seed_slots := {}  # Crop kind -> ToolSlot
+var _seed_title: Label
 var _was_focused: Control = null
 
 
@@ -1033,261 +1122,60 @@ func _ready() -> void:
 	_close.pressed.connect(close)
 	_tools.tool_picked.connect(tool_picked.emit)
 	_build_seeds()
+	_build_missions()
+	_build_tabs()
 
 
 ## Everything on the screen at once, because everything on it comes from the same
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE) -> void:
+		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
+		missions := []) -> void:
+	_show_missions(missions)
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	for kind in _seed_rows:
-		var count: int = seeds.get(kind, 0)
-		_seed_rows[kind][0].text = "%s  %d" % [Crop.KINDS[kind]["name"], count]
-		_seed_rows[kind][0].modulate = Color.WHITE if count > 0 else COST_TONE
-		# Greyed with none of it, and pressed-looking with the hoe already set to
-		# it: the button says both what you can choose and what you chose.
-		_seed_rows[kind][1].disabled = count <= 0 or kind == sowing
-		_seed_rows[kind][1].text = "Puesta" if kind == sowing else "Sembrar"
+	# Ghosted with none of it, framed in gold when it is the one you sow: the
+	# shelf says both what you can choose and what you chose, and its title says
+	# the name the pictures do not.
+	for kind in _seed_slots:
+		_seed_slots[kind].show_tool(seeds.get(kind, 0), kind == sowing)
+	_seed_title.text = "Semillas" if sowing == Crop.NONE \
+		else "Semillas - %s" % Crop.KINDS[sowing]["name"]
 
 
-## The seed shelf: one row per crop, with what you have of it and a button that
-## points the hoe at it.
+func _label(text: String, colour: Color) -> Label:
+	...
+
+
+## The seed shelf: a box per crop, the grain drawn in it and how much you have
+## under it, the same slot the quick bar's seed is. Clicking one is choosing it:
+## it goes into the bar's seed slot and into your hands, with no button to say
+## so, because picking the grain up is what saying so would mean.
 ##
-## Built here rather than laid out in the scene for the same reason the recipes
-## are - `Crop.KINDS` decides how many rows there are, so a fifth crop is a row in
-## a table and nothing else. And it lives in the bag column rather than on the
-## bench because a seed is something you carry, not something you make.
+## Built here rather than laid out in the scene - `Crop.KINDS` decides how many
+## boxes there are, so a fifth crop is a row in a table and nothing else. And it
+## lives in the bag column rather than on the bench because a seed is something
+## you carry, not something you make.
 func _build_seeds() -> void:
-	var title := Label.new()
-	title.text = "Semillas"
-	_bag.add_child(title)
+	_seed_title = Label.new()
+	_bag.add_child(_seed_title)
+	var shelf := HBoxContainer.new()
+	shelf.add_theme_constant_override("separation", 4)
 	for kind in Crop.KINDS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var name_label := Label.new()
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(name_label)
-		var button := Button.new()
-		button.custom_minimum_size.x = 58.0
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		button.pressed.connect(seed_picked.emit.bind(kind))
-		row.add_child(button)
-		_bag.add_child(row)
-		_seed_rows[kind] = [name_label, button]
+		var slot := ToolSlot.new()
+		slot.holds = ToolSlot.SEED
+		slot.kind = kind
+		slot.keyed = false
+		slot.tooltip_text = Crop.KINDS[kind]["name"]
+		slot.picked.connect(seed_picked.emit)
+		shelf.add_child(slot)
+		_seed_slots[kind] = slot
+	_bag.add_child(shelf)
 ```
 <!-- /código -->
-
-Y la pista del pie del inventario, en `scenes/craft_menu.tscn`, dice ahora
-también qué teclas eligen semilla y qué hace falta para sembrar:
-
-<!-- código: scenes/craft_menu.tscn -->
-**`scenes/craft_menu.tscn`**
-
-```ini
-[gd_scene load_steps=10 format=3]
-
-[ext_resource type="Script" path="res://scripts/craft_menu.gd" id="1_craft"]
-[ext_resource type="Script" path="res://scripts/tool_row.gd" id="2_row"]
-[ext_resource type="Script" path="res://scripts/energy_bar.gd" id="3_energy"]
-[ext_resource type="Texture2D" path="res://assets/player_walk.png" id="4_player"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="5_wood"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="6_stone"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="7_herb"]
-[ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
-atlas = ExtResource("4_player")
-region = Rect2(0, 96, 46, 48)
-
-[node name="CraftMenu" type="CanvasLayer"]
-layer = 9
-process_mode = 3
-script = ExtResource("1_craft")
-
-[node name="Dim" type="ColorRect" parent="."]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.6)
-
-[node name="Center" type="CenterContainer" parent="."]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Panel" type="PanelContainer" parent="Center"]
-layout_mode = 2
-
-[node name="Box" type="VBoxContainer" parent="Center/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Title" type="Label" parent="Center/Panel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Inventario"
-horizontal_alignment = 1
-
-[node name="Columns" type="HBoxContainer" parent="Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="Who" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Heading" type="Label" parent="Center/Panel/Box/Columns/Who"]
-layout_mode = 2
-text = "Cavernícola"
-
-[node name="Portrait" type="TextureRect" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(46, 48)
-layout_mode = 2
-texture = SubResource("AtlasTexture_portrait")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Day" type="Label" parent="Center/Panel/Box/Columns/Who"]
-layout_mode = 2
-text = "Día 1"
-
-[node name="Energy" type="Control" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(104, 30)
-layout_mode = 2
-script = ExtResource("3_energy")
-
-[node name="Bag" type="VBoxContainer" parent="Center/Panel/Box/Columns"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Heading" type="Label" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-text = "Mochila"
-
-[node name="Counters" type="VBoxContainer" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Wood" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Wood"]
-layout_mode = 2
-texture = ExtResource("5_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Wood"]
-custom_minimum_size = Vector2(18, 0)
-layout_mode = 2
-text = "0"
-horizontal_alignment = 2
-vertical_alignment = 1
-
-[node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Wood"]
-layout_mode = 2
-text = "madera"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Stone"]
-layout_mode = 2
-texture = ExtResource("6_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Stone"]
-custom_minimum_size = Vector2(18, 0)
-layout_mode = 2
-text = "0"
-horizontal_alignment = 2
-vertical_alignment = 1
-
-[node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Stone"]
-layout_mode = 2
-text = "piedra"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Herb"]
-layout_mode = 2
-texture = ExtResource("7_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Herb"]
-custom_minimum_size = Vector2(18, 0)
-layout_mode = 2
-text = "0"
-horizontal_alignment = 2
-vertical_alignment = 1
-
-[node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Herb"]
-layout_mode = 2
-text = "hierba"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
-custom_minimum_size = Vector2(18, 0)
-layout_mode = 2
-text = "0"
-horizontal_alignment = 2
-vertical_alignment = 1
-
-[node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Fish"]
-layout_mode = 2
-text = "pescado"
-vertical_alignment = 1
-
-[node name="ToolsHeading" type="Label" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-text = "Herramientas"
-
-[node name="Tools" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 4
-script = ExtResource("2_row")
-
-[node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "1-5 coge una herramienta, 6-9 una semilla. Para sembrar hace falta la azada."
-vertical_alignment = 1
-
-[node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
-custom_minimum_size = Vector2(56, 0)
-layout_mode = 2
-text = "Cerrar"
-```
-<!-- /código -->
-
 
 ## La tierra labrada
 
@@ -1634,6 +1522,8 @@ var _tilled := {}
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -1644,6 +1534,10 @@ func _ready() -> void:
 	# Footprints go on the ground, over the grass and under whatever stands on it.
 	_tracks = Tracks.new()
 	_ground.add_child(_tracks)
+	_says = Speech.new()
+	_player.add_child(_says)
+	# What he says out loud the first time.
+	_thought.use_voice(_says)
 	# The flowers stand among everything else, sorted by their base; the ground
 	# decides which there are, and puts them here.
 	var flowers := Node2D.new()
@@ -1666,6 +1560,7 @@ func _ready() -> void:
 	_village.room_for = _room_for_folk
 	_village.open = func(cell: Vector2i) -> bool: return _walkable(cell) and not _blocked(cell)
 	_village.footprint = _footprint
+	_village.kind_at = _prop_kind
 	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)
 	add_child(_village)
 	_streamer.entities = _entities
@@ -1680,6 +1575,7 @@ func _ready() -> void:
 		return not (_worked.has(cell) or _tilled.has(cell) or _crops.has(cell)
 			or _fires.has(cell) or _covered(cell))
 	_streamer.fires = func() -> Array: return _fires.values()
+	_streamer.moved = func() -> Dictionary: return _fished
 	_streamer.wire = _wire_prop
 	add_child(_streamer)
 	# Under the entities, so he is drawn over the floor.
@@ -1699,12 +1595,15 @@ func _ready() -> void:
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
-	_hud.seed_picked.connect(_sow_with)
 	_craft.tool_picked.connect(_hold)
 	_bench.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
+	_craft.mission_tracked.connect(func(id: int) -> void:
+		_tracking = id
+		_refresh_craft())
 	_show_tools()
 	_show_seeds()
+	_refresh_craft()
 	_wake()
 
 
@@ -1720,10 +1619,15 @@ func _process(_delta: float) -> void:
 		# a tree lights up when it would fell it: otherwise a store is a corner of
 		# a picture you would have to be told about. And it wins over the one
 		# who works here, whose bench is never far from it.
-		_room.store_lit = _storable() != &""
+		_room.store_lit = not _storable().is_empty()
 		if host:
 			host.highlight(not _room.store_lit and _village.ahead(true) == host)
-		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# Quiet while he is talking: the two balloons hang in the same place.
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
 		return
 	if not _building:
 		for building: House in _all:
@@ -1731,6 +1635,10 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
+		_hearth_due = false
+		if _thought.think(&"cansado"):
+			_show_hearth()
 	var cell := _player_cell()
 	_aim(cell)
 	_see_through(cell)
@@ -1754,7 +1662,10 @@ func _process(_delta: float) -> void:
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
 		var shown := building == _showing
-		building.ask(shown or not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(shown or not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it,
 		# and while the camera has gone over to show it to you.
 		building.beckon(shown or building.next_stage() == 0 and building.given.is_empty()
@@ -1817,18 +1728,19 @@ func _walkable(cell: Vector2i) -> bool:
 Ahora, labrar y sembrar. `_sowable` es la pregunta común: que la zona lo admita y
 que no haya nada encima, ni un prop, ni un fuego, ni el suelo de una casa.
 Ninguna de las dos tiene tecla propia: las dos son `gather` (E) cuando no hay
-nada que trabajar bajo los pies, la misma regla que ya sigue la caña. Lo que
-llevas en las manos y lo que pisas deciden qué significa la tecla: junto a un
-fuego encendido, primero que nada, duermes; con la caña junto al agua, lanza; sobre un surco abierto sin nada plantado, siembra
-(`_sow`); con la azada en la mano, labra (`_till`). El surco va antes que la
-azada para que, con la azada todavía en las manos, la segunda pulsación sobre el
-surco que acabas de abrir siembre en vez de no hacer nada.
+nada que trabajar bajo los pies, la misma regla que ya sigue la caña. En
+`_intent`, lo que llevas en las manos y lo que pisas deciden qué significa la
+tecla: junto a un fuego encendido, primero que nada, duermes; con la caña junto
+al agua, pescas; con la semilla en la mano sobre un surco abierto sin nada
+plantado, «Sembrar» (`_sow`); con la azada en la mano, «Arar» (`_till`). Sembrar
+pide la semilla en la mano como labrar pide la azada: abres el surco con la
+azada, pulsas `6` y siembras.
 
 `_sow` pide semilla del cultivo elegido (si no, destellan las semillas) y
 energía, y después de la acción `_place_crop` pone la planta con la hora del
 reloj.
 
-<!-- código: scripts/main.gd _sowable _till _sow _place_crop _on_gather_requested -->
+<!-- código: scripts/main.gd _sowable _till _sow _place_crop _intent -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -1878,10 +1790,9 @@ func _till(cell: Vector2i) -> void:
 ## Drops a seed into the open furrow underfoot. Everything it needs has
 ## somewhere to say so.
 func _sow(cell: Vector2i) -> void:
-	# The seed has to be in a slot you have chosen, which is what the four
-	# boxes at the end of the quick bar are for. It used to be a setting in the
-	# workshop and a line of text in a corner, and a choice you make while working
-	# does not belong three keys deep in a menu.
+	# The seed is the one in your hands (`SEED_KEY`), of the crop chosen in the
+	# inventory: which crop is a setting, but taking seed up to sow is a choice
+	# you make while working, the same as taking up the hoe.
 	if _bag.seeds_of(_bag.sowing) <= 0:
 		_hud.deny_seed()
 		return
@@ -1890,7 +1801,8 @@ func _sow(cell: Vector2i) -> void:
 	_spend(PLANT_ENERGY)
 	var sown := _bag.sowing
 	_bag.take_seed(sown)
-	_show_seeds()
+	# The last grain may have emptied the hand as well as the slot.
+	_show_tools()
 
 	await _player.action_hit
 
@@ -1911,106 +1823,83 @@ func _place_crop(cell: Vector2i, kind: int, sown: float) -> void:
 
 
 func _on_gather_requested() -> void:
+	...
+
+
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
+		return _intent_indoors()
 	var person := _village.ahead(false)
 	if person:
-		_talk(person)
-		return
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
-	# A ripe plant comes first: it is standing on a cell nothing else can be on,
-	# so there is nothing to be ambiguous about.
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	# A ripe plant: it is standing on a cell nothing else can be on, so there is
+	# nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
 	if crop and crop.ripe():
-		_harvest(cell, crop)
-		return
+		return ["Cosechar", _harvest.bind(cell, crop)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, an open furrow takes a seed and the hoe
-		# breaks new ground. One key for all of it, because what he can do is
-		# always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	# Priced with whatever is in your hands, and the tool wears the moment the
-	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both. The right tool also changes how he goes
-	# about it, so what you are holding is finally something you can see rather
-	# than a number you have to remember.
-	var helping := _bag.helping(prop.kind)
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if helping != Toolkit.NONE:
-		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-		action = Toolkit.KINDS[helping]["acts"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-	if helping != Toolkit.NONE:
-		_wear(helping)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	# An open furrow takes the seed in your hands, and the hoe breaks new ground.
+	if _bag.held == Bag.GRAIN and _tilled.has(cell) and not _crops.has(cell):
+		return ["Sembrar", _sow.bind(cell)]
+	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
+		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	return []
 ```
 <!-- /código -->
 
-En `_on_gather_requested` el cultivo maduro va primero: está en una casilla en la
-que no puede haber nada más, así que no hay ambigüedad. `_harvest` lo arranca y
+En `_intent`, el cultivo maduro va antes que los objetos, con la palabra
+«Cosechar»: está en una casilla en la que no puede haber nada más, así que no hay
+ambigüedad. `_harvest` lo arranca y
 devuelve sus granos a la bolsa; si ya llevas diez de ese cultivo, se niega antes
 de gastar nada, con el mismo gesto de esfuerzo que la bolsa llena de la lección 12.
 El surco se queda, así que el siguiente grano entra directamente.
 
 `_on_gathered` reparte la semilla de los arbustos, `_sow_with` cambia el cultivo
-elegido (desde las teclas `6`-`9`, la barra o el inventario) y se niega en voz alta si
-no tienes de ése, porque una tecla que no hace nada parece una tecla sin asignar.
+elegido desde el inventario y te pone un puñado en la mano, y se niega en voz alta
+si no tienes de ése, porque un botón que no hace nada parece roto. En
+`_unhandled_input`, la tecla `SEED_KEY` entra en el diccionario de teclas con
+`Bag.GRAIN`; `_hold` la acepta, o se niega con `deny_seed` si no hay semilla.
+`_show_tools` llama también a `_show_seeds`, porque el hueco de la semilla se
+ilumina cuando la tienes en la mano, y al jugador le dice que con grano en la
+mano se anda con las manos vacías (`maxi(_bag.held, Toolkit.NONE)`).
 `_aim` ilumina un cultivo maduro como ilumina un árbol, y `_refresh_craft` le pasa
 las semillas al inventario.
 
-<!-- código: scripts/main.gd _harvest _give_seed _on_gathered _sow_with _show_seeds _unhandled_input _aim _refresh_craft -->
+<!-- código: scripts/main.gd _harvest _give_seed _on_gathered _sow_with _show_seeds _unhandled_input _hold _show_tools _aim _refresh_craft -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -2028,17 +1917,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_craft.open()
 		get_viewport().set_input_as_handled()
 		return
-	# Nine slots and nine keys, out of two tables. A kind's number is still its
-	# key; the crops are simply shifted past the tools, which is what `SEED_KEY`
-	# says and what the slots draw.
+	# A key for each thing the hands can hold: `0` for nothing, a tool's number
+	# plus one for the tool, and `SEED_KEY` for the seed - whichever crop the
+	# inventory is set to, so one key however many crops there are.
+	var keys := {"slot_%d" % ToolSlot.HANDS_KEY: Toolkit.NONE,
+		"slot_%d" % ToolSlot.SEED_KEY: Bag.GRAIN}
 	for kind in Toolkit.KINDS:
-		if event.is_action_pressed("slot_%d" % (kind + 1)):
-			_hold(kind)
-			get_viewport().set_input_as_handled()
-			return
-	for crop in Crop.KINDS:
-		if event.is_action_pressed("slot_%d" % (crop + ToolSlot.SEED_KEY)):
-			_sow_with(crop)
+		keys["slot_%d" % (kind + 1)] = kind
+	for key: String in keys:
+		if event.is_action_pressed(key):
+			_hold(keys[key])
 			get_viewport().set_input_as_handled()
 			return
 
@@ -2080,7 +1968,7 @@ func _aim(cell: Vector2i) -> void:
 		_lit.highlight(true)
 
 
-func _on_gather_requested() -> void:
+func _work(at: Vector2i) -> void:
 	...
 
 
@@ -2118,27 +2006,58 @@ func _give_seed(kind: int, amount: int) -> void:
 	_show_seeds()
 
 
-## Chooses which crop the next seed comes from.
+## Chooses, in the inventory, which crop the next seed comes from, and puts a
+## handful of it in your hands: choosing what to sow is about to sow it.
 ##
-## Refuses out loud rather than silently, because a key that does nothing is
-## indistinguishable from a key that is not bound: pressing `7` with no barley in
-## the bag has to say *no barley* and not *no such key*.
+## Refuses out loud rather than silently, because a button that does nothing is
+## indistinguishable from one that is broken: picking barley with none in the
+## bag has to say *no barley*.
 func _sow_with(kind: int) -> void:
 	if _bag.seeds_of(kind) <= 0:
 		_hud.deny_seed()
 		return
 	_bag.sowing = kind
-	_show_seeds()
+	_bag.held = Bag.GRAIN
+	_show_tools()
 	_refresh_craft()
 
 
 func _show_seeds() -> void:
-	_hud.show_seeds(_bag.all_seeds(), _bag.sowing)
+	_hud.show_seeds(_bag.all_seeds(), _bag.sowing, _bag.held == Bag.GRAIN)
+
+
+## Puts something in your hands: a tool, the seed, or nothing (`Toolkit.NONE`,
+## the `0` key) - which is what bare-handed work is done with, so it is a
+## choice of its own rather than pressing a tool's key again to put it down.
+## Reaching for a tool you have not made does nothing at all; for seed you have
+## none of, it says so, like every refusal about seed.
+func _hold(kind: int) -> void:
+	if kind == Bag.GRAIN and _bag.sowing == Crop.NONE:
+		_hud.deny_seed()
+		return
+	if kind >= 0 and not _bag.tools.has(kind):
+		return
+	_bag.held = kind
+	_show_tools()
+	_refresh_craft()
+
+
+func _show_tools() -> void:
+	_hud.show_tools(_bag.tools, _bag.held)
+	# The seed slot lights with the seed in hand, so it hears too.
+	_show_seeds()
+	# Every change of what is in your hands comes through here - picking a tool
+	# up, putting it down, wearing it out, loading a game - so this is the one
+	# place he needs telling what to walk with. A handful of grain is walked
+	# with bare hands.
+	_player.holding = maxi(_bag.held, Toolkit.NONE)
 
 
 func _refresh_craft() -> void:
+	var missions := _missions()
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_bag.all_seeds(), _bag.sowing)
+		_bag.all_seeds(), _bag.sowing, missions)
+	_hud.show_mission(_tracked_mission(missions))
 
 
 ## Into the bag, as much as fits: what does not is left where it fell. The
@@ -2156,59 +2075,75 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 <!-- /código -->
 
 Por último, el granero como almacén: dentro, junto a las tinajas, `E` vacía en ellas
-todos los granos de la bolsa (`Bag.SEEDS`). Se entrega como en los otros almacenes,
-con los brazos tendidos hacia el montón (`Player.GIVE`), pero las semillas no tienen
-dibujo propio, así que no vuela nada: sólo se ven las manos. Lo demás de
-`_act_indoors` (el maestro, el hogar) sigue igual.
+todos los granos de la bolsa (`Bag.SEEDS`) y la hierba que lleves, de una vez. Se
+entrega como en los otros almacenes, con los brazos tendidos hacia el montón
+(`Player.GIVE`), pero las semillas no tienen dibujo propio, así que de ellas no
+vuela nada: sólo la hierba, si la hay. `_storable` y `_store` aprenden la semilla
+(y `_show_seeds` en vez de `_show_stock` para ella), y `_show_round` la dibuja con
+la bolsa; lo demás de `_intent_indoors` (el maestro, el hogar) sigue igual.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
+## The first time in a teacher's finished building, they show you round it:
+## first themselves - what talking to them at their bench is for - and then
+## the store. Every step checks he is still in the room, because he can walk
+## out halfway through.
+func _show_round(building: House, who: int) -> void:
+	if not _thought.first(StringName("dentro_%d" % building.kind)):
+		return
+	var row: Dictionary = Folk.KINDS[who]
+	await get_tree().create_timer(ROUND_LEAD).timeout
+	var host := _village.host
+	if not _indoors or _inside_of != building or not is_instance_valid(host):
+		return
+	host.look_at_cell(_player_cell())
+	host.say([[KeyPad.keyed(row["bench"]), Toolkit.KINDS[row["teaches"]]["sign"]]])
+	# Talking opens the bench, which pauses everything: the store waits for it
+	# to close, and for what they were saying to end.
+	while get_tree().paused or (is_instance_valid(host) and host.voice().busy()):
+		await get_tree().process_frame
+	if not _indoors or _inside_of != building or not is_instance_valid(host):
+		return
+	var signs := (building.row()["stores"] as Array).map(func(keeps: StringName) -> Variant:
+		return &"bag" if keeps == Bag.SEEDS else Handover.ICONS[keeps])
+	host.say([[KeyPad.keyed(row["heap"])] + signs + [&"arrow", &"store"]])
+
+
 ## What the store here would take off you if you pressed the action key now -
-## its material (or seed, in the granary), with you beside its heap and some of
-## it in the bag - or nothing.
-func _storable() -> StringName:
-	var keeps: StringName = _inside_of.row()["stores"]
-	if keeps == &"" or not _bag.has_for(keeps) or not _room.at_store(_player.position):
-		return &""
-	return keeps
+## every one of its materials (seed, in the granary, and herbs) that you have
+## some of in the bag, with you beside its heap - or nothing.
+func _storable() -> Array:
+	if not _room.at_store(_player.position):
+		return []
+	return (_inside_of.row()["stores"] as Array).filter(func(keeps: StringName) -> bool:
+		return _bag.has_for(keeps))
 
 
-## The action key in a room: the store, if you are at it with something for it -
-## what you carry of what it keeps goes onto the heap - or else whoever works
-## here, if you are facing them, or the hearth.
-func _act_indoors() -> void:
-	var keeps := _storable()
-	if keeps != &"":
-		# Handed over like anything else: hands out to the heap, and what goes
-		# on it flies there. Seed has no picture of its own, so only the hands.
-		var heap := _room.store_spot()
-		_player.face(heap - _player.position)
-		if not _player.act(Player.GIVE):
-			return
-		if keeps != Bag.SEEDS:
-			Handover.pay(_entities, {keeps: _bag.carried[keeps]}, _player.position,
-				heap - Handover.HANDS)
-		await _player.action_hit
-		_bag.put_away(keeps)
-		_sound.play(&"recoger")
-		if keeps == Bag.SEEDS:
+## What you carry of what this room keeps, onto its heap - all of it at once,
+## seed and herbs together in the granary. Handed over like anything else:
+## hands out to the heap, and what goes on it flies there. Seed has no picture
+## of its own, so only the hands.
+func _store(keeps: Array) -> void:
+	var heap := _room.store_spot()
+	_player.face(heap - _player.position)
+	if not _player.act(Player.GIVE):
+		return
+	var flying := {}
+	for material: StringName in keeps:
+		if material != Bag.SEEDS:
+			flying[material] = _bag.carried[material]
+	if not flying.is_empty():
+		Handover.pay(_entities, flying, _player.position, heap - Handover.HANDS)
+	await _player.action_hit
+	_sound.play(&"recoger")
+	for material: StringName in keeps:
+		_bag.put_away(material)
+		if material == Bag.SEEDS:
 			_show_seeds()
 		else:
-			_show_stock(keeps)
-		return
-	var person := _village.ahead(true)
-	if person:
-		_talk(person)
-		return
-	# At the hearth: cold, the key lights it; burning, in your own room, you
-	# lie down beside it - the same rule as outside, a fire to sleep by.
-	if _room.at_hearth(_player.position):
-		if not _room.lit:
-			_light_hearth()
-		elif _room.kind == House.HOME:
-			_sleep()
+			_show_stock(material)
 ```
 <!-- /código -->
 
@@ -2230,7 +2165,9 @@ var taken: Callable
 Bruk es una fila nueva en `Folk.KINDS`, `FARMER`, con las mismas columnas que los
 otros maestros: enseña la azada, quiere el granero en `World.VILLAGE[&"granero"]`
 y viene después de Ameka (`after: FISHER`). Su dibujo es `villager_01.png`, porque
-su número es su hoja.
+su número es su hoja. Su oficio es recolectar hierba de las matas (`BUSH`, y
+también las peladas, `PICKED_BUSH`, que vuelven a crecer), con hojas en cada
+golpe.
 
 <!-- código: scripts/folk.gd -->
 **`scripts/folk.gd`**
@@ -2297,8 +2234,9 @@ extends RefCounted
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
 ## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`), because nobody has words yet -
-## what they are about, more or less.
+## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
+## less - under `tells`, the same in words. `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -2307,28 +2245,63 @@ extends RefCounted
 ## tool is made of. Talk to them again with that in your bag and you hand it
 ## over; they make the tool in front of you, and after that you know how.
 ##
-## `comes` and `after` say when a teacher sets off to find you: `&"cama"` the
-## morning after your first night in your own bed, or `after` another teacher
-## has taught you their tool, a little while after.
+## `comes` and `after` say when a teacher sets off to find you: `&"casa"` a
+## little while after your house is finished, or `after` another teacher has
+## taught you their tool, a little while after.
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
 ## doorstep, which is where they have been living rough all along.
+##
+## `works` is their trade, plied once that building is up (or, for one who
+## builds nothing, once they have taught you): what their routine's `trabajar`
+## goes out to do. `props` is what they work at - `Harvestable` kinds, the
+## nearest few to the routine's place - or `water` for somewhere to fish, and
+## neither for a hunter, who works the open ground; `chips` is what flies off
+## each blow (a `Puff` row), `carries` the material they take home (hugged on
+## the way, `laden_of`, and its HUD icon flying in at the door), and `rod` and
+## `spear` what they are seen to work with.
+## Nothing they make is yours: it is a village going about its life.
 const KINDS := {
 	FISHER: {"name": "Ameka", "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
 		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
-		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON},
+		"meets": "Soy Ameka. En el agua hay peces, y con una caña puedes sacarlos. Yo sé hacerlas.",
+		"tells": "Los peces se mueven: si dejan de picar, prueba más allá en la orilla.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi pesquero. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado.",
+		"bench": "Aquí te hago una caña cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas rejillas puedes dejar tu pescado. Acércate con él y déjalo {gather}: lo guardado lo puedes gastar en cualquier sitio.",
+		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
+		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	FARMER: {"name": "Bruk", "home": World.VILLAGE[&"granero"] + DOORSTEP,
 		"focus": &"campo", "roam": 5, "says": [&"hoe", &"plot"], "teaches": Toolkit.HOE,
-		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER},
+		"meets": "Soy Bruk. Con una azada abres surcos en la tierra y puedes sembrar.",
+		"tells": "Ara {gather} con la azada, siembra {gather} y espera unos días: la cosecha te da más semillas.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi granero. Entra siempre que quieras: allí te hago azadas, y puedes guardar tus semillas y tu hierba.",
+		"bench": "Aquí te hago una azada cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y en esas tinajas puedes guardar tus semillas y tu hierba. Acércate y déjalas {gather}: lo guardado lo puedes sembrar o gastar en cualquier sitio.",
+		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
+		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
+			"chips": Puff.LEAVES, "carries": &"herb"}},
 	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera.",
+		"bench": "Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y esa pila es para tu madera. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
-		"site": World.VILLAGE[&"carpintería"], "comes": &"cama"},
+		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
+		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
 	MASON: {"name": "Tarsa", "home": World.VILLAGE[&"cantería"] + DOORSTEP,
 		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
+		"meets": "Soy Tarsa. Urko me ha hablado de ti. Con un pico sacarás piedra de las rocas sin dejarte las manos.",
+		"tells": "Trabajo la piedra. Si necesitas otro pico, búscame en la cantería.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantería. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra.",
+		"bench": "Aquí te hago un pico cuando lo necesites. Háblame {gather} y elige qué fabricar.",
+		"heap": "Y ese montón es para tu piedra. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
-		"site": World.VILLAGE[&"cantería"], "after": ELDER},
+		"site": World.VILLAGE[&"cantería"], "after": ELDER,
+		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
 }
 
 ## Where somebody who builds lives before their building is up: on the doorstep
@@ -2360,12 +2333,20 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## What a teacher draws when you first talk to them: the tool, and then what it
-## is made of making it. The bill is the tool's own row, so the pictures and the
-## price cannot disagree.
-static func asking(kind: int) -> Array:
+## What a teacher says when you first talk to them: who they are over the tool,
+## and then what it is made of making it. The bill is the tool's own row, so
+## the words, the pictures and the price cannot disagree.
+static func asking(who: int) -> Array:
+	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
-	return [[tool], Speech.signs(Toolkit.KINDS[kind]["costs"]) + [&"arrow", tool]]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	return [[KINDS[who]["meets"], tool],
+		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+
+
+## What they are about, in words and pictures.
+static func telling(who: int) -> Array:
+	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,
@@ -2374,11 +2355,45 @@ static func asking(kind: int) -> Array:
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d.png" % who)
+
+
+## The same walk with what they take home from work in their arms, for the way
+## back (`Villager._carry`): a PixelLab state of the same person, walked with the
+## same template, in the same rows.
+static func laden_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_carry.png" % who)
 ```
 <!-- /código -->
 
-Su rutina es corta: pasea por casa por la mañana, por la hoguera por la tarde y
-duerme en casa. Crea `data/rutinas/bruk.txt`:
+Trabaja en el matorral, al este del granero: otra línea en `data/lugares.txt`.
+
+<!-- código: data/lugares.txt -->
+**`data/lugares.txt`**
+
+```text
+# Lugares con nombre para las rutinas de los aldeanos.
+#
+# Una línea por lugar: un nombre sin espacios y una casilla x,y del mundo.
+# Lo que va detrás de # no cuenta.
+#
+# Las rutinas entienden además «casa», que es la casa de cada aldeano, y una
+# casilla escrita tal cual, como 96,126. Donde despiertas es 89,178, y la
+# hoguera del claro está en 90,178.
+
+hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
+laguna       81,195     # la orilla este del lago del pueblo, donde se pesca
+
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+pedregal     81,163     # rocas al norte de la cantería, para Tarsa
+matorral     105,190    # matas al este del granero, para Bruk
+```
+<!-- /código -->
+
+Su rutina es la de todos: a trabajar al matorral desde el amanecer, al corro del
+fuego al atardecer y a dormir al anochecer. Crea `data/rutinas/bruk.txt`:
 
 <!-- código: data/rutinas/bruk.txt -->
 **`data/rutinas/bruk.txt`**
@@ -2387,15 +2402,17 @@ duerme en casa. Crea `data/rutinas/bruk.txt`:
 # La rutina de Bruk, el labrador. Mira data/rutinas/ameka.txt para lo que
 # significa cada cosa.
 
-Amanecer:   casa       pasear
-Tarde:      hoguera    pasear
-Noche:      casa       quieto
+Amanecer:   matorral   trabajar
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
 El granero es otra fila de `House.KINDS`, sobre pilotes, con tres etapas
-(plataforma, paredes y techo), un dibujo por etapa (`granary.png`) y `stores:
-Bag.SEEDS`. El fichero va entero porque cambia mucho:
+(plataforma, paredes y techo), un dibujo por etapa (`granary.png`) y `stores`
+`[Bag.SEEDS, &"herb"]`: las semillas de Bruk y la hierba que él mismo recoge. No es un cobertizo abierto: es una choza con una puerta de verdad,
+así que lleva las paredes y la puerta de la casa (`WALLED_IN`, `DOOR`) y sólo se
+entra por ella. El fichero va entero porque cambia mucho:
 
 <!-- código: scripts/house.gd -->
 **`scripts/house.gd`**
@@ -2597,8 +2614,16 @@ const FISHERY_STAGES := [
 
 ## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.
 const SHED_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2]]
-## The way into a shed: the front middle of its floor.
-const SHED_DOOR := Rect2(-24.0, 44.0, 48.0, 30.0)
+## The way into a shed: the whole front of its floor, between the side walls.
+## It was only the middle, and a shed you could walk into anywhere under its
+## roof without being in its room was a shed with an invisible front wall.
+const SHED_DOOR := Rect2(-60.0, 44.0, 120.0, 30.0)
+## The stoneyard is drawn with a low stone wall across the left of its front and
+## the cut blocks heaped across the right, so those stop you and the way in is
+## the gap between them, read off the picture.
+const STONEYARD_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2],
+	Rect2(-77.0, 64.0, 41.0, 17.0), Rect2(38.0, 64.0, 40.0, 17.0)]
+const STONEYARD_DOOR := Rect2(-36.0, 44.0, 74.0, 30.0)
 
 const HOME := 0
 const WORKSHOP := 1
@@ -2611,36 +2636,40 @@ const FISHERY := 4
 ## pixels down the cell); `walled` the first picture he can hide behind, and
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
-## `chimney` where smoke comes out, or nowhere; `stores` the material its
-## room keeps (`Interior.ROOMS`' `store`), or nothing.
+## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
+## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
+## farmer's herbs with the seed - or nothing.
 ##
-## Every building but the house is a shed with no front wall (the granary has
-## one, but it is a doorway on stilts), so their `door` is not a gap in one: it
-## is the middle of the open front, under the roof, where walking in is going
-## in. `OUTSIDE` is where he comes out of every one.
+## The sheds have no front wall, so their `door` is not a gap in one: it is
+## their whole open front, under the roof, and walking in anywhere is going in.
+## The stoneyard's front is stone wall on one side and block heap on the other,
+## so it is walled at the corners and entered by the gap between
+## (`STONEYARD_WALLS`, `STONEYARD_DOOR`); the granary, a hut on stilts with a
+## real doorway, has the house's walls and door. `OUTSIDE` is where he comes out
+## of every one.
 const KINDS := {
 	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
 		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
 		"walls": WALLED_IN, "door": DOOR, "inside": INSIDE, "chimney": CHIMNEY,
-		"stores": &""},
+		"stores": []},
 	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood"]},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
-		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+		"walls": STONEYARD_WALLS,
+		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone"]},
 	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
-		"base": 176.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": Bag.SEEDS},
+		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
+		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb"]},
 	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
 		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"fish"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"fish"]},
 }
 
 ## How far over the top of the picture its balloon's tail ends, in pixels.
@@ -2676,8 +2705,15 @@ var _rising := 0.0
 var _beckon: Tween
 var _glow := Color.WHITE
 ## The walls' body, and whether it is held open while he builds: the walk round
-## the house starts wherever he pressed the key, which may well be indoors.
+## the house starts wherever he pressed the key, which may be on the plot.
+##
+## Its last shape is the whole floor (`PLAN`), and it is the only one that
+## stops you until the building is finished: a building going up is somewhere
+## you walk round, not into. Its walls came up round you a stage at a time, and
+## between two stages there was nothing to stop you walking in through the gap
+## left for the door and finding yourself walled in when the next one went up.
 var _body: StaticBody2D
+var _site_shape: CollisionShape2D
 var _open := false
 var _time := 0.0
 var _roof := 1.0
@@ -2703,6 +2739,8 @@ func _ready() -> void:
 	_body = StaticBody2D.new()
 	for wall: Rect2 in row()["walls"]:
 		_body.add_child(Grid.box(wall))
+	_site_shape = Grid.box(PLAN)
+	_body.add_child(_site_shape)
 	add_child(_body)
 	_solidify()
 	_asking = Speech.new()
@@ -2725,6 +2763,12 @@ func solid() -> bool:
 	return _built > row()["solid_after"] and not _open
 
 
+## Whether it is going up: something built, not finished, and not being built
+## right now - when the whole floor stops you (`_site_shape`).
+func under_way() -> bool:
+	return _built > 0 and not finished() and not _open
+
+
 ## Holds the walls open while he walks round building, or shuts them again.
 func hold_open(open: bool) -> void:
 	_open = open
@@ -2735,7 +2779,10 @@ func _solidify() -> void:
 	if not _body:
 		return
 	for hold: CollisionShape2D in _body.get_children():
-		hold.set_deferred("disabled", not solid())
+		if hold == _site_shape:
+			hold.set_deferred("disabled", not under_way())
+		else:
+			hold.set_deferred("disabled", not solid() or not finished())
 
 
 ## Whether his feet are in the doorway of a finished house, which is going in.
@@ -2748,11 +2795,9 @@ func inside(at: Vector2) -> bool:
 	return row()["inside"].has_point(at - position)
 
 
-## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for the action key to give it to it. One
-## question for both: when the key's reach was a step and the balloon's was a
-## few, the balloon asked from where the key could not answer, and the stone
-## stayed in the bag.
+## Whether he is close enough for the action key to give it what it wants - a
+## few steps from where it stands. The balloon saying what that is is up from
+## anywhere; this is how near you have to be to answer it.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
@@ -2760,7 +2805,7 @@ func near(at: Vector2) -> bool:
 ## Whether a cell is taken up by the house for someone walking round it: the
 ## cells whose middle is on its floor, once the walls are up.
 func blocks(cell: Vector2i) -> bool:
-	return solid() and PLAN.has_point(Grid.cell_to_world(cell) - position)
+	return (solid() or under_way()) and PLAN.has_point(Grid.cell_to_world(cell) - position)
 
 
 ## Only for the smoke, so only once there is a roof for it to come out of.
@@ -2975,17 +3020,21 @@ const ROOMS := {
 ## Pruébalo
 
 Pulsa **F5**. Recoge hierba de unos cuantos arbustos: más o menos la mitad dan
-también una semilla, y aparece en las casillas de la derecha de la barra con su
+también una semilla, y aparece en el hueco de la derecha de la barra con su
 número debajo. La línea del panel dice cuál está elegida.
 
 Bruk llega cuando Ameka te ha enseñado la caña. Cuando tengas la azada, cógela
 (**5**) y camina por la llanada: la casilla bajo tus pies se marca en verde, y en
-el bosque o la playa en rojo. **E** labra la casilla; otra **E** encima del surco
-siembra en él el cultivo elegido, lleves lo que lleves en las manos. Sin semilla,
-destellan las semillas. Cambia de cultivo con **6**-**9**.
+el bosque o la playa en rojo. **E** labra la casilla. Pulsa **6** para coger
+semilla y **E** encima del surco siembra en él el cultivo elegido. Sin semilla,
+destella el hueco. Abre el inventario (**I**) y elige otro cultivo: el hueco
+cambia, y ya lo tienes en la mano.
 
 Duerme una noche y vuelve: las plantas habrán crecido. Las maduras se mecen y se
 iluminan al acercarte; **E** las cosecha y devuelve varios granos. Con diez de un
 cultivo en la bolsa ya no cabe más: llévalos al granero. Dentro, junto a las
 tinajas, **E** tiende los brazos hacia ellas y los granos pasan de la bolsa al
-almacén.
+almacén, y con ellos la hierba que llevaras.
+
+Con el granero levantado, Bruk sale al matorral, recolecta entre hojas que
+saltan y vuelve a casa con hierba en los brazos.

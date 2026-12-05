@@ -56,12 +56,14 @@ static func throw(parent: Node, picture: Texture2D, from: Vector2, to: Vector2,
 
 ## Everything a price is made of, thrown a piece at a time, and the last piece,
 ## so whoever is waiting knows when it has all arrived (null for nothing).
+## `icons` is what each kind of the price is drawn as: the materials, unless it
+## is a price in crops (`Dish.CROP_ICONS`).
 static func pay(parent: Node, costs: Dictionary, from: Vector2, to: Vector2,
-		delay := REACH) -> Handover:
+		delay := REACH, icons: Variant = ICONS) -> Handover:
 	var last: Handover = null
-	for resource: StringName in costs:
+	for resource: Variant in costs:
 		for i in mini(costs[resource], MOST):
-			last = throw(parent, ICONS[resource], from, to, delay)
+			last = throw(parent, icons[resource], from, to, delay)
 			delay += STAGGER
 	return last
 

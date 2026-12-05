@@ -138,7 +138,7 @@ Esas casillas entran en todas las preguntas que hasta ahora hacía sólo el agua
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-var _reach_key := []
+var _fished := {}
 ## Every bridge laid, for a saved game to carry. `_decks` says where the planks
 ## are; this says how they were laid, which is what drawing them again needs.
 var _bridges: Array[Bridge] = []
@@ -154,6 +154,8 @@ var _resting := false
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -164,6 +166,10 @@ func _ready() -> void:
 	# Footprints go on the ground, over the grass and under whatever stands on it.
 	_tracks = Tracks.new()
 	_ground.add_child(_tracks)
+	_says = Speech.new()
+	_player.add_child(_says)
+	# What he says out loud the first time.
+	_thought.use_voice(_says)
 	# The flowers stand among everything else, sorted by their base; the ground
 	# decides which there are, and puts them here.
 	var flowers := Node2D.new()
@@ -186,6 +192,7 @@ func _ready() -> void:
 	_village.room_for = _room_for_folk
 	_village.open = func(cell: Vector2i) -> bool: return _walkable(cell) and not _blocked(cell)
 	_village.footprint = _footprint
+	_village.kind_at = _prop_kind
 	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)
 	add_child(_village)
 	_streamer.entities = _entities
@@ -201,6 +208,7 @@ func _ready() -> void:
 			or _fires.has(cell) or _covered(cell))
 	_streamer.decked = func(cell: Vector2i) -> bool: return _decks.has(cell)
 	_streamer.fires = func() -> Array: return _fires.values()
+	_streamer.moved = func() -> Dictionary: return _fished
 	_streamer.wire = _wire_prop
 	add_child(_streamer)
 	# Under the entities, so he is drawn over the floor.
@@ -220,12 +228,15 @@ func _ready() -> void:
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
-	_hud.seed_picked.connect(_sow_with)
 	_craft.tool_picked.connect(_hold)
 	_bench.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
+	_craft.mission_tracked.connect(func(id: int) -> void:
+		_tracking = id
+		_refresh_craft())
 	_show_tools()
 	_show_seeds()
+	_refresh_craft()
 	_wake()
 
 
@@ -242,7 +253,7 @@ func _mark_reach(cell: Vector2i) -> void:
 	var spots := []
 	if rod:
 		for step: Vector2i in _around(SHOAL_REACH):
-			if not _decks.has(cell + step) and World.has_shoal(cell + step):
+			if not _decks.has(cell + step) and World.has_shoal(cell + step, _fished):
 				spots.append(Grid.cell_to_world(cell + step))
 	_shoals.show_reach(spots)
 
@@ -287,7 +298,7 @@ func _shoal_by(cell: Vector2i) -> Vector2i:
 	var best := NO_SHOAL
 	var near := 1 << 30
 	for step: Vector2i in _around(SHOAL_REACH):
-		if not _decks.has(cell + step) and World.has_shoal(cell + step) \
+		if not _decks.has(cell + step) and World.has_shoal(cell + step, _fished) \
 				and step.length_squared() < near:
 			best = cell + step
 			near = step.length_squared()
@@ -351,7 +362,7 @@ func stream(live: Rect2i) -> void:
 						and now - fled.get(cell, -Critter.HIDES) >= Critter.HIDES \
 						and untouched.call(cell):
 					homes.append([cell, animal])
-			if not decked.call(cell) and World.has_shoal(cell):
+			if not decked.call(cell) and World.has_shoal(cell, moved.call()):
 				spots.append(Grid.cell_to_world(cell))
 
 	# Animals after props, because a squirrel's tree may be further down the
@@ -366,23 +377,36 @@ func stream(live: Rect2i) -> void:
 			add_fire_wall(fire)
 	shoals.show_spots(spots)
 	entities.move_child(player, -1)
+
+
+## The bubbles again, for the square: a shoal fished out has moved.
+func reshoal(live: Rect2i) -> void:
+	var spots := []
+	var fished: Dictionary = moved.call()
+	for y in range(live.position.y, live.end.y):
+		for x in range(live.position.x, live.end.x):
+			var cell := Vector2i(x, y)
+			if World.watery(cell) and not decked.call(cell) and World.has_shoal(cell, fished):
+				spots.append(Grid.cell_to_world(cell))
+	shoals.show_spots(spots)
 ```
 <!-- /código -->
 
 ## Tender un puente con E
 
 Tender un puente no tiene tecla propia: es otra vez `gather` (E), como construir,
-pescar o sembrar. En `_on_gather_requested` va en el último sitio posible: el
-`else` final de la rama de las manos vacías, cuando no hay nada que trabajar bajo
-los pies, no hay un fuego encendido al lado (que sería dormir), no llevas la
-hoguera, no pescas, no hay surco y no llevas la azada. Es
-lo que queda cuando la tecla no significa ninguna otra cosa, y en una orilla de
-cara al agua casi nunca significa otra cosa. Una obra a medio levantar a tu lado
-gana antes (`_build`), como gana a todo lo demás.
+pescar o sembrar. En `_intent` va en el último sitio posible, con la palabra
+«Puente»: cuando no hay nada que trabajar bajo los pies, no hay un fuego
+encendido al lado (que sería dormir), no llevas la hoguera, no pescas, no hay
+surco y no llevas la azada. Es lo que queda cuando la tecla no significa ninguna
+otra cosa, y en una orilla de cara al agua casi nunca significa otra cosa. Una
+obra a medio levantar a tu lado gana antes (`_build`), como gana a todo lo demás.
 
-`_lay_bridge` prueba los cuatro lados; en una orilla sólo uno tiene agua con tierra
-detrás. Si no hay ninguno, no hace nada: la tecla, lejos del agua y con las manos
-vacías, sigue sin significar nada. Si no puedes pagarlo, la respuesta es el
+`_bridge_from` prueba los cuatro lados y devuelve el primero que tiene agua con
+tierra detrás, como `[tramo, paso]`; en una orilla sólo uno lo tiene. Si no hay
+ninguno, `_intent` no ofrece puente: la tecla, lejos del agua y con las manos
+vacías, sigue sin significar nada. `_lay_bridge` lo vuelve a preguntar al
+pulsar. Si no puedes pagarlo, la respuesta es el
 rechazo. Si puedes, `_place_bridge` lo pone como hijo de `Ground`, por encima
 del suelo y por debajo de las entidades, que es justo donde va un tablero: lo
 pisas y nunca te tapa. Después hay que volver a pasar el `Streamer`
@@ -396,130 +420,125 @@ ninguna. Si cobrara una y fallara la otra, pagarías dos veces lo mismo.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	if _indoors:
-		_act_indoors()
-		return
-	# Somebody in front of you: the key is for them. Before anything on the
-	# ground, because you would not pick a pebble up while somebody is talking
-	# to you.
+		return _intent_indoors()
 	var person := _village.ahead(false)
 	if person:
-		_talk(person)
-		return
-	# With a spear in your hands, an animal in range is what the key is for.
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
 		var prey := _prey()
 		if prey:
-			_hunt(prey)
-			return
+			return [Toolkit.KINDS[Toolkit.SPEAR]["verb"], _hunt.bind(prey)]
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
-	# A ripe plant comes first: it is standing on a cell nothing else can be on,
-	# so there is nothing to be ambiguous about.
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	# A ripe plant: it is standing on a cell nothing else can be on, so there is
+	# nothing to be ambiguous about.
 	var crop: Crop = _crops.get(cell)
 	if crop and crop.ripe():
-		_harvest(cell, crop)
-		return
+		return ["Cosechar", _harvest.bind(cell, crop)]
 	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
 	# on a cell nothing else can be on, and before the tool in your hands, because
 	# lighting a new fire beside a dead one is not what anybody means.
 	var cold := _cold_fire(cell)
 	if cold:
-		_relight(cold)
-		return
-
+		return ["Encender", _relight.bind(cold)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot, so where you are and what is in your hands
-		# decide what that key means: beside a burning fire you lie down to
-		# sleep, the rod casts a line, the hoguera goes in the ground, an open
-		# furrow takes a seed, the hoe breaks new ground, and on a bank with
-		# nothing else to do it lays a bridge. One key for all of it, because
-		# what he can do is always plain from where he is.
-		if _fire_near(cell):
-			_sleep()
-		elif _bag.held == Toolkit.FIRE:
-			_light_fire(cell)
-		elif _bag.held == Toolkit.ROD and _water_near(cell):
-			_cast(cell)
-		elif _tilled.has(cell) and not _crops.has(cell):
-			_sow(cell)
-		elif _bag.held == Toolkit.HOE:
-			_till(cell)
-		else:
-			_lay_bridge(cell)
-		return
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The hoguera goes in the ground.
+	if held == Toolkit.FIRE:
+		return [Toolkit.KINDS[held]["verb"], _light_fire.bind(cell)]
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	# An open furrow takes the seed in your hands, and the hoe breaks new ground.
+	if _bag.held == Bag.GRAIN and _tilled.has(cell) and not _crops.has(cell):
+		return ["Sembrar", _sow.bind(cell)]
+	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
+		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	# On a bank, it lays a bridge.
+	if not _bridge_from(cell).is_empty():
+		return ["Puente", _lay_bridge.bind(cell)]
+	return []
 
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	# Priced with whatever is in your hands, and the tool wears the moment the
-	# swing is paid for rather than when it lands - the same instant the energy
-	# goes, so one refusal covers both. The right tool also changes how he goes
-	# about it, so what you are holding is finally something you can see rather
-	# than a number you have to remember.
-	var helping := _bag.helping(prop.kind)
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if helping != Toolkit.NONE:
-		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
-		action = Toolkit.KINDS[helping]["acts"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-	if helping != Toolkit.NONE:
-		_wear(helping)
 
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+## The shoal at `from` is gone, and comes up somewhere along the water a few
+## cells off, where no shoal is near enough to make two to choose between - or
+## nowhere, if the water is too small for that.
+func _move_shoal(from: Vector2i) -> void:
+	var now := _clock.now()
+	_fished[from] = [false, now]
+	var far := FISH_MOVE.y + World.SHOAL_APART
+	var shoals := []
+	for step: Vector2i in _around(far):
+		if World.has_shoal(from + step, _fished):
+			shoals.append(from + step)
+	var options := []
+	for step: Vector2i in _around(FISH_MOVE.y):
+		var cell := from + step
+		if maxi(absi(step.x), absi(step.y)) < FISH_MOVE.x or not World.on_shoal_line(cell) \
+				or _decks.has(cell):
+			continue
+		if shoals.all(func(other: Vector2i) -> bool:
+				var off: Vector2i = (other - cell).abs()
+				return maxi(off.x, off.y) > World.SHOAL_APART):
+			options.append(cell)
+	if not options.is_empty():
+		_fished[options.pick_random()] = [true, now]
 
 
 func _use(pieces: Array[StringName], done: int, works: int, at: Vector2, spot: Vector2) -> void:
 	...
 
 
-## Lays planks over the water in front of you, if there is water with land
-## beyond it on one of the four sides - on a bank there is only ever one - and
-## you can pay for them; `_pay_for` says so if you cannot.
-func _lay_bridge(cell: Vector2i) -> void:
+## The planks a bridge from here would lay, and which way, as `[span, step]`:
+## water with land beyond it on one of the four sides - on a bank there is only
+## ever one. Empty if there is nowhere to lay one.
+func _bridge_from(cell: Vector2i) -> Array:
 	for step: Vector2i in World.AROUND:
 		var span := Bridge.span(cell, step)
-		if span.is_empty():
-			continue
-		if not _pay_for(Bridge.price(span)):
-			return
-		_place_bridge(span, step)
-		# The walls were built when those cells were still water.
-		_stream()
+		if not span.is_empty():
+			return [span, step]
+	return []
+
+
+## Lays planks over the water in front of you, if you can pay for them;
+## `_pay_for` says so if you cannot.
+func _lay_bridge(cell: Vector2i) -> void:
+	var bridge := _bridge_from(cell)
+	if bridge.is_empty() or not _pay_for(Bridge.price(bridge[0])):
 		return
+	_place_bridge(bridge[0], bridge[1])
+	# The walls were built when those cells were still water.
+	_stream()
 
 
 ## Planks over a span. Shared by laying a bridge and by loading a game that had
@@ -536,7 +555,7 @@ func _place_bridge(span: Array, step: Vector2i) -> void:
 		_decks[deck] = true
 
 
-func _act_indoors() -> void:
+func _store(keeps: Array) -> void:
 	...
 
 

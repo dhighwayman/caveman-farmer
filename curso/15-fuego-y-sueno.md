@@ -3,11 +3,11 @@
 Al terminar esta lección, en el claro arde una hoguera que nunca se apaga, la
 misma junto a la que despiertas. Con **E** a su lado, el cavernícola se tumba, se
 duerme, la pantalla se funde a negro y vuelve con el amanecer del día siguiente
-y la energía recuperada: entera si duermes bajo el techo de tu casa, un 60 % si
-duermes al raso. Sin fuego al lado no hay manera de dormir. Cuando se queda sin
-fuerzas, piensa que le hace falta una hoguera; y la primera vez que vuelve a un
+y la energía recuperada entera. Sin fuego al lado no hay manera de dormir. Cuando se queda sin
+fuerzas, piensa que tiene que dormir junto a una hoguera; de noche el fuego
+alumbra de verdad a su alrededor, y él lleva un poco de luz propia; y la primera vez que vuelve a un
 fuego encendido después de alejarse del primero, es el fuego el que le dice, en
-un bocadillo sobre las llamas, que durmiendo junto a él se recuperan fuerzas.
+un bocadillo sobre las llamas, que durmiendo junto a él se recuperan todas.
 
 ## La hoguera
 
@@ -100,6 +100,8 @@ var everlasting := false
 var _time := 0.0
 ## The balloon over it.
 var _balloon: Speech
+## Its light at night, on only while it burns.
+var _light: NightLight
 
 
 func _ready() -> void:
@@ -112,6 +114,9 @@ func _ready() -> void:
 	_balloon = Speech.new()
 	_balloon.above = ASK_ABOVE
 	add_child(_balloon)
+	_light = NightLight.fire()
+	_light.position = Vector2(0.0, -6.0)
+	add_child(_light)
 
 
 ## Says something over itself, once: a row of pictograms.
@@ -162,6 +167,119 @@ func _glow(breath: float) -> void:
   para qué sirve lo explica él, sobre sí mismo.
 - `process_mode` es *Always* para que siga titilando detrás de los menús que
   pausan el juego.
+- **De noche alumbra.** En `_ready` se cuelga un `NightLight` (abajo), `_light`,
+  un poco por encima de la base. Sólo se ve mientras arde (`lit()`); de momento
+  toda hoguera arde siempre, pero en la lección 25 se apagarán.
+
+## La luz de la noche
+
+La noche es el `CanvasModulate` del reloj (lección 6), que multiplica todo hacia
+abajo. Un círculo naranja dibujado encima no devuelve el color: sólo pone una
+mancha parda en una pantalla oscura. Lo único que devuelve el color es una luz de
+verdad, un `PointLight2D`.
+
+Crea `scripts/night_light.gd`. Es un `PointLight2D` con dos maneras de hacerse:
+`fire()`, cálida, ancha y temblorosa, para las hogueras, y `aura()`, pequeña,
+pálida y quieta, para él, lo justo para verse los pies. `_made` le pone de
+textura un degradado radial (`GradientTexture2D` con `FILL_RADIAL`) del tamaño
+del alcance. Su fuerza no se enciende ni se apaga: en `_process` sigue lo oscuro
+que esté el tinte del reloj (`darkness`, a partir de la luminancia de
+`Clock.tint`), así que a mediodía no es nada y a medianoche es toda, y no hace
+falta avisarle de que cae la noche. `flicker` lo hace temblar con dos senos de
+ritmos distintos.
+
+<!-- código: scripts/night_light.gd -->
+**`scripts/night_light.gd`**
+
+```gdscript
+class_name NightLight
+extends PointLight2D
+
+## Light that only shows in the dark: a fire's pool of it, and the faint aura
+## round him so the ground at his feet is never quite black.
+##
+## A real `PointLight2D` rather than a circle drawn over the ground, because the
+## night is the `Clock`'s `CanvasModulate` multiplying everything down, and only a
+## light gets the colour back - a circle drawn on top would just be a brown
+## smear on a dark screen. Its strength follows how dark the tint is
+## (`darkness`), so it is nothing at noon and all of itself at midnight, and it
+## needs no telling when night falls.
+
+## How bright the tint has to be for there to be no light at all, and how much
+## darker it has to get for the light to be full. Read off `Clock.PHASES`:
+## sunset is still day, dusk is most of the way, night is all of it.
+const DAY_ABOVE := 0.8
+const NIGHT_SPAN := 0.4
+
+## How much it trembles, for a fire: a fraction of its strength, at this pace.
+const FLICKER_PACE := 9.0
+
+var strength := 1.0
+var flicker := 0.0
+var _time := 0.0
+
+
+## A fire's light: warm and wide, and it trembles.
+static func fire() -> NightLight:
+	return _made(120.0, Color(1.00, 0.62, 0.30), 0.8, 0.06)
+
+
+## The aura round him: smaller, paler and steady - enough to see his feet by,
+## nothing like a fire.
+static func aura() -> NightLight:
+	return _made(72.0, Color(0.95, 0.85, 0.70), 0.45, 0.0)
+
+
+static func _made(reach: float, colour: Color, strength: float, flicker: float) -> NightLight:
+	var light := NightLight.new()
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color.WHITE)
+	gradient.set_color(1, Color(1, 1, 1, 0))
+	gradient.add_point(0.4, Color(1, 1, 1, 0.45))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = int(reach * 2.0)
+	texture.height = int(reach * 2.0)
+	light.texture = texture
+	light.color = colour
+	light.strength = strength
+	light.flicker = flicker
+	light.energy = 0.0
+	return light
+
+
+## How dark it is now, from nothing to full night.
+static func darkness() -> float:
+	return clampf((DAY_ABOVE - Clock.tint.get_luminance()) / NIGHT_SPAN, 0.0, 1.0)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	var tremble := 1.0 + flicker * (sin(_time * FLICKER_PACE) + sin(_time * FLICKER_PACE * 1.7)) * 0.5
+	energy = strength * darkness() * tremble
+```
+<!-- /código -->
+
+Los bocadillos (`scripts/speech.gd`) ya deshacen el tinte de la noche por su
+cuenta; con la luz de una hoguera encima se quemarían a blanco. `light_mask = 0`
+en su `_ready` hace que ninguna luz los toque.
+
+<!-- código: scripts/speech.gd -->
+**`scripts/speech.gd`** (cambios)
+
+```gdscript
+func _ready() -> void:
+	# Over everything in the world, whatever the Y sort makes of the speaker.
+	z_as_relative = false
+	z_index = 100
+	# Already undoing the night's tint; a fire's light on top would burn it white.
+	light_mask = 0
+	modulate.a = 0.0
+```
+<!-- /código -->
 
 En `scripts/streamer.gd`, `fires` pregunta qué hogueras hay y `stream` levanta la
 pared de cada una que cae dentro del cuadrado vivo (`add_fire_wall`); el
@@ -263,7 +381,7 @@ lo demás.
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_fish.png" id="8_fish"]
@@ -272,6 +390,11 @@ lo demás.
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/glyphs.png" id="13_glyphs"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -286,64 +409,69 @@ offset_bottom = 4.0
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Counters" type="HBoxContainer" parent="Panel/Box"]
+[node name="Bag" type="HBoxContainer" parent="Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="Wood" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Sign" type="TextureRect" parent="Panel/Box/Bag"]
+layout_mode = 2
+texture = SubResource("AtlasTexture_bag")
+stretch_mode = 3
+
+[node name="Wood" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Wood"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
 texture = ExtResource("2_wood")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Wood"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Wood"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Stone" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Stone" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Stone"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
 texture = ExtResource("3_stone")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Stone"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Stone"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Herb" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Herb"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
 texture = ExtResource("4_herb")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Herb"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
-[node name="Fish" type="HBoxContainer" parent="Panel/Box/Counters"]
+[node name="Fish" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Icon" type="TextureRect" parent="Panel/Box/Counters/Fish"]
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
 texture = ExtResource("8_fish")
 stretch_mode = 3
 
-[node name="Count" type="Label" parent="Panel/Box/Counters/Fish"]
+[node name="Count" type="Label" parent="Panel/Box/Bag/Fish"]
 layout_mode = 2
-text = "0"
+text = "0/10"
 vertical_alignment = 1
 
 [node name="Energy" type="Control" parent="Panel/Box"]
@@ -387,82 +515,6 @@ text = "Día 1"
 [node name="Moment" type="Label" parent="Clock/Box/Text"]
 layout_mode = 2
 text = "Amanecer"
-
-[node name="Hotbar" type="PanelContainer" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_top = -4.0
-offset_bottom = -4.0
-grow_horizontal = 2
-grow_vertical = 0
-
-[node name="Rows" type="VBoxContainer" parent="Hotbar"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Bag" type="HBoxContainer" parent="Hotbar/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Wood" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-texture = ExtResource("2_wood")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Wood"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Stone" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-texture = ExtResource("3_stone")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Stone"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Herb" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-texture = ExtResource("4_herb")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Herb"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
-
-[node name="Fish" type="HBoxContainer" parent="Hotbar/Rows/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Icon" type="TextureRect" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-texture = ExtResource("8_fish")
-stretch_mode = 3
-
-[node name="Count" type="Label" parent="Hotbar/Rows/Bag/Fish"]
-layout_mode = 2
-text = "0/10"
-vertical_alignment = 1
 
 [node name="Fade" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -514,9 +566,12 @@ func blink() -> void:
 ## Un pensamiento y lo que dice el fuego
 
 Dos filas nuevas en `HINTS` de `scripts/thought.gd`: `cansado` (cansado, flecha,
-fuego) y `junto_al_fuego` (fuego, más, sueño, flecha, energía). El rayo del final
-es el mismo que lleva la barra de energía desde la lección 13: lo que el fuego
-devuelve es eso.
+fuego, más, sueño) y `junto_al_fuego` (fuego, más, sueño, flecha, lleno). El último dibujo es
+un rayo dentro de una barra llena: no «algo de energía», sino toda.
+
+`cansado` trae además una columna `says`, la misma idea en palabras, como las
+filas de la lección anterior. Todavía nadie la lee: se piensa en dibujos. En la
+lección 19 él aprenderá a decir en voz alta las filas que la tienen.
 
 `cansado` se piensa, como todo lo de la lección anterior. `junto_al_fuego` no:
 lo dice la hoguera en su bocadillo, porque para qué sirve un fuego es cosa del
@@ -536,12 +591,18 @@ y se guarda con las demás.
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
-	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
-		"text": "No me tengo en pie. Me hace falta una hoguera."},
-	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
-		"text": "Durmiendo junto al fuego recupero fuerzas."},
+	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
+		"draws": [&"fist", &"arrow", &"wood"]},
+	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
+		"draws": [&"fist", &"arrow", &"stone"]},
+	&"empezar": {"says": "Con estos materiales puedo empezar a construir {gather}.",
+		"draws": [&"bag", &"arrow", &"plot"]},
+	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
+		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
+	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",
+		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
+	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
+		"text": "Durmiendo junto al fuego las recupero todas."},
 }
 
 
@@ -562,7 +623,8 @@ func learn(id: StringName) -> Array:
 
 ## Las hogueras en main.gd
 
-Los cambios de `scripts/main.gd` van en tres tandas. En la primera, `_ready` pone
+Los cambios de `scripts/main.gd` van en tres tandas. En la primera, `_ready` le
+cuelga al jugador su luz (`NightLight.aura()`) y pone
 la hoguera del claro con `_place_fire(World.HEARTH)` antes que la casa, partida
 guardada o no: es parte del lugar, no algo que hayas hecho tú. `_fires` es casilla
 → hoguera, y como la casa, una casilla con fuego no da objetos ni animales.
@@ -595,6 +657,8 @@ var _fires := {}  # Vector2i -> Campfire
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -661,7 +725,10 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it.
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
@@ -727,11 +794,11 @@ func _spend(amount: int) -> void:
 
 ## Dormir
 
-Dormir no tiene tecla propia: es la de acción, `gather` (**E**). En
-`_on_gather_requested`, cuando no hay nada que trabajar delante, la rama que antes
-sólo volvía ahora mira si hay un fuego al lado (`_fire_near`) y, si lo hay, llama a
-`_sleep`. Como todo lo demás que hace la tecla va antes, junto a un arbusto o un
-árbol la tecla sigue trabajándolos; sólo con las manos libres de tarea te tumbas.
+Dormir no tiene tecla propia: es la de acción, `gather` (**E**). `_intent` gana
+una pregunta al final: si no hay nada que trabajar delante y hay un fuego al lado
+(`_fire_near`), la palabra es «Dormir» y la tecla llama a `_sleep`. Como todo lo
+demás que hace la tecla va antes, junto a un arbusto o un árbol la tecla sigue
+trabajándolos; sólo con las manos libres de tarea te tumbas.
 Un fuego cuenta si está a una casilla como mucho (`FIRE_REACH`: `_fire_near` mira
 las casillas de `_around`).
 
@@ -747,22 +814,16 @@ con un fuego al lado, pero así la regla está entera en un sitio. Con fuego:
    pantalla se va cuando ya está dormido, no al pulsar la tecla, que parecía un
    salto.
 3. Con la pantalla negra, el reloj salta al amanecer (`skip_to_dawn`) y la
-   energía sube: entera si la casa está acabada y estás dentro
-   (`_house.inside`), y si no, hasta `ROUGH_SLEEP`, un 60 %. Nunca baja: una
-   mala noche te llena hasta lo que permite el suelo, no te quita lo que te
-   quedaba. El 60 % es generoso a propósito: el fuego ya es imprescindible, así
-   que el techo tiene que merecer la pena, no ser obligatorio.
+   energía se llena entera. Cualquier fuego da una noche entera, al raso o en
+   casa. Hubo un tiempo en que al raso sólo devolvía un 60 %, y era una regla que
+   sólo se aprendía perdiendo contra ella: parecía que el juego te escatimaba
+   algo. Lo que da el techo es otra cosa, un fuego que no hay que cargar.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
 const TIRED_BELOW := EnergyBar.WARN
-
-## What a night beside a fire in the open leaves you with, against a roof's full
-## hundred. Generous on purpose - a fire is already the thing you cannot sleep
-## without, so the roof has to be worth having and not worth needing.
-const ROUGH_SLEEP := 0.6
 
 ## How near a fire has to be to sleep by it. One cell: you lie down beside it, or
 ## you do not lie down.
@@ -788,60 +849,36 @@ func _around(reach: int) -> Array:
 		for x in range(-reach, reach + 1):
 			steps.append(Vector2i(x, y))
 	return steps
-```
 
-**`scripts/main.gd`** (cambios)
 
-```gdscript
-func _on_gather_requested() -> void:
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
 	var cell := _player_cell()
 	# A building at hand that still has something to put up: the same key that
-	# works the land builds on it.
-	if _build():
-		return
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
-	# Asked before paying: a stripped bush must not cost anything to poke at.
-	if not prop or not prop.workable():
-		# Nothing to work underfoot: beside a burning fire, the key lies you
-		# down to sleep - which is why sleeping needed no key of its own.
-		if _fire_near(cell):
-			_sleep()
-		return
-
-	# Something beside you rather than under you: turn to it, so the blow lands
-	# where he is looking.
-	if at != cell:
-		_player.face(Grid.cell_to_world(at) - _player.position)
-	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
-	# A bag full of what this gives: he reaches for it and cannot. Before the
-	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
-		return
-	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-
-	# Wait for the hands to actually arrive. `act` refused a second action, so
-	# exactly one `action_hit` is coming and this cannot be left waiting.
-	await _player.action_hit
-
-	# Look the prop up again rather than trusting the one from before the wait:
-	# a tree that ran out of hits freed itself while the arms were in the air.
-	var still: Harvestable = _streamer.props.get(at)
-	if still:
-		still.hit()
-	# Whatever the swing was, the noise it makes is the gesture's rather than the
-	# tool's - the axe and the bare fists both hit a tree, and they hit it
-	# differently.
-	_sound.play(ACTION_SOUNDS.get(action, &"golpe"))
+	if prop and prop.workable():
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	return []
 
 
 func _place_fire(cell: Vector2i) -> Campfire:
@@ -861,9 +898,11 @@ func _fire_near(cell: Vector2i) -> Campfire:
 ##
 ## This is the one rule the night got: time no longer hands your energy back and
 ## neither does lying down on bare ground. A fire has to be burning next to you,
-## it burns one of its nights for the trouble, and a roof over the two of you is
-## what makes the difference between waking up whole and waking up most of the
-## way there.
+## and it burns one of its nights for the trouble. Any fire gives a whole night's
+## sleep, out in the open or on your own hearth: it used to be most of one in the
+## open, and a rule you could only learn by losing to it was a rule that read as
+## the game short-changing you. What the roof gives now is a fire that never has
+## to be carried.
 func _sleep() -> void:
 	# The animation and the blink are both awaited, so guard against lying down
 	# twice while they play.
@@ -877,38 +916,32 @@ func _sleep() -> void:
 		return
 	_resting = true
 
-	var indoors := _house.finished() and _house.inside(_player.position)
-
 	# He sits down, settles, and falls asleep. Only then does the screen go: the
 	# old cut came a third of a second after the key, which read as a teleport.
 	await _player.action_hit
 	await _hud.blink()
 
 	_clock.skip_to_dawn()
-	# Never less than you lay down with. A rough night tops you up to what bare
-	# ground allows; it does not take away what an early night had left you.
-	_energy = maxi(_energy, MAX_ENERGY if indoors else int(MAX_ENERGY * ROUGH_SLEEP))
+	_energy = MAX_ENERGY
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_resting = false
 
 
-func _build() -> bool:
+func _site_at_hand() -> House:
 	...
 ```
 <!-- /código -->
 
 ## Pruébalo
 
-Pulsa **F5**. Junto a ti arde la hoguera del claro, con su luz respirando. Pulsa
+Pulsa **F5**. Junto a ti arde la hoguera del claro, con su luz respirando.
+Espera a que anochezca: la hoguera ilumina el suelo a su alrededor, y alrededor
+de él hay un poco de luz que le sigue. Pulsa
 **E** lejos de ella, sin nada delante: no pasa nada.
 
 Trabaja hasta cansarte: cuando la barra se pone roja, piensa cansado, flecha,
-fuego. Vuelve a la hoguera; al acercarte, la hoguera dice en un bocadillo sobre
-las llamas fuego, más, sueño, flecha, energía. Aléjate y vuelve: ya no lo repite. Pulsa **E** a su lado: se tumba, se duerme,
-la pantalla se funde a negro y vuelve en el amanecer del día siguiente, con la barra al 60 %. Duerme otra
+fuego, más, sueño. Vuelve a la hoguera; al acercarte, la hoguera dice en un bocadillo sobre
+las llamas fuego, más, sueño, flecha, lleno. Aléjate y vuelve: ya no lo repite. Pulsa **E** a su lado: se tumba, se duerme,
+la pantalla se funde a negro y vuelve en el amanecer del día siguiente, con la barra llena. Duerme otra
 noche y otra: la hoguera del claro sigue ardiendo igual.
-
-La barra llena queda para más adelante: hace falta dormir dentro de la casa
-acabada, y la hoguera del claro está fuera. Eso llegará con la habitación de la
-casa y su hogar.

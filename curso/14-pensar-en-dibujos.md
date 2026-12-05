@@ -1,24 +1,32 @@
 # 14. Pensar en dibujos
 
 Al terminar esta lección, el cavernícola cae en la cuenta de las cosas. La
-primera vez que llevas en la bolsa lo bastante para el suelo de la casa, el
+primera vez que tiene delante un árbol o una roca, piensa que golpeándolo le
+dará madera o piedra; la primera vez que llega al solar con algo que pide, que
+puede empezar a construir. Y la primera vez que llevas en la bolsa lo bastante para el suelo de la casa, el
 mundo se frena un instante, suena un leve aviso y arriba de la pantalla aparece
-una losa de roca con cuatro pictogramas, unida a él por tres puntos: piedra,
+una losa de roca con cinco pictogramas, unida a él por tres puntos: piedra, más,
 madera, flecha, parcela. «Ya llevo para el suelo: va allí, en el sitio marcado.»
 No lo vuelve a pensar nunca.
 
-Él no tiene palabras, así que no piensa en palabras: piensa en los mismos
-dibujos que la lección anterior usaba para los bocadillos de la casa.
+Piensa en los mismos dibujos que la lección anterior usaba para los bocadillos
+de la casa. Las palabras llegarán en la lección 19, cuando aprenda a decir en
+voz alta lo que ahora sólo piensa.
 
 ## Los pensamientos
 
 Crea `scripts/thought.gd`. Dos reglas lo sostienen:
 
 - **Un pensamiento es una fila** de `HINTS`. Cada fila tiene `draws`, los
-  pictogramas de `Bubble.GLYPHS` de izquierda a derecha, y `text`, que no se
-  enseña nunca: es lo que significan, para quien lee la tabla. Añadir un
-  pensamiento es una fila aquí y una línea en el sitio de `main.gd` que ya sabe
-  que ha llegado el momento. Por ahora hay uno, `cimientos`; irán llegando más,
+  pictogramas de `Bubble.GLYPHS` de izquierda a derecha, y `says`, lo mismo en
+  palabras, que de momento no se enseña: en la lección 19 aprenderá a decir en
+  voz alta las filas que la tienen. Hasta entonces es lo que significan los
+  dibujos, para quien lee la tabla (las que nunca se dirán llevan `text` en su
+  lugar). El `{gather}` de algunas frases es la tecla de acción, que se
+  escribirá dentro llegado el momento. Añadir un pensamiento es una fila aquí y
+  una línea en el sitio de `main.gd` que ya sabe que ha llegado el momento. Por
+  ahora hay cuatro: `golpear_wood` y `golpear_stone` (puño, flecha, madera o
+  piedra), `empezar` (bolsa, flecha, solar) y `cimientos`; irán llegando más,
   cada uno en su lección.
 - **Una vez y nunca más.** `think(id)` recuerda lo que ya ha pensado y devuelve
   si era nuevo, para que quien llama pueda probar varios por orden de
@@ -45,8 +53,15 @@ extends CanvasLayer
 ##   actually said it - so the caller can try several in order of importance and
 ##   stop at the first that was news.
 ##
-## The other way of saying something lives elsewhere, and is not this: what
-## somebody - or something - else says is theirs, `Speech`, over its head.
+## Some he says out loud: a row with `says` is spoken, in words and pictures, in
+## a balloon over his own head (`use_voice`) rather than thought at the top of
+## the screen. Those are the first times - the first tree, the first rock, the
+## first load for the house, the first long walk - and a row with `key` as well
+## lights up that key's button, the rest of the screen dark, so the line and the
+## key it is about are one moment. For the action key, `word` says which of its
+## jobs: it is lit only while its button says that.
+##
+## What somebody - or something - else says is theirs, `Speech`, over its head.
 
 ## Every thought the game has, in roughly the order you meet them.
 ##
@@ -54,8 +69,14 @@ extends CanvasLayer
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
+	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
+		"draws": [&"fist", &"arrow", &"wood"]},
+	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
+		"draws": [&"fist", &"arrow", &"stone"]},
+	&"empezar": {"says": "Con estos materiales puedo empezar a construir {gather}.",
+		"draws": [&"bag", &"arrow", &"plot"]},
+	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
+		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
 }
 
 ## How long a thought stays up: a little to notice it, and a second a picture to
@@ -357,7 +378,10 @@ func _process(_delta: float) -> void:
 		# roof fading in and out on the way round is not something to watch.
 		building.show_inside(building.covers(cell) and not _building)
 		var wanted := building.needs()
-		building.ask(not _building and building.near(_player.position))
+		# What a building still wants is always up over it, from wherever it can
+		# be seen: a list you had to walk back to read was a list you forgot.
+		# Only the one going up says nothing, because it has everything.
+		building.ask(not (_building and building == _site))
 		# The plot nobody has started on pulses while you carry something for it.
 		building.beckon(building.next_stage() == 0 and building.given.is_empty()
 			and not _building and _carries_any(wanted))
@@ -380,9 +404,19 @@ func _process(_delta: float) -> void:
 
 `_notice` mira lo que vale la pena señalar, en orden de importancia. Los
 pensamientos no tienen estado propio: todo lo que puede notar es algo que este
-fichero ya sabía. Aquí, que la casa está en el suelo, nadie le ha dado nada y la
-bolsa tiene lo que pide. A la vez, la parcela late (`beckon`, de la lección
-anterior), así que el dibujo tiene adónde señalar.
+fichero ya sabía:
+
+1. Lo que la tecla de acción tiene delante (`_target`) es un objeto que se
+   golpea (`Player.SWING`): un árbol o una roca. Piensa `golpear_` más lo que da
+   (`gives`), y como el nombre se construye con el material, la madera y la
+   piedra son dos pensamientos distintos con una sola línea.
+2. Está junto al solar de su casa (`_site_at_hand`), nadie le ha dado nada y
+   lleva algo de lo que pide (`_carries_any`): `empezar`.
+3. La casa está en el suelo, nadie le ha dado nada y la bolsa tiene lo que pide
+   el suelo entero: `cimientos`. A la vez, la parcela late (`beckon`, de la
+   lección anterior), así que el dibujo tiene adónde señalar.
+
+Cada uno que resulta nuevo corta la función (`return`): un pensamiento cada vez.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -395,6 +429,16 @@ anterior), así que el dibujo tiene adónde señalar.
 ## yet is the only thing he says. Everything he could notice is something this
 ## file already knew - which is why the thoughts need no state of their own.
 func _notice(cell: Vector2i) -> void:
+	# The first tree and the first rock he could beat at with his fists: he says
+	# what is in them, and the key that does it lights up.
+	var prop: Harvestable = _streamer.props.get(_target(cell))
+	if prop and prop.workable() and Harvestable.KINDS[prop.kind]["action"] == Player.SWING:
+		if _thought.think(StringName("golpear_%s" % Harvestable.KINDS[prop.kind]["gives"])):
+			return
+	# The first time he is at the plot with something it wants.
+	if _site_at_hand() == _house and _house.given.is_empty() and _carries_any(_house.needs()):
+		if _thought.think(&"empezar"):
+			return
 	# A floor's worth in the bag is the moment to say where it goes. The plot
 	# pulses as well (`_process`), so the picture has somewhere to point.
 	if _house.next_stage() == House.FLOOR and _house.given.is_empty() \
@@ -409,8 +453,10 @@ func _carries_any(wanted: Dictionary) -> bool:
 
 ## Pruébalo
 
-Pulsa **F5** y recoge piedras y madera. En cuanto la bolsa tenga ocho piedras y
-dos troncos, el mundo se frena un instante, suena un aviso suave y arriba aparece
-la losa con piedra, madera, flecha y parcela, con los puntos bajando hacia ti.
+Pulsa **F5** y acércate a un árbol: el mundo se frena un instante, suena un
+aviso suave y arriba aparece la losa con un puño, una flecha y un tronco, con los
+puntos bajando hacia ti. Con una roca, lo mismo con una piedra. Lleva un tronco
+al solar: piensa bolsa, flecha, solar. Recoge piedras y madera; en cuanto la
+bolsa tenga lo que pide el suelo, piensa piedra, más, madera, flecha y parcela.
 Unos segundos después se desvanece. Sigue andando con la carga de una casilla
 a otra: no lo vuelve a pensar.

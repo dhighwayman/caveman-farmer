@@ -423,6 +423,14 @@ def main(argv):
         at = argv.index("--box")
         boxed = int(argv[at + 1])
         argv = argv[:at] + argv[at + 2:]
+    # `--frames N`: only the first N frames of each. A v3 walk is its standing
+    # frame plus eight, and a villager's sheet is eight columns, so the laden
+    # walks drop the last stride frame, which is the first one again anyway.
+    keep = None
+    if "--frames" in argv:
+        at = argv.index("--frames")
+        keep = int(argv[at + 1])
+        argv = argv[:at] + argv[at + 2:]
     target = next((a for a in argv[2:] if a.lower().endswith(".png")), None)
     directions = [a for a in argv[2:] if a != target]
     anims = animations(load(folder))
@@ -436,7 +444,7 @@ def main(argv):
 
     rows, written = [], []
     for name, d in [(n, d) for n in names for d in directions]:
-        frames, dropped = frames_of(folder, anims[name][d])
+        frames, dropped = frames_of(folder, anims[name][d][:keep])
         specks = sum(despeck(f) for f in frames)
         print("%s %s: %d fotogramas, %d px de sombra y %d de motas quitados"
               % (name, d, len(frames), dropped, specks))

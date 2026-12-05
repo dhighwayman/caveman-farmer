@@ -8,15 +8,15 @@ extends Control
 ## ghost of it when you do not — so the quick bar tells you what `3` will hold
 ## before you have a pick to put there.
 ##
-## It holds either a **tool** or a **seed**, which is one widget with a branch in
-## it rather than two widgets, and that is deliberate: the whole point of putting
-## seed in the quick bar is that choosing what to sow should look exactly like
-## choosing what to swing. Two widgets would drift apart, and the first thing to
-## drift would be the thing that matters.
+## It holds a **tool**, the **seed** or the empty **hands**, which is one widget
+## with a branch in it rather than three widgets, and that is deliberate: the
+## whole point of putting seed and bare hands in the quick bar is that taking
+## them up should look exactly like taking up an axe. Three widgets would drift
+## apart, and the first thing to drift would be the thing that matters.
 ##
-## The seed half exists because the crop you were about to sow used to be chosen
-## in the workshop, three keys deep, and shown as a line of text in the corner.
-## That is a setting, not a choice you make while working.
+## There is one seed slot, not one per crop: which crop is a setting, chosen in
+## the inventory, and having seed in your hands is the choice you make while
+## working. Four boxes of grain beside the tools were four keys for one job.
 
 ## Emitted when the slot is clicked with something in it.
 signal picked(kind: int)
@@ -51,27 +51,36 @@ const FOOT_HEIGHT := 10.0
 const BAR_HEIGHT := 3.0
 const PADDING := 3.0
 
-## Which of the two tables this slot reads: `Toolkit.KINDS` or `Crop.KINDS`.
+## What this slot reads: `Toolkit.KINDS`, nothing at all, or `Crop.KINDS`.
 const TOOL := 0
-const SEED := 1
+const HANDS := 1
+const SEED := 2
+## Or just a picture with a count under it, set in `picture`: what you harvested
+## and what you have to eat, on the inventory's shelves.
+const PICTURE := 3
 
-## Where the seed keys start. Six tools take `1` to `6`, so the four crops take
-## `7` to `0` - the tenth key, written `0` the way the keyboard has it - which is
-## why a kind's number can still be its key with two tables sharing one row of
-## keys, and why there is no eleventh of anything.
+## The hands' key: the tenth, written `0` the way the keyboard has it, at the
+## start of the row - putting everything down is where you begin.
+const HANDS_KEY := 10
+## The seed's, after the tools: six tools take `1` to `6`, so it is `7`.
 const SEED_KEY := 7
 
-## What this slot is for, and which of the two tables that means. Set both before
-## adding the node to the tree.
+## What this slot is for, and which table that means. Set both before adding the
+## node to the tree; the seed slot's `kind` changes with the crop chosen.
 var kind := Toolkit.NONE
 var holds := TOOL
+var picture: Texture2D = null
 
 ## Whether this is a place in the quick bar — which is what puts a key number
 ## over it and a wear bar under it — or just the picture beside a recipe.
 var in_bar := true
+## Whether the key goes over it. Not on the inventory's seed shelf: a box per
+## crop with one key between them, so a `7` over each would be wrong for three.
+var keyed := true
 
-## How many jobs the tool has left, or how many grains of the crop are in the bag.
-## One number either way, which is what lets one slot draw both.
+## How many jobs the tool has left, or how many grains of the crop are in the bag
+## (and one for the hands, which never run out). One number either way, which is
+## what lets one slot draw them all.
 var _uses := 0
 var _held := false
 
@@ -79,7 +88,9 @@ var _held := false
 func _ready() -> void:
 	var height := BOX_HEIGHT
 	if in_bar:
-		height += KEY_HEIGHT + FOOT_HEIGHT + 1.0
+		height += FOOT_HEIGHT + 1.0
+		if keyed:
+			height += KEY_HEIGHT
 	custom_minimum_size = Vector2(WIDTH, height)
 
 
@@ -90,10 +101,14 @@ func show_tool(uses: int, held: bool) -> void:
 	queue_redraw()
 
 
-## The key this slot answers to. Its number in whichever table it reads, shifted
-## past the tools if it is a seed.
+## The key this slot answers to: a tool's number counted from one, or the hands'
+## or the seed's own.
 func key() -> int:
-	return kind + (SEED_KEY if holds == SEED else 1)
+	if holds == HANDS:
+		return HANDS_KEY
+	if holds == SEED:
+		return SEED_KEY
+	return kind + 1
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -105,7 +120,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var top := 0.0
-	if in_bar:
+	if in_bar and keyed:
 		top = KEY_HEIGHT
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
@@ -117,19 +132,28 @@ func _draw() -> void:
 	draw_rect(box, BACK_HELD if _held else BACK)
 	draw_rect(box, FRAME_HELD if _held else FRAME, false, 1.0)
 	var faint := 1.0 if _uses > 0 or not in_bar else GHOST
-	if holds == SEED:
-		Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
-	else:
-		Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
+	match holds:
+		HANDS:
+			Bubble.draw_glyph(self, &"fist", box)
+		PICTURE:
+			var inner := box.grow(-1.0)
+			draw_texture(picture, (inner.position + (inner.size - picture.get_size()) * 0.5).round(),
+				Color(1.0, 1.0, 1.0, faint))
+		SEED:
+			# No seed yet: an empty box, the key still over it.
+			if kind != Crop.NONE:
+				Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
+		_:
+			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
 
-	if not in_bar or _uses <= 0:
+	if not in_bar or _uses <= 0 or holds == HANDS:
 		return
 
 	# What is left, under the box. A tool gets a bar and a seed gets a number, and
 	# the difference is not a style choice: a tool's life is a fraction of a known
 	# whole, which a bar says at a glance, and a handful of grain has no maximum to
 	# be a fraction of - a bar would need one invented.
-	if holds == SEED:
+	if holds == SEED or holds == PICTURE:
 		var font := get_theme_default_font()
 		var font_size := get_theme_default_font_size()
 		draw_string(font, Vector2(0.0, box.end.y + font.get_ascent(font_size) - 1.0),

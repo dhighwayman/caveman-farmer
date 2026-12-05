@@ -2,9 +2,9 @@
 
 Hasta ahora el cavernícola estaba solo. Al terminar esta lección hay alguien más
 en el mundo: Ameka, la pescadora, que vive en el pueblo junto al claro, pasea,
-va a la hoguera por la tarde y vuelve a casa de noche. Lo que hace a cada hora
-no está en el código sino en un fichero de texto en español que puedes editar a
-mano. Choca con ella como con un árbol, y los dos dejáis huellas en el suelo que
+se sienta junto al fuego al atardecer y se va a dormir a casa al anochecer. Lo
+que hace a cada hora no está en el código sino en un fichero de texto en español
+que puedes editar a mano. Choca con ella como con un árbol, y los dos dejáis huellas en el suelo que
 se borran solas.
 
 Son cinco piezas, y cada una tiene un trabajo:
@@ -131,8 +131,9 @@ escribe y reescribe alguien que está pensando en Ameka bajando al río a mediod
 no en GDScript. Por eso son dos ficheros de texto en español.
 
 Crea la carpeta `data/` en la raíz del proyecto y dentro `lugares.txt`, que da
-nombre a casillas del mundo. De momento sólo hay uno, `hoguera`, dos pasos al
-sur del fuego del claro para no pisarlo:
+nombre a casillas del mundo. De momento hay dos: `hoguera`, dos pasos al sur del
+fuego del claro para no pisarlo, y `fuego`, el fuego mismo, para sentarse en corro
+a su alrededor:
 
 <!-- código: data/lugares.txt -->
 **`data/lugares.txt`**
@@ -148,6 +149,7 @@ sur del fuego del claro para no pisarlo:
 # hoguera del claro está en 90,178.
 
 hoguera      90,180     # dos pasos al sur del fuego, para no pisarlo
+fuego        90,178     # el fuego mismo: para un corro a su alrededor
 ```
 <!-- /código -->
 
@@ -155,7 +157,15 @@ Y dentro de `data/rutinas/`, un fichero por persona con su nombre en minúsculas
 y sin tildes. Cada línea es un momento del reloj (`Clock.PHASES`), un lugar y qué
 hace allí. Un momento que no aparece sigue haciendo lo del anterior, dando la
 vuelta al reloj, así que la rutina sólo dice cuándo cambia algo. El lugar puede
-ser `casa`, un nombre de `lugares.txt` o una casilla escrita como `x,y`.
+ser `casa`, un nombre de `lugares.txt` o una casilla escrita como `x,y`, y una
+**ronda** nombra varios seguidos con `>`: `casa>hoguera` es ir a la hoguera,
+pararse un rato, volver a casa, pararse, y otra vez. La cabecera de `ameka.txt`
+explica también `trabajar`, que de momento es una ronda entre su casa y el sitio
+y que cobrará sentido cuando los maestros tengan casa y oficio (lección 21). Y dos
+verbos para el final del día: `corro`, sentarse alrededor de un sitio mirando al
+centro, y `dormir`, irse a casa y desaparecer dentro hasta el siguiente momento.
+Ameka pasea por su casa desde el amanecer, al atardecer se sienta en corro
+alrededor del fuego y al anochecer se va a dormir.
 
 <!-- código: data/rutinas/ameka.txt -->
 **`data/rutinas/ameka.txt`**
@@ -169,19 +179,26 @@ ser `casa`, un nombre de `lugares.txt` o una casilla escrita como `x,y`.
 # Anochecer, Noche, Medianoche, Madrugada (da igual mayúsculas o tildes).
 # Un momento que no aparece sigue con lo del anterior.
 #
-# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y.
+# El lugar es «casa», un nombre de data/lugares.txt o una casilla x,y. Una
+# ronda nombra varios, uno detrás de otro: casa>hoguera>laguna.
 #
 # Qué hace:
-#   pasear   da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
-#   quieto   se queda en el sitio
+#   pasear     da vueltas por allí, tan lejos como su «roam» en scripts/folk.gd
+#   quieto     se queda en el sitio
+#   ronda      va de un lugar al siguiente, se para un rato, y vuelta a empezar
+#   trabajar   va al lugar, hace su oficio («works» en scripts/folk.gd) y lleva
+#              lo que saca a su casa, una y otra vez; mientras no tiene casa,
+#              solo va y vuelve
+#   corro      se sienta en corro alrededor del lugar, cada uno en su sitio
+#              (SEATS en scripts/routine.gd), mirando al centro
+#   dormir     va a su casa y entra: no se le ve hasta el siguiente momento
 #
 # Si no pones qué hace, pasea. Un aldeano sin fichero pasea por su casa todo
 # el día.
 
 Amanecer:   casa       pasear
-Tarde:      hoguera    quieto
-Atardecer:  hoguera    pasear
-Noche:      casa       quieto
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir
 ```
 <!-- /código -->
 
@@ -190,14 +207,26 @@ Noche:      casa       quieto
 > texto. Cuando exportes el juego tendrás que añadir `data/*.txt` al filtro de
 > ficheros incluidos de la exportación, o el juego exportado no los encontrará.
 
-`scripts/routine.gd` los lee. No mueve a nadie: sólo contesta «dónde debe estar
-esta persona en este momento del día, y cuánto se aleja de allí». `at` da la
-respuesta de la rutina, o la casa y su `roam` si esa persona no tiene fichero.
+`scripts/routine.gd` los lee. No mueve a nadie: sólo contesta «qué plan tiene
+esta persona para este momento del día». Un plan es un diccionario: `at`, adónde
+va primero; `reach`, cuánto se aleja de allí; `does`, el verbo, y `stops`, todos
+los lugares de la línea en orden (uno, salvo en una ronda). `at` da el plan de la
+rutina, o un paseo alrededor de casa (`plan`) si esa persona no tiene fichero.
 Cada rutina se lee una vez y se guarda en `_routines`; `reload` lo olvida todo,
 para poder editar los ficheros con el juego en marcha.
 
-`DOES` es la tabla de verbos: `pasear` se aleja su `roam`, `quieto` se queda en
-el sitio. Un verbo nuevo es una línea más. `_phase` compara los momentos sin
+`DOES` es la tabla de verbos: `pasear` se aleja su `roam`; `quieto`, `ronda`,
+`trabajar`, `corro` y `dormir` no se apartan del sitio. Un verbo nuevo es una
+línea más; lo que significa cada uno sobre el terreno es cosa de `Villager`. Una
+ronda de un solo lugar se convierte en la ida y vuelta desde casa. Un `corro` no
+lleva a todos a la misma casilla: cada persona tiene su asiento en `SEATS`, dos
+casillas alrededor del sitio, por su orden en `Folk.KINDS`, y el plan apunta en
+`face` el centro hacia el que mirar.
+
+Las rondas están ahí porque el paseo solo no bastaba: veinte personas dando
+vueltas al azar por unas pocas casillas parecían veinte personas que habían
+perdido algo. Una ronda es ir a un sitio, luego a otro, cada día igual, y eso se
+lee como una vida. `_phase` compara los momentos sin
 fijarse en mayúsculas ni tildes (`_plain`), para que `mediodia` y `Mediodía` sean
 lo mismo.
 
@@ -226,11 +255,19 @@ extends RefCounted
 ##
 ##     data/lugares.txt          a name for a cell:   hoguera   90,178
 ##     data/rutinas/ameka.txt    a moment, a place and what to do there:
-##                               Mediodía:   río-norte   pasear
+##                               Mediodía:   laguna   trabajar
+##                               Tarde:      casa>hoguera>laguna   ronda
 ##
 ## A moment that has no line keeps the one before it, round the clock, so a
 ## routine says only when something changes. A person with no file at all does
 ## what everybody did before routines: wanders round home.
+##
+## `ronda` and `trabajar` are what replaced most of the wandering. A walk round
+## a few cells at random looked like twenty people who had lost something: a
+## round (`a>b>c`) is somewhere to go, then somewhere else, the same every day,
+## and work is the trip a trade makes - out to where it is done, at it for a
+## while, and home with what it got. Until they have somewhere to take it home
+## to, `trabajar` is only the walk there and back.
 ##
 ## Nothing here moves anybody. It answers "where should this person be in this
 ## phase", and `Villager` walks there; `main.gd` asks when the phase changes and
@@ -241,13 +278,24 @@ const FOLDER := "res://data/rutinas/"
 
 ## What a person can be doing once they are there, and how far they stray from
 ## the spot while doing it: a number of cells, or `ROAM` for their own `roam`
-## from `Folk.KINDS`. A row per verb, so a new one is a line here - and `quieto`
-## is the one that needs no art, which is why it is there.
+## from `Folk.KINDS`. A row per verb, so a new one is a line here; what each
+## means on the ground is `Villager`'s.
 const ROAM := -1
 const DOES := {
 	"pasear": ROAM,
 	"quieto": 0,
+	"ronda": 0,
+	"trabajar": 0,
+	"corro": 0,
+	"dormir": 0,
 }
+
+## Where each person sits in a `corro`, round the place named: a seat each, two
+## cells out, so the village gathered round the fire is a ring of people and
+## not six of them stood on one cell. In `Folk.KINDS` order; a seventh villager
+## would need an eighth seat here.
+const SEATS: Array[Vector2i] = [Vector2i(0, 2), Vector2i(-2, 1), Vector2i(2, 1),
+	Vector2i(-2, -1), Vector2i(2, -1), Vector2i(0, -2), Vector2i(-1, 2), Vector2i(1, -2)]
 
 ## Every place the routines can name besides `casa`, which is each person's own
 ## home and so is not a cell anyone can write down once for everybody.
@@ -255,7 +303,7 @@ static var _places := {}
 static var _routines := {}
 
 
-## The routine of one person: one `[cell, reach]` per phase of `Clock.PHASES`,
+## The routine of one person: one plan per phase of `Clock.PHASES` (see `at`),
 ## or an empty array if they have no file.
 static func of(who: int) -> Array:
 	if not _routines.has(who):
@@ -263,13 +311,20 @@ static func of(who: int) -> Array:
 	return _routines[who]
 
 
-## Where someone should be, and how far they wander there, in a phase: their
-## routine's answer, or home and their own `roam` if they have none.
-static func at(who: int, phase: int) -> Array:
+## What someone is about in a phase, as a plan: `at`, where they go first,
+## `reach`, how far they wander there, `does`, the verb, and `stops`, every place
+## the line named in order - one, unless it is a round. Their routine's answer,
+## or a wander round home if they have none.
+static func at(who: int, phase: int) -> Dictionary:
 	var day := of(who)
 	if day.is_empty():
-		return [Folk.KINDS[who]["home"], Folk.KINDS[who]["roam"]]
+		return plan(Folk.KINDS[who]["home"], Folk.KINDS[who]["roam"])
 	return day[phase]
+
+
+## A plan of one place, for those with nowhere particular to be.
+static func plan(cell: Vector2i, reach: int, does := "pasear") -> Dictionary:
+	return {"at": cell, "reach": reach, "does": does, "stops": [cell]}
 
 
 static func _read(who: int) -> Array:
@@ -292,22 +347,38 @@ static func _read(who: int) -> Array:
 		if words.is_empty():
 			push_warning("%s: falta el lugar" % where)
 			continue
-		var cell: Variant = _place(words[0], who)
-		if cell == null:
-			push_warning("%s: no conozco el lugar «%s»" % [where, words[0]])
+		# A round names its stops one after another: `casa>hoguera>laguna`.
+		var stops: Array[Vector2i] = []
+		for word in words[0].split(">", false):
+			var cell: Variant = _place(word, who)
+			if cell == null:
+				push_warning("%s: no conozco el lugar «%s»" % [where, word])
+				continue
+			stops.append(cell)
+		if stops.is_empty():
 			continue
 		var does := words[1] if words.size() > 1 else "pasear"
 		if not DOES.has(does):
 			push_warning("%s: no sé «%s», así que pasea" % [where, does])
 			does = "pasear"
+		# A round of one place is the way there from home and back.
+		if does == "ronda" and stops.size() == 1:
+			stops.push_front(Folk.KINDS[who]["home"])
 		var reach: int = DOES[does]
-		said[phase] = [cell, Folk.KINDS[who]["roam"] if reach == ROAM else reach]
+		said[phase] = plan(stops[0], Folk.KINDS[who]["roam"] if reach == ROAM else reach, does)
+		said[phase]["stops"] = stops
+		# A ring round the place: their own seat, looking in at the middle.
+		if does == "corro":
+			var seat := SEATS[Folk.KINDS.keys().find(who) % SEATS.size()]
+			said[phase]["at"] = stops[0] + seat
+			said[phase]["stops"] = [stops[0] + seat]
+			said[phase]["face"] = stops[0]
 	if said.is_empty():
 		return []
 	# Each moment without a line of its own keeps the last one that had one,
 	# going round the clock: start from the last phase written and walk forward.
 	var day := []
-	var last: Array = said[said.keys().max()]
+	var last: Dictionary = said[said.keys().max()]
 	for phase in Clock.PHASES.size():
 		if said.has(phase):
 			last = said[phase]
@@ -435,7 +506,17 @@ Las piezas del script:
   sin diagonales, que cortarían esquinas por encima de una charca), barajadas
   para no tirar siempre hacia el mismo lado, dentro de `reach` de su sitio. Casi
   la mitad de las veces (`SETTLES`) se queda quieto en vez de andar.
-- **`go`** y **`_find`** son el viaje a otro sitio cuando cambia la hora: una
+- **`follow`** toma el plan de un momento del día. Una ronda (o un `trabajar`,
+  que de momento es la ronda de casa al sitio) va a su primera parada; lo demás
+  va al sitio con `go`. **`_next`** es lo que hace cuando se ha quedado sin
+  camino: pasear (`_pick`), seguir la ronda (`_round`: se para entre
+  `STOP_PAUSE` segundos mirando a un lado, y luego a la siguiente parada),
+  mirar al centro del corro (`_looks_at`), meterse en casa (`dormir`) o,
+  quieto, nada.
+- **`_indoors`** es meterse en casa o salir: lo esconde y apaga su cuerpo, que si
+  no se quedaría plantado en su puerta toda la noche. `follow` lo saca siempre al
+  empezar un plan nuevo, y **`asleep`** dice si está dentro durmiendo.
+- **`go`**, **`_head_to`** y **`_find`** son el viaje a otro sitio: una
   búsqueda en anchura de pasos de cuatro direcciones, limitada a una caja
   alrededor de los dos extremos agrandada `DETOUR` casillas. Así la búsqueda
   nunca recorre el mundo, y un sitio al otro lado del río sin vado dentro de
@@ -453,7 +534,7 @@ dónde estaba alguien. A cambio, los aldeanos no andan al paso unos de otros.
 class_name Villager
 extends Node2D
 
-## One of the twenty, wandering around where they live.
+## One of the twenty, going about their day where they live.
 ##
 ## Mounted exactly like the player - eight frames across, one row per heading
 ## down in `Player`'s clockwise order, feet on the node - because the sheets come
@@ -467,8 +548,11 @@ extends Node2D
 ## it shoving you is the question it asks before each step: `can_stand` is false
 ## on the cell you are in.
 ##
-## The wander is the one thing in this game that is *not* derived from the cell
-## it happens in. Everything `World` knows is a function so it can be forgotten
+## What they do with a part of the day is their routine's (`Routine.at`): stand
+## somewhere, wander round it, walk a round of places, or ply their trade - out
+## to where it is done, at it a while, and home with what it got, carried where
+## you can see it (`follow`). The wander is the one thing in this game that is
+## *not* derived from the cell it happens in. Everything `World` knows is a function so it can be forgotten
 ## and asked again; this is forgotten and not asked again, and that is fine,
 ## because nothing later has to agree with where somebody was standing. What it
 ## buys is that twenty villagers do not step in time with each other, which they
@@ -528,6 +612,19 @@ const BLOCKED := 1.5
 
 ## The cells still to walk to get to `anchor`, nearest first.
 var _path: Array[Vector2i] = []
+
+## What they are doing with this part of the day: a verb of `Routine.DOES`, the
+## stops of a round, which one they are making for, and whether they have
+## stopped at it yet.
+var _does := "pasear"
+var _stops: Array[Vector2i] = []
+var _stop := 0
+var _paused := false
+## Where a `corro` looks: the middle of the ring.
+var _looks_at := Vector2i.ZERO
+
+## How long they stop at each place of a round, in seconds, at least and at most.
+const STOP_PAUSE := Vector2(2.0, 5.0)
 
 @onready var _sprite: Sprite2D = $Walk
 
@@ -595,7 +692,73 @@ func _stand(delta: float) -> void:
 		return
 	_rest -= delta
 	if _rest <= 0.0:
-		_pick()
+		_next()
+
+
+## Takes up a part of the day's plan (`Routine.at`): where to be and what to do
+## there. Nobody has a trade to ply yet, so a trip to work is a walk there and
+## back, a round of two.
+func follow(plan: Dictionary) -> void:
+	_paused = false
+	_indoors(false)
+	_does = plan["does"]
+	_looks_at = plan.get("face", _cell)
+	_stops.assign(plan["stops"])
+	_stop = 0
+	if _does == "trabajar":
+		_does = "ronda"
+		_stops.assign([home, plan["at"]])
+	match _does:
+		"ronda":
+			_head_to(_stops[0])
+		_:
+			go(plan["at"], plan["reach"])
+			_does = plan["does"]
+
+
+## What to do next, standing where the last thing left them.
+func _next() -> void:
+	match _does:
+		"pasear":
+			_pick()
+		"ronda":
+			_round()
+		"corro":
+			look_at_cell(_looks_at)
+		"dormir":
+			_indoors(true)
+		_:
+			_rest = rest_max
+
+
+## In for the night, or out again: home and out of sight, and out of the way -
+## their body would otherwise stand on their own doorstep all night.
+func _indoors(on: bool) -> void:
+	visible = not on
+	$Body/CollisionShape2D.set_deferred("disabled", on)
+
+
+## Whether they are in bed, out of sight: nobody to talk to.
+func asleep() -> bool:
+	return not visible
+
+
+## A round: at each stop a pause, looking about, then on to the next.
+func _round() -> void:
+	if not _paused:
+		_paused = true
+		_rest = randf_range(STOP_PAUSE.x, STOP_PAUSE.y)
+		_face(posmod(_row + (2 if randf() < 0.5 else -2), Player.HEADINGS))
+		return
+	_paused = false
+	_stop = (_stop + 1) % _stops.size()
+	_head_to(_stops[_stop])
+
+
+func _head_to(cell: Vector2i) -> void:
+	anchor = cell
+	reach = 0
+	_path = _find(_cell, cell)
 
 
 ## Sends them somewhere for the next part of the day, to wander `stray` cells
@@ -603,6 +766,8 @@ func _stand(delta: float) -> void:
 ## there is none they stay where they are, which is better than walking into the
 ## river.
 func go(to: Vector2i, stray: int) -> void:
+	_indoors(false)
+	_does = "pasear" if stray > 0 else "quieto"
 	anchor = to
 	reach = stray
 	_path = _find(_cell, to)
@@ -642,7 +807,7 @@ func _step_to(next: Vector2i) -> void:
 	_cell = next
 	_rest = 0.0
 	_breath_time = 0.0
-	_row = Player.heading_of(Vector2(step))
+	_face(Player.heading_of(Vector2(step)))
 
 
 ## Where to put a foot next, or nowhere.
@@ -867,8 +1032,8 @@ ahora**, no en su casa. Si alguien pasa la tarde en la hoguera, te lo encuentras
 en la hoguera, aunque la tarde empezara hace rato. Como el cuadrado vivo llega
 mucho más allá del borde de la pantalla, nadie ve aparecer a nadie.
 
-`send` se llama al cambiar el momento del día y manda a cada uno de los que hay
-cerca a su nuevo sitio. A los que están lejos no se les mueve: simplemente se
+`send` se llama al cambiar el momento del día y da a cada uno de los que hay
+cerca su nuevo plan (`follow`). A los que están lejos no se les mueve: simplemente se
 les encuentra en el sitio nuevo la próxima vez.
 
 <!-- código: scripts/village.gd -->
@@ -927,13 +1092,12 @@ func stream(live: Rect2i) -> void:
 	# met at the hearth, already there, however long ago the afternoon began.
 	var phase: int = clock.moment()[1]
 	for who: int in Folk.KINDS:
-		var spot: Array = Routine.at(who, phase)
-		if folk.has(who) or not live.has_point(spot[0]):
+		var plan: Dictionary = Routine.at(who, phase)
+		if folk.has(who) or not live.has_point(plan["at"]):
 			continue
-		var person := _spawn(who, Grid.cell_to_world(spot[0]), room_for)
-		person.anchor = spot[0]
-		person.reach = spot[1]
+		var person := _spawn(who, Grid.cell_to_world(plan["at"]), room_for)
 		folk[who] = person
+		person.follow(plan)
 
 
 ## A new part of the day: everybody in sight sets off for where their routine
@@ -941,8 +1105,7 @@ func stream(live: Rect2i) -> void:
 ## simply met at the new place when they next come into view.
 func send(phase: int) -> void:
 	for who: int in folk:
-		var spot: Array = Routine.at(who, phase)
-		folk[who].go(spot[0], spot[1])
+		folk[who].follow(Routine.at(who, phase))
 
 
 ## A person, standing at `at` among the entities, in front of whom he still is.
@@ -979,12 +1142,14 @@ var _streamer := Streamer.new()
 var _village := Village.new()
 
 
-var _building := false
+var _hearth_due := false
 ## Where everybody has walked lately; see `Tracks`.
 var _tracks: Tracks
 
 
 func _ready() -> void:
+	# A faint light of his own, for the night: see `NightLight`.
+	_player.add_child(NightLight.aura())
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -1164,8 +1329,11 @@ al andar y se borran poco a poco. Sigue el camino que sale del claro y luego
 pisa hierba: en la tierra del camino las huellas son más oscuras y duran el
 doble; en una orilla de arena, más todavía.
 
-Espera a la tarde: Ameka va andando hasta la hoguera del claro y se queda allí
-quieta; al atardecer pasea alrededor, y de noche vuelve a casa. Cierra el juego,
-cambia `ameka.txt` (por ejemplo `Tarde: 96,126 pasear`) y escribe mal alguna
+Espera al atardecer: Ameka va andando hasta el fuego del claro y se sienta a su
+lado, en su asiento del corro, mirándolo. Al anochecer vuelve a casa y
+desaparece dentro, y su cuerpo ya no te corta el paso en la puerta; por la mañana
+sale otra vez. Cierra el juego, cambia
+`ameka.txt` (por ejemplo `Tarde: casa>hoguera ronda`, y verás su ronda de la
+puerta a la hoguera) y escribe mal alguna
 línea a propósito: al volver a arrancar, en la salida de Godot aparece un aviso
 con el fichero y el número de línea, y el resto de la rutina sigue funcionando.

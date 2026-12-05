@@ -347,13 +347,14 @@ const KEPT := 8.0
 ## The village: two rows of three plots either side of the square the hearth is
 ## in, every building facing south as PixelLab drew them. The north row looks
 ## onto the square - the stoneyard, your house, the carpentry - and the south
-## row onto the way to the pond - the fishing hut, the smokehouse, the granary.
+## row onto the way to the pond - the fishing hut, the smokehouse, the granary,
+## and the cantina at its east end, the one building of a fourth column.
 ## Each teacher's `site` in `Folk.KINDS` is one of these; written out here so
 ## the rows are seen as rows, and the paths and the pond are laid round them.
 const VILLAGE := {
 	&"cantería": Vector2i(81, 171), &"casa": PLOT, &"carpintería": Vector2i(97, 171),
 	&"pesquero": Vector2i(81, 186), &"ahumadero": Vector2i(89, 186),
-	&"granero": Vector2i(97, 186),
+	&"granero": Vector2i(97, 186), &"cantina": Vector2i(105, 186),
 }
 
 ## The paths: trodden earth from the village out to everywhere worth going, so
@@ -790,14 +791,103 @@ static func watery(cell: Vector2i) -> bool:
 	return ZONES[zone_at(cell)]["fish"] > 0
 
 
-## Whether this particular cell of water has a shoal in it.
+## Whether this particular cell of water has a shoal in it, given where fish
+## have `moved` lately: cell -> `[here, when]`, true for where a fished-out shoal
+## went and false for where it was.
 ##
 ## Fixed per cell rather than rolled, so a stretch of bank you learn is a good
 ## spot stays a good spot - and worked out on the spot rather than listed, which
 ## is what lets the sea be as big as it is.
-static func has_shoal(cell: Vector2i) -> bool:
+##
+## A cell of water is in the running `SHOAL_THICK` times as often as its zone's
+## `fish`, and only out on the line where shoals sit (`on_shoal_line`); it has
+## the shoal only if no cell in the running within `SHOAL_APART` outranks it
+## (`_shoal_rank`). So no two shoals are ever nearer than that: from anywhere on
+## the bank there is one to cast at, never a choice of three, and the rod goes
+## to the one the ring is round - always about as far out, so the cast PixelLab
+## drew is the cast that reaches it. Fish one out and it drops out of
+## the running, and the place it moved to jumps the queue - which is all it
+## takes for fish to move rather than run out.
+static func has_shoal(cell: Vector2i, moved := {}) -> bool:
+	if not _in_the_running(cell, moved):
+		return false
+	var rank := _shoal_rank(cell, moved)
+	for dy in range(-SHOAL_APART, SHOAL_APART + 1):
+		for dx in range(-SHOAL_APART, SHOAL_APART + 1):
+			var other := cell + Vector2i(dx, dy)
+			if other != cell and _in_the_running(other, moved) \
+					and _shoal_rank(other, moved) < rank:
+				return false
+	return true
+
+
+## How much likelier than its `fish` a cell is to be in the running for a shoal,
+## and how far apart, in cells either way, two shoals always are: past twice
+## `main.gd`'s `SHOAL_REACH`, so a cast never has two to choose from.
+const SHOAL_THICK := 10
+const SHOAL_APART := 4
+
+
+static func _in_the_running(cell: Vector2i, moved: Dictionary) -> bool:
+	if moved.has(cell):
+		return moved[cell][0]
 	var chance: int = ZONES[zone_at(cell)]["fish"]
-	return chance > 0 and roll(cell, 45589) < chance
+	return chance > 0 and roll(cell, 45589) < chance * SHOAL_THICK and on_shoal_line(cell)
+
+
+## How far out from the bank a shoal sits, in cells: two, the far row of a
+## narrow river and a cast's length off any other shore, so every shoal is
+## fished with the same throw.
+const SHOAL_OUT := 2
+
+## Cell -> how far it is from the nearest cell without fish, up to one past
+## `SHOAL_OUT`; asked many times over for the same few cells by `has_shoal`.
+static var _offshore := {}
+
+
+## Whether a cell of water is where shoals sit: `SHOAL_OUT` cells from the bank,
+## or, in water too narrow to have such a cell - a brook - its middle, where
+## nothing beside it is further out. Never in the shallows of a wide water,
+## where the float would land at your feet.
+static func on_shoal_line(cell: Vector2i) -> bool:
+	if not watery(cell):
+		return false
+	var out := _out(cell)
+	if out != SHOAL_OUT:
+		if out > SHOAL_OUT:
+			return false
+		for side: Vector2i in SIDES:
+			if _out(cell + side) > out:
+				return false
+	return true
+
+
+static func _out(cell: Vector2i) -> int:
+	if _offshore.has(cell):
+		return _offshore[cell]
+	var out := SHOAL_OUT + 1
+	if not watery(cell):
+		out = 0
+	else:
+		for ring in range(1, SHOAL_OUT + 1):
+			for dy in range(-ring, ring + 1):
+				for dx in range(-ring, ring + 1):
+					if maxi(absi(dx), absi(dy)) == ring and out > ring \
+							and not watery(cell + Vector2i(dx, dy)):
+						out = ring
+			if out <= ring:
+				break
+	_offshore[cell] = out
+	return out
+
+
+## A cell's place in the queue for a shoal: a hash, with the cell itself to
+## break ties, so two neighbours never both win - and first of all for where
+## fish have just moved to.
+static func _shoal_rank(cell: Vector2i, moved: Dictionary) -> int:
+	if moved.has(cell):
+		return -1
+	return roll(cell, 7919) * 1000000 + (cell.x + SHIFT) % 1000 * 1000 + (cell.y + SHIFT) % 1000
 
 
 ## Which prop stands on a cell, or `Harvestable.GONE` for bare ground. The same
@@ -858,7 +948,15 @@ static func refuge(cell: Vector2i) -> Vector2i:
 
 ## Whether a cell is in the clearing round `START`.
 static func in_clearing(cell: Vector2i) -> bool:
-	return Vector2(cell - START).length() <= CLEARING - roll(cell, 92821) % 3
+	if Vector2(cell - START).length() <= CLEARING - roll(cell, 92821) % 3:
+		return true
+	# And round every plot of the village, wherever the circle ends: the
+	# cantina's is past it, and a tree has no business in a building's eaves.
+	for plot: Vector2i in VILLAGE.values():
+		var off := (cell - plot).abs()
+		if maxi(off.x, off.y) <= PLOT_CLEAR + 1:
+			return true
+	return false
 
 
 ## How far off its cell centre a prop is shoved, so a stand of trees does not

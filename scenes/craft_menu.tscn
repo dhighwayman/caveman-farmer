@@ -12,7 +12,7 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
-region = Rect2(0, 96, 46, 48)
+region = Rect2(0, 104, 54, 52)
 
 [node name="CraftMenu" type="CanvasLayer"]
 layer = 9
@@ -61,7 +61,7 @@ layout_mode = 2
 text = "Cavernícola"
 
 [node name="Portrait" type="TextureRect" parent="Center/Panel/Box/Columns/Who"]
-custom_minimum_size = Vector2(46, 48)
+custom_minimum_size = Vector2(54, 52)
 layout_mode = 2
 texture = SubResource("AtlasTexture_portrait")
 expand_mode = 1
@@ -204,13 +204,7 @@ script = ExtResource("2_row")
 
 [node name="Footer" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Hint" type="Label" parent="Center/Panel/Box/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "1-6 coge una herramienta, 7-0 una semilla. Para sembrar hace falta la azada."
-vertical_alignment = 1
+alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
 custom_minimum_size = Vector2(56, 0)

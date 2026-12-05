@@ -143,17 +143,17 @@ const STUMP := 6
 const GONE := -1
 
 ## Everything they differ in. `hits` is how many times you have to work it,
-## `energy` what one of those hits takes out of you, `gives`/`amount` what the last hit hands over, `becomes` what
+## `energy` what one of those hits takes out of you, `gives`/`amount` what every hit hands over (bare-handed: the
+## right tool multiplies it, `Toolkit.YIELD`), `becomes` what
 ## it leaves behind, `after` how long that takes to happen on its own - in the
 ## clock's seconds, and counted by `main.gd`, see `_regrow` - and `solid` whether
 ## you can walk through it.
 ##
 ## **A felled tree pays twice**, and that is where most of the wood in the game
-## comes from: the last blow hands over three, and the log it leaves is worth two
-## more. Putting the bulk of it on the *tree* rather than on the log is what keeps
-## a stray log lying in the grass worth picking up without making it the best
-## source of timber in the world - which is what raising the log's own yield would
-## have done, since the tree and the log are the same kind.
+## comes from: every blow hands over a log (two with the axe), and the stump it
+## leaves is worth one more. Putting the bulk of it on the *tree* rather than on
+## what lies about is what keeps a stray log in the grass worth picking up
+## without making it the best source of timber in the world.
 ##
 ## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
 ## a wood is three kinds of tree without being three kinds of thing. A felled tree
@@ -172,32 +172,36 @@ const GONE := -1
 ## see that a tree occupies space, so being stopped by it is what you expect;
 ## being stopped by a stone lying flat on the ground is not.
 ##
+## `verb` is what the action button says while it is the thing the key would
+## work: the word for the job, which is why a tree is felled and a log only
+## picked up.
+##
 ## `girth` is how much of it stops you, as a radius in pixels round its base: the
 ## trunk, not the canopy, and the foot of the rock. It used to be the whole cell
 ## and a margin, which made a wood a wall - two trees side by side were one long
 ## box you could not slip between, when what the picture shows is two trunks with
 ## room for a man between them. Zero for everything you walk over.
 const KINDS := {
-	TREE: {"hits": 3, "energy": 4,
-		"gives": &"wood", "amount": 3, "becomes": STUMP, "after": 0.0,
+	TREE: {"verb": "Talar", "hits": 3, "energy": 4,
+		"gives": &"wood", "amount": 1, "becomes": STUMP, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [0, 1, 2], "chips": Puff.WOOD},
-	WOOD: {"hits": 1, "energy": 1,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+	WOOD: {"verb": "Recoger", "hits": 1, "energy": 1,
+		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [4], "chips": Puff.NONE},
-	ORE: {"hits": 4, "energy": 5,
-		"gives": &"stone", "amount": 3, "becomes": STONE, "after": 0.0,
+	ORE: {"verb": "Picar", "hits": 4, "energy": 5,
+		"gives": &"stone", "amount": 1, "becomes": STONE, "after": 0.0,
 		"solid": true, "girth": 11.0, "looks": [5], "chips": Puff.STONE},
-	STONE: {"hits": 1, "energy": 1,
-		"gives": &"stone", "amount": 2, "becomes": GONE, "after": 0.0,
+	STONE: {"verb": "Recoger", "hits": 1, "energy": 1,
+		"gives": &"stone", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [6], "chips": Puff.NONE},
-	BUSH: {"hits": 1, "energy": 1,
+	BUSH: {"verb": "Recolectar", "hits": 1, "energy": 1,
 		"gives": &"herb", "amount": 1, "becomes": PICKED_BUSH, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [7], "chips": Puff.NONE},
-	PICKED_BUSH: {"hits": 0, "energy": 0,
+	PICKED_BUSH: {"verb": "", "hits": 0, "energy": 0,
 		"gives": &"", "amount": 0, "becomes": BUSH, "after": Clock.DAY,
 		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
-	STUMP: {"hits": 1, "energy": 1,
-		"gives": &"wood", "amount": 2, "becomes": GONE, "after": 0.0,
+	STUMP: {"verb": "Arrancar", "hits": 1, "energy": 1,
+		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [3, 9, 10], "chips": Puff.NONE},
 }
 
@@ -427,21 +431,24 @@ func workable() -> bool:
 	return _hits_left > 0 and not _falling
 
 
-## Works this prop once. False if there is nothing left to do here.
-func hit() -> bool:
+## Works this prop once, and hands over this blow's share: its `amount`, times
+## `times` - `Toolkit.YIELD` with the right tool in hand. Every blow pays, so a
+## tree you walk away from half-felled has still given you something. False if
+## there is nothing left to do here.
+func hit(times := 1) -> bool:
 	if _hits_left <= 0:
 		return false
 
 	_hits_left -= 1
 	_burst(KINDS[kind]["chips"])
+	var recipe: Dictionary = KINDS[kind]
+	if recipe["amount"] > 0:
+		gathered.emit(recipe["gives"], recipe["amount"] * times)
 	if _hits_left > 0:
 		_flinch()
 		return true
 
-	var recipe: Dictionary = KINDS[kind]
 	var was := _row
-	if recipe["amount"] > 0:
-		gathered.emit(recipe["gives"], recipe["amount"])
 	_become(recipe["becomes"])
 	_fall(was, recipe["chips"])
 	return true
@@ -560,7 +567,10 @@ Lo que importa hoy:
   (`girth`, el radio del tronco en píxeles, no de la copa). `LOOKS` dice cómo se
   dibuja: una fila de `assets/props.png` por dibujo, con cuántos fotogramas tiene
   de reposo (`idle`), de golpe (`hit`) y de caída (`fall`). Una clase puede tener
-  varios dibujos: el árbol (`TREE`) se dibuja como frondoso, pino o roble.
+  varios dibujos: el árbol (`TREE`) se dibuja como frondoso, pino o roble. La
+  primera columna, `verb`, es la palabra del trabajo («Talar», «Recoger»): la
+  usará la tecla de acción (lección 10) y la dirá el botón de acción de la
+  pantalla (lección 30).
 - **El dibujo lo elige la casilla.** `look` es un número del 0 al 99 sacado de la
   casilla, y `_take_shape` escoge con él la fila. Así un árbol del que te alejas es
   el mismo árbol cuando vuelves. Ese número también decide en qué punto de su

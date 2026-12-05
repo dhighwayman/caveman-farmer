@@ -198,19 +198,71 @@ func running() -> bool:
 	return _running
 
 
-## Struck by a spear: it rolls over and is gone, and its cell stays empty for as
-## long as a frightened one's would (`fled`), so the next is not there the
-## moment you look back.
-func hunted() -> void:
+## Struck by a spear thrown from `from`: a flash, a toss up and over away from
+## the blow, a thud onto its side in a puff of dust, a moment lying there, and it
+## sinks out of sight. Its cell stays empty for as long as a frightened one's
+## would (`fled`), so the next is not there the moment you look back.
+##
+## It used to tip over a quarter turn where it sat and fade, which read as the
+## animal deciding to lie down: what says *struck* is the flash and being
+## knocked off its feet, and what says *dead* is the stillness before it goes.
+func hunted(from := Vector2.INF) -> void:
 	set_process(false)
+	_running = false
 	fled.emit()
-	_sprite.position.y = 0.0
+	var away := Vector2.RIGHT if from == Vector2.INF else (position - from).normalized()
+	var side := 1.0 if away.x >= 0.0 else -1.0
+	_sprite.frame_coords = Vector2i(0, _heading)
+	_sprite.position = Vector2.ZERO
+	_sprite.scale = Vector2.ONE
 	var fall := create_tween()
-	fall.tween_property(_sprite, "rotation", PI * 0.5 * (1.0 if randf() < 0.5 else -1.0), FADE)
-	fall.tween_interval(0.4)
-	fall.tween_property(self, "modulate:a", 0.0, FADE)
+	fall.tween_property(_sprite, "modulate", Color.WHITE, STRUCK).from(Color(4.0, 4.0, 4.0))
+	fall.parallel().tween_property(self, "position", (position + away * KNOCK).round(),
+		TUMBLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fall.parallel().tween_method(_tumble.bind(side), 0.0, 1.0, TUMBLE)
+	fall.tween_callback(_thud)
+	fall.tween_interval(LIE)
+	fall.tween_property(_sprite, "modulate:a", 0.0, SINK)
+	fall.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
 	await fall.finished
 	queue_free()
+
+
+## How it goes down: how long the flash takes to fade, how far it is knocked and
+## how high it is tossed, how long that takes, how long it lies still and how
+## long it takes to sink away; and the dust it raises landing.
+const STRUCK := 0.25
+const KNOCK := 10.0
+const TOSS := 8.0
+const TUMBLE := 0.32
+const LIE := 0.9
+const SINK := 0.6
+const DUST := 0.45
+const DUST_TINT := Color(0.72, 0.62, 0.45)
+
+## How far the dust has spread, 0 to 1, or below 0 for none.
+var _dust := -1.0
+
+
+## Partway through being knocked over: up and back down on an arc, turning onto
+## its side round its feet, which is where the sprite is pinned.
+func _tumble(part: float, side: float) -> void:
+	_sprite.position.y = -roundf(sin(part * PI) * TOSS)
+	_sprite.rotation = side * PI * 0.5 * part
+	queue_redraw()
+
+
+## On the ground: a squash and a puff of dust.
+func _thud() -> void:
+	_sprite.position.y = 0.0
+	create_tween().tween_property(_sprite, "scale", Vector2.ONE, LAND * 2.0).from(SQUASH)
+	var dust := create_tween()
+	dust.tween_method(func(part: float) -> void:
+		_dust = part
+		queue_redraw(), 0.0, 1.0, DUST)
+	dust.tween_callback(func() -> void:
+		_dust = -1.0
+		queue_redraw())
 
 
 ## Whether it is out of the picture: past the edge of what the camera shows.
@@ -270,3 +322,11 @@ func _draw() -> void:
 	var size := SHADOW * (1.0 - 0.3 * high)
 	draw_set_transform(Vector2(0.0, -1.0), 0.0, Vector2(1.0, size.y / size.x))
 	draw_circle(Vector2.ZERO, size.x, Color(SHADOW_TINT, SHADOW_TINT.a * (1.0 - 0.4 * high)))
+	draw_set_transform(Vector2.ZERO)
+	if _dust < 0.0:
+		return
+	# Six specks kicked out sideways and fading, whole pixels.
+	for i in 6:
+		var way := Vector2.from_angle(PI + i * PI / 5.0) * Vector2(1.0, 0.5)
+		var at := (way * (4.0 + 10.0 * _dust)).round()
+		draw_rect(Rect2(at, Vector2(2.0, 2.0)), Color(DUST_TINT, 1.0 - _dust))

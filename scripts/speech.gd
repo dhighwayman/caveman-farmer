@@ -1,11 +1,15 @@
 class_name Speech
 extends Node2D
 
-## What somebody says to him, over their own head.
+## What somebody says, over their own head - him included.
 ##
-## Nobody here has words yet, so what people say is drawn: the same pictograms he
-## thinks in (`Bubble.GLYPHS`, on the same slab of rock), in a balloon over the
-## one saying them with a tail pointing down at them. A thought (`bubble.gd`) is
+## People talk in pictures and, now, in a few words as well: the same pictograms
+## he thinks in (`Bubble.GLYPHS`, on the same slab of rock), in a balloon over the
+## one saying them with a tail pointing down at them, and any words over the
+## pictures they are about. A word is a `String` in the row, a picture a glyph's
+## name: `["Me dará madera", &"fist", &"arrow", &"wood"]` is one line said, the
+## words wrapped to `WRAP` on top and the pictures in a row under them. A
+## texture is a picture too, for what has no pictogram - the map's own icon. A thought (`bubble.gd`) is
 ## his, so it sits at the top of the screen trailing dots down to him in the
 ## middle; this is somebody else's, so it hangs over *them*, wherever they are
 ## standing, and walks with them, being their child.
@@ -35,6 +39,17 @@ const PER_SIGN := 0.8
 const FADE := 0.25
 
 const FRAME := Color(0.20, 0.15, 0.10)
+
+## Words: the interface's pixel font at its own size, in charcoal on the rock,
+## wrapped at `WRAP` pixels so a sentence is a block over the pictures rather
+## than a banner across the screen, and read at `PER_LETTER` seconds a letter.
+const FONT := preload("res://assets/ui/font.fnt")
+const FONT_SIZE := 9
+const INK := Color(0.16, 0.11, 0.07)
+const WRAP := 180.0
+const LINE := 11.0
+const UNDER := 5.0
+const PER_LETTER := 0.06
 
 ## The counts, painted the way the plus and the arrow are (colours read off
 ## `glyphs.png`) rather than written in the interface's font: "3x [wood]" is one
@@ -74,12 +89,16 @@ var above := ABOVE
 var _fade: Tween
 var _signs: Array = []
 var _run := 0
+## Where the balloon was last drawn, in its own coordinates; see `on_screen`.
+var _box := Rect2()
 
 
 func _ready() -> void:
 	# Over everything in the world, whatever the Y sort makes of the speaker.
 	z_as_relative = false
 	z_index = 100
+	# Already undoing the night's tint; a fire's light on top would burn it white.
+	light_mask = 0
 	modulate.a = 0.0
 
 
@@ -113,7 +132,7 @@ func say(lines: Array) -> void:
 		_signs = line
 		queue_redraw()
 		create_tween().tween_property(self, "modulate:a", 1.0, FADE)
-		await get_tree().create_timer(LINGER + line.size() * PER_SIGN).timeout
+		await get_tree().create_timer(_reading(line)).timeout
 		if run != _run:
 			return
 	var out := create_tween()
@@ -162,15 +181,66 @@ func busy() -> bool:
 	return not _signs.is_empty()
 
 
+## The balloon and whoever is under it, in the screen's coordinates: what a
+## spotlight has to leave lit (`Hud.spotlight`) for what is said to be read.
+func on_screen() -> Rect2:
+	var speaker := Rect2(-20.0, -above, 40.0, above + 8.0)
+	if not _signs.is_empty():
+		speaker = speaker.merge(_box)
+	return get_global_transform_with_canvas() * speaker
+
+
+## How long a line takes to read: a little to notice it, a second a picture,
+## and the words letter by letter.
+static func _reading(line: Array) -> float:
+	var seconds := LINGER
+	for item: Variant in line:
+		seconds += (item as String).length() * PER_LETTER if item is String else PER_SIGN
+	return seconds
+
+
+## The words of a line, wrapped into rows no wider than `WRAP`.
+static func _words(line: Array) -> PackedStringArray:
+	var rows := PackedStringArray()
+	for item: Variant in line:
+		if not item is String:
+			continue
+		var row := ""
+		for word: String in (item as String).split(" ", false):
+			var longer: String = word if row == "" else row + " " + word
+			if row != "" and _text_width(longer) > WRAP:
+				rows.append(row)
+				row = word
+			else:
+				row = longer
+		if row != "":
+			rows.append(row)
+	return rows
+
+
+static func _text_width(text: String) -> float:
+	return FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+
+
 func _draw() -> void:
 	if _signs.is_empty():
 		return
 	var glyph := Bubble.GLYPH
-	var row := Vector2(-Bubble.GLYPH_GAP, glyph.y)
-	for item: Variant in _signs:
+	var pictures := _signs.filter(func(item: Variant) -> bool: return not item is String)
+	var row := Vector2(-Bubble.GLYPH_GAP, glyph.y if not pictures.is_empty() else 0.0)
+	for item: Variant in pictures:
 		row.x += _width(item) + Bubble.GLYPH_GAP
-	var box := Rect2(Vector2(-roundf(row.x * 0.5) - PAD.x,
-		-above - TAIL - row.y - PAD.y * 2.0), row + PAD * 2.0)
+	row.x = maxf(row.x, 0.0)
+	var words := _words(_signs)
+	var text := Vector2.ZERO
+	for line in words:
+		text.x = maxf(text.x, ceilf(_text_width(line)))
+	text.y = words.size() * LINE
+	var inner := Vector2(maxf(row.x, text.x), text.y + row.y
+		+ (UNDER if text.y > 0.0 and row.y > 0.0 else 0.0))
+	var box := Rect2(Vector2(-roundf(inner.x * 0.5) - PAD.x,
+		-above - TAIL - inner.y - PAD.y * 2.0), inner + PAD * 2.0)
+	_box = box.grow(1.0)
 	draw_rect(box.grow(1.0), FRAME)
 	draw_rect(box, Bubble.ROCK)
 	# The tail: a little triangle under the middle, pointing at the speaker.
@@ -179,10 +249,20 @@ func _draw() -> void:
 		foot + Vector2(TAIL, -1.0), foot + Vector2(0.0, TAIL)]), Bubble.ROCK)
 	draw_line(foot + Vector2(-TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
 	draw_line(foot + Vector2(TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	var at := box.position + PAD
-	for item: Variant in _signs:
+	var top := box.position.y + PAD.y
+	for line in words:
+		var x := roundf(-_text_width(line) * 0.5)
+		draw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)), line,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)
+		top += LINE
+	if text.y > 0.0:
+		top += UNDER
+	var at := Vector2(-roundf(row.x * 0.5), top)
+	for item: Variant in pictures:
 		if item is int:
 			_paint(_count(item), at)
+		elif item is Texture2D:
+			draw_texture(item, at + ((glyph - (item as Texture2D).get_size()) * 0.5).round())
 		else:
 			draw_texture_rect_region(Bubble.SIGNS, Rect2(at, glyph),
 				Rect2(Vector2(Bubble.GLYPHS.find(item) * glyph.x, 0.0), glyph))

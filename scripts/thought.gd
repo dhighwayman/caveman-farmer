@@ -15,8 +15,15 @@ extends CanvasLayer
 ##   actually said it - so the caller can try several in order of importance and
 ##   stop at the first that was news.
 ##
-## The other way of saying something lives elsewhere, and is not this: what
-## somebody - or something - else says is theirs, `Speech`, over its head.
+## Some he says out loud: a row with `says` is spoken, in words and pictures, in
+## a balloon over his own head (`use_voice`) rather than thought at the top of
+## the screen. Those are the first times - the first tree, the first rock, the
+## first load for the house, the first long walk - and a row with `key` as well
+## lights up that key's button, the rest of the screen dark, so the line and the
+## key it is about are one moment. For the action key, `word` says which of its
+## jobs: it is lit only while its button says that.
+##
+## What somebody - or something - else says is theirs, `Speech`, over its head.
 
 ## Every thought the game has, in roughly the order you meet them.
 ##
@@ -24,14 +31,34 @@ extends CanvasLayer
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"cimientos": {"draws": [&"stone", &"wood", &"arrow", &"plot"],
-		"text": "Ya llevo para el suelo. Allí, en el sitio marcado, lo pongo con la E."},
-	&"cansado": {"draws": [&"tired", &"arrow", &"fire"],
-		"text": "No me tengo en pie. Me hace falta una hoguera."},
-	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"energy"],
-		"text": "Durmiendo junto al fuego recupero fuerzas."},
-	&"bajo_techo": {"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"],
-		"text": "Durmiendo bajo mi techo las recupero todas."},
+	&"casa": {"says": "Necesito materiales para hacerme una casa.",
+		"draws": [&"wood", &"plus", &"stone", &"arrow", &"house"]},
+	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
+		"draws": [&"fist", &"arrow", &"wood"], "key": &"gather", "word": "Golpear"},
+	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
+		"draws": [&"fist", &"arrow", &"stone"], "key": &"gather", "word": "Golpear"},
+	&"empezar": {"says": "Con estos materiales puedo empezar a construir {gather}.",
+		"draws": [&"bag", &"arrow", &"plot"], "key": &"gather", "word": "Entregar"},
+	&"mapa": {"says": "Me estoy alejando mucho. Miraré el mapa {map} para no perderme.",
+		"draws": [preload("res://assets/ui/icon_map.png")], "key": &"map"},
+	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
+		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
+	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",
+		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
+	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
+		"text": "Durmiendo junto al fuego las recupero todas."},
+	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+		"draws": [&"house"]},
+	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
+		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
+	&"hogar": {"says": "Con un poco de madera enciendo el fuego {gather}.",
+		"draws": [&"wood", &"arrow", &"fire"], "key": &"gather", "word": "Encender"},
+	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
+		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"], "key": &"gather",
+		"word": "Dormir"},
+	&"comer": {"says": "Cuando me falten fuerzas, me lo como desde el inventario {craft}.",
+		"draws": [preload("res://assets/ui/icon_dish_3.png"), &"arrow", &"energy"],
+		"key": &"craft"},
 }
 
 ## How long a thought stays up: a little to notice it, and a second a picture to
@@ -67,6 +94,11 @@ const POP := 0.26
 ## ask of two seconds of slow motion.
 var _sound: Sound = null
 
+## What he says out loud with, and what lights up a key's button.
+## Both `main.gd`'s, handed in by `use_voice`.
+var _voice: Speech = null
+var _spot := Callable()
+
 var _said := {}
 var _queue: Array[Dictionary] = []
 var _busy := false
@@ -89,6 +121,11 @@ func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
+func use_voice(voice: Speech, spot: Callable) -> void:
+	_voice = voice
+	_spot = spot
+
+
 ## Thinks something, unless it has already been thought. Returns whether it was
 ## news, so a caller with several things it could point out can try them in order
 ## and stop at the first one that landed.
@@ -96,7 +133,11 @@ func think(id: StringName) -> bool:
 	if _said.has(id) or not HINTS.has(id):
 		return false
 	_said[id] = true
-	_queue.append(HINTS[id])
+	var row: Dictionary = HINTS[id]
+	if row.has("says") and _voice:
+		_say(row)
+		return true
+	_queue.append(row)
 	if not _busy:
 		_speak()
 	return true
@@ -110,6 +151,16 @@ func learn(id: StringName) -> Array:
 		return []
 	_said[id] = true
 	return HINTS[id]["draws"]
+
+
+## Whether this is the first time for something that is not a line of the
+## table - a room shown round, say - and marks it, so it is saved with the
+## thoughts and happens once ever like them.
+func first(id: StringName) -> bool:
+	if _said.has(id):
+		return false
+	_said[id] = true
+	return true
 
 
 ## Everything thought so far, for a saved game to carry. Only the names: the lines
@@ -155,6 +206,16 @@ func _speak() -> void:
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
 	await down.finished
 	_speak()
+
+
+## Says a line out loud, over his head, and lights its key if it has one. No
+## beat: he is talking, not stopping to think.
+func _say(row: Dictionary) -> void:
+	if _sound:
+		_sound.play(&"pensar")
+	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
+	if row.has("key") and _spot.is_valid():
+		_spot.call(row["key"], row.get("word", ""))
 
 
 func _hold_the_world() -> void:

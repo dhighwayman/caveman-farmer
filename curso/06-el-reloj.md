@@ -245,11 +245,14 @@ extends CanvasLayer
 ## Everything drawn over the world: what you have, what you carry, what you have
 ## left in you, where the day is, and what is in your hands.
 ##
-## Two counts of each material, because there are two answers now. The counters
-## in the corner are everything you have - the bag and the stores together, which
-## is what a price is paid out of - and the bag in the quick bar is what is on his
-## back, out of how much he can carry, which is what decides whether he can pick
-## up one more.
+## Two counts of each material, because there are two answers, and they are two
+## rows in the corner, each behind the picture of where it is: the bag
+## (`Bubble.GLYPHS`' `bag`), what is on his back out of how much he can carry,
+## which decides whether he can pick up one more; and the stores (`store`), what
+## is put by in the buildings, a material at a time as its store is built. A
+## price is paid out of both. They used to be the sum of the two in the corner
+## and the bag over the quick bar, which said "you have twelve" and "you have
+## three" about the same logs, and left you to work out where the other nine were.
 
 
 @onready var _dial: Control = $Clock/Box/Dial

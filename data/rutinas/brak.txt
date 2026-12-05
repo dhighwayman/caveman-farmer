@@ -1,0 +1,6 @@
+# La rutina de Brak, el cocinero. Mira data/rutinas/ameka.txt para lo que
+# significa cada cosa.
+
+Amanecer:   casa       pasear
+Atardecer:  fuego      corro
+Anochecer:  casa       dormir

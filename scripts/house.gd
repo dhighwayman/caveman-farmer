@@ -203,10 +203,30 @@ const SMOKEHOUSE_STAGES := [
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
+## The cantina: the cook's kitchen and the pots for what you grow. Drawn, for
+## now, as the house is - a hut with a chimney is what a kitchen looks like -
+## and built of the same three things in three stages.
+const CANTINA_STAGES := [
+	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 4}, "energy": 10,
+		"acts": Player.PLANT, "chips": Puff.STONE},
+	{"name": "Paredes", "costs": {&"wood": 12, &"stone": 2}, "energy": 12,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+]
+
 ## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.
 const SHED_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2]]
-## The way into a shed: the front middle of its floor.
-const SHED_DOOR := Rect2(-24.0, 44.0, 48.0, 30.0)
+## The way into a shed: the whole front of its floor, between the side walls.
+## It was only the middle, and a shed you could walk into anywhere under its
+## roof without being in its room was a shed with an invisible front wall.
+const SHED_DOOR := Rect2(-60.0, 44.0, 120.0, 30.0)
+## The stoneyard is drawn with a low stone wall across the left of its front and
+## the cut blocks heaped across the right, so those stop you and the way in is
+## the gap between them, read off the picture.
+const STONEYARD_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2],
+	Rect2(-77.0, 64.0, 41.0, 17.0), Rect2(38.0, 64.0, 40.0, 17.0)]
+const STONEYARD_DOOR := Rect2(-36.0, 44.0, 74.0, 30.0)
 
 const HOME := 0
 const WORKSHOP := 1
@@ -214,46 +234,55 @@ const STONEYARD := 2
 const GRANARY := 3
 const FISHERY := 4
 const SMOKEHOUSE := 5
+const CANTINA := 6
 
 ## Everything the buildings differ in. `stages` what each go costs, `sheet` the
 ## row of pictures (`pictures` of them, `blows` per stage, standing `base`
 ## pixels down the cell); `walled` the first picture he can hide behind, and
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
-## `chimney` where smoke comes out, or nowhere; `stores` the material its
-## room keeps (`Interior.ROOMS`' `store`), or nothing.
+## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
+## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
+## farmer's herbs with the seed - or nothing.
 ##
-## Every building but the house is a shed with no front wall (the granary has
-## one, but it is a doorway on stilts), so their `door` is not a gap in one: it
-## is the middle of the open front, under the roof, where walking in is going
-## in. `OUTSIDE` is where he comes out of every one.
+## The sheds have no front wall, so their `door` is not a gap in one: it is
+## their whole open front, under the roof, and walking in anywhere is going in.
+## The stoneyard's front is stone wall on one side and block heap on the other,
+## so it is walled at the corners and entered by the gap between
+## (`STONEYARD_WALLS`, `STONEYARD_DOOR`); the granary, a hut on stilts with a
+## real doorway, has the house's walls and door. `OUTSIDE` is where he comes out
+## of every one.
 const KINDS := {
 	HOME: {"name": "casa", "stages": STAGES, "sheet": SHEET, "pictures": PICTURES,
 		"blows": BLOWS, "base": BASE, "walled": WALLED, "solid_after": WALLS,
 		"walls": WALLED_IN, "door": DOOR, "inside": INSIDE, "chimney": CHIMNEY,
-		"stores": &""},
+		"stores": []},
 	WORKSHOP: {"name": "carpintería", "stages": WORKSHOP_STAGES,
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"wood"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood"]},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
-		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"stone"},
+		"walls": STONEYARD_WALLS,
+		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone"]},
 	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
-		"base": 176.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": Bag.SEEDS},
+		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
+		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb"]},
 	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
 		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"fish"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"fish"]},
 	SMOKEHOUSE: {"name": "ahumadero", "stages": SMOKEHOUSE_STAGES,
 		"sheet": preload("res://assets/smokehouse.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": &"meat"},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"meat"]},
+	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES, "sheet": SHEET,
+		"pictures": PICTURES, "blows": BLOWS, "base": BASE, "walled": WALLED,
+		"solid_after": WALLS, "walls": WALLED_IN, "door": DOOR, "inside": INSIDE,
+		"chimney": CHIMNEY, "stores": [Bag.HARVEST]},
 }
 
 ## How far over the top of the picture its balloon's tail ends, in pixels.
@@ -289,8 +318,15 @@ var _rising := 0.0
 var _beckon: Tween
 var _glow := Color.WHITE
 ## The walls' body, and whether it is held open while he builds: the walk round
-## the house starts wherever he pressed the key, which may well be indoors.
+## the house starts wherever he pressed the key, which may be on the plot.
+##
+## Its last shape is the whole floor (`PLAN`), and it is the only one that
+## stops you until the building is finished: a building going up is somewhere
+## you walk round, not into. Its walls came up round you a stage at a time, and
+## between two stages there was nothing to stop you walking in through the gap
+## left for the door and finding yourself walled in when the next one went up.
 var _body: StaticBody2D
+var _site_shape: CollisionShape2D
 var _open := false
 var _time := 0.0
 var _roof := 1.0
@@ -316,6 +352,8 @@ func _ready() -> void:
 	_body = StaticBody2D.new()
 	for wall: Rect2 in row()["walls"]:
 		_body.add_child(Grid.box(wall))
+	_site_shape = Grid.box(PLAN)
+	_body.add_child(_site_shape)
 	add_child(_body)
 	_solidify()
 	_asking = Speech.new()
@@ -338,6 +376,12 @@ func solid() -> bool:
 	return _built > row()["solid_after"] and not _open
 
 
+## Whether it is going up: something built, not finished, and not being built
+## right now - when the whole floor stops you (`_site_shape`).
+func under_way() -> bool:
+	return _built > 0 and not finished() and not _open
+
+
 ## Holds the walls open while he walks round building, or shuts them again.
 func hold_open(open: bool) -> void:
 	_open = open
@@ -348,7 +392,10 @@ func _solidify() -> void:
 	if not _body:
 		return
 	for hold: CollisionShape2D in _body.get_children():
-		hold.set_deferred("disabled", not solid())
+		if hold == _site_shape:
+			hold.set_deferred("disabled", not under_way())
+		else:
+			hold.set_deferred("disabled", not solid() or not finished())
 
 
 ## Whether his feet are in the doorway of a finished house, which is going in.
@@ -361,11 +408,9 @@ func inside(at: Vector2) -> bool:
 	return row()["inside"].has_point(at - position)
 
 
-## Whether he is close enough for it to tell him what it wants - a few steps
-## from where it stands - and so for the action key to give it to it. One
-## question for both: when the key's reach was a step and the balloon's was a
-## few, the balloon asked from where the key could not answer, and the stone
-## stayed in the bag.
+## Whether he is close enough for the action key to give it what it wants - a
+## few steps from where it stands. The balloon saying what that is is up from
+## anywhere; this is how near you have to be to answer it.
 func near(at: Vector2) -> bool:
 	return PLAN.grow(NEAR).has_point(at - position)
 
@@ -373,7 +418,7 @@ func near(at: Vector2) -> bool:
 ## Whether a cell is taken up by the house for someone walking round it: the
 ## cells whose middle is on its floor, once the walls are up.
 func blocks(cell: Vector2i) -> bool:
-	return solid() and PLAN.has_point(Grid.cell_to_world(cell) - position)
+	return (solid() or under_way()) and PLAN.has_point(Grid.cell_to_world(cell) - position)
 
 
 ## Only for the smoke, so only once there is a roof for it to come out of.
@@ -505,6 +550,18 @@ func show_inside(inside: bool) -> void:
 func _set_roof(value: float) -> void:
 	_roof = value
 	queue_redraw()
+
+
+## What it looks like now, for a map to draw it small: the sheet, the picture
+## it is up to, and where that picture stands in the world - the same numbers
+## `_draw` uses, so the map shows the plot, the half-built frame or the finished
+## building exactly as it stands.
+func snapshot() -> Dictionary:
+	var sheet: Texture2D = row()["sheet"]
+	var size := sheet.get_size() / Vector2(row()["pictures"], 1)
+	var front := SIZE * Grid.TILE_SIZE.y * 0.5
+	return {"sheet": sheet, "region": Rect2(Vector2(picture(), 0) * size, size),
+		"rect": Rect2(position + Vector2(-size.x * 0.5, front - row()["base"]), size)}
 
 
 ## The picture it is up to, faded while you are inside it once it has walls to
