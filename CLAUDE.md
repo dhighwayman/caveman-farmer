@@ -80,6 +80,9 @@ D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/c
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
 python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
+python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_legs&mammoth_noskull&mammoth_full"  # Tarsa's mammoth, a picture per step
+python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -163,7 +166,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-35, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-36, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -836,3 +839,15 @@ makes its cell the den. On a `phase_changed` `SETTLE` later with you `AWAY`
 (`_spring_trap`) it is `CAUGHT` (`Work.caught` draws the bear in it); telling
 Dako (`_bear_home`) gives `MEAT`, the bag first and the smokehouse's store the
 rest, and removes trap and trail (`DONE`).
+
+**Tarsa's mammoth.** Once Tarsa is `HOUSED`, talking to her outdoors puts a
+`Statue` (a plinth at `Statue.CELL`, west of the square) up and scatters
+`Statue.BONES` bones (`scatter`: open ground, `FAR` from `START`, `APART` from
+each other), kept in `main.gd`'s `_statue` (`given`, `carried`, `bones`;
+saved), drawn as `_bones` sprites. Bones are not a material: picked up
+(`_pick_bone`, "Recoger hueso") they count in `carried`, and "Poner huesos"
+beside the plinth (`_give_bones`) throws them onto it. `statue.png` is one
+PixelLab object and three states of it on one canvas; `picture()` picks by
+`STEPS` (legs, body, skull). The plinth asks like a building (`ask`), blocks
+`_walkable`/`_blocked` (`Statue.blocks`) and covers its flowers. The mission
+points at the nearest bone left, then the plinth.

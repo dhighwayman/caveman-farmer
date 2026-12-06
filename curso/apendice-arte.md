@@ -179,3 +179,14 @@ animación de andar; la trampa es la quinta obra:
 ```
 python3 tools/pixellab.py art_src/pixellab/bear64 rotations,walk critter_bear.png east south-east south south-west west north-west north north-east
 ```
+
+El mamut de Tarsa (lección 36) es un `create_map_object` de 144×128, el
+esqueleto entero, y tres `create_object_state` suyos (sin cráneo, solo las
+patas, la piedra sola); los huesos, dos objetos de 48 y un icono de
+`create_image_pixen`:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_legs&mammoth_noskull&mammoth_full"
+python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone
+```

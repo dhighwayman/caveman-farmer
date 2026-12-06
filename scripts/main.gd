@@ -229,6 +229,12 @@ var _bear := {}
 var _trail: Bear = null
 var _beast: Critter = null
 var _bear_shy := 0.0
+## Tarsa's mammoth (`Statue`): `given`, the bones on the plinth, `carried`, the
+## ones you have picked up, and `bones`, the cells where the rest still lie.
+## Empty until she proposes it; saved. The plinth, and a picture per bone left.
+var _statue := {}
+var _plinth: Statue = null
+var _bones := {}  # Vector2i -> Sprite2D
 ## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
 var _seen_map := PackedByteArray()
 
@@ -497,6 +503,9 @@ func _process(_delta: float) -> void:
 		fire.ask(not _building and near, RELIGHT)
 		if near and fire.lit():
 			beside = fire
+	if _plinth:
+		_plinth.ask(not _building
+			and _plinth.position.distance_to(_player.position) < Statue.ASKS)
 	if not beside:
 		_left_fire = true
 	elif _left_fire:
@@ -894,6 +903,10 @@ func _talk(person: Villager) -> void:
 			return
 		if _bear_due() and _ask_bear(person):
 			return
+	# Tarsa and her mammoth, once she has her stoneyard.
+	if who == Folk.MASON and person != _village.host and _statue_due() \
+			and _propose_statue(person):
+		return
 	if _errand_due(who, person):
 		_send_on_errand(who, person)
 		return
@@ -1328,6 +1341,8 @@ func _walkable(cell: Vector2i) -> bool:
 	# him; a routine that says "the hearth" means beside it.
 	if _fires.has(cell) or _placed.has(cell):
 		return false
+	if _plinth and Statue.blocks(cell):
+		return false
 	if _covered(cell):
 		return true
 	# A tree standing in a cell is as solid as the cell being water. Read from
@@ -1501,6 +1516,12 @@ func _intent() -> Array:
 	var errand := _find_at_hand()
 	if errand >= 0:
 		return [Errand.KINDS[_errands[errand]["find"]]["verb"], _pick_find.bind(errand)]
+	var bone := _bone_at_hand()
+	if bone != Errand.NOWHERE:
+		return ["Recoger hueso", _pick_bone.bind(bone)]
+	if _plinth and _statue["carried"] > 0 \
+			and _plinth.position.distance_to(_player.position) < Statue.REACH:
+		return ["Poner huesos", _give_bones]
 	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
 		var prey := _prey()
 		if prey:
@@ -2297,7 +2318,7 @@ func _blocked(cell: Vector2i) -> bool:
 	for building: House in _all:
 		if building.blocks(cell):
 			return true
-	return false
+	return _plinth != null and Statue.blocks(cell)
 
 
 ## Pays out of the bag and the stores (`Bag.take`), and shows what changed.
@@ -2594,7 +2615,8 @@ func _missions() -> Array:
 	var open := _all.filter(func(building: House) -> bool: return not building.finished())
 	var ids: Array = open.map(func(building: House) -> int: return building.kind) \
 		+ _errands.keys().map(func(who: int) -> int: return Errand.MISSION + who) \
-		+ ([Bear.MISSION] if _hunting() else [])
+		+ ([Bear.MISSION] if _hunting() else []) \
+		+ ([Statue.MISSION] if _gathering_bones() else [])
 	var follow := -1
 	if _tracking in ids:
 		follow = _tracking
@@ -2638,6 +2660,8 @@ func _missions() -> Array:
 			"tracked": Errand.MISSION + who == follow, "at": at})
 	if _hunting():
 		out.append(_bear_mission(follow == Bear.MISSION))
+	if _gathering_bones():
+		out.append(_statue_mission(follow == Statue.MISSION))
 	return out
 
 
@@ -2828,6 +2852,132 @@ func _offered_works() -> Array:
 
 
 # --------------------------------------------------------------------------
+# Tarsa's mammoth
+# --------------------------------------------------------------------------
+
+## Whether Tarsa has a statue to propose: her stoneyard is up and she has not
+## yet.
+func _statue_due() -> bool:
+	return _statue.is_empty() and _village.state(Folk.MASON) >= Folk.HOUSED
+
+
+## Whether there are still bones to find or to put on the plinth: what makes it
+## a mission.
+func _gathering_bones() -> bool:
+	return not _statue.is_empty() and _statue["given"] < Statue.BONES
+
+
+## Tarsa proposes the mammoth: the plinth goes up in the square at once, and the
+## bones are scattered over the world.
+func _propose_statue(person: Villager) -> bool:
+	var bones := Statue.scatter(_rng)
+	if bones.is_empty():
+		return false
+	_statue = {"given": 0, "carried": 0, "bones": bones}
+	_show_statue()
+	_tracking = Statue.MISSION
+	_refresh_craft()
+	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Te marco en el mapa {map} dónde está el más cercano." % Statue.BONES),
+		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
+	return true
+
+
+## The plinth with the bones on it, and every bone still lying out there, as
+## `_statue` has them: when Tarsa proposes it and on loading.
+func _show_statue() -> void:
+	if _plinth:
+		_plinth.queue_free()
+		_plinth = null
+	for bone: Sprite2D in _bones.values():
+		bone.queue_free()
+	_bones.clear()
+	if _statue.is_empty():
+		return
+	_plinth = Statue.new()
+	_plinth.given = _statue["given"]
+	_entities.add_child(_plinth)
+	_ground.cover(Statue.cells())
+	for cell: Vector2i in _statue["bones"]:
+		_bones[cell] = Statue.make(cell)
+		_entities.add_child(_bones[cell])
+	_stand_in_front()
+
+
+## The bone within reach, or `Errand.NOWHERE`.
+func _bone_at_hand() -> Vector2i:
+	for cell: Vector2i in _bones:
+		if _bones[cell].position.distance_to(_player.position) < Errand.REACH:
+			return cell
+	return Errand.NOWHERE
+
+
+## Picks a bone up: he bends for it, and it is one more to carry home.
+func _pick_bone(cell: Vector2i) -> void:
+	_player.face(_bones[cell].position - _player.position)
+	if not _player.act(Player.PICK):
+		return
+	await _player.action_hit
+	if not _bones.has(cell):
+		return
+	_bones[cell].queue_free()
+	_bones.erase(cell)
+	_statue["bones"].erase(cell)
+	_statue["carried"] += 1
+	_sound.play(&"recoger")
+	_refresh_craft()
+	var line := "Un hueso de mamut. Ya llevo %d." % _statue["carried"]
+	if _statue["bones"].is_empty():
+		line = "¡El último! Se los llevo a la plaza."
+	_says.say([[line, _statue["carried"], Statue.ICON]])
+
+
+## Puts every bone carried on the plinth: they fly to it, and it is drawn with
+## them in place. The last one finishes the mammoth.
+func _give_bones() -> void:
+	var count: int = _statue["carried"]
+	_statue["carried"] = 0
+	_statue["given"] += count
+	_player.face(_plinth.position - _player.position)
+	_player.act(Player.GIVE)
+	var last: Handover = null
+	for i in count:
+		last = Handover.throw(_entities, Statue.ICON, _player.position,
+			_plinth.position + Vector2(0.0, -40.0), Handover.REACH + i * Handover.STAGGER)
+	await last.landed
+	if not _plinth:
+		return
+	_plinth.given = _statue["given"]
+	var dust := Puff.of(Puff.STONE)
+	dust.position = _plinth.position
+	_entities.add_child(dust)
+	_sound.play(&"recoger")
+	_refresh_craft()
+	if _plinth.finished():
+		_plinth.say([["¡El mamut, entero! Ya tiene el pueblo algo que enseñar.", Statue.ICON]])
+	else:
+		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
+
+
+## The mammoth, as a mission: the bones still to find, then the plinth.
+func _statue_mission(tracked: bool) -> Dictionary:
+	var at := _plinth.position
+	var step := "Lleva los huesos a la plaza"
+	var bones: Array = _statue["bones"]
+	if not bones.is_empty():
+		step = "Busca huesos de mamut"
+		var nearest: Vector2i = bones[0]
+		var here := _player_cell()
+		for cell: Vector2i in bones:
+			if Vector2(cell - here).length() < Vector2(nearest - here).length():
+				nearest = cell
+		at = Grid.cell_to_world(nearest)
+	return {"id": Statue.MISSION, "title": "El mamut de Tarsa", "step": step,
+		"needs": [{"icon": Statue.ICON, "name": "huesos",
+			"have": _statue["given"] + _statue["carried"], "want": Statue.BONES}],
+		"tracked": tracked, "at": at}
+
+
+# --------------------------------------------------------------------------
 # Saving and loading
 # --------------------------------------------------------------------------
 
@@ -2867,6 +3017,7 @@ func _save(slot: int, title: String) -> void:
 		"hearth": _rooms[House.HOME].lit,
 		"errands": _errands, "errand_done": _errand_done,
 		"bear": _bear,
+		"statue": _statue,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
 			out[cell] = _placed[cell].kind
 			return out, {}),
@@ -2936,6 +3087,8 @@ func _load(data: Dictionary) -> void:
 	# Games saved before Dako's bear have never heard of it.
 	_bear = data.get("bear", {})
 	_show_bear()
+	_statue = data.get("statue", {})
+	_show_statue()
 	_restore_building(_house, data["house"])
 	_thought.remember(data["said"])
 	_village.lessons = data["lessons"]

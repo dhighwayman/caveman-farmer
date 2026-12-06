@@ -54,6 +54,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [33](33-almacenes-que-se-llenan.md) | Almacenes que se llenan | El montón de cada almacén, vacío, a medias o lleno |
 | [34](34-ruma-el-inventor.md) | Ruma, el inventor | Un taller para Ruma, y vallas, carteles y bancos que pones tú |
 | [35](35-el-oso.md) | El oso | Un rastro que seguir, una trampa de Ruma y carne para Dako |
+| [36](36-el-mamut.md) | El mamut de Tarsa | Diez huesos por el mundo y una estatua en la plaza |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

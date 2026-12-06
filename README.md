@@ -1635,3 +1635,12 @@ makes one and `main.gd` puts it at its den; it runs from you like a rabbit
 does. The trap is one more of Ruma's works, offered only while there is a bear
 for it, and it only catches anything while you are away: the waiting is the
 point, and it is a change of the moment of the day that checks, not a timer.
+
+**A mammoth, a bone at a time.** Tarsa's statue is the bear's pattern again -
+one dictionary for something that happens once - with the errand's way of
+placing things: ten bones dropped on open ground far from the village and far
+from each other, so gathering them is a tour of the map. They are not a
+material, because a bone is good for nothing but this, and a sixth counter on
+the HUD for one mission would be a counter lying idle the rest of the game. The
+statue's four pictures are one PixelLab object and three of its states on one
+canvas, which is what keeps the plinth from shifting as the skeleton goes up.
