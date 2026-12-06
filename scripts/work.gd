@@ -18,6 +18,9 @@ extends Node2D
 const FENCE := 0
 const SIGN := 1
 const BENCH := 2
+## Dako's trap, for his bear: made only while the hunt is on, and set down only
+## at the bear's den (`Bear.AT_DEN`).
+const TRAP := 3
 
 const KINDS := {
 	FENCE: {"name": "Valla", "costs": {&"wood": 2}, "solid": true, "verb": "", "row": 0},
@@ -25,6 +28,8 @@ const KINDS := {
 		"verb": "Leer", "row": 2},
 	BENCH: {"name": "Banco", "costs": {&"wood": 4, &"stone": 1}, "solid": true,
 		"verb": "Descansar", "row": 3},
+	TRAP: {"name": "Trampa", "costs": {&"wood": 4, &"stone": 2, &"herb": 4}, "solid": false,
+		"verb": "", "row": 4},
 }
 
 ## A bench's rest: what sitting on one gives back, and the time it takes - a
@@ -38,10 +43,10 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(42.0, 42.0)
+const CELL := Vector2(44.0, 42.0)
 const OFFSET := Vector2(0.0, -21.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
-const ICON_CELL := Vector2(18.0, 20.0)
+const ICON_CELL := Vector2(20.0, 20.0)
 ## Where in its cell it stands - its foot, low in the cell, the way a prop's is -
 ## and how much of the cell a solid one stops: a low box along that foot.
 const STANDS := Vector2(0.0, 12.0)
@@ -56,20 +61,51 @@ var across := true:
 		if _sprite:
 			_sprite.region_rect = _region()
 
+## For a trap: whether the bear is in it, drawn standing in the ring of stakes
+## and tugging at the noose.
+var caught := false:
+	set(value):
+		caught = value
+		if _bear:
+			_bear.visible = caught
+			set_process(caught)
+
 var _sprite: Sprite2D
+var _bear: Sprite2D
+var _time := 0.0
 
 
 func _ready() -> void:
+	set_process(false)
 	_sprite = Sprite2D.new()
 	_sprite.texture = SHEET
 	_sprite.region_enabled = true
 	_sprite.region_rect = _region()
 	_sprite.offset = OFFSET
 	add_child(_sprite)
+	if kind == TRAP:
+		_bear = Sprite2D.new()
+		_bear.texture = Critter.KINDS[Critter.BEAR]["sheet"]
+		_bear.hframes = Critter.FRAMES
+		_bear.vframes = Player.HEADINGS * 2
+		_bear.frame_coords = Vector2i(0, Player.SOUTH)
+		_bear.offset.y = -_bear.texture.get_height() / (Player.HEADINGS * 2.0) * 0.5
+		add_child(_bear)
+		caught = caught
 	if KINDS[kind]["solid"]:
 		var body := StaticBody2D.new()
 		body.add_child(Grid.box(FOOT))
 		add_child(body)
+
+
+func _process(delta: float) -> void:
+	# A tug at the rope every so often, turned a different way each time.
+	_time += delta
+	var beat := fmod(_time, 1.6)
+	_bear.position.x = roundf(sin(beat * 40.0) * 2.0) if beat < 0.3 else 0.0
+	if beat < delta:
+		_bear.frame_coords = Vector2i(0, [Player.SOUTH, Player.SOUTH_WEST,
+			Player.SOUTH_EAST][randi() % 3])
 
 
 func _region() -> Rect2:

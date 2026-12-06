@@ -42,7 +42,7 @@ P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_s
     "$P#0!+$P#1!+$P#2!+$P#3!+$P#3!+$P#5!+$P#6!+$P#7!+$P#8!" \
     plain_small_purple_wildflowers_2@swaying plain_small_purple_wildflowers_3@swaying  # the flowers, a row each, swaying (`!` = specks cleared; frame 4 had one stuck to a blade)
 python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit.png \
-    east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running)
+    east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running; bear64: rotations,walk -> critter_bear.png)
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
@@ -78,8 +78,8 @@ python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east s
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
 # ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five are in curso/apendice-arte.md
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
-python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench  # Ruma's works
-python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench  # ...and their icons
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -163,7 +163,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-34, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-35, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -244,10 +244,10 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
 | `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`) and in words (`tells`; a teacher's `meets`, `thanks`, `bench`, `heap`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
-| `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
+| `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
-| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence's look (`across`) follows its neighbours |
+| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence's look (`across`) follows its neighbours |
 | `Errand.KINDS` | the seven finds villagers send you for: name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
@@ -823,3 +823,16 @@ reads out its zone and the way home (`_read_sign`), a bench is a rest
 (`_rest`: `Clock.pass_phase` and `Work.REST` energy). A game where Ruma had
 taught before he built gets his site staked out the next time you talk to him.
 
+**Dako's bear.** Once Dako and Ruma are both `HOUSED`, talking to Dako outdoors
+starts a once-only hunt, kept in `main.gd`'s `_bear` (saved): `Bear.plan` picks
+a `den` far off in the woods or heights and a `trail` of `TRAIL` cells away from
+it, far end first (what the mission points at). The `Bear` node draws the trail
+as paw prints, a sibling of `Tracks` that never fades. While `HUNTING` the bear
+is a `Critter.BEAR` at the den (`_tend_bear`, `_beast`), shy for `Bear.SHY`
+after it runs off (not saved), and never prey. Ruma's bench offers `Work.TRAP`
+only then (`_offered_works`, `Bench.open`'s `works`); it goes down only within
+`AT_DEN` (`_at_den`), the axe does not take it up, and setting it (`_trap_set`)
+makes its cell the den. On a `phase_changed` `SETTLE` later with you `AWAY`
+(`_spring_trap`) it is `CAUGHT` (`Work.caught` draws the bear in it); telling
+Dako (`_bear_home`) gives `MEAT`, the bag first and the smokehouse's store the
+rest, and removes trap and trail (`DONE`).

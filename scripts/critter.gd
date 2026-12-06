@@ -26,6 +26,9 @@ signal fled
 const NONE := -1
 const RABBIT := 0
 const SQUIRREL := 1
+## The bear lives nowhere the world says: it is put at the end of its trail
+## (`Bear`) while Dako's hunt is on, and is never hunted with a spear.
+const BEAR := 2
 
 ## Everything the kinds differ in. `zones` is where they live and `share` how many
 ## cells in ten thousand there have one; `speed` how fast it runs, in pixels a
@@ -36,7 +39,8 @@ const SQUIRREL := 1
 ## of the move it is airborne for, which is the only part it travels in: the
 ## rabbit's is a `v3` hop drawn whole - it gathers itself, leaps and sits back up
 ## - so it goes nowhere while crouching or settling; the squirrel's is a gallop,
-## off the ground throughout. `meat` is what one gives a hunter.
+## off the ground throughout. `meat` is what one gives a hunter, and `shadow`
+## the size of its shadow, for one bigger than a rabbit.
 const KINDS := {
 	RABBIT: {"name": "conejo", "zones": [World.LLANADA, World.PARAMO, World.MARISMA],
 		"share": 30, "speed": 230.0, "climbs": false, "air": Vector2(0.25, 0.75),
@@ -44,6 +48,9 @@ const KINDS := {
 	SQUIRREL: {"name": "ardilla", "zones": [World.BOSQUE],
 		"share": 60, "speed": 125.0, "climbs": true, "air": Vector2(0.0, 1.0),
 		"lift": 4.0, "meat": 1, "sheet": preload("res://assets/critter_squirrel.png")},
+	BEAR: {"name": "oso", "zones": [], "share": 0, "speed": 70.0, "climbs": false,
+		"air": Vector2(0.0, 1.0), "lift": 1.0, "meat": 0, "shadow": Vector2(22.0, 7.0),
+		"sheet": preload("res://assets/critter_bear.png")},
 }
 
 ## How long the move is: the sheets' width, in frames, and how fast it plays.
@@ -319,7 +326,7 @@ func _show() -> void:
 ## Its shadow, which stays on the ground when it leaves it, and shrinks.
 func _draw() -> void:
 	var high: float = -_sprite.position.y / KINDS[kind]["lift"] if _sprite else 0.0
-	var size := SHADOW * (1.0 - 0.3 * high)
+	var size: Vector2 = KINDS[kind].get("shadow", SHADOW) * (1.0 - 0.3 * high)
 	draw_set_transform(Vector2(0.0, -1.0), 0.0, Vector2(1.0, size.y / size.x))
 	draw_circle(Vector2.ZERO, size.x, Color(SHADOW_TINT, SHADOW_TINT.a * (1.0 - 0.4 * high)))
 	draw_set_transform(Vector2.ZERO)

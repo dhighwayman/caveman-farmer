@@ -500,10 +500,10 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(42.0, 42.0)
+const CELL := Vector2(44.0, 42.0)
 const OFFSET := Vector2(0.0, -21.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
-const ICON_CELL := Vector2(18.0, 20.0)
+const ICON_CELL := Vector2(20.0, 20.0)
 ## Where in its cell it stands - its foot, low in the cell, the way a prop's is -
 ## and how much of the cell a solid one stops: a low box along that foot.
 const STANDS := Vector2(0.0, 12.0)
@@ -1588,20 +1588,3 @@ hogueras, vallas, carteles y bancos. Haz unas vallas, abre el inventario
 varias veces avanzando: una valla seguida. Pon un cartel y léelo, y un banco
 y descansa en él. Con el hacha en la mano, desmonta una valla: vuelve a la
 bolsa.
-## Fin
-
-Eso es todo. Has construido, desde un proyecto vacío, un mundo de 280×280 casillas
-que no se guarda en ningún sitio porque se calcula, un cavernícola que anda, tala,
-pica, pesca, siembra, caza, come, explora y duerme junto al fuego, un pueblo de maestros que
-llegan de uno en uno, un cocinero, y la casa, los talleres y los almacenes que les
-levantas.
-
-Si vas a seguir por tu cuenta, el patrón que más te va a servir es el que se ha
-repetido en casi todas las lecciones, y esta última lo ha vuelto a usar: las
-variantes son filas de una tabla, no ramas del código. Un cultivo, un maestro, un
-plato, una zona o una herramienta nueva deberían ser una fila más. Y `main.gd` sigue
-siendo el único sitio que gasta, cobra y apunta lo que has cambiado; todo lo demás
-avisa hacia arriba con señales.
-
-Para exportar el juego, recuerda añadir `data/*.txt` al filtro de inclusión de la
-exportación: las rutinas y los lugares no son recursos y Godot no los incluye solo.

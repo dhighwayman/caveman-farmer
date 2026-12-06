@@ -1624,3 +1624,14 @@ never streamed out, because they are few and yours. A sign tells you where you
 are and which way the village is; a bench is a rest that is not a night; the
 axe takes any of them down again. A fence picks its picture from its
 neighbours, so a line of them is a line.
+
+**A bear, once.** Dako's hunt is the first thing in the game that happens only
+once, so it is not a row in a table but one dictionary in `main.gd`, `_bear`,
+with a stage. Where is decided when he tells you, like an errand's find: a den
+far off and a trail of prints walking away from it, drawn rather than pictured -
+the same reasoning as everyone's footprints - but kept, because they are the
+way there. The bear is an ordinary `Critter` with no zone, so the streamer never
+makes one and `main.gd` puts it at its den; it runs from you like a rabbit
+does. The trap is one more of Ruma's works, offered only while there is a bear
+for it, and it only catches anything while you are away: the waiting is the
+point, and it is a change of the moment of the day that checks, not a timer.

@@ -168,6 +168,14 @@ El taller de Ruma son estados del granero (lección 34), y sus obras,
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"
-python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench
-python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap
+```
+
+El oso de Dako (lección 35) es un personaje cuadrúpedo de PixelLab (la
+plantilla del oso, a 64 píxeles), con sus ocho direcciones quieto y la
+animación de andar; la trampa es la quinta obra:
+
+```
+python3 tools/pixellab.py art_src/pixellab/bear64 rotations,walk critter_bear.png east south-east south south-west west north-west north north-east
 ```

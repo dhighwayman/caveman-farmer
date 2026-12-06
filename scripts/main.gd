@@ -221,6 +221,14 @@ var _fires := {}  # Vector2i -> Campfire
 ## What you have set down from Ruma's bench - fences, signs, benches. Few, and
 ## yours, so every one stays a node, like the fires; saved.
 var _placed := {}  # Vector2i -> Work
+## Dako's bear hunt (`Bear`): `stage`, `den`, `trail`, and `set`, the clock time
+## the trap went down. Empty until he asks; saved. The prints, and the bear at
+## its den while it is free, and the clock time it keeps away until after it
+## has run off (not saved: a load finds it home).
+var _bear := {}
+var _trail: Bear = null
+var _beast: Critter = null
+var _bear_shy := 0.0
 ## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
 var _seen_map := PackedByteArray()
 
@@ -343,6 +351,7 @@ func _ready() -> void:
 	# Every two minutes, and at dawn after a night slept through, which is often
 	# enough for something that takes a day.
 	_clock.phase_changed.connect(func(_phase: int) -> void: _regrow())
+	_clock.phase_changed.connect(func(_phase: int) -> void: _spring_trap())
 	_clock.phase_changed.connect(_village.send)
 	# Bees are out in the day only. Theirs is a flag rather than a question,
 	# because there are as many of them as there are flowers with bees in view.
@@ -468,6 +477,7 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	_tend_bear()
 	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
 		_hearth_due = false
 		if _thought.think(&"cansado"):
@@ -877,6 +887,13 @@ func _talk(person: Villager) -> void:
 	if _errands.has(who) and _errands[who]["found"]:
 		_deliver(who, person)
 		return
+	# Dako and his bear: the one in the trap first, then the hunt itself.
+	if who == Folk.HUNTER and person != _village.host:
+		if _bear.get("stage", -1) == Bear.CAUGHT:
+			_bear_home(person)
+			return
+		if _bear_due() and _ask_bear(person):
+			return
 	if _errand_due(who, person):
 		_send_on_errand(who, person)
 		return
@@ -1513,7 +1530,8 @@ func _intent() -> Array:
 	var ahead := cell + _player.facing_step()
 	var work: Work = _placed.get(ahead)
 	if work:
-		if _bag.held == Toolkit.AXE and _bag.tools.get(Toolkit.AXE, 0) > 0:
+		if _bag.held == Toolkit.AXE and _bag.tools.get(Toolkit.AXE, 0) > 0 \
+				and work.kind != Work.TRAP:
 			return ["Desmontar", _take_down.bind(ahead)]
 		if Work.KINDS[work.kind]["verb"] != "":
 			return [Work.KINDS[work.kind]["verb"], _use_work.bind(work)]
@@ -1533,7 +1551,8 @@ func _intent() -> Array:
 	if _fire_near(cell):
 		return ["Dormir", _sleep]
 	# A work in your hands goes down on the cell you face.
-	if _bag.held == Bag.WORK and _bag.works.has(_bag.placing) and _open_ground(ahead):
+	if _bag.held == Bag.WORK and _bag.works.has(_bag.placing) and _open_ground(ahead) \
+			and (_bag.placing != Work.TRAP or _at_den(ahead)):
 		return ["Poner %s" % Work.KINDS[_bag.placing]["name"].to_lower(), _set_down.bind(ahead)]
 	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
 	# The hoguera goes in the ground.
@@ -1907,6 +1926,8 @@ func _set_down(cell: Vector2i) -> void:
 		return
 	_bag.set_down(kind)
 	_place_work(kind, cell)
+	if kind == Work.TRAP:
+		_trap_set(cell)
 	_sound.play(&"craftear")
 	_show_tools()
 	_refresh_craft()
@@ -2572,7 +2593,8 @@ func _missions() -> Array:
 	var stock := _bag.stock()
 	var open := _all.filter(func(building: House) -> bool: return not building.finished())
 	var ids: Array = open.map(func(building: House) -> int: return building.kind) \
-		+ _errands.keys().map(func(who: int) -> int: return Errand.MISSION + who)
+		+ _errands.keys().map(func(who: int) -> int: return Errand.MISSION + who) \
+		+ ([Bear.MISSION] if _hunting() else [])
 	var follow := -1
 	if _tracking in ids:
 		follow = _tracking
@@ -2614,6 +2636,8 @@ func _missions() -> Array:
 			"needs": [{"icon": Errand.icon(kind), "name": row["name"],
 				"have": 1 if found else 0, "want": 1}],
 			"tracked": Errand.MISSION + who == follow, "at": at})
+	if _hunting():
+		out.append(_bear_mission(follow == Bear.MISSION))
 	return out
 
 
@@ -2622,7 +2646,7 @@ func _missions() -> Array:
 ## with Ameka - so there is no making anything from the inventory.
 func _open_bench(who: int) -> void:
 	_maker = who
-	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest())
+	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest(), _offered_works())
 
 
 ## A new day only turns the counter: energy comes back from sleeping, and where
@@ -2643,6 +2667,164 @@ func _on_gathered(resource: StringName, amount: int) -> void:
 	# happens to hand them to you.
 	if resource == &"herb" and randi() % 100 < SEED_CHANCE:
 		_give_seed(randi() % Crop.KINDS.size(), 1)
+
+
+# --------------------------------------------------------------------------
+# Dako's bear
+# --------------------------------------------------------------------------
+
+## Whether Dako has a bear to tell you about: he and Ruma both settled - the
+## trap is Ruma's to make - and he has not told you yet.
+func _bear_due() -> bool:
+	return _bear.is_empty() and _village.state(Folk.HUNTER) >= Folk.HOUSED \
+		and _village.state(Folk.FIREKEEPER) >= Folk.HOUSED
+
+
+## Whether the hunt is on and not over: what makes it a mission.
+func _hunting() -> bool:
+	return _bear.get("stage", Bear.DONE) < Bear.DONE
+
+
+## Dako tells you about the bear and where its tracks are: the den and the
+## trail are picked there and then, and the map points at the trail's far end.
+func _ask_bear(person: Villager) -> bool:
+	var plan := Bear.plan(_rng)
+	if plan.is_empty():
+		return false
+	_bear = plan
+	_show_bear()
+	_tracking = Bear.MISSION
+	_refresh_craft()
+	var zone: String = World.ZONES[World.zone_at(_bear["trail"][0])]["name"]
+	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
+		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
+	return true
+
+
+## The prints, the trap and the bear, as `_bear` has them: on a new hunt and on
+## loading. Whatever was shown before goes first.
+func _show_bear() -> void:
+	if _trail:
+		_trail.queue_free()
+		_trail = null
+	if _beast:
+		_beast.queue_free()
+		_beast = null
+	if not _hunting():
+		return
+	_trail = Bear.new()
+	_trail.trail = _bear["trail"]
+	_tracks.add_sibling(_trail)
+	var trap: Work = _placed.get(_bear["den"])
+	if trap and trap.kind == Work.TRAP:
+		trap.caught = _bear["stage"] == Bear.CAUGHT
+
+
+## Whether a cell is near enough the den for the trap to go down there.
+func _at_den(cell: Vector2i) -> bool:
+	if _bear.get("stage", -1) != Bear.HUNTING:
+		return false
+	var off: Vector2i = (cell - _bear["den"]).abs()
+	return maxi(off.x, off.y) <= Bear.AT_DEN
+
+
+## The bear at its den while it is free: there when you are not too close to
+## see it arrive, and not for a while after it has run off from you.
+func _tend_bear() -> void:
+	if _bear.get("stage", -1) != Bear.HUNTING or _beast or _clock.now() < _bear_shy:
+		return
+	var den: Vector2i = _bear["den"]
+	if Vector2(_player_cell() - den).length() < Critter.SCARE / Grid.TILE_SIZE.x * 1.5:
+		return
+	_beast = Critter.new()
+	_beast.kind = Critter.BEAR
+	_beast.home = den
+	_beast.watch = _player
+	_beast.position = Grid.cell_to_world(den)
+	_beast.fled.connect(func() -> void:
+		_beast = null
+		_bear_shy = _clock.now() + Bear.SHY)
+	_entities.add_child(_beast)
+	_stand_in_front()
+
+
+## The trap is down at the den: the bear is off, and it is a waiting game. The
+## den is where the trap is from now on, which is where the bear is caught.
+func _trap_set(cell: Vector2i) -> void:
+	_bear["stage"] = Bear.TRAPPED
+	_bear["set"] = _clock.now()
+	_bear["den"] = cell
+	if _beast:
+		_beast.queue_free()
+		_beast = null
+	_refresh_craft()
+	_says.say([["Ya está puesta. Volveré más tarde, sin que me vea.", Work.icon(Work.TRAP)]])
+
+
+## On every moment of the day: a trap set long enough ago, with nobody near
+## it, has the bear in it.
+func _spring_trap() -> void:
+	if _bear.get("stage", -1) != Bear.TRAPPED or _clock.now() - _bear["set"] < Bear.SETTLE:
+		return
+	if Vector2(_player_cell() - _bear["den"]).length() < Bear.AWAY and not _indoors:
+		return
+	_bear["stage"] = Bear.CAUGHT
+	_show_bear()
+	_refresh_craft()
+
+
+## Dako hears the bear is caught: the meat goes into your bag, as much as fits,
+## and the rest onto his smokehouse's racks; the trap and the prints are gone.
+func _bear_home(person: Villager) -> void:
+	_bear["stage"] = Bear.DONE
+	var trap: Work = _placed.get(_bear["den"])
+	if trap:
+		_placed.erase(_bear["den"])
+		trap.queue_free()
+	_show_bear()
+	var room: int = Bag.CARRY - _bag.carried.get(&"meat", 0)
+	_bag.add(&"meat", Bear.MEAT)
+	if Bear.MEAT > room:
+		_bag.stored[&"meat"] = _bag.stored.get(&"meat", 0) + Bear.MEAT - room
+	_show_stock(&"meat")
+	_refresh_craft()
+	Handover.throw(_entities, Handover.ICONS[&"meat"], person.position, _player.position)
+	person.say([["¡Un oso! Ya he ido a por él. Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.",
+		Bear.MEAT, &"meat"]])
+
+
+## The hunt, as a mission: what to do next and where.
+func _bear_mission(tracked: bool) -> Dictionary:
+	var stage: int = _bear["stage"]
+	var people := _village.whereabouts()
+	var where := func(who: int) -> Vector2:
+		var person: Villager = _village.folk.get(who)
+		return person.position if person \
+			else Grid.cell_to_world(people.get(who, Folk.KINDS[who]["home"]))
+	var trap := _bag.works.has(Work.TRAP)
+	var step := "Pídele una trampa a Ruma"
+	var at: Vector2 = where.call(Folk.FIREKEEPER)
+	if stage == Bear.HUNTING and trap:
+		step = "Sigue el rastro hasta su guarida y pon la trampa"
+		at = Grid.cell_to_world(_bear["trail"][0])
+	elif stage == Bear.TRAPPED:
+		step = "Aléjate y vuelve más tarde"
+		at = Grid.cell_to_world(_bear["den"])
+	elif stage == Bear.CAUGHT:
+		step = "Avisa a Dako"
+		at = where.call(Folk.HUNTER)
+	return {"id": Bear.MISSION, "title": "El oso de Dako", "step": step,
+		"needs": [{"icon": Work.icon(Work.TRAP), "name": "trampa",
+			"have": 1 if trap or stage > Bear.HUNTING else 0, "want": 1}],
+		"tracked": tracked, "at": at}
+
+
+## What Ruma's bench offers: every work, and the trap only while there is a
+## bear to set it for and you have none.
+func _offered_works() -> Array:
+	return Work.KINDS.keys().filter(func(kind: int) -> bool:
+		return kind != Work.TRAP or (_bear.get("stage", -1) == Bear.HUNTING
+			and not _bag.works.has(Work.TRAP)))
 
 
 # --------------------------------------------------------------------------
@@ -2684,6 +2866,7 @@ func _save(slot: int, title: String) -> void:
 		"lessons": _village.lessons, "seen_map": _seen_map,
 		"hearth": _rooms[House.HOME].lit,
 		"errands": _errands, "errand_done": _errand_done,
+		"bear": _bear,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
 			out[cell] = _placed[cell].kind
 			return out, {}),
@@ -2750,6 +2933,9 @@ func _load(data: Dictionary) -> void:
 	var placed: Dictionary = data.get("placed", {})
 	for cell: Vector2i in placed:
 		_place_work(placed[cell], cell)
+	# Games saved before Dako's bear have never heard of it.
+	_bear = data.get("bear", {})
+	_show_bear()
 	_restore_building(_house, data["house"])
 	_thought.remember(data["said"])
 	_village.lessons = data["lessons"]

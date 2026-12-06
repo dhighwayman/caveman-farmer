@@ -52,8 +52,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Opens on `who`'s bench, with what you have (`stock`), the tools you carry
-## and the crops you have (`harvest`), which are what the cook's prices are in.
-func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
+## and the crops you have (`harvest`), which are what the cook's prices are in;
+## an inventor offers the `works` asked for, not always all of them.
+func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
+		works := Work.KINDS.keys()) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_name.text = row["name"]
 	# Their own drawing, standing and facing you: frame 0 of the south row, on
@@ -70,7 +72,7 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {}) -> void
 	_cooks = row.has("cooks")
 	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
 	if row.has("invents"):
-		kinds += Work.KINDS.keys().map(func(work: int) -> int: return Work.ROW + work)
+		kinds += works.map(func(work: int) -> int: return Work.ROW + work)
 	for kind: int in kinds:
 		_rows[kind] = _build_row(kind)
 	show_state(stock, tools, harvest)
