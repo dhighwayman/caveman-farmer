@@ -215,6 +215,17 @@ const CANTINA_STAGES := [
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
+## Ruma's workshop, where the inventor makes what is not a tool: a hut on
+## stilts like the granary, a picture a stage.
+const INVENTOR_STAGES := [
+	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 4}, "energy": 10,
+		"acts": Player.SWING, "chips": Puff.WOOD},
+	{"name": "Paredes", "costs": {&"wood": 8, &"herb": 6}, "energy": 10,
+		"acts": Player.PLANT, "chips": Puff.LEAVES},
+	{"name": "Techo", "costs": {&"herb": 10, &"wood": 4}, "energy": 10,
+		"acts": Player.PICK, "chips": Puff.LEAVES},
+]
+
 ## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.
 const SHED_WALLS := [WALLED_IN[0], WALLED_IN[1], WALLED_IN[2]]
 ## The way into a shed: the whole front of its floor, between the side walls.
@@ -235,6 +246,7 @@ const GRANARY := 3
 const FISHERY := 4
 const SMOKEHOUSE := 5
 const CANTINA := 6
+const INVENTOR := 7
 
 ## Everything the buildings differ in. `stages` what each go costs, `sheet` the
 ## row of pictures (`pictures` of them, `blows` per stage, standing `base`
@@ -283,6 +295,10 @@ const KINDS := {
 		"pictures": PICTURES, "blows": BLOWS, "base": BASE, "walled": WALLED,
 		"solid_after": WALLS, "walls": WALLED_IN, "door": DOOR, "inside": INSIDE,
 		"chimney": CHIMNEY, "stores": [Bag.HARVEST]},
+	INVENTOR: {"name": "taller", "stages": INVENTOR_STAGES,
+		"sheet": preload("res://assets/inventor.png"), "pictures": 4, "blows": 1,
+		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
+		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": []},
 }
 
 ## How far over the top of the picture its balloon's tail ends, in pixels.

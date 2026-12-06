@@ -56,7 +56,9 @@ const WALLS := [
 ## meat along the back wall (the store), the tripod, the fire ring, the hides,
 ## the spears and the baskets. The cantina is the hut's picture again, for
 ## now: the clay pots at the back are its store, and the hearth is where the
-## cook cooks, always burning.
+## cook cooks, always burning. Ruma's workshop: the workbench with a wheel on
+## it, the pile of poles, the logs and a stool, the coils of rope and the
+## baskets of pegs; it keeps nothing, and he stands at his bench.
 ##
 ## A store's heap is drawn as full as it is: `heap` is that corner of the
 ## picture at each of `HEAP_LEVELS` - bare, a little, piled up - side by side
@@ -99,6 +101,10 @@ const ROOMS := {
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
 		"store": Rect2(140, 36, 48, 40), "master": Vector2(176, 104), "hearth": Vector2(128, 145),
 		"heap": preload("res://assets/interior/cantina_store.png"), "heap_at": Vector2(128, 28)},
+	House.INVENTOR: {"picture": preload("res://assets/interior/inventor.png"),
+		"blocks": [Rect2(88, 52, 64, 22), Rect2(20, 60, 52, 38), Rect2(198, 56, 42, 22),
+			Rect2(218, 84, 20, 12), Rect2(22, 124, 24, 46), Rect2(218, 118, 22, 40)],
+		"store": Rect2(), "master": Vector2(120, 96), "hearth": Vector2.INF},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)

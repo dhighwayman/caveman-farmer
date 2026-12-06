@@ -1612,3 +1612,15 @@ the room; emptying worked far better than asking for "half", so the little is
 painted over the bare, and where the store is a row of baskets or racks it is
 the bare with part of the full laid over it (`pixellab.py stores`). What you put
 away drops onto the heap.
+
+**Ruma gets a house, and you get a hammer of sorts.** The fire-keeper was the
+one teacher with nowhere to live; now, after the fire, he asks for a workshop,
+and at its bench he makes things that are not tools: fences, signs and benches
+(`Work.KINDS`, the fourteenth table). They are carried, picked off the
+inventory's shelf into your hands, and set down with the action key on the
+cell you face - which is the hoguera's trick again, what is in your hands
+deciding what the key means. They are kept like fires, a node each that is
+never streamed out, because they are few and yours. A sign tells you where you
+are and which way the village is; a bench is a rest that is not a night; the
+axe takes any of them down again. A fence picks its picture from its
+neighbours, so a line of them is a line.

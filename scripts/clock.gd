@@ -81,6 +81,14 @@ func skip_to_dawn() -> void:
 	day_changed.emit(_day)
 
 
+## A rest that is not a night: on to the start of the next moment of the day,
+## said the way `_advance` says it.
+func pass_phase() -> void:
+	_elapsed = 0.0
+	_advance()
+	color = PHASES[_phase]["tint"]
+
+
 ## How long the world has been going, in seconds of the day rather than of the
 ## wall clock: a night slept through counts as the night it skipped, which is
 ## what something that grows back by tomorrow has to be measured against. A timer

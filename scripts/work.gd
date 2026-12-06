@@ -1,0 +1,90 @@
+class_name Work
+extends Node2D
+
+## Something Ruma taught you to make and you set down yourself: a fence, a sign,
+## a bench. The fourteenth table, and the same bargain: a work is a row, its
+## picture a row of `works.png` and its icon a row of `ui/works_icons.png`.
+##
+## They are made at Ruma's bench once his workshop is up, carried (`Bag.works`)
+## and put down from the inventory - picked off its shelf, they are in your
+## hands, and the action key sets one on the cell you face. With the axe in your
+## hands it takes one down again, back into the bag.
+##
+## `costs` is what making one takes, `solid` whether it stops you, `verb` what
+## the action key says beside one (nothing for a fence, which only stands
+## there), and `row` its picture. A fence has two: across, and running up the
+## screen, chosen by its neighbours (`across`), so a line of them is a line.
+
+const FENCE := 0
+const SIGN := 1
+const BENCH := 2
+
+const KINDS := {
+	FENCE: {"name": "Valla", "costs": {&"wood": 2}, "solid": true, "verb": "", "row": 0},
+	SIGN: {"name": "Cartel", "costs": {&"wood": 2, &"stone": 1}, "solid": true,
+		"verb": "Leer", "row": 2},
+	BENCH: {"name": "Banco", "costs": {&"wood": 4, &"stone": 1}, "solid": true,
+		"verb": "Descansar", "row": 3},
+}
+
+## A bench's rest: what sitting on one gives back, and the time it takes - a
+## moment of the day, so it is a rest and not a night.
+const REST := 25
+
+## A work's row on a bench, past every tool's number, so the two never collide
+## in the bench's rows.
+const ROW := 100
+
+## The pictures, every cell the same size and standing on the same base
+## (`pixellab.py objects` prints the offset), and the icons.
+const SHEET := preload("res://assets/works.png")
+const CELL := Vector2(42.0, 42.0)
+const OFFSET := Vector2(0.0, -21.0)
+const ICONS := preload("res://assets/ui/works_icons.png")
+const ICON_CELL := Vector2(18.0, 20.0)
+## Where in its cell it stands - its foot, low in the cell, the way a prop's is -
+## and how much of the cell a solid one stops: a low box along that foot.
+const STANDS := Vector2(0.0, 12.0)
+const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
+
+var kind := FENCE
+var cell := Vector2i.ZERO
+## For a fence: whether it runs across the screen (the default) or up it.
+var across := true:
+	set(value):
+		across = value
+		if _sprite:
+			_sprite.region_rect = _region()
+
+var _sprite: Sprite2D
+
+
+func _ready() -> void:
+	_sprite = Sprite2D.new()
+	_sprite.texture = SHEET
+	_sprite.region_enabled = true
+	_sprite.region_rect = _region()
+	_sprite.offset = OFFSET
+	add_child(_sprite)
+	if KINDS[kind]["solid"]:
+		var body := StaticBody2D.new()
+		body.add_child(Grid.box(FOOT))
+		add_child(body)
+
+
+func _region() -> Rect2:
+	var row: int = KINDS[kind]["row"] + (0 if across else 1)
+	return Rect2(Vector2(0.0, row * CELL.y), CELL)
+
+
+## A work's icon, cut from its row.
+static func icon(of: int) -> AtlasTexture:
+	var out := AtlasTexture.new()
+	out.atlas = ICONS
+	out.region = Rect2(Vector2(0.0, of * ICON_CELL.y), ICON_CELL)
+	return out
+
+
+## Every work's icon, in table order: the inventory's shelf.
+static func icons() -> Array:
+	return KINDS.keys().map(func(of: int) -> AtlasTexture: return icon(of))

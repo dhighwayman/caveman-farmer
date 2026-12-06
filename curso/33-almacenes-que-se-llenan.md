@@ -369,20 +369,3 @@ Pulsa **F5** y entra en la carpintería con la pila vacía: sólo hay suelo y
 astillas. Sal, tala unos troncos y déjalos en la pila con **E**: caen unos
 pocos troncos. Vuelve con la bolsa llena y la pila crece hasta el techo.
 Gasta madera en el banco y, al bajar de diez, vuelve a encogerse.
-## Fin
-
-Eso es todo. Has construido, desde un proyecto vacío, un mundo de 280×280 casillas
-que no se guarda en ningún sitio porque se calcula, un cavernícola que anda, tala,
-pica, pesca, siembra, caza, come, explora y duerme junto al fuego, un pueblo de maestros que
-llegan de uno en uno, un cocinero, y la casa, los talleres y los almacenes que les
-levantas.
-
-Si vas a seguir por tu cuenta, el patrón que más te va a servir es el que se ha
-repetido en casi todas las lecciones, y esta última lo ha vuelto a usar: las
-variantes son filas de una tabla, no ramas del código. Un cultivo, un maestro, un
-plato, una zona o una herramienta nueva deberían ser una fila más. Y `main.gd` sigue
-siendo el único sitio que gasta, cobra y apunta lo que has cambiado; todo lo demás
-avisa hacia arriba con señales.
-
-Para exportar el juego, recuerda añadir `data/*.txt` al filtro de inclusión de la
-exportación: las rutinas y los lugares no son recursos y Godot no los incluye solo.

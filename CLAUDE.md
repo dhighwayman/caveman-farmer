@@ -77,6 +77,9 @@ python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
 python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east south-east south south-west west north-west north north-east  # Brak, the cook
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
 # ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five are in curso/apendice-arte.md
+python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench  # Ruma's works
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench  # ...and their icons
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -160,7 +163,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-33, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-34, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -244,6 +247,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Critter.KINDS` | the two animals: where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
+| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence's look (`across`) follows its neighbours |
 | `Errand.KINDS` | the seven finds villagers send you for: name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
@@ -665,7 +669,7 @@ spotlight. When is a column: `comes: &"casa"` (your house finished) or `after: <
 `Village.NEXT_TEACHER` ms later). The chain: Urko (axe, workshop) after the house;
 Tarsa (`Folk.MASON`, pick, `House.STONEYARD`) after Urko; Ameka (`FISHER`, rod,
 `House.FISHERY`), Bruk (`FARMER`, hoe, `House.GRANARY`), Ruma (`FIREKEEPER`,
-`villager_22.png`, fire, no building) and Dako (`HUNTER`, `villager_23.png`,
+`villager_22.png`, fire, `House.INVENTOR` at `World.VILLAGE[&"taller"]`, `invents`) and Dako (`HUNTER`, `villager_23.png`,
 spear, `House.SMOKEHOUSE`), each after the one before. Brak (`Folk.COOK`, 24,
 `villager_24.png`) `comes: &"cosecha"`:
 `_harvest` calls `_send_for_neighbours(&"cosecha")`. He teaches nothing:
@@ -805,3 +809,17 @@ is what makes them read as a massif - the tileset alone looked like paving.
 - User-facing text is **Spanish**; code, comments and `README.md` are **English**.
 - Comments explain *why*, at the density of the surrounding files — load-bearing
   decisions get a sentence, obvious code gets nothing.
+
+**Ruma's works.** Ruma builds a workshop (`House.INVENTOR`) after teaching the
+fire, and once it is up his bench (`Bench`, rows keyed `Work.ROW + kind` past
+the tools) also makes `Work.KINDS`. Made works go into `Bag.works`; the
+inventory's "Obras" shelf (`CraftMenu.work_picked` -> `_take_up`) puts one in
+your hands (`Bag.held == Bag.WORK`, `Bag.placing`), and the action key sets it
+down on the cell you face if `_open_ground`. Set-down works are nodes kept in
+`main.gd`'s `_placed` (cell -> `Work`, saved as `placed`), like fires: never
+streamed, solid ones blocking `_walkable` and the `Streamer`'s `taken`. Beside
+one, the axe takes it down (back into the bag), otherwise its `verb`: a sign
+reads out its zone and the way home (`_read_sign`), a bench is a rest
+(`_rest`: `Clock.pass_phase` and `Work.REST` energy). A game where Ruma had
+taught before he built gets his site staked out the next time you talk to him.
+

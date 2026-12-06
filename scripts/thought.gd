@@ -59,6 +59,9 @@ const HINTS := {
 	&"comer": {"says": "Cuando me falten fuerzas, me lo como desde el inventario {craft}.",
 		"draws": [preload("res://assets/ui/icon_dish_3.png"), &"arrow", &"energy"],
 		"key": &"craft"},
+	&"obras": {"says": "Lo que me hace Ruma lo llevo en el inventario {craft}: lo cojo y lo pongo {gather} donde quiera. Con el hacha lo desmonto.",
+		"draws": [&"bag", &"arrow", &"plot"],
+		"key": &"craft"},
 }
 
 ## How long a thought stays up: a little to notice it, and a second a picture to

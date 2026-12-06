@@ -348,13 +348,16 @@ const KEPT := 8.0
 ## in, every building facing south as PixelLab drew them. The north row looks
 ## onto the square - the stoneyard, your house, the carpentry - and the south
 ## row onto the way to the pond - the fishing hut, the smokehouse, the granary,
-## and the cantina at its east end, the one building of a fourth column.
+## and the cantina at its east end, the one building of a fourth column. Ruma's
+## workshop is the north row's fourth, at its west end: the east one is where
+## the north road leaves.
 ## Each teacher's `site` in `Folk.KINDS` is one of these; written out here so
 ## the rows are seen as rows, and the paths and the pond are laid round them.
 const VILLAGE := {
 	&"cantería": Vector2i(81, 171), &"casa": PLOT, &"carpintería": Vector2i(97, 171),
 	&"pesquero": Vector2i(81, 186), &"ahumadero": Vector2i(89, 186),
 	&"granero": Vector2i(97, 186), &"cantina": Vector2i(105, 186),
+	&"taller": Vector2i(73, 171),
 }
 
 ## The paths: trodden earth from the village out to everywhere worth going, so

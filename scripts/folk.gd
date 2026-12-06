@@ -80,6 +80,9 @@ extends RefCounted
 ##
 ## `cooks` is the cook's instead of `teaches`: what he does at his bench is
 ## turn crops into dishes (`Dish.KINDS`).
+
+## `invents` is the inventor's, besides his tool: at his bench he also makes
+## the things you set down yourself (`Work.KINDS`).
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
@@ -134,10 +137,13 @@ const KINDS := {
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
 		"site": World.VILLAGE[&"cantería"], "after": ELDER,
 		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
-	FIREKEEPER: {"name": "Ruma", "errand": Errand.RESIN, "home": Vector2i(93, 177), "focus": &"fuego",
-		"roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
-		"meets": "Soy Ruma, guardo el fuego. Te enseño a hacer una hoguera que puedas llevar contigo.",
+	FIREKEEPER: {"name": "Ruma", "errand": Errand.RESIN, "home": World.VILLAGE[&"taller"] + DOORSTEP,
+		"focus": &"fuego", "roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
+		"meets": "Soy Ruma, guardo el fuego e invento cosas. Te enseño a hacer una hoguera que puedas llevar contigo.",
 		"tells": "Una hoguera arde una noche. Dormir {gather} junto a ella te devuelve las fuerzas.",
+		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi taller. Entra cuando quieras: allí te hago hogueras, y te enseño a hacer vallas, carteles y bancos.",
+		"bench": "En este banco invento cosas. Háblame {gather} y elige qué hacer: lo que hagas lo llevas en el inventario, y desde allí lo pones donde quieras.",
+		"builds": House.INVENTOR, "site": World.VILLAGE[&"taller"], "invents": true,
 		"works": {"props": [Harvestable.TREE, Harvestable.STUMP, Harvestable.WOOD],
 			"chips": Puff.WOOD, "carries": &"wood"}},
 	HUNTER: {"name": "Dako", "errand": Errand.ANTLERS, "home": World.VILLAGE[&"ahumadero"] + DOORSTEP,
@@ -167,8 +173,8 @@ const DOORSTEP := Vector2i(0, 3)
 
 ## The fisherwoman, who teaches the rod once Tarsa has taught the pick and wants
 ## a fishing hut by the pond; the farmer, who teaches the hoe after her and
-## wants a granary; and the fire-keeper, who teaches the fire you can carry and
-## builds nothing - she makes it wherever you find her.
+## wants a granary; and the fire-keeper, who teaches the fire you can carry,
+## invents things and wants a workshop to make them in.
 const FISHER := 0
 const FARMER := 1
 const FIREKEEPER := 22

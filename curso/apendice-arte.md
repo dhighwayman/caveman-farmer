@@ -162,3 +162,12 @@ volumen con `python3 tools/import_audio.py`.
 Hay bibliotecas de arte libre con tilesets cenitales listos:
 [Kenney](https://kenney.nl/assets) (dominio público) y
 [OpenGameArt](https://opengameart.org/) son los sitios habituales.
+
+El taller de Ruma son estados del granero (lección 34), y sus obras,
+`create_map_object` de 48 píxeles con iconos de `create_image_pixen` a 24:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench
+```

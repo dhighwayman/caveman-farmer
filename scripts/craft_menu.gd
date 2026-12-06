@@ -19,6 +19,8 @@ signal seed_picked(kind: int)
 signal mission_tracked(id: int)
 ## A dish clicked on the shelf: eaten, there and then.
 signal dish_eaten(kind: int)
+## A work clicked on its shelf: taken in hand, to set down.
+signal work_picked(kind: int)
 
 @onready var _counts := {
 	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
@@ -51,6 +53,7 @@ var _seed_slots := {}  # Crop kind -> ToolSlot
 var _seed_title: Label
 var _harvest_slots := {}  # Crop kind -> ToolSlot
 var _dish_slots := {}  # Dish kind -> ToolSlot
+var _work_slots := {}  # Work kind -> ToolSlot
 var _was_focused: Control = null
 
 
@@ -60,6 +63,7 @@ func _ready() -> void:
 	_tools.tool_picked.connect(tool_picked.emit)
 	_build_seeds()
 	_build_harvest()
+	_build_works()
 	_build_missions()
 	_build_tabs()
 
@@ -104,7 +108,7 @@ func close() -> void:
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
-		missions := [], harvest := {}, dishes := {}) -> void:
+		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1) -> void:
 	_show_missions(missions)
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
@@ -122,6 +126,8 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		_harvest_slots[kind].show_tool(harvest.get(kind, 0), false)
 	for kind in _dish_slots:
 		_dish_slots[kind].show_tool(dishes.get(kind, 0), false)
+	for kind in _work_slots:
+		_work_slots[kind].show_tool(works.get(kind, 0), kind == placing)
 
 
 func _build_missions() -> void:
@@ -264,6 +270,18 @@ func _build_harvest() -> void:
 			return "%s: +%d energía" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]])
 	for kind: int in _dish_slots:
 		_dish_slots[kind].picked.connect(dish_eaten.emit)
+
+
+## What Ruma taught you to make: a box each, framed in gold when it is the one
+## in your hands. Clicking one takes it in hand and shuts the inventory, so the
+## next thing you see is where it would go.
+func _build_works() -> void:
+	_work_slots = _shelf("Obras (clic para llevar)", Work.KINDS, Work.icons(),
+		func(kind: int) -> String: return Work.KINDS[kind]["name"])
+	for kind: int in _work_slots:
+		_work_slots[kind].picked.connect(func(picked: int) -> void:
+			work_picked.emit(picked)
+			close())
 
 
 func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable) -> Dictionary:

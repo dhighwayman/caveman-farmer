@@ -218,6 +218,9 @@ var _left_fire := false
 ## Going in or out takes a blink, and the doorway must not fire again during it.
 var _crossing := false
 var _fires := {}  # Vector2i -> Campfire
+## What you have set down from Ruma's bench - fences, signs, benches. Few, and
+## yours, so every one stays a node, like the fires; saved.
+var _placed := {}  # Vector2i -> Work
 ## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
 var _seen_map := PackedByteArray()
 
@@ -320,10 +323,10 @@ func _ready() -> void:
 	_streamer.shoals = _shoals
 	_streamer.kind_at = _prop_kind
 	_streamer.taken = func(cell: Vector2i) -> bool:
-		return _crops.has(cell) or _fires.has(cell) or _covered(cell)
+		return _crops.has(cell) or _fires.has(cell) or _placed.has(cell) or _covered(cell)
 	_streamer.untouched = func(cell: Vector2i) -> bool:
 		return not (_worked.has(cell) or _tilled.has(cell) or _crops.has(cell)
-			or _fires.has(cell) or _covered(cell))
+			or _fires.has(cell) or _placed.has(cell) or _covered(cell))
 	_streamer.decked = func(cell: Vector2i) -> bool: return _decks.has(cell)
 	_streamer.fires = func() -> Array: return _fires.values()
 	_streamer.moved = func() -> Dictionary: return _fished
@@ -352,6 +355,7 @@ func _ready() -> void:
 	_bench.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
 	_craft.dish_eaten.connect(_eat)
+	_craft.work_picked.connect(_take_up)
 	_craft.mission_tracked.connect(func(id: int) -> void:
 		_tracking = id
 		_refresh_craft())
@@ -876,6 +880,15 @@ func _talk(person: Villager) -> void:
 	if _errand_due(who, person):
 		_send_on_errand(who, person)
 		return
+	# Taught you before he had a building to ask for - a game from before Ruma
+	# had his workshop: the building now.
+	if row.has("teaches") and row.has("builds") and state == Folk.TAUGHT and not site:
+		_found_site(who)
+		_refresh_craft()
+		await _show_site(_sites[who])
+		if is_instance_valid(person):
+			_ask_for_a_house(who, person)
+		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
 		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
@@ -1189,6 +1202,9 @@ func _show_round(building: House, who: int) -> void:
 	host.say([[KeyPad.keyed(row["bench"]), makes]])
 	_hud.spotlight(&"gather", "", host.voice())
 	await _hud.spot_ended
+	# A room that keeps nothing - Ruma's - has no heap to show.
+	if not row.has("heap"):
+		return
 	# Talking opens the bench, which pauses everything: the store waits for it
 	# to close, and for what they were saying to end.
 	while get_tree().paused or (is_instance_valid(host) and host.voice().busy()):
@@ -1293,7 +1309,7 @@ func _walkable(cell: Vector2i) -> bool:
 		return true
 	# A fire is in the way, for the people who walk cell by cell as much as for
 	# him; a routine that says "the hearth" means beside it.
-	if _fires.has(cell):
+	if _fires.has(cell) or _placed.has(cell):
 		return false
 	if _covered(cell):
 		return true
@@ -1492,6 +1508,15 @@ func _intent() -> Array:
 	var cold := _cold_fire(cell)
 	if cold:
 		return ["Encender", _relight.bind(cold)]
+	# Something you set down, just ahead: the axe takes it down again, and
+	# otherwise it does what it is for - a sign is read, a bench sat on.
+	var ahead := cell + _player.facing_step()
+	var work: Work = _placed.get(ahead)
+	if work:
+		if _bag.held == Toolkit.AXE and _bag.tools.get(Toolkit.AXE, 0) > 0:
+			return ["Desmontar", _take_down.bind(ahead)]
+		if Work.KINDS[work.kind]["verb"] != "":
+			return [Work.KINDS[work.kind]["verb"], _use_work.bind(work)]
 	var at := _target(cell)
 	var prop: Harvestable = _streamer.props.get(at)
 	if prop and prop.workable():
@@ -1507,6 +1532,9 @@ func _intent() -> Array:
 	# Beside a burning fire, you lie down to sleep.
 	if _fire_near(cell):
 		return ["Dormir", _sleep]
+	# A work in your hands goes down on the cell you face.
+	if _bag.held == Bag.WORK and _bag.works.has(_bag.placing) and _open_ground(ahead):
+		return ["Poner %s" % Work.KINDS[_bag.placing]["name"].to_lower(), _set_down.bind(ahead)]
 	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
 	# The hoguera goes in the ground.
 	if held == Toolkit.FIRE:
@@ -1851,6 +1879,131 @@ func _place_fire(cell: Vector2i) -> Campfire:
 	if _chunk != NOWHERE:
 		_streamer.add_fire_wall(fire)
 	return fire
+
+
+## Whether a work can go down on a cell: open ground with nothing on it -
+## nothing growing, nothing built, nobody standing there, not a furrow or a
+## bridge. Never his own cell, or he would be standing inside a fence.
+func _open_ground(cell: Vector2i) -> bool:
+	if not World.walkable(cell) or cell == _player_cell() or _decks.has(cell):
+		return false
+	if _placed.has(cell) or _fires.has(cell) or _crops.has(cell) or _tilled.has(cell):
+		return false
+	if _streamer.props.has(cell) or _covered(cell) or World.on_road(cell):
+		return false
+	return not _village.folk.values().any(func(person: Villager) -> bool:
+		return Grid.world_to_cell(person.position) == cell)
+
+
+## Sets the work in your hands down on `cell`: the same crouch as a seed or a
+## fire, and it is out of the bag.
+func _set_down(cell: Vector2i) -> void:
+	var kind := _bag.placing
+	_player.face(Grid.cell_to_world(cell) - _player.position)
+	if not _player.act(Player.PLANT):
+		return
+	await _player.action_hit
+	if not _bag.works.has(kind) or not _open_ground(cell):
+		return
+	_bag.set_down(kind)
+	_place_work(kind, cell)
+	_sound.play(&"craftear")
+	_show_tools()
+	_refresh_craft()
+
+
+## A work standing on a cell. Shared by setting one down and by loading a game.
+func _place_work(kind: int, cell: Vector2i) -> Work:
+	var work := Work.new()
+	work.kind = kind
+	work.cell = cell
+	work.position = Grid.cell_to_world(cell) + Work.STANDS
+	_entities.add_child(work)
+	_stand_in_front()
+	_placed[cell] = work
+	_ground.cover([cell])
+	_join_fences(cell)
+	return work
+
+
+## Takes a work down with the axe: back into the bag, whole.
+func _take_down(cell: Vector2i) -> void:
+	var work: Work = _placed.get(cell)
+	if not work or not _player.act(Toolkit.KINDS[Toolkit.AXE]["acts"]):
+		return
+	await _player.action_hit
+	if not is_instance_valid(work):
+		return
+	_placed.erase(cell)
+	_bag.make_work(work.kind)
+	var chips := Puff.of(Puff.WOOD)
+	chips.position = work.position
+	_entities.add_child(chips)
+	work.queue_free()
+	_join_fences(cell)
+	_sound.play(&"recoger")
+	_refresh_craft()
+
+
+## A fence runs up the screen when it has a fence above or below it and none
+## either side; otherwise across. Asked of it and of its four neighbours,
+## whenever one goes up or comes down.
+func _join_fences(cell: Vector2i) -> void:
+	for at: Vector2i in [cell] + World.SIDES.map(func(side: Vector2i) -> Vector2i: return cell + side):
+		var fence: Work = _placed.get(at)
+		if not fence or fence.kind != Work.FENCE:
+			continue
+		var fenced := func(side: Vector2i) -> bool:
+			var other: Work = _placed.get(at + side)
+			return other != null and other.kind == Work.FENCE
+		fence.across = not ((fenced.call(Vector2i.UP) or fenced.call(Vector2i.DOWN))
+			and not (fenced.call(Vector2i.LEFT) or fenced.call(Vector2i.RIGHT)))
+
+
+## What a work does: a sign says where you are and which way home is; a bench
+## is a rest - a moment of the day goes by, and some strength comes back.
+func _use_work(work: Work) -> void:
+	_player.face(work.position - _player.position)
+	if work.kind == Work.SIGN:
+		_read_sign(work)
+	elif work.kind == Work.BENCH:
+		_rest(work)
+
+
+func _read_sign(work: Work) -> void:
+	var cell := work.cell
+	var zone: String = World.ZONES[World.zone_at(cell)]["name"]
+	var home := Vector2(World.START - cell)
+	var line := "%s." % zone
+	if home.length() > 3.0:
+		line += " El pueblo queda %s, a %d pasos." % [_heading_word(home), roundi(home.length())]
+	else:
+		line += " Estás en el pueblo."
+	_says.say([[line, &"house", &"arrow"]])
+
+
+## The way a vector points, as a Spanish phrase: "al norte", "al sureste".
+static func _heading_word(towards: Vector2) -> String:
+	const WORDS := ["al este", "al sureste", "al sur", "al suroeste", "al oeste",
+		"al noroeste", "al norte", "al noreste"]
+	return WORDS[posmod(roundi(towards.angle() / (TAU / 8.0)), 8)]
+
+
+func _rest(work: Work) -> void:
+	if _resting or _energy >= MAX_ENERGY:
+		return
+	if not _player.act(Player.REST):
+		return
+	_resting = true
+	await _player.action_hit
+	await _hud.blink()
+	_clock.pass_phase()
+	_energy = mini(_energy + Work.REST, MAX_ENERGY)
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_resting = false
+	if is_instance_valid(work):
+		_player.face(work.position - _player.position)
 
 
 ## The fire you could lie down beside, or null. A cold hearth is not one.
@@ -2305,6 +2458,9 @@ func _on_craft_requested(kind: int) -> void:
 	if _maker >= 0 and Folk.KINDS[_maker].has("cooks"):
 		_cook(kind)
 		return
+	if kind >= Work.ROW:
+		_make_work(kind - Work.ROW)
+		return
 	# Asked again here rather than trusting the greyed-out button: the workshop
 	# decides what to draw, this decides what happens.
 	if _maker < 0 or Folk.KINDS[_maker]["teaches"] != kind \
@@ -2342,6 +2498,30 @@ func _cook(kind: int) -> void:
 	_thought.think(&"comer")
 
 
+## Ruma makes one of his works: paid like a tool, handed over like one, and
+## into the bag (`Bag.works`) to be set down from the inventory.
+func _make_work(kind: int) -> void:
+	var costs: Dictionary = Work.KINDS[kind]["costs"]
+	if _maker < 0 or not Folk.KINDS[_maker].has("invents") or not _bag.can_pay(costs):
+		return
+	_pay(costs)
+	_bag.make_work(kind)
+	_refresh_craft()
+	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
+	_bench.close()
+	if maker:
+		await _exchange(maker, costs, Work.icon(kind))
+	_thought.think(&"obras")
+
+
+## A work picked off the inventory's shelf: in your hands, to set down.
+func _take_up(kind: int) -> void:
+	_bag.held = Bag.WORK
+	_bag.placing = kind
+	_show_tools()
+	_refresh_craft()
+
+
 ## Eats a dish, from the inventory: its energy back at once, as far as full.
 ## Not when he is full already - that would be throwing it away.
 func _eat(kind: int) -> void:
@@ -2369,7 +2549,8 @@ func _show_tools() -> void:
 func _refresh_craft() -> void:
 	var missions := _missions()
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes)
+		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
+		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1)
 	_hud.show_mission(_tracked_mission(missions))
 
 
@@ -2503,6 +2684,9 @@ func _save(slot: int, title: String) -> void:
 		"lessons": _village.lessons, "seen_map": _seen_map,
 		"hearth": _rooms[House.HOME].lit,
 		"errands": _errands, "errand_done": _errand_done,
+		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
+			out[cell] = _placed[cell].kind
+			return out, {}),
 	})
 	if not SaveGame.write(slot, data, title):
 		_quit.say("No se ha podido guardar.")
@@ -2562,6 +2746,10 @@ func _load(data: Dictionary) -> void:
 		fire.resume(data["fires"][cell])
 	for laid: Array in data["bridges"]:
 		_place_bridge(laid[0], laid[1])
+	# Games saved before Ruma's workshop have nothing of his set down.
+	var placed: Dictionary = data.get("placed", {})
+	for cell: Vector2i in placed:
+		_place_work(placed[cell], cell)
 	_restore_building(_house, data["house"])
 	_thought.remember(data["said"])
 	_village.lessons = data["lessons"]

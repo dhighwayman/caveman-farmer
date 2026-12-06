@@ -12,6 +12,8 @@ extends CanvasLayer
 ##
 ## The cook's bench is the same screen with dishes on it instead of a tool
 ## (`Folk.KINDS`' `cooks`, `Dish.KINDS`): priced in crops, and nothing to renew.
+## The inventor's has his tool and, under it, the things you set down yourself
+## (`invents`, `Work.KINDS`), each keyed past every tool (`Work.ROW`).
 ##
 ## It stops the world while it is open, like the inventory, and closes itself on
 ## its own key or `Esc` for the same reason the inventory does: a paused node
@@ -66,7 +68,10 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {}) -> void
 		_rows[kind][0].queue_free()
 	_rows.clear()
 	_cooks = row.has("cooks")
-	for kind: int in Dish.KINDS if _cooks else [row["teaches"]]:
+	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
+	if row.has("invents"):
+		kinds += Work.KINDS.keys().map(func(work: int) -> int: return Work.ROW + work)
+	for kind: int in kinds:
 		_rows[kind] = _build_row(kind)
 	show_state(stock, tools, harvest)
 	_was_focused = get_viewport().gui_get_focus_owner()
@@ -98,6 +103,13 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 				else "%s (faltan %s)" % [Dish.bill(price), Dish.listed(short)]
 			_rows[kind][2].disabled = not short.is_empty()
 			continue
+		if kind >= Work.ROW:
+			var price: Dictionary = Work.KINDS[kind - Work.ROW]["costs"]
+			var lacking := Bag.missing(stock, price)
+			_rows[kind][1].text = Bag.bill(price) if lacking.is_empty() \
+				else "%s (%s)" % [Bag.bill(price), Bag.lacking(lacking).to_lower()]
+			_rows[kind][2].disabled = not lacking.is_empty()
+			continue
 		var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
 		var missing := Bag.missing(stock, costs)
 		_rows[kind][1].text = Bag.bill(costs) if missing.is_empty() \
@@ -114,6 +126,9 @@ func _build_row(kind: int) -> Array:
 	if _cooks:
 		icon.holds = ToolSlot.PICTURE
 		icon.picture = Dish.ICONS[kind]
+	elif kind >= Work.ROW:
+		icon.holds = ToolSlot.PICTURE
+		icon.picture = Work.icon(kind - Work.ROW)
 	icon.in_bar = false
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
@@ -122,8 +137,12 @@ func _build_row(kind: int) -> Array:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var title := Label.new()
-	title.text = "%s (+%d energía)" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]] \
-		if _cooks else Toolkit.KINDS[kind]["name"]
+	if _cooks:
+		title.text = "%s (+%d energía)" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]]
+	elif kind >= Work.ROW:
+		title.text = Work.KINDS[kind - Work.ROW]["name"]
+	else:
+		title.text = Toolkit.KINDS[kind]["name"]
 	var price := Label.new()
 	price.modulate = COST_TONE
 	text.add_child(title)

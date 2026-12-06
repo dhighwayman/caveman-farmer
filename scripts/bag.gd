@@ -58,6 +58,12 @@ var dishes := {}
 ## villagers keep of what you brought them, for what they will make of it.
 var finds := {}
 var finds_given := {}
+## Work kind -> how many made and not yet set down (`Work.KINDS`), and which one
+## is in your hands when `held` is `WORK`.
+var works := {}
+var placing := Work.FENCE
+## A work in your hands, to set down: below `GRAIN`, so never a tool's number.
+const WORK := -3
 
 
 ## Everything you have of each material, the bag and the stores together: what
@@ -282,12 +288,26 @@ func eat(kind: int) -> void:
 		dishes.erase(kind)
 
 
+## One more work made, into the bag.
+func make_work(kind: int) -> void:
+	works[kind] = works.get(kind, 0) + 1
+
+
+## One work set down out of the bag; out of your hands too when it was the last.
+func set_down(kind: int) -> void:
+	works[kind] -= 1
+	if works[kind] <= 0:
+		works.erase(kind)
+		if held == WORK and placing == kind:
+			held = Toolkit.NONE
+
+
 ## The bag for a saved game, under the keys saves have always used.
 func save() -> Dictionary:
 	return {"carried": carried, "stored": stored, "tools": tools, "held": held,
 		"seeds": seeds, "seed_store": seed_store, "sowing": sowing,
 		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
-		"finds": finds, "finds_given": finds_given}
+		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing}
 
 
 ## And back.
@@ -305,6 +325,9 @@ func restore(data: Dictionary) -> void:
 	dishes = data.get("dishes", {})
 	finds = data.get("finds", {})
 	finds_given = data.get("finds_given", {})
+	# Games saved before Ruma's workshop have made nothing of his.
+	works = data.get("works", {})
+	placing = data.get("placing", Work.FENCE)
 
 
 # --------------------------------------------------------------------------
