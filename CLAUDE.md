@@ -83,6 +83,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png ic
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_legs&mammoth_noskull&mammoth_full"  # Tarsa's mammoth, a picture per step
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
+for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done  # the masters' tools
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -166,7 +167,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-36, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-37, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -241,7 +242,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | --- | --- |
 | `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
-| `Toolkit.KINDS` | the six tools (the spear last): cost, durability, harvestable helped, gesture, and its pictogram (`sign`); `Toolkit.YIELD` multiplies each helped blow's yield |
+| `Toolkit.KINDS` | the six tools (the spear last): cost, durability, harvestable helped, gesture, and its pictogram (`sign`); `Toolkit.YIELD` multiplies each helped blow's yield; `Toolkit.MASTERS` is each teacher's better version (price in materials and errand `finds`, `does`, icon) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
 | `House.KINDS` | the buildings - your house, the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage) and the cook's cantina (drawn as your house, for now): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` (an Array of materials) |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
@@ -851,3 +852,14 @@ PixelLab object and three states of it on one canvas; `picture()` picks by
 `STEPS` (legs, body, skull). The plinth asks like a building (`ask`), blocks
 `_walkable`/`_blocked` (`Statue.blocks`) and covers its flowers. The mission
 points at the nearest bone left, then the plinth.
+
+**The masters' tools.** `Toolkit.MASTERS` has a better version of the axe,
+pick, rod, hoe and spear, offered at their teacher's bench (row
+`Toolkit.MASTER_ROW + kind`, `Bench.open`'s `finds`/`masters`) until made
+(`main.gd`'s `_make_master`). Priced in materials and in errand finds out of
+`Bag.finds_given` (`Bag.make_master` spends them); `Bag.masters` marks the
+tool, which then never wears (`Bag.wear`) and is drawn with its own icon
+(`Toolkit.icon_of`, `ToolSlot`'s `_master` through `Hud.show_tools`). Its edge
+is one line where the work is done: `MASTER_YIELD` in `_work`, `MASTER_CATCH`
+in `_cast`, `MASTER_AIM` in `_hunt`, `MASTER_FURROW` in `_till`. The walk
+still draws the plain tool in his hands.

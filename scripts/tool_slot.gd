@@ -83,6 +83,8 @@ var keyed := true
 ## what lets one slot draw them all.
 var _uses := 0
 var _held := false
+## Whether the tool is its master's version (`Toolkit.MASTERS`), drawn as that.
+var _master := false
 
 
 func _ready() -> void:
@@ -94,10 +96,12 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(WIDTH, height)
 
 
-## `uses` is how many jobs the tool has left, zero for one you have not made.
-func show_tool(uses: int, held: bool) -> void:
+## `uses` is how many jobs the tool has left, zero for one you have not made;
+## `master`, whether it is the master's.
+func show_tool(uses: int, held: bool, master := false) -> void:
 	_uses = uses
 	_held = held
+	_master = master
 	queue_redraw()
 
 
@@ -144,7 +148,7 @@ func _draw() -> void:
 			if kind != Crop.NONE:
 				Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
 		_:
-			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint)
+			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint, _master)
 
 	if not in_bar or _uses <= 0 or holds == HANDS:
 		return

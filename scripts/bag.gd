@@ -64,6 +64,9 @@ var works := {}
 var placing := Work.FENCE
 ## A work in your hands, to set down: below `GRAIN`, so never a tool's number.
 const WORK := -3
+## Tool kind -> true for the masters' tools you have (`Toolkit.MASTERS`): the
+## same slot as the plain one, and it never wears out.
+var masters := {}
 
 
 ## Everything you have of each material, the bag and the stores together: what
@@ -183,8 +186,23 @@ func make(kind: int) -> void:
 		held = kind
 
 
+## A master's tool, paid for: it takes the plain one's slot for good, and its
+## finds are what the villagers kept of your errands, used up.
+func make_master(kind: int) -> void:
+	var finds_cost: Dictionary = Toolkit.MASTERS[kind]["finds"]
+	for find: int in finds_cost:
+		finds_given[find] -= finds_cost[find]
+		if finds_given[find] <= 0:
+			finds_given.erase(find)
+	masters[kind] = true
+	make(kind)
+
+
 ## Uses a tool up by one job, and drops it when there is nothing left of it.
+## A master's never wears.
 func wear(kind: int) -> void:
+	if masters.has(kind):
+		return
 	tools[kind] -= 1
 	if tools[kind] <= 0:
 		tools.erase(kind)
@@ -307,7 +325,8 @@ func save() -> Dictionary:
 	return {"carried": carried, "stored": stored, "tools": tools, "held": held,
 		"seeds": seeds, "seed_store": seed_store, "sowing": sowing,
 		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
-		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing}
+		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing,
+		"masters": masters}
 
 
 ## And back.
@@ -328,6 +347,8 @@ func restore(data: Dictionary) -> void:
 	# Games saved before Ruma's workshop have made nothing of his.
 	works = data.get("works", {})
 	placing = data.get("placing", Work.FENCE)
+	# Games saved before the masters' tools have none of them.
+	masters = data.get("masters", {})
 
 
 # --------------------------------------------------------------------------

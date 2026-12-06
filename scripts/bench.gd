@@ -13,7 +13,9 @@ extends CanvasLayer
 ## The cook's bench is the same screen with dishes on it instead of a tool
 ## (`Folk.KINDS`' `cooks`, `Dish.KINDS`): priced in crops, and nothing to renew.
 ## The inventor's has his tool and, under it, the things you set down yourself
-## (`invents`, `Work.KINDS`), each keyed past every tool (`Work.ROW`).
+## (`invents`, `Work.KINDS`), each keyed past every tool (`Work.ROW`). Under
+## a teacher's tool, the master's version of it (`Toolkit.MASTERS`), keyed past
+## those (`Toolkit.MASTER_ROW`).
 ##
 ## It stops the world while it is open, like the inventory, and closes itself on
 ## its own key or `Esc` for the same reason the inventory does: a paused node
@@ -32,6 +34,9 @@ const COST_TONE := Color(1.0, 1.0, 1.0, 0.65)
 ## bench now, and whether it is the cook's.
 var _rows := {}
 var _cooks := false
+## What the villagers keep of your errands (`Bag.finds_given`): what a master's
+## tool is paid in besides materials.
+var _finds := {}
 var _was_focused: Control = null
 
 
@@ -53,9 +58,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Opens on `who`'s bench, with what you have (`stock`), the tools you carry
 ## and the crops you have (`harvest`), which are what the cook's prices are in;
-## an inventor offers the `works` asked for, not always all of them.
+## an inventor offers the `works` asked for, not always all of them. A teacher
+## also offers the master's version of their tool (`Toolkit.MASTERS`) until you
+## have it (`masters`), priced partly in `finds`.
 func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
-		works := Work.KINDS.keys()) -> void:
+		works := Work.KINDS.keys(), finds := {}, masters := {}) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_name.text = row["name"]
 	# Their own drawing, standing and facing you: frame 0 of the south row, on
@@ -73,6 +80,10 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
 	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
 	if row.has("invents"):
 		kinds += works.map(func(work: int) -> int: return Work.ROW + work)
+	if row.has("teaches") and Toolkit.MASTERS.has(row["teaches"]) \
+			and not masters.has(row["teaches"]):
+		kinds.append(Toolkit.MASTER_ROW + row["teaches"])
+	_finds = finds
 	for kind: int in kinds:
 		_rows[kind] = _build_row(kind)
 	show_state(stock, tools, harvest)
@@ -105,6 +116,22 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 				else "%s (faltan %s)" % [Dish.bill(price), Dish.listed(short)]
 			_rows[kind][2].disabled = not short.is_empty()
 			continue
+		if kind >= Toolkit.MASTER_ROW:
+			var master: Dictionary = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]
+			var bill := "%s + %s" % [Bag.bill(master["costs"]), Toolkit.finds_bill(master["finds"])]
+			var short := Bag.missing(stock, master["costs"])
+			var far := Bag.missing(_finds, master["finds"])
+			var lacking := PackedStringArray()
+			if not short.is_empty():
+				lacking.append(Bag.lacking(short).to_lower())
+			if not far.is_empty():
+				# Finds are not bought: they come from errands, so say so.
+				lacking.append("y " + Toolkit.finds_bill(far) + " de un encargo" if lacking.size()
+					else "falta " + Toolkit.finds_bill(far) + " de un encargo")
+			_rows[kind][1].text = bill if lacking.is_empty() \
+				else "%s (%s)" % [bill, " ".join(lacking)]
+			_rows[kind][2].disabled = not (short.is_empty() and far.is_empty())
+			continue
 		if kind >= Work.ROW:
 			var price: Dictionary = Work.KINDS[kind - Work.ROW]["costs"]
 			var lacking := Bag.missing(stock, price)
@@ -128,6 +155,9 @@ func _build_row(kind: int) -> Array:
 	if _cooks:
 		icon.holds = ToolSlot.PICTURE
 		icon.picture = Dish.ICONS[kind]
+	elif kind >= Toolkit.MASTER_ROW:
+		icon.holds = ToolSlot.PICTURE
+		icon.picture = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]["icon"]
 	elif kind >= Work.ROW:
 		icon.holds = ToolSlot.PICTURE
 		icon.picture = Work.icon(kind - Work.ROW)
@@ -141,6 +171,8 @@ func _build_row(kind: int) -> Array:
 	var title := Label.new()
 	if _cooks:
 		title.text = "%s (+%d energía)" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]]
+	elif kind >= Toolkit.MASTER_ROW:
+		title.text = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]["name"]
 	elif kind >= Work.ROW:
 		title.text = Work.KINDS[kind - Work.ROW]["name"]
 	else:
@@ -149,6 +181,12 @@ func _build_row(kind: int) -> Array:
 	price.modulate = COST_TONE
 	text.add_child(title)
 	text.add_child(price)
+	# A master's tool says what is better about it, which its name alone does not.
+	if kind >= Toolkit.MASTER_ROW:
+		var does := Label.new()
+		does.text = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]["does"]
+		does.modulate = COST_TONE
+		text.add_child(does)
 	row.add_child(text)
 	var button := Button.new()
 	button.text = "Cocinar" if _cooks else "Crear"

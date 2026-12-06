@@ -41,9 +41,9 @@ func _kinds() -> Array:
 
 ## `tools` is kind -> uses left, holding only what you actually have; `held` is
 ## what is in your hands. The hands' row is the same call with `{NONE: 1}`.
-func show_tools(tools: Dictionary, held: int) -> void:
+func show_tools(tools: Dictionary, held: int, masters := {}) -> void:
 	for kind in _slots:
-		_slots[kind].show_tool(tools.get(kind, 0), kind == held)
+		_slots[kind].show_tool(tools.get(kind, 0), kind == held, masters.has(kind))
 
 
 ## The seed row's one slot: which crop, how many grains of it, and whether it is

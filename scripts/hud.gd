@@ -278,8 +278,8 @@ func show_action(word: String) -> void:
 	_do.say(&"gather", word, sign)
 
 
-func show_tools(tools: Dictionary, held: int) -> void:
-	_hotbar.show_tools(tools, held)
+func show_tools(tools: Dictionary, held: int, masters := {}) -> void:
+	_hotbar.show_tools(tools, held, masters)
 	_hands.show_tools({Toolkit.NONE: 1}, held)
 
 

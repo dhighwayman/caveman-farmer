@@ -83,6 +83,59 @@ const KINDS := {
 		"sign": &"spear"},
 }
 
+## The masters' tools: one better version of each teacher's tool, made at their
+## bench once they have taught you the plain one. What makes them hard is the
+## price: besides materials, `finds` - what the villagers' errands bring back
+## from the far ends of the map (`Errand.KINDS`), counted out of what you have
+## handed over (`Bag.finds_given`) - so each is several errands' worth of
+## walking. A master tool replaces the plain one in its slot and never wears out
+## (`Bag.masters`); what it does better is in the code that uses it, a line
+## each: `MASTER_YIELD` for the axe and the pick, `MASTER_CATCH` fish for the
+## rod, `MASTER_AIM` more to hit for the spear, and a furrow `MASTER_FURROW`
+## wide for the plough.
+const MASTERS := {
+	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4},
+		"finds": {Errand.OBSIDIAN: 1, Errand.YEW: 1},
+		"does": "No se rompe nunca y saca tres troncos por golpe.",
+		"icon": preload("res://assets/ui/icon_axe_master.png")},
+	PICK: {"name": "Pico de asta", "costs": {&"wood": 3, &"stone": 5},
+		"finds": {Errand.ANTLERS: 1, Errand.YEW: 1},
+		"does": "No se rompe nunca y saca tres piedras por golpe.",
+		"icon": preload("res://assets/ui/icon_pick_master.png")},
+	ROD: {"name": "Caña de lino", "costs": {&"wood": 3, &"herb": 3},
+		"finds": {Errand.FLAX: 1, Errand.SHELL: 1},
+		"does": "No se rompe nunca y saca dos peces de cada vez.",
+		"icon": preload("res://assets/ui/icon_rod_master.png")},
+	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4},
+		"finds": {Errand.YEW: 1, Errand.FLAX: 1},
+		"does": "No se rompe nunca y abre tres surcos de una pasada.",
+		"icon": preload("res://assets/ui/icon_hoe_master.png")},
+	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2},
+		"finds": {Errand.OBSIDIAN: 1, Errand.ANTLERS: 1},
+		"does": "No se rompe nunca y acierta mucho más.",
+		"icon": preload("res://assets/ui/icon_spear_master.png")},
+}
+const MASTER_YIELD := 3
+const MASTER_CATCH := 2
+const MASTER_AIM := 25
+const MASTER_FURROW := 3
+## A master tool's row on a bench: past every tool and every work (`Work.ROW`).
+const MASTER_ROW := 200
+
+
+## What a tool is drawn as: the master's picture once you have it.
+static func icon_of(kind: int, master: bool) -> Texture2D:
+	return MASTERS[kind]["icon"] if master and MASTERS.has(kind) else KINDS[kind]["icon"]
+
+
+## A master tool's finds as they would be said: "1 obsidiana + 1 madera de tejo".
+static func finds_bill(finds: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for find: int in finds:
+		parts.append("%d %s" % [finds[find], Errand.KINDS[find]["name"]])
+	return " + ".join(parts)
+
+
 ## Draws a tool inside `box`, faded by `alpha`.
 ##
 ## These four used to be drawn here out of lines and triangles, on the grounds that
@@ -98,8 +151,8 @@ const KINDS := {
 ## workshop. `alpha` is what lets an empty slot show a ghost of the tool it is
 ## waiting for.
 static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
-		alpha := 1.0) -> void:
-	var icon: Texture2D = KINDS[kind]["icon"]
+		alpha := 1.0, master := false) -> void:
+	var icon := icon_of(kind, master)
 	canvas.draw_texture(icon,
 		(box.position + (box.size - icon.get_size()) * 0.5).round(),
 		Color(1.0, 1.0, 1.0, alpha))

@@ -1457,6 +1457,15 @@ func _till(cell: Vector2i) -> void:
 	_sound.play(&"sembrar")
 	_ground.till(cell)
 	_tilled[cell] = true
+	# The plough opens the furrows either side too, across the way he faces.
+	if _bag.masters.has(Toolkit.HOE):
+		var ahead := _player.facing_step()
+		var across := Vector2i(-ahead.y, ahead.x)
+		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
+			for furrow: Vector2i in [cell + across * side, cell - across * side]:
+				if not _tilled.has(furrow) and _sowable(furrow):
+					_ground.till(furrow)
+					_tilled[furrow] = true
 
 
 ## Drops a seed into the open furrow underfoot. Everything it needs has
@@ -1638,7 +1647,10 @@ func _work(at: Vector2i) -> void:
 	# a tree that ran out of hits freed itself while the arms were in the air.
 	var still: Harvestable = _streamer.props.get(at)
 	if still:
-		still.hit(Toolkit.YIELD if helping != Toolkit.NONE else 1)
+		var gives := 1
+		if helping != Toolkit.NONE:
+			gives = Toolkit.MASTER_YIELD if _bag.masters.has(helping) else Toolkit.YIELD
+		still.hit(gives)
 	# Whatever the swing was, the noise it makes is the gesture's rather than the
 	# tool's - the axe and the bare fists both hit a tree, and they hit it
 	# differently.
@@ -1797,7 +1809,7 @@ func _cast(cell: Vector2i) -> void:
 	_entities.add_child(splash)
 	if randi() % 100 < CATCH_CHANCE:
 		_sound.play(&"pica")
-		_on_gathered(&"fish", 1)
+		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1)
 		# Those fish are caught or scared off: the shoal moves along the water.
 		_move_shoal(shoal)
 		_streamer.reshoal(_live())
@@ -1862,10 +1874,12 @@ func _hunt(prey: Critter) -> void:
 	_spend(THROW_ENERGY)
 	_wear(Toolkit.SPEAR)
 	var chance := HIT_RUNNING if prey.running() else HIT_SITTING
+	if _bag.masters.has(Toolkit.SPEAR):
+		chance += Toolkit.MASTER_AIM
 	await _player.action_hit
 	if not is_instance_valid(prey):
 		return
-	var spear := Handover.throw(_entities, Toolkit.KINDS[Toolkit.SPEAR]["icon"],
+	var spear := Handover.throw(_entities, Toolkit.icon_of(Toolkit.SPEAR, _bag.masters.has(Toolkit.SPEAR)),
 		_player.position, prey.position)
 	await spear.landed
 	if not is_instance_valid(prey):
@@ -2500,6 +2514,9 @@ func _on_craft_requested(kind: int) -> void:
 	if _maker >= 0 and Folk.KINDS[_maker].has("cooks"):
 		_cook(kind)
 		return
+	if kind >= Toolkit.MASTER_ROW:
+		_make_master(kind - Toolkit.MASTER_ROW)
+		return
 	if kind >= Work.ROW:
 		_make_work(kind - Work.ROW)
 		return
@@ -2556,6 +2573,27 @@ func _make_work(kind: int) -> void:
 	_thought.think(&"obras")
 
 
+## A teacher makes the master's version of their tool: materials paid like any
+## tool's, and the finds out of what the villagers kept of your errands. It
+## takes the plain one's place for good (`Bag.make_master`).
+func _make_master(kind: int) -> void:
+	var master: Dictionary = Toolkit.MASTERS[kind]
+	if _maker < 0 or Folk.KINDS[_maker].get("teaches", Toolkit.NONE) != kind \
+			or _bag.masters.has(kind) or not _bag.can_pay(master["costs"]) \
+			or not Bag.enough(_bag.finds_given, master["finds"]):
+		return
+	_pay(master["costs"])
+	_bag.make_master(kind)
+	_refresh_craft()
+	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
+	_bench.close()
+	if maker:
+		await _exchange(maker, master["costs"], master["icon"])
+	else:
+		_show_tools()
+	_says.say([[master["does"], master["icon"]]])
+
+
 ## A work picked off the inventory's shelf: in your hands, to set down.
 func _take_up(kind: int) -> void:
 	_bag.held = Bag.WORK
@@ -2578,7 +2616,7 @@ func _eat(kind: int) -> void:
 
 
 func _show_tools() -> void:
-	_hud.show_tools(_bag.tools, _bag.held)
+	_hud.show_tools(_bag.tools, _bag.held, _bag.masters)
 	# The seed slot lights with the seed in hand, so it hears too.
 	_show_seeds()
 	# Every change of what is in your hands comes through here - picking a tool
@@ -2670,7 +2708,8 @@ func _missions() -> Array:
 ## with Ameka - so there is no making anything from the inventory.
 func _open_bench(who: int) -> void:
 	_maker = who
-	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest(), _offered_works())
+	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest(), _offered_works(),
+		_bag.finds_given, _bag.masters)
 
 
 ## A new day only turns the counter: energy comes back from sleeping, and where

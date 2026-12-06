@@ -845,22 +845,3 @@ la piedra en la plaza y la misión «El mamut de Tarsa» con 0/10. Sigue la marc
 del mapa (**M**) hasta un hueso y recógelo con **E**. Con unos cuantos, vuelve
 y ponlos en la piedra: con cuatro se levantan las patas, con ocho el lomo, y
 con diez el mamut está entero.
-
-## Fin
-
-Eso es todo. Has construido, desde un proyecto vacío, un mundo de 280×280 casillas
-que no se guarda en ningún sitio porque se calcula, un cavernícola que anda, tala,
-pica, pesca, siembra, caza, come, explora y duerme junto al fuego, un pueblo de maestros que
-llegan de uno en uno, un cocinero, un oso al que seguirle el rastro, un mamut que
-reconstruir hueso a hueso, y la casa, los talleres y los almacenes que les
-levantas.
-
-Si vas a seguir por tu cuenta, el patrón que más te va a servir es el que se ha
-repetido en casi todas las lecciones, y esta última lo ha vuelto a usar: las
-variantes son filas de una tabla, no ramas del código. Un cultivo, un maestro, un
-plato, una zona o una herramienta nueva deberían ser una fila más. Y `main.gd` sigue
-siendo el único sitio que gasta, cobra y apunta lo que has cambiado; todo lo demás
-avisa hacia arriba con señales.
-
-Para exportar el juego, recuerda añadir `data/*.txt` al filtro de inclusión de la
-exportación: las rutinas y los lugares no son recursos y Godot no los incluye solo.

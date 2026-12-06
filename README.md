@@ -1644,3 +1644,14 @@ material, because a bone is good for nothing but this, and a sixth counter on
 the HUD for one mission would be a counter lying idle the rest of the game. The
 statue's four pictures are one PixelLab object and three of its states on one
 canvas, which is what keeps the plinth from shifting as the skeleton goes up.
+
+**Tools worth the walk.** The errands' finds were handed over and kept "for
+later"; later is the masters' tools. Each costs two finds from two different
+villagers' errands, and an errand is a day apart, so a master's tool is days of
+walking to the edges of the map - which is what "very hard to get" can mean in
+a game where nothing is scarce for long. They are a second table beside the
+first rather than a column of it, because only five of the six tools have one
+and a column would be a hole in the hoguera's row. What each does better is
+deliberately not in the table: it is one line in the place that already did
+the work - the blow, the catch, the throw, the furrow - because that is where
+someone reading the work will look for it.

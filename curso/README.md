@@ -55,6 +55,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [34](34-ruma-el-inventor.md) | Ruma, el inventor | Un taller para Ruma, y vallas, carteles y bancos que pones tú |
 | [35](35-el-oso.md) | El oso | Un rastro que seguir, una trampa de Ruma y carne para Dako |
 | [36](36-el-mamut.md) | El mamut de Tarsa | Diez huesos por el mundo y una estatua en la plaza |
+| [37](37-herramientas-de-maestro.md) | Herramientas de maestro | Una herramienta mejor para cada maestro, pagada con lo que traen los encargos |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

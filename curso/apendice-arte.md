@@ -190,3 +190,10 @@ python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_p
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone
 ```
+
+Los iconos de las herramientas de maestro (lección 37) son cinco
+`create_image_pixen` de 24×24, uno por herramienta:
+
+```
+for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done
+```
