@@ -7,6 +7,7 @@
     python3 tools/pixellab.py tileset <godot png> <out.png>                # a ground tileset
     python3 tools/pixellab.py objects <dir> <out.png> <row> ...            # objects, one row each
     python3 tools/pixellab.py actions <export dir> <out.png> <word,...> <dir> ... # actions, a row per direction
+    python3 tools/pixellab.py stores <dir> <room.png> <out.png> x,y,w,h <level> ... # a store, empty to full
 
     python3 tools/pixellab.py art_src/pixellab/caveman Walking player_walk.png \\
         east south-east south south-west west north-west north north-east
@@ -397,6 +398,45 @@ def lay_out(rows, target):
           % (cell_w, cell_h, columns, len(rows), cell_h // 2 - above, above))
 
 
+def store_level(folder, room, box, spec):
+    """One picture of a store: `room` is the room's own picture cut at `box`,
+    a name is a PixelLab inpainting of that cut (`<name>.png` in `folder`),
+    and `a+b@x,y,w,h` is `a` with that rectangle of `b` laid over it - the
+    fishing hut half full is the empty baskets with the full ones' bottom
+    two, which no generator would draw in the same place twice."""
+    over = None
+    if "+" in spec:
+        spec, _, rest = spec.partition("+")
+        name, _, rect = rest.partition("@")
+        over = (store_level(folder, room, box, name), [int(n) for n in rect.split(",")])
+    if spec == "room":
+        x, y, w, h = box
+        out = [line[x:x + w] for line in room[y:y + h]]
+    else:
+        width, height, out = decode_png(os.path.join(folder, spec + ".png"))
+        if (width, height) != (box[2], box[3]):
+            raise SystemExit("%s mide %dx%d y el corte %dx%d" % (spec, width, height, box[2], box[3]))
+    out = [list(line) for line in out]
+    if over:
+        top, (x, y, w, h) = over
+        for j in range(y, y + h):
+            out[j][x:x + w] = top[j][x:x + w]
+    return out
+
+
+def stores(folder, picture, target, box, specs):
+    """A store's heap at every level, side by side, each the size of `box`:
+    the part of the room's picture it is drawn over (`Interior.ROOMS`'
+    `levels`). The room is painted with its store full, or for the cantina
+    with its pots bare, so one of the levels is usually `room` itself."""
+    box = [int(n) for n in box.split(",")]
+    _, _, room = decode_png(picture)
+    levels = [store_level(folder, room, box, spec) for spec in specs]
+    out = [sum((level[y] for level in levels), []) for y in range(box[3])]
+    write_png(os.path.join(ASSETS, target), out)
+    print("%d niveles de %dx%d en %s" % (len(levels), box[2], box[3], target))
+
+
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
@@ -408,6 +448,9 @@ def main(argv):
         return
     if argv[0] == "actions":
         actions(argv[1], argv[2], argv[3], argv[4:])
+        return
+    if argv[0] == "stores":
+        stores(argv[1], argv[2], argv[3], argv[4], argv[5:])
         return
     folder = argv[0]
     if len(argv) == 1:

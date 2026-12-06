@@ -100,6 +100,21 @@ Las habitaciones son `create_room` de PixelLab: una pintura de 256×256 con
 paredes, suelo y muebles. Como la pintura no sabe qué se puede atravesar, los pies
 de los muebles se marcan a mano en `Interior.ROOMS`.
 
+Los almacenes se ven vacíos, con un poco o llenos (lección 33). Los dibujos
+vacíos y a medias son el rincón del almacén repintado con
+`inpaint_image_pro_flash`, y `pixellab.py stores` los pone en fila con el
+lleno:
+
+```
+D=art_src/pixellab/stores; P="python3 tools/pixellab.py stores $D"
+$P assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
+$P assets/interior/stoneyard.png interior/stoneyard_store.png 160,36,88,96 stoneyard_empty stoneyard_half room
+$P assets/interior/granary.png interior/granary_store.png 8,36,80,140 granary_empty granary_half room
+$P assets/interior/fishery.png interior/fishery_store.png 8,92,64,104 fishery_empty "fishery_empty+room@0,56,64,48" room
+$P assets/interior/smokehouse.png interior/smokehouse_store.png 56,32,168,48 smokehouse_empty "smokehouse_empty+room@0,0,60,48" room
+$P assets/interior/hut.png interior/cantina_store.png 128,28,72,56 room hut_half hut_full
+```
+
 Los pictogramas de los bocadillos son objetos pedidos con dos pictogramas ya hechos
 como referencia de estilo, para que todos parezcan pintados en la misma pared:
 

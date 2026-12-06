@@ -1596,3 +1596,19 @@ slept beside with `E`. A fire burns one night, so a camp is something you keep
 up. The inventory no longer says what the house costs, because the house says
 so itself; putting things in a store is a hand-over like any other, the pieces
 flying onto the heap; and the map shows the villagers, small, where they are.
+
+**Brak is his own man.** The cook was Bruk's twin, drawn from Bruk's sheets,
+which saved art and cost the village a face: two identical men in a village of
+seven. He is a PixelLab character of his own now (`villager_24.png`), bald with
+a grey topknot and an apron, and `Folk.KINDS` lost its `looks` column with him.
+
+**A store looks as full as it is.** A room is painted with its store full, so
+the log stack stood ceiling-high over nothing. Each store is now that corner of
+the picture three times - bare, a little, piled up (`Interior.ROOMS`' `heap`) -
+and the room draws the one that matches what is put away: nothing is bare, a
+bag's worth (`Bag.CARRY`) is full. The bare and the little are PixelLab
+inpaintings of the corner rather than new drawings, so they cannot drift from
+the room; emptying worked far better than asking for "half", so the little is
+painted over the bare, and where the store is a row of baskets or racks it is
+the bare with part of the full laid over it (`pixellab.py stores`). What you put
+away drops onto the heap.

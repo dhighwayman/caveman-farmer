@@ -57,6 +57,12 @@ const WALLS := [
 ## the spears and the baskets. The cantina is the hut's picture again, for
 ## now: the clay pots at the back are its store, and the hearth is where the
 ## cook cooks, always burning.
+##
+## A store's heap is drawn as full as it is: `heap` is that corner of the
+## picture at each of `HEAP_LEVELS` - bare, a little, piled up - side by side
+## (`pixellab.py stores`), laid over the picture at `heap_at`. The bare and
+## the little are PixelLab inpaintings of the corner, because the room was
+## painted with its store full (the cantina's with its pots bare).
 const ROOMS := {
 	House.HOME: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
@@ -65,28 +71,34 @@ const ROOMS := {
 	House.WORKSHOP: {"picture": preload("res://assets/interior/carpentry.png"),
 		"blocks": [Rect2(90, 64, 76, 24), Rect2(16, 96, 40, 68),
 			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22)],
-		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF},
+		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF,
+		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76)},
 	House.STONEYARD: {"picture": preload("res://assets/interior/stoneyard.png"),
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
 			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22)],
-		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF},
+		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF,
+		"heap": preload("res://assets/interior/stoneyard_store.png"), "heap_at": Vector2(160, 36)},
 	House.GRANARY: {"picture": preload("res://assets/interior/granary.png"),
 		"blocks": [Rect2(18, 62, 52, 28), Rect2(16, 132, 54, 40), Rect2(108, 60, 54, 16),
 			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74)],
-		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF},
+		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF,
+		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36)},
 	House.FISHERY: {"picture": preload("res://assets/interior/fishery.png"),
 		"blocks": [Rect2(16, 110, 32, 84), Rect2(102, 140, 56, 26), Rect2(20, 80, 64, 10),
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
 			Rect2(44, 200, 32, 24), Rect2(78, 210, 20, 14)],
-		"store": Rect2(16, 96, 34, 98), "master": Vector2(176, 112), "hearth": Vector2.INF},
+		"store": Rect2(16, 96, 34, 98), "master": Vector2(176, 112), "hearth": Vector2.INF,
+		"heap": preload("res://assets/interior/fishery_store.png"), "heap_at": Vector2(8, 92)},
 	House.SMOKEHOUSE: {"picture": preload("res://assets/interior/smokehouse.png"),
 		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
 			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
-		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF},
+		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF,
+		"heap": preload("res://assets/interior/smokehouse_store.png"), "heap_at": Vector2(56, 32)},
 	House.CANTINA: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
-		"store": Rect2(140, 36, 48, 40), "master": Vector2(176, 104), "hearth": Vector2(128, 145)},
+		"store": Rect2(140, 36, 48, 40), "master": Vector2(176, 104), "hearth": Vector2(128, 145),
+		"heap": preload("res://assets/interior/cantina_store.png"), "heap_at": Vector2(128, 28)},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
@@ -95,6 +107,13 @@ const ARRIVE := Vector2(128, 224)
 ## How close to the store his feet have to be for the action key to reach it,
 ## and to the hearth.
 const STORE_REACH := 40.0
+
+## The heap's levels, and how much on it shows it full: a bag's worth, which is
+## what one trip in puts down. What arrives drops onto the heap from `DROP`
+## pixels up over `SETTLE` seconds, so a store you fill is seen to fill.
+const HEAP_LEVELS := 3
+const DROP := 6.0
+const SETTLE := 0.35
 const HEARTH_REACH := 48.0
 const HEARTH_ASKS := 90.0
 
@@ -134,6 +153,15 @@ var store_lit := false:
 		if value != store_lit:
 			store_lit = value
 			queue_redraw()
+
+## How full the heap looks: an index into `heap`'s levels, and the one it is
+## turning from, faded out as `_settle` goes from 0 to 1.
+var _level := -1
+var _was := -1
+var _settle := 1.0:
+	set(value):
+		_settle = value
+		queue_redraw()
 
 var _flames: Sprite2D
 var _time := 0.0
@@ -203,6 +231,25 @@ func store_rect() -> Rect2:
 	return Rect2(position + store.position, store.size)
 
 
+## Shows the heap as full as `amount` is: bare at nothing, piled up from a
+## bag's worth (`Bag.CARRY`), a little in between. `settle` drops the new heap
+## in, for something just put away; without it, as when you walk in, it is
+## simply there.
+func fill(amount: int, settle := true) -> void:
+	if not ROOMS[kind].has("heap"):
+		return
+	var level := 0 if amount <= 0 else (HEAP_LEVELS - 1 if amount >= Bag.CARRY else 1)
+	if level == _level:
+		return
+	_was = _level if settle else -1
+	_level = level
+	_settle = 0.0 if settle and _was >= 0 else 1.0
+	if _settle < 1.0:
+		create_tween().tween_property(self, "_settle", 1.0, SETTLE) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	queue_redraw()
+
+
 ## Whether he is close enough to the store to put something in it.
 func at_store(at: Vector2) -> bool:
 	var store: Rect2 = ROOMS[kind]["store"]
@@ -249,8 +296,19 @@ func _draw() -> void:
 	var room := picture.get_size()
 	draw_rect(Rect2(-room * 4.0, room * 9.0), OUTSIDE)
 	draw_texture(picture, Vector2.ZERO)
-	if store_lit:
-		var store: Rect2 = ROOMS[kind]["store"]
+	var store: Rect2 = ROOMS[kind]["store"]
+	if _level >= 0:
+		var heap: Texture2D = ROOMS[kind]["heap"]
+		var at: Vector2 = ROOMS[kind]["heap_at"]
+		var size := Vector2(heap.get_width() / float(HEAP_LEVELS), heap.get_height())
+		if _was >= 0 and _settle < 1.0:
+			draw_texture_rect_region(heap, Rect2(at, size), Rect2(Vector2(size.x * _was, 0), size))
+		draw_texture_rect_region(heap, Rect2(at + Vector2(0, -DROP * (1.0 - _settle)), size),
+			Rect2(Vector2(size.x * _level, 0), size), Color(1, 1, 1, _settle))
+		if store_lit:
+			draw_texture_rect_region(heap, store,
+				Rect2(store.position - at + Vector2(size.x * _level, 0), store.size), Harvestable.LIT)
+	elif store_lit:
 		draw_texture_rect_region(picture, store, store, Harvestable.LIT)
 	if lit:
 		var at: Vector2 = ROOMS[kind]["hearth"] + Vector2(0, -8)

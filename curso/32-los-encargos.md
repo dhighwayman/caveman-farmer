@@ -256,8 +256,7 @@ extends RefCounted
 ## something new for their trade, somewhere out in the world.
 ##
 ## `cooks` is the cook's instead of `teaches`: what he does at his bench is
-## turn crops into dishes (`Dish.KINDS`). `looks` is whose sheet somebody is
-## drawn from when it is not their own number's - a twin.
+## turn crops into dishes (`Dish.KINDS`).
 ##
 ## `builds` is what they ask of you after that: help putting up a building of
 ## theirs, a `House` kind, on the cells centred on `site`. `home` is its
@@ -328,10 +327,10 @@ const KINDS := {
 		"builds": House.SMOKEHOUSE, "site": World.VILLAGE[&"ahumadero"],
 		"after": FIREKEEPER,
 		"works": {"chips": Puff.NONE, "carries": &"meat", "spear": true}},
-	COOK: {"name": "Brak", "errand": Errand.HONEY, "looks": FARMER, "home": World.VILLAGE[&"cantina"] + DOORSTEP,
+	COOK: {"name": "Brak", "errand": Errand.HONEY, "home": World.VILLAGE[&"cantina"] + DOORSTEP,
 		"focus": &"cocina", "roam": 2, "says": [&"plot", &"arrow", &"full"],
 		"cooks": true, "comes": &"cosecha",
-		"meets": "Soy Brak, el gemelo de Bruk. ¡Has sacado tu primera cosecha! Si me ayudas a levantar una cantina, te cocino lo que siembres.",
+		"meets": "Soy Brak, cocinero. ¡Has sacado tu primera cosecha! Si me ayudas a levantar una cantina, te cocino lo que siembres.",
 		"tells": "Tráeme lo que coseches: con trigo, cebada, lentejas y guisantes te hago platos que te devuelven las fuerzas.",
 		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantina. Entra siempre que quieras: allí te cocino, y puedes guardar tu cosecha.",
 		"bench": "Aquí, junto al fuego, te cocino lo que traigas. Háblame {gather} y elige un plato: comértelo te devuelve las fuerzas al momento.",
@@ -352,9 +351,8 @@ const FARMER := 1
 const FIREKEEPER := 22
 ## The hunter, who comes last of all and teaches the spear.
 const HUNTER := 23
-## The cook, Bruk's twin - he is drawn from Bruk's sheet (`looks`) - who comes
-## after your first harvest, teaches nothing and wants a cantina, where he
-## cooks what you grow (`cooks`, `Dish.KINDS`).
+## The cook, who comes after your first harvest, teaches nothing and wants a
+## cantina, where he cooks what you grow (`cooks`, `Dish.KINDS`).
 const COOK := 24
 
 ## The old man who lives at the edge of the clearing. Twenty, past the numbers
@@ -397,14 +395,14 @@ static func telling(who: int) -> Array:
 ## holding a path that is always the number with a prefix on it is a column that
 ## can disagree with the number.
 static func sheet_of(who: int) -> Texture2D:
-	return load("res://assets/villager_%02d.png" % KINDS[who].get("looks", who))
+	return load("res://assets/villager_%02d.png" % who)
 
 
 ## The same walk with what they take home from work in their arms, for the way
 ## back (`Villager._carry`): a PixelLab state of the same person, walked with the
 ## same template, in the same rows.
 static func laden_of(who: int) -> Texture2D:
-	return load("res://assets/villager_%02d_carry.png" % KINDS[who].get("looks", who))
+	return load("res://assets/villager_%02d_carry.png" % who)
 ```
 <!-- /código -->
 
@@ -923,21 +921,3 @@ el botón dice «Coger ...» o «Arrancar ...»; pulsa **E**, lo coge, y dice qu
 lo lleva. La misión pasa a señalar a quien lo pidió. Háblale: el hallazgo vuela
 hasta él y te da las gracias. Si vuelves a hablarle ese mismo día no te pide
 nada; al día siguiente, otro encargo en otro sitio.
-
-## Fin
-
-Eso es todo. Has construido, desde un proyecto vacío, un mundo de 280×280 casillas
-que no se guarda en ningún sitio porque se calcula, un cavernícola que anda, tala,
-pica, pesca, siembra, caza, come, explora y duerme junto al fuego, un pueblo de maestros que
-llegan de uno en uno, un cocinero, y la casa, los talleres y los almacenes que les
-levantas.
-
-Si vas a seguir por tu cuenta, el patrón que más te va a servir es el que se ha
-repetido en casi todas las lecciones, y esta última lo ha vuelto a usar: las
-variantes son filas de una tabla, no ramas del código. Un cultivo, un maestro, un
-plato, una zona o una herramienta nueva deberían ser una fila más. Y `main.gd` sigue
-siendo el único sitio que gasta, cobra y apunta lo que has cambiado; todo lo demás
-avisa hacia arriba con señales.
-
-Para exportar el juego, recuerda añadir `data/*.txt` al filtro de inclusión de la
-exportación: las rutinas y los lugares no son recursos y Godot no los incluye solo.

@@ -502,6 +502,7 @@ const ARRIVE := Vector2(128, 224)
 ## How close to the store his feet have to be for the action key to reach it,
 ## and to the hearth.
 const STORE_REACH := 40.0
+
 const HEARTH_REACH := 48.0
 const HEARTH_ASKS := 90.0
 

@@ -58,16 +58,10 @@ func open(who: int, stock: Dictionary, tools: Dictionary) -> void:
     ],
     "scripts/folk.gd": [
         drop("const COOK"),
-        cut('''	return load("res://assets/villager_%02d_carry.png" % KINDS[who].get("looks", who))
-''', '''	return load("res://assets/villager_%02d_carry.png" % who)
-'''),
-        cut('''	return load("res://assets/villager_%02d.png" % KINDS[who].get("looks", who))
-''', '''	return load("res://assets/villager_%02d.png" % who)
-'''),
-        cut('''	COOK: {"name": "Brak", "looks": FARMER, "home": World.VILLAGE[&"cantina"] + DOORSTEP,
+        cut('''	COOK: {"name": "Brak", "home": World.VILLAGE[&"cantina"] + DOORSTEP,
 		"focus": &"cocina", "roam": 2, "says": [&"plot", &"arrow", &"full"],
 		"cooks": true, "comes": &"cosecha",
-		"meets": "Soy Brak, el gemelo de Bruk. ¡Has sacado tu primera cosecha! Si me ayudas a levantar una cantina, te cocino lo que siembres.",
+		"meets": "Soy Brak, cocinero. ¡Has sacado tu primera cosecha! Si me ayudas a levantar una cantina, te cocino lo que siembres.",
 		"tells": "Tráeme lo que coseches: con trigo, cebada, lentejas y guisantes te hago platos que te devuelven las fuerzas.",
 		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantina. Entra siempre que quieras: allí te cocino, y puedes guardar tu cosecha.",
 		"bench": "Aquí, junto al fuego, te cocino lo que traigas. Háblame {gather} y elige un plato: comértelo te devuelve las fuerzas al momento.",
@@ -79,8 +73,7 @@ func open(who: int, stock: Dictionary, tools: Dictionary) -> void:
 ## while after.
 ##
 ## `cooks` is the cook's instead of `teaches`: what he does at his bench is
-## turn crops into dishes (`Dish.KINDS`). `looks` is whose sheet somebody is
-## drawn from when it is not their own number's - a twin.
+## turn crops into dishes (`Dish.KINDS`).
 ''', '''## little while after your house is finished, or `after` another teacher has
 ## taught you their tool, a little while after.
 '''),

@@ -125,6 +125,16 @@ func has_for(keeps: StringName) -> bool:
 	return carried.get(keeps, 0) > 0
 
 
+## How much a store of `keeps` holds: a material's heap, or every grain or
+## crop put away, all kinds together.
+func kept(keeps: StringName) -> int:
+	if keeps == SEEDS:
+		return seed_store.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+	if keeps == HARVEST:
+		return harvest_store.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+	return stored.get(keeps, 0)
+
+
 ## Empties what the bag holds of `keeps` into its store - a material, or every
 ## grain for the granary - and says how much went.
 func put_away(keeps: StringName) -> int:

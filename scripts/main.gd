@@ -446,6 +446,8 @@ func _process(_delta: float) -> void:
 		# a picture you would have to be told about. And it wins over the one
 		# who works here, whose bench is never far from it.
 		_room.store_lit = not _storable().is_empty()
+		# And it is as full as it is: spending what is in it, anywhere, empties it.
+		_room.fill(_heap_of(_inside_of))
 		if host:
 			host.highlight(not _room.store_lit and _village.ahead(true) == host)
 		# Quiet while he is talking: the two balloons hang in the same place.
@@ -588,6 +590,7 @@ func _go_in(building: House) -> void:
 	_room = _rooms[building.kind]
 	_ground.visible = false
 	_ground.process_mode = Node.PROCESS_MODE_DISABLED
+	_room.fill(_heap_of(building), false)
 	_player.position = _room.arrival()
 	_player.face(Vector2.UP)
 	_frame_camera(_room.view())
@@ -2200,6 +2203,12 @@ func _storable() -> Array:
 		return []
 	return (_inside_of.row()["stores"] as Array).filter(func(keeps: StringName) -> bool:
 		return _bag.has_for(keeps))
+
+
+## How much a building's store holds, everything it keeps together.
+func _heap_of(building: House) -> int:
+	return (building.row()["stores"] as Array).reduce(
+		func(sum: int, keeps: StringName) -> int: return sum + _bag.kept(keeps), 0)
 
 
 ## The action key in a room: the store, if you are at it with something for it -

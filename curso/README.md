@@ -51,6 +51,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [30](30-menus-y-guardar.md) | Menús y partida guardada | La portada, el menú, salir y volver mañana |
 | [31](31-la-cantina.md) | La cantina | Brak el cocinero, la cosecha y platos que devuelven las fuerzas |
 | [32](32-los-encargos.md) | Los encargos | Cosas que buscar por el mundo para cada aldeano, marcadas en el mapa |
+| [33](33-almacenes-que-se-llenan.md) | Almacenes que se llenan | El montón de cada almacén, vacío, a medias o lleno |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

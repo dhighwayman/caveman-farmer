@@ -74,6 +74,9 @@ python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png 
 godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png and map_detail.png from the world (after changing geography)
 python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
     east south-east south south-west west north-west north north-east   # a villager, same canvas, same rows
+python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east south-east south south-west west north-west north north-east  # Brak, the cook
+D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
+# ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five are in curso/apendice-arte.md
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -157,7 +160,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-32, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-33, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -466,7 +469,10 @@ finished room (`_act_indoors`, within `Interior.STORE_REACH`; `Player.GIVE`
 and the pieces flying to `Interior.store_spot`), which lights up
 (`Interior.store_lit`, its corner of the picture redrawn at `Harvestable.LIT`)
 whenever the key would put something on it, and spend like the bag everywhere, buildings
-included.
+included. A store's heap is drawn as full as it is (`Interior.fill`, from
+`main.gd`'s `_heap_of` -> `Bag.kept`): `heap` is that corner of the room at
+`HEAP_LEVELS` (bare, a little, full from `Bag.CARRY`), laid over the picture at
+`heap_at`, the new level dropping in.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it
@@ -661,7 +667,7 @@ Tarsa (`Folk.MASON`, pick, `House.STONEYARD`) after Urko; Ameka (`FISHER`, rod,
 `House.FISHERY`), Bruk (`FARMER`, hoe, `House.GRANARY`), Ruma (`FIREKEEPER`,
 `villager_22.png`, fire, no building) and Dako (`HUNTER`, `villager_23.png`,
 spear, `House.SMOKEHOUSE`), each after the one before. Brak (`Folk.COOK`, 24,
-`looks: FARMER` - Bruk's twin, drawn from his sheets) `comes: &"cosecha"`:
+`villager_24.png`) `comes: &"cosecha"`:
 `_harvest` calls `_send_for_neighbours(&"cosecha")`. He teaches nothing:
 `Village.about(who)` (anyone with `comes`/`after` is nowhere until `ASKING`)
 replaced the old teachers-only test, and `_talk` sends him to `_commission`
