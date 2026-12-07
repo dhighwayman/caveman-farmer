@@ -50,7 +50,7 @@ TOPS = verificar.CHECKED
 ## past that point the reader is better off replacing the file.
 WHOLE_PAST = 0.6
 
-LANG = {".gd": "gdscript", ".tscn": "ini", ".txt": "text"}
+LANG = {".gd": "gdscript", ".tscn": "ini", ".txt": "text", ".yarn": "text", ".yarnproject": "json"}
 
 
 # --------------------------------------------------------------------------
@@ -186,7 +186,7 @@ def finished():
     for top in TOPS:
         for path, _, files in os.walk(os.path.join(ROOT, top)):
             for name in files:
-                if name.endswith((".uid", ".import")):
+                if name.endswith((".uid", ".import", ".ysls.json")):
                     continue
                 full = os.path.join(path, name)
                 out[os.path.relpath(full, ROOT)] = open(full, encoding="utf-8").read()
@@ -469,6 +469,8 @@ def build(files, root):
     shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(root, "assets"),
                     ignore=shutil.ignore_patterns("*.import"))
     shutil.copy(os.path.join(ROOT, "project.godot"), root)
+    # Third-party, never typed: copied in like the art (lesson 38 says how).
+    shutil.copytree(os.path.join(ROOT, "addons"), os.path.join(root, "addons"))
     for path, text in files.items():
         target = os.path.join(root, path)
         os.makedirs(os.path.dirname(target), exist_ok=True)

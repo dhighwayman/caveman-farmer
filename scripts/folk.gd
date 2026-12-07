@@ -61,7 +61,9 @@ extends RefCounted
 ## `says` is what they tell you when you go up to them and press the action
 ## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
 ## less - under `tells`, the same in words. `meets` is how they introduce
-## themselves the first time, over the tool they have come to teach.
+## themselves the first time, over the tool they have come to teach. Somebody
+## whose words are written in Yarn (`Dialogue`, `data/dialogos/`) has none of
+## these columns: Urko, so far.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -118,12 +120,7 @@ const KINDS := {
 		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
 			"chips": Puff.LEAVES, "carries": &"herb"}},
 	ELDER: {"name": "Urko", "errand": Errand.YEW, "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
-		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
-		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
-		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera.",
-		"bench": "Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {gather} y elige qué fabricar.",
-		"heap": "Y esa pila es para tu madera. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
+		"focus": &"herramientas", "roam": 3,
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
 		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
 		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
@@ -203,20 +200,27 @@ const BUILDING := 3
 const HOUSED := 4
 
 
-## What a teacher says when you first talk to them: who they are over the tool,
-## and then what it is made of making it. The bill is the tool's own row, so
-## the words, the pictures and the price cannot disagree.
-static func asking(who: int) -> Array:
+## What a teacher says when you first talk to them: who they are (`meets`, its
+## pages) over the tool, and then what it is made of making it. The bill is the
+## tool's own row, so the words, the pictures and the price cannot disagree.
+static func asking(who: int, meets: Array) -> Array:
 	var kind: int = KINDS[who]["teaches"]
 	var tool: StringName = Toolkit.KINDS[kind]["sign"]
 	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
-	return [[KINDS[who]["meets"], tool],
-		[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)] + Speech.signs(costs) + [&"arrow", tool]]
+	var pages := meets.duplicate()
+	pages[-1] = pages[-1] + [tool]
+	return pages + [[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)]
+		+ Speech.signs(costs) + [&"arrow", tool]]
 
 
-## What they are about, in words and pictures.
-static func telling(who: int) -> Array:
-	return [KeyPad.keyed(KINDS[who]["tells"])] + KINDS[who]["says"]
+## What they say at `moment` (`meets`, `tells`, `thanks`, `bench`, `heap`), for
+## somebody whose words are still columns: one page, keys written in, and what
+## they are about in pictures when they tell you about it or thank you.
+static func column(who: int, moment: StringName) -> Array:
+	var page: Array = [KeyPad.keyed(KINDS[who][moment])]
+	if moment in [&"tells", &"thanks"]:
+		page += KINDS[who]["says"]
+	return page
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,

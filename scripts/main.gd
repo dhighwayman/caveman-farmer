@@ -140,6 +140,8 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _craft: CanvasLayer = $CraftMenu
 @onready var _bench: Bench = $Bench
 @onready var _map: CanvasLayer = $MapScreen
+## What people say, out of their Yarn scripts.
+@onready var _dialogue: Dialogue = $Dialogue
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
 @onready var _jukebox: Jukebox = $Jukebox
@@ -936,14 +938,16 @@ func _talk(person: Villager) -> void:
 		_commission(who, person)
 		return
 	if not row.has("teaches") or state >= Folk.TAUGHT:
-		person.say([Folk.telling(who)])
+		_speak(person, &"tells")
 		return
 	var kind: int = row["teaches"]
 	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
 	if state == Folk.COMING:
 		_village.lessons[who] = Folk.ASKING
 		person.go(Grid.world_to_cell(person.position), 1)
-		person.say(Folk.asking(who))
+		var meets := await _words(who, &"meets")
+		if is_instance_valid(person):
+			person.say(Folk.asking(who, meets))
 		return
 	if not _bag.can_pay(costs):
 		var missing := _bag.shortfall(costs)
@@ -953,13 +957,33 @@ func _talk(person: Villager) -> void:
 	_learn(who, person, kind, costs)
 
 
+## What `who` says at `moment` (a column of `Folk.KINDS`), page by page: their
+## Yarn node if they have one, else the column. `signs` go on the last page:
+## what the game knows and the words do not, like a price or a tool.
+func _words(who: int, moment: StringName, signs: Array = []) -> Array:
+	var node := Dialogue.node_of(who, moment)
+	var pages: Array = await _dialogue.lines(node) if _dialogue.has(node) \
+		else [Folk.column(who, moment)]
+	pages[-1] = pages[-1] + signs
+	return pages
+
+
+## Has somebody say it, if they are still about once it has been read.
+func _speak(person: Villager, moment: StringName, signs: Array = []) -> void:
+	var pages := await _words(person.who, moment, signs)
+	if is_instance_valid(person):
+		person.say(pages)
+
+
 ## The cook's first words: who he is and what he wants, and the cantina is
 ## staked out there and then - before the words, like a teacher's building
 ## (`_learn`), so a game saved while he talks has somewhere to build.
 func _commission(who: int, person: Villager) -> void:
 	_found_site(who)
 	_refresh_craft()
-	person.say([[Folk.KINDS[who]["meets"], &"house", &"arrow", &"plot"]])
+	await _speak(person, &"meets", [&"house", &"arrow", &"plot"])
+	if not is_instance_valid(person):
+		return
 	await person.finished_speaking
 	if not is_instance_valid(person):
 		return
@@ -986,7 +1010,7 @@ func _send_on_errand(who: int, person: Villager) -> void:
 	var kind: int = Folk.KINDS[who]["errand"]
 	var cell := Errand.spot(kind, _rng)
 	if cell == Errand.NOWHERE:
-		person.say([Folk.telling(who)])
+		_speak(person, &"tells")
 		return
 	_errands[who] = {"find": kind, "cell": cell, "found": false}
 	_place_find(who)
@@ -1209,7 +1233,9 @@ func _housed(who: int) -> void:
 	if not is_instance_valid(person) or _indoors:
 		return
 	person.look_at_cell(_player_cell())
-	person.say([[Folk.KINDS[who]["thanks"]] + Folk.KINDS[who]["says"]])
+	await _speak(person, &"thanks")
+	if not is_instance_valid(person):
+		return
 	await person.finished_speaking
 	_village.send_home(who)
 
@@ -1229,11 +1255,13 @@ func _show_round(building: House, who: int) -> void:
 	host.look_at_cell(_player_cell())
 	var makes: Variant = Toolkit.KINDS[row["teaches"]]["sign"] if row.has("teaches") \
 		else Dish.ICONS[Dish.GUISO]
-	host.say([[KeyPad.keyed(row["bench"]), makes]])
+	await _speak(host, &"bench", [makes])
+	if not _indoors or _inside_of != building or not is_instance_valid(host):
+		return
 	_hud.spotlight(&"gather", "", host.voice())
 	await _hud.spot_ended
 	# A room that keeps nothing - Ruma's - has no heap to show.
-	if not row.has("heap"):
+	if not row.has("heap") and not _dialogue.has(Dialogue.node_of(who, &"heap")):
 		return
 	# Talking opens the bench, which pauses everything: the store waits for it
 	# to close, and for what they were saying to end.
@@ -1245,7 +1273,9 @@ func _show_round(building: House, who: int) -> void:
 		if keeps == Bag.SEEDS:
 			return &"bag"
 		return Dish.CROP_ICONS[Crop.TRIGO] if keeps == Bag.HARVEST else Handover.ICONS[keeps])
-	host.say([[KeyPad.keyed(row["heap"])] + signs + [&"arrow", &"store"]])
+	await _speak(host, &"heap", signs + [&"arrow", &"store"])
+	if not _indoors or _inside_of != building or not is_instance_valid(host):
+		return
 	var room := _room
 	_hud.spotlight(&"gather", "", host.voice(), func() -> Rect2:
 		return get_viewport().get_canvas_transform() * room.store_rect())

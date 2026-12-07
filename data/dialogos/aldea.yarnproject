@@ -1,0 +1,10 @@
+{
+    "projectFileVersion": 5,
+    "sourceFiles": [
+        "*.yarn"
+    ],
+    "baseLanguage": "es",
+    "definitions": [
+        "${workspaceRoot}/data/dialogos/aldea.ysls.json"
+    ]
+}

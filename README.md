@@ -8,8 +8,10 @@ game by thinking out loud as he meets it.
 ## Run it
 
 1. Install Godot 4 (`brew install --cask godot`, or from https://godotengine.org).
-2. Open the Godot project manager → **Import** → pick this folder's `project.godot`.
-3. Press **F5** (or the play button).
+2. Install `ysc`, which compiles the Yarn dialogue on import:
+   `brew install --cask dotnet-sdk && dotnet tool install -g YarnSpinner.Console`.
+3. Open the Godot project manager → **Import** → pick this folder's `project.godot`.
+4. Press **F5** (or the play button).
 
 ## Controls
 
@@ -1655,3 +1657,26 @@ and a column would be a hole in the hoguera's row. What each does better is
 deliberately not in the table: it is one line in the place that already did
 the work - the blow, the catch, the throw, the furrow - because that is where
 someone reading the work will look for it.
+
+## Words in Yarn
+
+What villagers say used to be columns of `Folk.KINDS`, and Urko's now is a
+[Yarn Spinner](https://yarnspinner.dev) script, `data/dialogos/urko.yarn`, a
+node per moment (`Urko_Conoce`, `Urko_Cuenta`...). Words are the one kind of
+content better written as a script than as a row: a line wants to be read next
+to the one before it, by someone who is not reading GDScript, and the day a
+conversation has to depend on what you have done, a column has nowhere to put
+the `if`. The GDScript port of Yarn Spinner (`addons/yarn_spinner/`, copied in
+as-is) needs no .NET build of Godot, only `ysc` to compile on import.
+
+Yarn's own dialogue box is not used. `Dialogue` is a presenter that shows
+nothing: it gathers a node's lines into the pages `Speech` already shows, so
+the balloon, the pixel font and the pictograms stay the game's, and a line's
+pictograms ride along as a `#signos:` tag. Keys are a Yarn function,
+`{tecla("gather")}`, because Yarn reads `{gather}` as an expression. Anybody
+without a node keeps their columns (`Folk.column`), so villagers move over one
+at a time with no code change.
+
+Yarn Spinner is by Yarn Spinner Pty Ltd, under the Yarn Spinner Public Licence
+(`addons/yarn_spinner/LICENSE.md`), which asks for a credit beside the engine's
+wherever the game credits its tools.

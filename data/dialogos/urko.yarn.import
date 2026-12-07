@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://cd4tanbp7mqn0"
+path="res://.godot/imported/urko.yarn-2584b33e3c9175fd73638758db5d8bad.res"
+
+[deps]
+
+source_file="res://data/dialogos/urko.yarn"
+dest_files=["res://.godot/imported/urko.yarn-2584b33e3c9175fd73638758db5d8bad.res"]
+
+[params]
+

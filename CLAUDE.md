@@ -15,7 +15,8 @@ worth reading before changing anything they cover.
 ## Commands
 
 ```bash
-godot --headless --import                 # (re)import assets after adding art
+godot --headless --import                 # (re)import assets after adding art (and compile the .yarn: needs ysc)
+dotnet tool install -g YarnSpinner.Console   # ysc, once (after `brew install --cask dotnet-sdk`)
 godot --headless --quit-after 200         # boot to the menu; clean output == no errors
 godot --headless --quit-after 200 res://scenes/main.tscn   # ...and the game itself: the plain boot never loads main.gd
 godot --headless --import                 # also after adding a script with a new class_name, or the class is "not declared"
@@ -167,7 +168,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-37, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-38, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -247,7 +248,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `House.KINDS` | the buildings - your house, the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage) and the cook's cantina (drawn as your house, for now): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` (an Array of materials) |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
-| `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`) and in words (`tells`; a teacher's `meets`, `thanks`, `bench`, `heap`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
+| `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`) and in words (`tells`; a teacher's `meets`, `thanks`, `bench`, `heap`; Urko's are Yarn nodes instead), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
 | `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
@@ -291,6 +292,20 @@ read for how far those columns stretch: `uses: 1` because its only job is being 
 down, and `acts: Player.PLANT` because setting a fire down is the same crouch as
 pushing in a seed. It also needs no key — with it in your hands, the gather key
 plants it, the same trick the rod already pulled.
+
+**Words are in Yarn, one villager at a time.** `addons/yarn_spinner/` is the
+GDScript Yarn Spinner, copied in as-is (never edit it; its licence also asks
+that tools never send its source off for AI training, so do not read it beyond
+what an API question needs). `data/dialogos/aldea.yarnproject` gathers every
+`.yarn` beside it; `ysc` compiles them on import, reading function types from
+the generated, gitignored `aldea.ysls.json`. A villager's moments are nodes
+`<Name>_<Moment>` (`Dialogue.MOMENTS`: `meets` -> `Conoce`...); `Dialogue`
+(a node in `main.tscn`, a `YarnDialoguePresenter`) shows nothing and returns
+a node's lines as `Speech` pages, pictograms from a `#signos:a,b` tag, keys as
+`{tecla("gather")}`. `main.gd`'s `_words`/`_speak` read a node if there is one
+and `Folk.column` otherwise, so moving someone over is writing their `.yarn`
+and deleting their columns (`says` too). So far: Urko. The course adds it in
+lesson 38, and both course builds copy `addons/` in like the art.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
 `tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a

@@ -1,0 +1,28 @@
+// Urko, el carpintero: enseña el hacha y quiere una carpintería.
+// Un nodo por momento (Dialogue.MOMENTS). Los dibujos de cada frase van en
+// su etiqueta #signos:, separados por comas; una tecla, {tecla("gather")}.
+
+title: Urko_Conoce
+---
+Urko: Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.
+===
+
+title: Urko_Cuenta
+---
+Urko: Con madera y piedra hago hachas. Si se te rompe la tuya, ven a mi carpintería. #signos:wood,arrow,axe
+===
+
+title: Urko_Gracias
+---
+Urko: ¡Gracias por tu esfuerzo! Ya tengo mi carpintería. Entra siempre que quieras: allí te hago hachas, y puedes guardar tu madera. #signos:wood,arrow,axe
+===
+
+title: Urko_Banco
+---
+Urko: Aquí, en mi banco, te hago un hacha cuando la necesites. Háblame {tecla("gather")} y elige qué fabricar.
+===
+
+title: Urko_Monton
+---
+Urko: Y esa pila es para tu madera. Acércate con ella y déjala {tecla("gather")}: la guardada la puedes gastar en cualquier sitio.
+===

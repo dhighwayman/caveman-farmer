@@ -268,7 +268,7 @@ def compare():
         for base, found in ((BUILD, built), (REPO, real)):
             for path, _, files in os.walk(os.path.join(base, top)):
                 for name in files:
-                    if not name.endswith((".uid", ".import")):
+                    if not name.endswith((".uid", ".import", ".ysls.json")):
                         found.add(os.path.relpath(os.path.join(path, name), base))
         for rel in sorted(real - built):
             problems.append("falta en el curso: %s" % rel)
@@ -290,6 +290,8 @@ def main():
     shutil.copytree(os.path.join(REPO, "assets"), os.path.join(BUILD, "assets"),
                     ignore=shutil.ignore_patterns("*.import"))
     shutil.copy(os.path.join(REPO, "project.godot"), BUILD)
+    # The Yarn Spinner addon is somebody else's code: lesson 38 copies it in.
+    shutil.copytree(os.path.join(REPO, "addons"), os.path.join(BUILD, "addons"))
 
     ok = True
     for name in lessons():

@@ -2,6 +2,10 @@
 .godot/
 /android/
 
+# Yarn Spinner: las funciones y comandos que ve en el código, regenerado en cada
+# importación (lleva números de línea del addon)
+*.ysls.json
+
 # macOS
 .DS_Store
 

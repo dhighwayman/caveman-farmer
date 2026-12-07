@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://scripts/plot.gd" id="14_plot"]
 [ext_resource type="PackedScene" path="res://scenes/bench.tscn" id="15_bench"]
 [ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="16_slots"]
+[ext_resource type="Script" path="res://scripts/dialogue.gd" id="17_dialogue"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -24,6 +25,9 @@ script = ExtResource("12_jukebox")
 
 [node name="Sound" type="Node" parent="."]
 script = ExtResource("13_sound")
+
+[node name="Dialogue" type="Node" parent="."]
+script = ExtResource("17_dialogue")
 
 [node name="Clock" type="CanvasModulate" parent="." unique_id=1399128379]
 script = ExtResource("6_clock")
