@@ -1,4 +1,5 @@
 # 19. Hablar con dibujos
+<!-- {% raw %} -->
 
 Ameka ya pasea, pero no se le puede decir nada. Al terminar esta lección, si te
 pones delante de ella se ilumina, igual que se ilumina un árbol que puedes
@@ -879,3 +880,5 @@ un bocadillo que no le cabe más madera, y debajo bolsa, «10x» y un tronco.
 Empieza una partida nueva y acércate a un árbol: lo que en la lección 14 pensaba
 arriba de la pantalla ahora lo dice sobre su cabeza, «Si lo golpeo fuerte (E),
 seguro que me da madera», con el puño, la flecha y el tronco debajo.
+
+<!-- {% endraw %} -->

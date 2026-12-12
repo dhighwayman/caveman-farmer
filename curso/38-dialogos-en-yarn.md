@@ -1,4 +1,5 @@
 # 38. Diálogos en Yarn
+<!-- {% raw %} -->
 
 Hasta ahora todo lo que dice un aldeano es una columna de `Folk.KINDS`: `meets`
 cuando te conoce, `tells` cuando le hablas, `thanks` cuando le terminas su casa,
@@ -806,3 +807,5 @@ cambiado; todo lo demás avisa hacia arriba con señales.
 
 Para exportar el juego, recuerda añadir `data/*.txt` al filtro de inclusión de la
 exportación: las rutinas y los lugares no son recursos y Godot no los incluye solo.
+
+<!-- {% endraw %} -->
