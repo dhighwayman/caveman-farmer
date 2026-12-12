@@ -303,7 +303,8 @@ extends Node2D
 ## being a key you press anywhere along the bank: the river tells you where. It
 ## used to be rings drawn spreading on the water; it is PixelLab's bubbles now,
 ## the last row of `fx.png`, looped rather than played once - one node drawing
-## every shoal in sight, because there can be dozens.
+## every shoal in sight, because there can be dozens. Under the bubbles are the
+## fish themselves, as shadows that now and then leap (`School`).
 
 ## How fast the bubbles come up. Slow, because a shoal is a fish idling.
 const FPS := 7.0
@@ -545,8 +546,10 @@ extends Node2D
 ## at, which moves with you and is not in any picture. So the sheet holds a man
 ## gripping nothing, and this puts the stick in his fists.
 ##
-## `Player` drives it: where the fists are, how far through the cast he is, and
-## where the float lands. It knows nothing about fish.
+## `Player` drives it: where the fists are, how far through the cast he is,
+## where the float lands, and how the wait ended (`reel`). It knows nothing
+## about fish but what the float shows: the nibbles before a bite, and the one
+## on the end of the line coming up out of the water.
 
 ## Where his fists are in the gripping pose, from his feet, one per heading in
 ## `Player`'s clockwise order. Read off the `grip_wait` frames by eye: the hands

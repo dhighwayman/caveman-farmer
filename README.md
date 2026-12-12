@@ -1680,3 +1680,33 @@ at a time with no code change.
 Yarn Spinner is by Yarn Spinner Pty Ltd, under the Yarn Spinner Public Licence
 (`addons/yarn_spinner/LICENSE.md`), which asks for a credit beside the engine's
 wherever the game credits its tools.
+
+## Fish you can see
+
+A shoal was bubbles: where, never what. Now the fish are there (`School`): a
+few shadows circling under each shoal, and now and then one leaping out on an
+arc, splashing out and back in. None of it is stored. Where a fish is comes
+from the clock and the shoal's position - a point going round an ellipse, a
+leap if a hash of the shoal and the turn says so - the same way the world
+comes from the cell, because shoals come and go with the live square and move
+when fished, and a fish that only exists while it is drawn never has to be told.
+The shadows are drawn (a dark shape under water has no pixels to get wrong, and
+it points the way it swims); the fish in the air is PixelLab's, a trout curled
+mid-leap and wriggling (`fish.png`).
+
+Fishing got the same treatment. One of the shoal's fish swims to the float
+once it lands (`Shoals.lure`), the float dips and rings at `Rod.NIBBLES`, and
+at the bite - still the one `action_hit` at the end of the wait, which now
+`holds` its last frame - the rod bends back and the fish comes up out of the
+water on a tight line to his hands (`Player.reel`). A miss leaves a slack line
+and the shadow bolting (`Shoals.scare`). The only state is that one lured fish.
+
+## Going to get what you hunted
+
+A spear that lands used to put the meat straight into the bag while the animal
+sank away. Now it lies where it fell (`Critter.dead`, `main.gd`'s
+`_carcasses`) until you walk over and pick it up with the action key ("Recoger
+carne", `_pick_meat`), which is also where a full bag of meat is refused - the
+moment something goes into the bag. Left alone, it goes by itself after
+`Critter.ROTS`, so the world is not strewn with them, and carcasses are not
+saved for the same reason.

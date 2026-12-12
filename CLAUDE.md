@@ -85,6 +85,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_p
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done  # the masters' tools
+python3 tools/pixellab.py objects art_src/pixellab/objects fish.png "fish_leap@wriggle"   # a trout mid-leap, wriggling (School, Rod)
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -168,7 +169,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-38, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-40, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -878,3 +879,17 @@ tool, which then never wears (`Bag.wear`) and is drawn with its own icon
 is one line where the work is done: `MASTER_YIELD` in `_work`, `MASTER_CATCH`
 in `_cast`, `MASTER_AIM` in `_hunt`, `MASTER_FURROW` in `_till`. The walk
 still draws the plain tool in his hands.
+
+**Fish you can see.** `School` (static, drawn by `Shoals` with its `_time`)
+puts `FISH` shadows circling under every shoal and, a shoal at a time, a leap
+(`fish.png`, PixelLab, with `Puff.SPLASH` out and in) - all worked out from the
+clock and the shoal's position, nothing stored. Casting `Shoals.lure`s one of
+them to the float (the only state); the float dips at `Rod.NIBBLES`; at
+`action_hit` `Player.reel(caught)` has the fish come up the line to his hands
+(the `WAIT` row `holds` for it), or the line go slack and `Shoals.scare` it off.
+
+**Hunting leaves a carcass.** A hit spear leaves the `Critter` lying (`dead`,
+in `main.gd`'s `_carcasses`, not saved); "Recoger carne" (`_pick_meat`, within
+`Errand.REACH`, before the spear in `_intent`) takes its `meat` - the `_full`
+check is there, not on the throw - and `Critter.taken` sinks it, as `ROTS`
+does to one left lying.

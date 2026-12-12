@@ -197,3 +197,11 @@ Los iconos de las herramientas de maestro (lección 37) son cinco
 ```
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done
 ```
+
+El pez que salta (lección 39) es un `create_1_direction_object` de 32 píxeles,
+«una trucha plateada de perfil, curvada como saltando fuera del agua», con una
+animación `v3` de ocho fotogramas coleteando en el sitio:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects fish.png "fish_leap@wriggle"
+```

@@ -138,7 +138,8 @@ const NO_HOLD := 0
 ## that is a story, and getting them the wrong way round shows immediately. The
 ## wait for a bite is him standing with the rod out, so it repeats - from the
 ## fourth frame, because the first three are him lifting the rod into place, and
-## repeating those would have him put it down and pick it up again. Lying down to
+## repeating those would have him put it down and pick it up again; and it holds
+## its last frame after the bite, while the fish comes up on the line. Lying down to
 ## sleep is nine frames of *going* to sleep, played once, and then the last one,
 ## a man asleep, held.
 ##
@@ -169,7 +170,7 @@ const ACTIONS := {
 		"lands": FRAMES, "then": WAIT},
 	REST: {"fps": 6.0, "from": 0, "loops": 1, "holds": 6,
 		"lands": FRAMES, "then": -1},
-	WAIT: {"fps": 6.0, "from": 3, "loops": 2, "holds": NO_HOLD,
+	WAIT: {"fps": 6.0, "from": 3, "loops": 3, "holds": 4,
 		"lands": FRAMES, "then": -1},
 	TILL: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 5, "then": -1},
@@ -446,6 +447,18 @@ func heading() -> int:
 ## where the water is is `main.gd`'s to know.
 func fish_at(point: Vector2) -> void:
 	_rod.target = (point - global_position).round()
+
+
+## How the wait for a bite ended, told when it does (`action_hit`): a fish on
+## the line comes up out of the water on it, an empty hook just goes slack. The
+## wait `holds` its last frame for as long as that takes to see.
+func reel(caught: bool) -> void:
+	_rod.reel(caught)
+
+
+## How long a cast takes, from the key to the float on the water.
+static func cast_time() -> float:
+	return float(FRAMES) / ACTIONS[CAST]["fps"]
 
 
 ## How far round from straight ahead something can be and still count as in

@@ -206,13 +206,16 @@ func running() -> bool:
 
 
 ## Struck by a spear thrown from `from`: a flash, a toss up and over away from
-## the blow, a thud onto its side in a puff of dust, a moment lying there, and it
-## sinks out of sight. Its cell stays empty for as long as a frightened one's
+## the blow, a thud onto its side in a puff of dust, and there it lies until you
+## come and pick it up (`taken`) - or, left long enough (`ROTS`), it sinks out
+## of sight on its own. Its cell stays empty for as long as a frightened one's
 ## would (`fled`), so the next is not there the moment you look back.
 ##
 ## It used to tip over a quarter turn where it sat and fade, which read as the
 ## animal deciding to lie down: what says *struck* is the flash and being
-## knocked off its feet, and what says *dead* is the stillness before it goes.
+## knocked off its feet, and what says *dead* is the stillness after. It used to
+## sink away by itself a moment later, too, with the meat already in the bag;
+## walking over to it is what makes it something you caught.
 func hunted(from := Vector2.INF) -> void:
 	set_process(false)
 	_running = false
@@ -228,21 +231,38 @@ func hunted(from := Vector2.INF) -> void:
 		TUMBLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fall.parallel().tween_method(_tumble.bind(side), 0.0, 1.0, TUMBLE)
 	fall.tween_callback(_thud)
-	fall.tween_interval(LIE)
-	fall.tween_property(_sprite, "modulate:a", 0.0, SINK)
-	fall.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
-	await fall.finished
+	fall.tween_callback(func() -> void: dead = true)
+	fall.tween_interval(ROTS)
+	fall.tween_callback(taken)
+
+
+## Picked up, or left too long: it sinks out of sight and is gone.
+func taken() -> void:
+	if _going:
+		return
+	_going = true
+	dead = false
+	var sink := create_tween()
+	sink.tween_property(_sprite, "modulate:a", 0.0, SINK)
+	sink.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
+	await sink.finished
 	queue_free()
 
 
+## Down and lying there, waiting to be picked up.
+var dead := false
+var _going := false
+
 ## How it goes down: how long the flash takes to fade, how far it is knocked and
-## how high it is tossed, how long that takes, how long it lies still and how
-## long it takes to sink away; and the dust it raises landing.
+## how high it is tossed, how long that takes, how long it lies before it goes
+## by itself (a few minutes: long enough to walk to, short enough that the
+## world is not strewn with them) and how long it takes to sink away; and the
+## dust it raises landing.
 const STRUCK := 0.25
 const KNOCK := 10.0
 const TOSS := 8.0
 const TUMBLE := 0.32
-const LIE := 0.9
+const ROTS := 180.0
 const SINK := 0.6
 const DUST := 0.45
 const DUST_TINT := Color(0.72, 0.62, 0.45)

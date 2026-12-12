@@ -237,6 +237,9 @@ var _bear_shy := 0.0
 var _statue := {}
 var _plinth: Statue = null
 var _bones := {}  # Vector2i -> Sprite2D
+## The animals you have speared and not yet picked up, lying where they fell.
+## Not saved: they go of themselves before long anyway (`Critter.ROTS`).
+var _carcasses: Array[Critter] = []
 ## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
 var _seen_map := PackedByteArray()
 
@@ -1561,6 +1564,9 @@ func _intent() -> Array:
 	if _plinth and _statue["carried"] > 0 \
 			and _plinth.position.distance_to(_player.position) < Statue.REACH:
 		return ["Poner huesos", _give_bones]
+	var body := _carcass_at_hand()
+	if body:
+		return ["Recoger carne", _pick_meat.bind(body)]
 	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
 		var prey := _prey()
 		if prey:
@@ -1831,6 +1837,8 @@ func _cast(cell: Vector2i) -> void:
 	_spend(CAST_ENERGY)
 	_wear(Toolkit.ROD)
 	_sound.play(&"lanzar")
+	# One of the shoal's fish comes over to the float once it is down.
+	_shoals.lure(Grid.cell_to_world(shoal))
 
 	await _player.action_hit
 
@@ -1839,12 +1847,15 @@ func _cast(cell: Vector2i) -> void:
 	_entities.add_child(splash)
 	if randi() % 100 < CATCH_CHANCE:
 		_sound.play(&"pica")
+		_player.reel(true)
 		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1)
 		# Those fish are caught or scared off: the shoal moves along the water.
 		_move_shoal(shoal)
 		_streamer.reshoal(_live())
 		_reach_key = []
 	else:
+		_player.reel(false)
+		_shoals.scare()
 		_hud.deny_catch()
 
 
@@ -1891,12 +1902,12 @@ func _prey() -> Critter:
 
 ## Throws the spear at an animal: he turns to it, draws back and hurls, and the
 ## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
-## with every throw, landed or not. A hit gives its meat - asked of the bag
-## before anything is spent, like every other gathering - and a miss only
+## with every throw, landed or not. A hit leaves the animal lying where it fell
+## (`_carcasses`), for you to go and pick up (`_pick_meat`), and a miss only
 ## flashes the meat counter: the animal was already watching you, and runs or
 ## sits as it would have anyway.
 func _hunt(prey: Critter) -> void:
-	if _full(&"meat") or not _has_energy(THROW_ENERGY):
+	if not _has_energy(THROW_ENERGY):
 		return
 	_player.face(prey.position - _player.position)
 	if not _player.act(Toolkit.KINDS[Toolkit.SPEAR]["acts"]):
@@ -1916,11 +1927,37 @@ func _hunt(prey: Critter) -> void:
 		return
 	if randi() % 100 < chance:
 		_sound.play(&"golpe")
-		var meat: int = Critter.KINDS[prey.kind]["meat"]
 		prey.hunted(_player.position)
-		_on_gathered(&"meat", meat)
+		_carcasses.append(prey)
 	else:
 		_hud.deny_catch(&"meat")
+
+
+## The animal you felled that is lying nearest, within reach, or nobody. The
+## ones gone of themselves (`Critter.ROTS`) are let go of here.
+func _carcass_at_hand() -> Critter:
+	_carcasses.assign(_carcasses.filter(is_instance_valid))
+	for body: Critter in _carcasses:
+		if body.dead and body.position.distance_to(_player.position) < Errand.REACH:
+			return body
+	return null
+
+
+## Picks up what you hunted: he bends for it, it goes, and its meat flies up into
+## his hands - asked of the bag first, like everything else you gather, so a full
+## bag of meat leaves it lying there for when you have room.
+func _pick_meat(body: Critter) -> void:
+	_player.face(body.position - _player.position)
+	if _full(&"meat") or not _player.act(Player.PICK):
+		return
+	await _player.action_hit
+	if not is_instance_valid(body) or not body.dead:
+		return
+	_carcasses.erase(body)
+	body.taken()
+	_sound.play(&"recoger")
+	Handover.throw(_entities, Handover.ICONS[&"meat"], body.position, _player.position)
+	_on_gathered(&"meat", Critter.KINDS[body.kind]["meat"])
 
 
 # --------------------------------------------------------------------------
