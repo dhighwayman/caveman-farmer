@@ -166,6 +166,20 @@ func release() -> void:
 		queue_redraw()
 
 
+## Stops what is being said and fades it out now, as if it had run its
+## course: Esc on a line already read.
+func hush() -> void:
+	if _signs.is_empty():
+		return
+	_run += 1
+	var run := _run
+	await _fade_to(0.0).finished
+	if run == _run:
+		_signs = []
+		queue_redraw()
+		finished.emit()
+
+
 ## One fade at a time: a new one stops the last, so asking again while the
 ## balloon is still going stops it going.
 func _fade_to(alpha: float) -> Tween:

@@ -1710,3 +1710,21 @@ carne", `_pick_meat`), which is also where a full bag of meat is refused - the
 moment something goes into the bag. Left alone, it goes by itself after
 `Critter.ROTS`, so the world is not strewn with them, and carcasses are not
 saved for the same reason.
+
+## Esc puts a hint away
+
+Hints leave on their own, after their reading time, but once a line has been
+read the wait is in the way, most of all with the screen darkened round a key.
+Esc now puts away whatever is up: the thought, the line said out loud
+(`Speech.hush`) and the spotlight (`Hud.unspot`, which now says whether there
+was one). It is Esc and not "any key" because you keep playing while a hint is
+up, and a line that vanished on the first step would never be read.
+
+The handler is in `Thought`, because `_unhandled_input` runs bottom-up and
+`Thought` is `Main`'s last child, after `QuitDialog`: it sees Esc first and
+takes it only when there was something to put away, so with nothing up Esc
+still opens the quit dialog. It does nothing while the tree is paused, since
+the map, the inventory and the quit dialog close on the same key. A thought
+used to `await` its timer, which cannot be cut short from outside; it now
+waits on its own `_over` signal, which the timer or Esc emits, and `_run`
+makes a stale timer from a thought already put away end nothing.

@@ -342,10 +342,13 @@ func spotlight(key: StringName, word: String, voice: Speech, place := Callable()
 	_fade_spot(1.0)
 
 
-## Ends the spotlight from outside: whatever it lit has gone.
-func unspot() -> void:
-	if _spot_key != &"":
-		_unspot()
+## Ends the spotlight from outside: whatever it lit has gone, or Esc put it
+## away. Whether there was one to end.
+func unspot() -> bool:
+	if _spot_key == &"":
+		return false
+	_unspot()
+	return true
 
 
 func _unspot() -> void:

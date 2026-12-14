@@ -169,7 +169,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-40, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-41, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -337,7 +337,7 @@ darkens everything (`SPOT_SHADER`) but the button (`KeyPad.rect_of`), the balloo
 (`Speech.on_screen`) and optionally a place in the world (a Callable returning a
 screen rect, e.g. `Interior.store_rect`), pulses the button's frame, and ends on
 the key being pressed, the action button saying another word, or `SPOT_FOR`
-seconds; `spot_ended` lets a several-step showing (`_show_round`) take its next
+seconds, or Esc (`Thought._unhandled_input`, which also `Speech.hush`es the line and cuts the thought short; only unpaused, and only consuming Esc when something was up, so the quit dialog still opens otherwise); `spot_ended` lets a several-step showing (`_show_round`) take its next
 step. The on-screen buttons are one `KeyPad` column bottom right ("Inventario",
 "Mapa", "Actuar"); the bottom left is the corner map.
 

@@ -309,7 +309,7 @@ func _ready() -> void:
 	_player.add_child(_says)
 	# What he says out loud the first time, and the key it is about lit up.
 	_thought.use_voice(_says, func(key: StringName, word: String) -> void:
-		_hud.spotlight(key, word, _says))
+		_hud.spotlight(key, word, _says), _hud.unspot)
 	# The flowers stand among everything else, sorted by their base; the ground
 	# decides which there are, and puts them here.
 	var flowers := Node2D.new()

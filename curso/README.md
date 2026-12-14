@@ -59,6 +59,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [38](38-dialogos-en-yarn.md) | Diálogos en Yarn | Las palabras de Urko, escritas en un guion de Yarn Spinner en vez de en su fila |
 | [39](39-peces-que-saltan.md) | Peces que saltan | Sombras bajo el agua, saltos con salpicón y una pesca con picadas y el pez en el sedal |
 | [40](40-la-presa.md) | La presa | Lo que cazas se queda en el suelo, y vas a recoger su carne |
+| [41](41-esc-para-cerrar.md) | Esc para cerrar | Las pistas se quitan con Esc en cuanto las has leído |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

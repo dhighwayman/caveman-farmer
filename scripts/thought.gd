@@ -101,10 +101,17 @@ var _sound: Sound = null
 ## Both `main.gd`'s, handed in by `use_voice`.
 var _voice: Speech = null
 var _spot := Callable()
+var _unspot := Callable()
 
 var _said := {}
 var _queue: Array[Dictionary] = []
 var _busy := false
+## The thought up now, and which one: Esc and its own time both end it through
+## `_over`, and a time left over from one put away must not end the next.
+var _showing := false
+var _run := 0
+
+signal _over
 
 
 func _ready() -> void:
@@ -124,9 +131,28 @@ func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
-func use_voice(voice: Speech, spot: Callable) -> void:
+func use_voice(voice: Speech, spot: Callable, unspot: Callable) -> void:
 	_voice = voice
 	_spot = spot
+	_unspot = unspot
+
+
+## Esc on a hint puts it away. Only in play: a screen over the game (the map,
+## the workshop, the quit dialog) pauses the tree and closes on the same key;
+## and only when there is something to put away, or Esc is the quit dialog's.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel") or get_tree().paused:
+		return
+	var put_away: bool = _unspot.is_valid() and _unspot.call()
+	if _voice and _voice.busy():
+		_voice.hush()
+		put_away = true
+	if _showing:
+		_run += 1
+		_over.emit()
+		put_away = true
+	if put_away:
+		get_viewport().set_input_as_handled()
 
 
 ## Thinks something, unless it has already been thought. Returns whether it was
@@ -203,7 +229,14 @@ func _speak() -> void:
 
 	# A picture is read at a glance, but a row of them is a sentence: a second a
 	# glyph.
-	await _real(LINGER + signs.size() * PER_SIGN).timeout
+	_showing = true
+	var run := _run
+	_real(LINGER + signs.size() * PER_SIGN).timeout.connect(func() -> void:
+		if run == _run:
+			_over.emit())
+	await _over
+	_showing = false
+	up.kill()
 	var down := create_tween()
 	down.set_ignore_time_scale(true)
 	down.tween_property(_bubble, "modulate:a", 0.0, FADE)
