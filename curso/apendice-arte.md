@@ -50,6 +50,22 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 \
 `--box 6` recorta la hoja con la caja de los seis primeros andares, para que añadir
 el séptimo no mueva ni un píxel de los anteriores.
 
+El saco que lleva a la espalda (lección 45) es **equipo** de PixelLab
+(`character_equipment`: `make_item` en la ranura `back`, luego `dress_animation`
+sobre `walk_v3`), descargado como capas (`/mcp/characters/<id>/outfit`) a
+`art_src/pixellab/caveman48_outfit/`. Se recorta sobre el lienzo de las
+caminatas, con su misma caja, en su propia hoja:
+
+```
+python3 tools/pixellab.py art_src/pixellab/caveman48 \
+    walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 \
+    player_sack.png --box 6 \
+    --layer art_src/pixellab/caveman48_outfit/items/back-saco-692af39e/animations/walk-v3-5e34fb8b \
+    east south-east south south-west west north-west north north-east
+```
+
+Imprime el `offset` del `Sprite2D` del saco, `(0, -27)`.
+
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no
 poder más, entregar, lanzar) van en otra hoja, ocho filas por acción:
 

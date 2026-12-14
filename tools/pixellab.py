@@ -243,9 +243,16 @@ def sheet(rows_of_frames, measured=None):
     rows added to a sheet later are cut with the box the sheet already has, so
     what was there before does not move by a pixel.
     """
+    box = box_of(rows_of_frames[:measured])
+    return cut(rows_of_frames, box), box[2], box[3], \
+        max(len(frames) for frames in rows_of_frames)
+
+
+def box_of(rows_of_frames):
+    """(left, top, width, height) of `sheet`'s cell on these frames' canvas."""
     canvas_w = len(rows_of_frames[0][0][0])
     x0, y0, x1, y1 = canvas_w, None, 0, 0
-    for frames in rows_of_frames[:measured]:
+    for frames in rows_of_frames:
         for f in frames:
             for y, line in enumerate(f):
                 for x, px in enumerate(line):
@@ -254,10 +261,13 @@ def sheet(rows_of_frames, measured=None):
                         y0 = y if y0 is None else min(y0, y)
                         y1 = max(y1, y + 1)
     half = max(canvas_w // 2 - x0, x1 - canvas_w // 2)
-    left = canvas_w // 2 - half
-    cell_w = half * 2
     cell_h = (y1 - y0) + (y1 - y0) % 2
-    top = y1 - cell_h               # an odd height grows upwards: feet stay down
+    # an odd height grows upwards: feet stay down
+    return canvas_w // 2 - half, y1 - cell_h, half * 2, cell_h
+
+
+def cut(rows_of_frames, box):
+    left, top, cell_w, cell_h = box
     columns = max(len(frames) for frames in rows_of_frames)
     out = [[(0, 0, 0, 0)] * (cell_w * columns)
            for _ in range(cell_h * len(rows_of_frames))]
@@ -268,10 +278,35 @@ def sheet(rows_of_frames, measured=None):
                 if 0 <= sy < len(f):
                     out[r * cell_h + y][c * cell_w:(c + 1) * cell_w] = \
                         f[sy][left:left + cell_w]
-    return out, cell_w, cell_h, columns
+    return out
 
 
-## The Godot blob layout: twelve tiles by four, each this many pixels square.
+def layer(rows, boxed, folder, target, directions):
+    """Something worn over a walk - PixelLab equipment, one transparent picture a
+    frame and heading in `folder/<direction>/frame_NNN.png`, registered on the
+    walk's own canvas - cut on that canvas the way the walk is.
+
+    Its cell is its own (a sack sticks out past him), but placed by the same
+    canvas, so the offset printed puts it on him exactly: the walk is not
+    re-cut, and its sheet's offset is what this one's is worked out from."""
+    worn = []
+    for d in directions:
+        paths = sorted(os.listdir(os.path.join(folder, d)))
+        frames = [decode_png(os.path.join(folder, d, p))[2] for p in paths]
+        for f in frames:
+            despeck(f)
+        worn.append(frames)
+    both = centred(rows + worn)
+    body = box_of(both[:boxed] if boxed else both[:len(rows)])
+    worn = both[len(rows):]
+    own = box_of(worn)
+    write_png(os.path.join(ASSETS, target), cut(worn, own))
+    shift = own[1] + own[3] // 2 - (body[1] + body[3] // 2)
+    print("celda %dx%d, %d filas -> offset = (0, %d)"
+          % (own[2], own[3], len(worn), -body[3] // 2 + shift))
+
+
+## The Godot blob layout## The Godot blob layout: twelve tiles by four, each this many pixels square.
 BLOB_TILE = 64
 BLOB_GRID = (12, 4)
 
@@ -474,6 +509,13 @@ def main(argv):
         at = argv.index("--frames")
         keep = int(argv[at + 1])
         argv = argv[:at] + argv[at + 2:]
+    # `--layer FOLDER`: not the walks, but what is worn over the first of them,
+    # cut so that it sits on the sheet the walks make (see `layer`).
+    worn = None
+    if "--layer" in argv:
+        at = argv.index("--layer")
+        worn = argv[at + 1]
+        argv = argv[:at] + argv[at + 2:]
     target = next((a for a in argv[2:] if a.lower().endswith(".png")), None)
     directions = [a for a in argv[2:] if a != target]
     anims = animations(load(folder))
@@ -498,7 +540,9 @@ def main(argv):
             write_png(out, strip(frames))
             written.append(out)
 
-    if target:
+    if worn:
+        layer(rows, boxed * len(directions) if boxed else None, worn, target, directions)
+    elif target:
         pixels, cell_w, cell_h, columns = sheet(
             centred(rows), boxed * len(directions) if boxed else None)
         write_png(os.path.join(ASSETS, target), pixels)

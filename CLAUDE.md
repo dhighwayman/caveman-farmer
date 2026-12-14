@@ -71,6 +71,9 @@ cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, meat,
 # box) pasted under it - the first 48 rows no longer rebuild byte-identical from the export, so they are not rebuilt:
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_walk.png --box 6 \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
+python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_sack.png --box 6 \
+    --layer art_src/pixellab/caveman48_outfit/items/back-saco-692af39e/animations/walk-v3-5e34fb8b east south-east south south-west west north-west north north-east
+# ^ the sack (`Player.laden`): PixelLab equipment layers (`character_equipment`, item "saco" on caveman48, dressed on walk_v3 only), cut with the walks' box
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
@@ -171,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-44, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-45, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -547,7 +550,7 @@ game is first exported, `data/*.txt` must be added to the export's include filte
 **The rod is drawn too.** `rod.gd` puts a stick, line and float in the fists of the
 `grip_cast`/`grip_wait` rows (`HANDS`, one point per heading); PixelLab could not
 draw one rod reliably and no picture can aim a line at the water you cast at.
-**The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
+**The sack** (`Walk/Sack`, `player_sack.png`) is PixelLab equipment over the bare walk, worn over all seven walks (same column, heading's row), behind him unless `Rod.AWAY`, shown while `Player.laden` (any `Bag.carried`), hidden with the walk during actions. **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
 (bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block. The walks are PixelLab
 `v3` animations ("legs stepping clearly apart", "keeps holding the axe"), not the
 `walking-8-frames` template, which merged the far leg into the near one sideways

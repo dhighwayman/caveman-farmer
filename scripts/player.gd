@@ -206,6 +206,19 @@ const WALKS := 7
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
 @onready var _rod: Rod = $Rod
+## The sack on his back: PixelLab equipment, drawn for the bare-handed walk and
+## worn over all seven - the stride is the same with a tool in his hands, so its
+## frame is the walk's column in the heading's row. A child of the walk, so it
+## goes when an action takes the walk's place: no action was drawn with it.
+@onready var _sack: Sprite2D = $Walk/Sack
+
+## Whether there is anything in his bag, set from `main.gd`: the sack is the bag,
+## so it is on his back only when something is in it.
+var laden := false:
+	set(value):
+		laden = value
+		if is_node_ready():
+			_sack.visible = value
 
 ## Somewhere he is walking to by himself, or `NOWHERE`. While he is, the keys do
 ## nothing: building a house is a walk round it that the game takes for you.
@@ -232,6 +245,12 @@ var _heading := SOUTH
 var _want := SOUTH
 var _turn_time := 0.0
 var _facing_left := false
+
+
+func _ready() -> void:
+	_walk.frame_changed.connect(_wear_sack)
+	_sack.visible = laden
+	_wear_sack()
 
 
 func _physics_process(delta: float) -> void:
@@ -357,6 +376,13 @@ func _begin(action: int) -> void:
 	_rod.heading = _heading
 	_rod.cast = 0.0 if action == CAST else 1.0
 	move_child(_rod, 0 if _heading in Rod.AWAY else -1)
+
+
+## The sack's frame for the walk's: on his back, so behind him unless his back is
+## to us.
+func _wear_sack() -> void:
+	_sack.frame = _heading * _sack.hframes + _walk.frame % _walk.hframes
+	_sack.show_behind_parent = _heading not in Rod.AWAY
 
 
 ## Which row of the walk sheet: the block for what is in his hands, then the

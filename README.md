@@ -1788,3 +1788,23 @@ with more tries (`GROWN_TRIES`) since they are rare. Masters' tools pay their
 finds from what the villagers kept and then from the bag (`Bag.all_finds`).
 The inventory shows what you carry on a "Hallazgos" shelf under the portrait,
 three to a row - the bag's column was already the height of the screen.
+
+## A sack on his back
+
+What you carry shows: a sack on his back whenever the bag holds any material
+(`Player.laden`, set in `main.gd`'s `_show_stock`, the one place every change to
+the bag already passes). It is PixelLab **equipment** - `character_equipment`
+draws an item as its own transparent layer per heading and frame, registered on
+the character's canvas - so none of the walks was generated again. Only the
+bare-handed walk was dressed (29 generations); the six tool walks take the same
+strides, so the one layer serves all seven, its frame the walk's column in the
+heading's row (`_wear_sack`, on the walk's `frame_changed`).
+
+It is a child of `Walk` rather than of the player, so it breathes with the
+sprite and goes when an action hides the walk - no action was drawn with a sack,
+and one hanging in the air while he crouches is worse than none. It is behind
+him (`show_behind_parent`) except with his back to us (`Rod.AWAY`): drawn on
+top, as PixelLab composites it, its rope strap crossed the arms holding a tool,
+which that layer was never drawn round. `pixellab.py --layer` cuts it with the
+walks' own box on their canvas, into its own smaller cell, and prints the
+offset that puts it back on him.

@@ -2434,6 +2434,7 @@ func _pay(costs: Dictionary) -> void:
 func _show_stock(resource: StringName) -> void:
 	_hud.show_amount(resource, _bag.carried[resource], Bag.CARRY,
 		_bag.stored.get(resource, 0))
+	_player.laden = _bag.carried.values().any(func(n: int) -> bool: return n > 0)
 	# What is carried is what a mission counts.
 	_hud.show_mission(_tracked_mission(_missions()))
 

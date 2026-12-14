@@ -63,6 +63,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [42](42-el-oso-ataca.md) | El oso ataca | El oso pisa el suelo, carga si te acercas y cae en la trampa tras una noche |
 | [43](43-renombrar-partidas.md) | Renombrar partidas | Un botón junto a cada partida guardada para cambiarle el nombre |
 | [44](44-tejos-resina-lino-obsidiana.md) | Tejos, resina, lino y obsidiana | Cuatro hallazgos que crecen en el mundo, se trabajan y se acumulan |
+| [45](45-el-saco.md) | El saco a la espalda | Lo que llevas se ve: un saco de PixelLab, una capa sobre las siete caminatas |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

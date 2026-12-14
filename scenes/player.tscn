@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/player_walk.png" id="2_player_tex"]
 [ext_resource type="Texture2D" path="res://assets/player_actions.png" id="3_player_actions"]
 [ext_resource type="Script" path="res://scripts/rod.gd" id="4_rod"]
+[ext_resource type="Texture2D" path="res://assets/player_sack.png" id="5_sack"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 4.0
@@ -19,6 +20,13 @@ hframes = 9
 vframes = 56
 frame = 18
 offset = Vector2(0, -26)
+
+[node name="Sack" type="Sprite2D" parent="Walk"]
+visible = false
+texture = ExtResource("5_sack")
+hframes = 9
+vframes = 8
+offset = Vector2(0, -27)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false
