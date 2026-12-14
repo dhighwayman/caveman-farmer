@@ -206,20 +206,38 @@ const WALKS := 7
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
 @onready var _rod: Rod = $Rod
-## The sack on his back: PixelLab equipment, drawn for the bare-handed walk and
-## worn over all seven - the stride is the same with a tool in his hands, so its
-## frame is the walk's column in the heading's row. A child of the walk, so it
-## goes when an action takes the walk's place: no action was drawn with it.
-@onready var _sack: Sprite2D = $Walk/Sack
+## The sack on his back, and what pokes out of its mouth: PixelLab equipment,
+## drawn for the bare-handed walk and worn over all seven - the stride is the
+## same with a tool in his hands, so a layer's frame is the walk's column in the
+## heading's row of its block. Children of the walk, so they go when an action
+## takes the walk's place: no action was drawn with them. The sack, then the
+## second most carried material, then the most carried, each over the last.
+@onready var _sacks: Array[Sprite2D] = [$Walk/Sack, $Walk/Poke, $Walk/Topmost]
 const SACK_BEHIND := [SOUTH_EAST, SOUTH, SOUTH_WEST]
+## The blocks of `player_sack.png`, eight headings each: the sack nearly empty,
+## half full and full, then each material sticking out of its mouth. Those were
+## drawn on the half-full sack and carry a little of it, so they go on it and
+## the full one, which covers that, and not on the flat one - nothing pokes out
+## of a nearly empty sack anyway.
+const FLAT := 0
+const HALF := 1
+const FULL := 2
+const POKES := {&"wood": 3, &"stone": 4, &"herb": 5, &"fish": 6, &"meat": 7}
+## How much in the bag, all materials together, makes the sack half full, and
+## full: a fifth and two fifths of all five bags' worth.
+const HALF_FROM := 10
+const FULL_FROM := 20
 
-## Whether there is anything in his bag, set from `main.gd`: the sack is the bag,
-## so it is on his back only when something is in it.
-var laden := false:
+## What is in his bag, material -> how many, set from `main.gd`: the sack is the
+## bag, so it is on his back only when something is in it, as full as it is,
+## with the two things he has most of sticking out.
+var carrying := {}:
 	set(value):
-		laden = value
+		carrying = value
 		if is_node_ready():
-			_sack.visible = value
+			_pack()
+## Which block each of `_sacks` shows, or `NONE`.
+var _blocks := [NONE, NONE, NONE]
 
 ## Somewhere he is walking to by himself, or `NOWHERE`. While he is, the keys do
 ## nothing: building a house is a walk round it that the game takes for you.
@@ -250,8 +268,7 @@ var _facing_left := false
 
 func _ready() -> void:
 	_walk.frame_changed.connect(_wear_sack)
-	_sack.visible = laden
-	_wear_sack()
+	_pack()
 
 
 func _physics_process(delta: float) -> void:
@@ -384,8 +401,34 @@ func _begin(action: int) -> void:
 ## that hold a tool, which the layer was drawn without. Sideways it has to be
 ## over him, or the hide on his back shows through it like a hole.
 func _wear_sack() -> void:
-	_sack.frame = _heading * _sack.hframes + _walk.frame % _walk.hframes
-	_sack.show_behind_parent = _heading in SACK_BEHIND
+	for i in _sacks.size():
+		var sack := _sacks[i]
+		sack.visible = _blocks[i] != NONE
+		if sack.visible:
+			sack.frame = (_blocks[i] * HEADINGS + _heading) * sack.hframes \
+				+ _walk.frame % _walk.hframes
+			sack.show_behind_parent = _heading in SACK_BEHIND
+
+
+## Which sack, and what in it shows, for what he is carrying.
+func _pack() -> void:
+	var total := 0
+	var kinds: Array = []
+	for material: StringName in carrying:
+		if carrying[material] > 0:
+			total += carrying[material]
+			kinds.append(material)
+	kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return carrying[a] > carrying[b])
+	_blocks = [NONE, NONE, NONE]
+	if total > 0:
+		_blocks[0] = FULL if total >= FULL_FROM else HALF if total >= HALF_FROM else FLAT
+	if _blocks[0] != FLAT and total > 0:
+		# The most carried last, so it is the one on top.
+		_blocks[2] = POKES.get(kinds[0], NONE)
+		if kinds.size() > 1:
+			_blocks[1] = POKES.get(kinds[1], NONE)
+	_wear_sack()
 
 
 ## Which row of the walk sheet: the block for what is in his hands, then the

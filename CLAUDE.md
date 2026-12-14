@@ -72,8 +72,8 @@ cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, rod, 
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_walk.png --box 6 \
     east south-east south south-west west north-west north north-east   # the walk at 48: bare hands, then each tool (v3, 9 frames, specks cleared)
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_sack.png --box 6 \
-    --layer art_src/pixellab/caveman48_outfit/items/back-saco-692af39e/animations/walk-v3-5e34fb8b east south-east south south-west west north-west north north-east
-# ^ the sack (`Player.laden`): PixelLab equipment layers (`character_equipment`, item "saco" on caveman48, dressed on walk_v3 only), cut with the walks' box
+    --layer <the eight item folders, in Player's block order; the full line is in curso/apendice-arte.md> east south-east south south-west west north-west north north-east
+# ^ the sack (`Player.carrying`): PixelLab equipment layers (`character_equipment` on caveman48: three sacks in `back`, five materials poking out in `shoulders`, dressed on walk_v3 only), cut with the walks' box
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
@@ -552,7 +552,7 @@ game is first exported, `data/*.txt` must be added to the export's include filte
 **The rod is drawn too.** `rod.gd` puts a stick, line and float in the fists of the
 `grip_cast`/`grip_wait` rows (`HANDS`, one point per heading); PixelLab could not
 draw one rod reliably and no picture can aim a line at the water you cast at.
-**The sack** (`Walk/Sack`, `player_sack.png`) is PixelLab equipment over the bare walk, worn over all seven walks (same column, heading's row), over him except facing us (`SACK_BEHIND`), moved by `--layer` to match the committed sheet's rows (two of them lower than the export), shown while `Player.laden` (any `Bag.carried`), hidden with the walk during actions. **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
+**The sack** (`Walk/Sack`, `player_sack.png`) is PixelLab equipment over the bare walk, worn over all seven walks (same column, heading's row), over him except facing us (`SACK_BEHIND`), moved by `--layer` to match the committed sheet's rows (two of them lower than the export), flat, half or full by the bag's total (`HALF_FROM`, `FULL_FROM`), with the two most carried materials poking out of half and full (`POKES`, sprites `Poke` and `Topmost`), hidden with the walk during actions. **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
 (bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block. The walks are PixelLab
 `v3` animations ("legs stepping clearly apart", "keeps holding the axe"), not the
 `walking-8-frames` template, which merged the far leg into the near one sideways

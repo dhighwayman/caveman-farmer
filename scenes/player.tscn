@@ -25,8 +25,22 @@ offset = Vector2(0, -26)
 visible = false
 texture = ExtResource("5_sack")
 hframes = 9
-vframes = 8
-offset = Vector2(0, -25)
+vframes = 64
+offset = Vector2(0, -27)
+
+[node name="Poke" type="Sprite2D" parent="Walk"]
+visible = false
+texture = ExtResource("5_sack")
+hframes = 9
+vframes = 64
+offset = Vector2(0, -27)
+
+[node name="Topmost" type="Sprite2D" parent="Walk"]
+visible = false
+texture = ExtResource("5_sack")
+hframes = 9
+vframes = 64
+offset = Vector2(0, -27)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false

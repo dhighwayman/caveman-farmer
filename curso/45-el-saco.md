@@ -3,7 +3,12 @@
 Hasta ahora, lo que llevas en la bolsa solo se veía en los contadores de
 arriba a la izquierda. En esta lección el cavernícola **lleva un saco a la
 espalda** en cuanto tiene algo dentro (madera, piedra, hierbas, pescado o
-carne), y el saco desaparece cuando lo vacías.
+carne), y el saco desaparece cuando lo vacías. Además:
+
+- **Se llena**: casi vacío y flojo con poca cosa, abultado desde `HALF_FROM`
+  (10 piezas entre todo) y a reventar desde `FULL_FROM` (20).
+- **Asoma lo que llevas**: por la boca sale lo que más llevas (troncos,
+  piedras, hierbas, la cola de un pez, un muslo), y detrás lo segundo.
 
 ## Un saco que es una capa
 
@@ -14,12 +19,15 @@ transparente, para cada dirección y cada fotograma de una animación, alineada
 píxel a píxel con el personaje. Así no hay que volver a generar ninguna
 caminata: el saco se pone encima, o debajo, y se quita cuando haga falta.
 
-Solo se ha vestido la caminata con las manos vacías. Las otras seis (con cada
+Son ocho objetos: tres sacos (flojo, medio, lleno, en la ranura `back`) y
+cinco cosas asomando por la boca (en `shoulders`, dibujadas con el saco medio
+puesto, así que se ponen encima de él). Cada uno se vistió en la caminata con
+las manos vacías; nada más. Las otras seis (con cada
 herramienta) dan los mismos pasos, así que la misma capa sirve para todas: el
 fotograma del saco es la **columna** de la caminata en la **fila** de la
 dirección a la que mira. `pixellab.py` la recorta con la caja de las caminatas
-(`--layer`, ver el apéndice de arte) en `player_sack.png`: nueve columnas, ocho
-filas, y el `offset` que imprime la deja justo sobre él. Seis de las ocho filas
+(`--layer`, ver el apéndice de arte) en `player_sack.png`: nueve columnas y
+ocho filas por objeto, un bloque tras otro, y el `offset` que imprime la deja justo sobre él. Seis de las ocho filas
 de `player_walk.png` están dos píxeles más abajo que en la exportación de hoy,
 así que `--layer` mide cuánto y baja el saco lo mismo en esas filas; si no,
 el saco daría un salto cada vez que gira.
@@ -72,8 +80,22 @@ offset = Vector2(0, -26)
 visible = false
 texture = ExtResource("5_sack")
 hframes = 9
-vframes = 8
-offset = Vector2(0, -25)
+vframes = 64
+offset = Vector2(0, -27)
+
+[node name="Poke" type="Sprite2D" parent="Walk"]
+visible = false
+texture = ExtResource("5_sack")
+hframes = 9
+vframes = 64
+offset = Vector2(0, -27)
+
+[node name="Topmost" type="Sprite2D" parent="Walk"]
+visible = false
+texture = ExtResource("5_sack")
+hframes = 9
+vframes = 64
+offset = Vector2(0, -27)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false
@@ -98,30 +120,51 @@ position_smoothing_speed = 8.0
 
 ## El jugador se viste
 
-`laden` dice si hay algo en la bolsa; tiene un `set` que enciende o apaga el
-saco (si el nodo ya está listo; si no, lo hace `_ready`). `_wear_sack` se
-conecta a `frame_changed` de la caminata: cada vez que cambia el fotograma de
-`Walk` (un paso, girarse, cambiar de herramienta), el saco lo sigue.
+`carrying` es lo que hay en la bolsa; su `set` llama a `_pack`, que elige un
+bloque para cada uno de los tres sprites (`_sacks`: el saco, lo segundo que
+más llevas, lo primero) o `NONE` para ocultarlo. En el saco flojo no asoma
+nada: las cosas se dibujaron sobre el saco medio y llevan un poco de él, que
+el lleno tapa y el flojo no. `_wear_sack` se conecta a `frame_changed` de la
+caminata: cada vez que cambia el fotograma de `Walk` (un paso, girarse,
+cambiar de herramienta), los tres lo siguen.
 
 <!-- código: scripts/player.gd -->
 **`scripts/player.gd`** (cambios)
 
 ```gdscript
 @onready var _rod: Rod = $Rod
-## The sack on his back: PixelLab equipment, drawn for the bare-handed walk and
-## worn over all seven - the stride is the same with a tool in his hands, so its
-## frame is the walk's column in the heading's row. A child of the walk, so it
-## goes when an action takes the walk's place: no action was drawn with it.
-@onready var _sack: Sprite2D = $Walk/Sack
+## The sack on his back, and what pokes out of its mouth: PixelLab equipment,
+## drawn for the bare-handed walk and worn over all seven - the stride is the
+## same with a tool in his hands, so a layer's frame is the walk's column in the
+## heading's row of its block. Children of the walk, so they go when an action
+## takes the walk's place: no action was drawn with them. The sack, then the
+## second most carried material, then the most carried, each over the last.
+@onready var _sacks: Array[Sprite2D] = [$Walk/Sack, $Walk/Poke, $Walk/Topmost]
 const SACK_BEHIND := [SOUTH_EAST, SOUTH, SOUTH_WEST]
+## The blocks of `player_sack.png`, eight headings each: the sack nearly empty,
+## half full and full, then each material sticking out of its mouth. Those were
+## drawn on the half-full sack and carry a little of it, so they go on it and
+## the full one, which covers that, and not on the flat one - nothing pokes out
+## of a nearly empty sack anyway.
+const FLAT := 0
+const HALF := 1
+const FULL := 2
+const POKES := {&"wood": 3, &"stone": 4, &"herb": 5, &"fish": 6, &"meat": 7}
+## How much in the bag, all materials together, makes the sack half full, and
+## full: a fifth and two fifths of all five bags' worth.
+const HALF_FROM := 10
+const FULL_FROM := 20
 
-## Whether there is anything in his bag, set from `main.gd`: the sack is the bag,
-## so it is on his back only when something is in it.
-var laden := false:
+## What is in his bag, material -> how many, set from `main.gd`: the sack is the
+## bag, so it is on his back only when something is in it, as full as it is,
+## with the two things he has most of sticking out.
+var carrying := {}:
 	set(value):
-		laden = value
+		carrying = value
 		if is_node_ready():
-			_sack.visible = value
+			_pack()
+## Which block each of `_sacks` shows, or `NONE`.
+var _blocks := [NONE, NONE, NONE]
 
 
 var _facing_left := false
@@ -129,8 +172,7 @@ var _facing_left := false
 
 func _ready() -> void:
 	_walk.frame_changed.connect(_wear_sack)
-	_sack.visible = laden
-	_wear_sack()
+	_pack()
 
 
 func _begin(action: int) -> void:
@@ -142,15 +184,41 @@ func _begin(action: int) -> void:
 ## that hold a tool, which the layer was drawn without. Sideways it has to be
 ## over him, or the hide on his back shows through it like a hole.
 func _wear_sack() -> void:
-	_sack.frame = _heading * _sack.hframes + _walk.frame % _walk.hframes
-	_sack.show_behind_parent = _heading in SACK_BEHIND
+	for i in _sacks.size():
+		var sack := _sacks[i]
+		sack.visible = _blocks[i] != NONE
+		if sack.visible:
+			sack.frame = (_blocks[i] * HEADINGS + _heading) * sack.hframes \
+				+ _walk.frame % _walk.hframes
+			sack.show_behind_parent = _heading in SACK_BEHIND
+
+
+## Which sack, and what in it shows, for what he is carrying.
+func _pack() -> void:
+	var total := 0
+	var kinds: Array = []
+	for material: StringName in carrying:
+		if carrying[material] > 0:
+			total += carrying[material]
+			kinds.append(material)
+	kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return carrying[a] > carrying[b])
+	_blocks = [NONE, NONE, NONE]
+	if total > 0:
+		_blocks[0] = FULL if total >= FULL_FROM else HALF if total >= HALF_FROM else FLAT
+	if _blocks[0] != FLAT and total > 0:
+		# The most carried last, so it is the one on top.
+		_blocks[2] = POKES.get(kinds[0], NONE)
+		if kinds.size() > 1:
+			_blocks[1] = POKES.get(kinds[1], NONE)
+	_wear_sack()
 ```
 <!-- /código -->
 
 ## Quien sabe lo que llevas
 
 `main.gd` es el único que toca la bolsa, y cada cambio pasa por `_show_stock`
-para que el HUD lo pinte. Ahí mismo le dice al jugador si va cargado.
+para que el HUD lo pinte. Ahí mismo le pasa al jugador lo que lleva.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
@@ -160,12 +228,13 @@ para que el HUD lo pinte. Ahí mismo le dice al jugador si va cargado.
 func _show_stock(resource: StringName) -> void:
 	_hud.show_amount(resource, _bag.carried[resource], Bag.CARRY,
 		_bag.stored.get(resource, 0))
-	_player.laden = _bag.carried.values().any(func(n: int) -> bool: return n > 0)
+	_player.carrying = _bag.carried
 	# What is carried is what a mission counts.
 	_hud.show_mission(_tracked_mission(_missions()))
 ```
 <!-- /código -->
 
-Prueba a coger un palo: el saco aparece. Gira alrededor y mira cómo pasa de
+Prueba a coger un palo: el saco aparece, flojo. Coge diez y asoman los troncos;
+coge piedras y verás que asoman detrás. Gira alrededor y mira cómo pasa de
 estar detrás a estar delante. Deja la madera en el almacén del taller y el
 saco se va.

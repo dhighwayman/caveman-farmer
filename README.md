@@ -1792,8 +1792,12 @@ three to a row - the bag's column was already the height of the screen.
 ## A sack on his back
 
 What you carry shows: a sack on his back whenever the bag holds any material
-(`Player.laden`, set in `main.gd`'s `_show_stock`, the one place every change to
-the bag already passes). It is PixelLab **equipment** - `character_equipment`
+(`Player.carrying`, set in `main.gd`'s `_show_stock`, the one place every change
+to the bag already passes) - flat, half full or full by how much there is in
+all, and with the two materials there is most of poking out of its mouth, the
+most on top. Those five were made with the half-full sack worn and carry a
+little of it, which the full one covers and the flat one would not, so nothing
+pokes out of a flat sack - which is also right. It is PixelLab **equipment** - `character_equipment`
 draws an item as its own transparent layer per heading and frame, registered on
 the character's canvas - so none of the walks was generated again. Only the
 bare-handed walk was dressed (29 generations); the six tool walks take the same

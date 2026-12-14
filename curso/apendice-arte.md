@@ -51,20 +51,24 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 \
 el séptimo no mueva ni un píxel de los anteriores.
 
 El saco que lleva a la espalda (lección 45) es **equipo** de PixelLab
-(`character_equipment`: `make_item` en la ranura `back`, luego `dress_animation`
-sobre `walk_v3`), descargado como capas (`/mcp/characters/<id>/outfit`) a
-`art_src/pixellab/caveman48_outfit/`. Se recorta sobre el lienzo de las
-caminatas, con su misma caja, en su propia hoja:
+(`character_equipment`): tres sacos con `make_item` en la ranura `back` (medio,
+lleno, flojo) y cinco cosas asomando por la boca en `shoulders` (madera,
+piedra, hierba, pescado, carne), hechas con el saco medio puesto; cada uno
+vestido con `dress_animation` sobre `walk_v3`. Se descargan como capas
+(`/mcp/characters/<id>/outfit`) a `art_src/pixellab/caveman48_outfit/` y se
+recortan sobre el lienzo de las caminatas, con su misma caja, en una hoja de
+ocho bloques (el orden de `Player.FLAT`... `POKES`):
 
 ```
+O=art_src/pixellab/caveman48_outfit/items; A=animations/walk-v3-5e34fb8b
 python3 tools/pixellab.py art_src/pixellab/caveman48 \
     walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 \
     player_sack.png --box 6 \
-    --layer art_src/pixellab/caveman48_outfit/items/back-saco-692af39e/animations/walk-v3-5e34fb8b \
+    --layer $O/back-saco-flojo-b2bbeea6/$A,$O/back-saco-692af39e/$A,$O/back-saco-lleno-886109c5/$A,$O/shoulders-asoma-madera-04e6a611/$A,$O/shoulders-asoma-piedra-92c757f4/$A,$O/shoulders-asoma-hierba-f5e2257c/$A,$O/shoulders-asoma-pescado-84a8a60a/$A,$O/shoulders-asoma-carne-0bca250a/$A \
     east south-east south south-west west north-west north north-east
 ```
 
-Imprime el `offset` del `Sprite2D` del saco, `(0, -25)`, y en qué filas lo ha
+Imprime el `offset` de los `Sprite2D` del saco, `(0, -27)`, y en qué filas lo ha
 bajado para que case con `player_walk.png`.
 
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no

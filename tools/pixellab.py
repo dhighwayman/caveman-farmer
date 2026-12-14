@@ -281,10 +281,11 @@ def cut(rows_of_frames, box):
     return out
 
 
-def layer(rows, boxed, folder, target, directions):
+def layer(rows, boxed, folders, target, directions):
     """Something worn over a walk - PixelLab equipment, one transparent picture a
     frame and heading in `folder/<direction>/frame_NNN.png`, registered on the
-    walk's own canvas - cut on that canvas the way the walk is.
+    walk's own canvas - cut on that canvas the way the walk is. Several folders,
+    comma-separated, are stacked a block of headings each, on one cell.
 
     Its cell is its own (a sack sticks out past him), but placed by the same
     canvas, so the offset printed puts it on him exactly: the walk is not
@@ -297,26 +298,29 @@ def layer(rows, boxed, folder, target, directions):
     has its head from the export's, measured, frame by frame, on the target's
     neighbour `player_walk.png` - the walk the layer is worn over."""
     worn = []
-    for d in directions:
-        paths = sorted(os.listdir(os.path.join(folder, d)))
-        frames = [decode_png(os.path.join(folder, d, p))[2] for p in paths]
-        for f in frames:
-            despeck(f)
-        worn.append(frames)
+    for folder in folders.split(","):
+        for d in directions:
+            paths = sorted(os.listdir(os.path.join(folder, d)))
+            frames = [decode_png(os.path.join(folder, d, p))[2] for p in paths]
+            for f in frames:
+                despeck(f)
+            worn.append(frames)
     both = centred(rows + worn)
     body = box_of(both[:boxed] if boxed else both[:len(rows)])
     worn = both[len(rows):]
     _, _, game = decode_png(os.path.join(ASSETS, "player_walk.png"))
     ours = cut(both[:len(directions)], body)
-    for r, frames in enumerate(worn):
+    for r, d in enumerate(directions):
         drop = [_head(game, r, c, body) - _head(ours, r, c, body)
-                for c in range(len(frames))]
+                for c in range(len(worn[r]))]
         dy = max(set(drop), key=drop.count)
-        if dy:
-            print("%s: %+d px, como la hoja del juego" % (directions[r], dy))
-            empty = [(0, 0, 0, 0)] * len(frames[0][0])
-            worn[r] = [[empty] * dy + f[:-dy] if dy > 0 else f[-dy:] + [empty] * -dy
-                       for f in frames]
+        if not dy:
+            continue
+        print("%s: %+d px, como la hoja del juego" % (d, dy))
+        for row in range(r, len(worn), len(directions)):
+            empty = [(0, 0, 0, 0)] * len(worn[row][0][0])
+            worn[row] = [[empty] * dy + f[:-dy] if dy > 0 else f[-dy:] + [empty] * -dy
+                         for f in worn[row]]
     own = box_of(worn)
     write_png(os.path.join(ASSETS, target), cut(worn, own))
     shift = own[1] + own[3] // 2 - (body[1] + body[3] // 2)
