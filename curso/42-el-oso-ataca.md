@@ -18,7 +18,8 @@ El oso de la lección 35 tenía tres defectos:
 fila del dibujo. Usa `get_used_rect` sobre un trozo de la imagen, que hace el
 trabajo en C++ y no píxel a píxel en GDScript. Con eso sube el sprite lo que
 sobra. Se llama cada vez que cambia el fotograma, porque cada dirección tiene
-su margen.
+su margen. Es una función estática, `pin`, porque el oso atrapado de
+`work.gd` es otro sprite con la misma hoja, y también flotaba.
 
 ## La carga
 
@@ -241,17 +242,61 @@ func _show() -> void:
 ## Pins the sprite by its feet: the bottom of its cell, less the clear rows
 ## under this row's drawing.
 func _stand() -> void:
+	pin(_sprite, kind)
+
+
+## The same for any sprite showing a kind's sheet - the bear in a trap too.
+static func pin(sprite: Sprite2D, of: int) -> void:
 	var rows := Player.HEADINGS * 2
-	var height := _sprite.texture.get_height() / rows
-	if not _feet.has(kind):
-		var sheet := _sprite.texture.get_image()
+	var height := sprite.texture.get_height() / rows
+	if not _feet.has(of):
+		var sheet := sprite.texture.get_image()
 		var gaps := []
 		for row in rows:
 			var used := sheet.get_region(Rect2i(0, row * height, sheet.get_width(), height)) \
 				.get_used_rect()
 			gaps.append(height - used.end.y if used.has_area() else 0)
-		_feet[kind] = gaps
-	_sprite.offset.y = -height * 0.5 + _feet[kind][_sprite.frame_coords.y]
+		_feet[of] = gaps
+	sprite.offset.y = -height * 0.5 + _feet[of][sprite.frame_coords.y]
+```
+<!-- /código -->
+
+<!-- código: scripts/work.gd -->
+**`scripts/work.gd`** (cambios)
+
+```gdscript
+func _ready() -> void:
+	set_process(false)
+	_sprite = Sprite2D.new()
+	_sprite.texture = SHEET
+	_sprite.region_enabled = true
+	_sprite.region_rect = _region()
+	_sprite.offset = OFFSET
+	add_child(_sprite)
+	if kind == TRAP:
+		_bear = Sprite2D.new()
+		_bear.texture = Critter.KINDS[Critter.BEAR]["sheet"]
+		_bear.hframes = Critter.FRAMES
+		_bear.vframes = Player.HEADINGS * 2
+		_bear.frame_coords = Vector2i(0, Player.SOUTH)
+		Critter.pin(_bear, Critter.BEAR)
+		add_child(_bear)
+		caught = caught
+	if KINDS[kind]["solid"]:
+		var body := StaticBody2D.new()
+		body.add_child(Grid.box(FOOT))
+		add_child(body)
+
+
+func _process(delta: float) -> void:
+	# A tug at the rope every so often, turned a different way each time.
+	_time += delta
+	var beat := fmod(_time, 1.6)
+	_bear.position.x = roundf(sin(beat * 40.0) * 2.0) if beat < 0.3 else 0.0
+	if beat < delta:
+		_bear.frame_coords = Vector2i(0, [Player.SOUTH, Player.SOUTH_WEST,
+			Player.SOUTH_EAST][randi() % 3])
+		Critter.pin(_bear, Critter.BEAR)
 ```
 <!-- /código -->
 

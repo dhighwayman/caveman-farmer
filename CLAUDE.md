@@ -79,7 +79,7 @@ python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east s
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
 # ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five are in curso/apendice-arte.md
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
-python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works (fence, sign, bench redrawn at 48 with rope lashings, 2026-12)
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_legs&mammoth_noskull&mammoth_full"  # Tarsa's mammoth, a picture per step
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
@@ -169,7 +169,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-42, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-43, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -755,7 +755,7 @@ greyed), `open_to_save` from the quit dialog's save button (a name line, focus
 on `main.gd`'s `_slot`, a second press to save over another game); it emits
 `chosen`, and `SaveGame.resume` carries the slot across the scene change
 (`NEW` for a new game). Each slot has a bin (`icon_bin.png`): two presses
-(`_doomed`) and `SaveGame.erase`; `closed` tells the menu, which drops
+(`_doomed`) and `SaveGame.erase`; a `Nombre` button beside it retitles a game in place (`_editor` takes the button's place in its row; `SaveGame.rename` keeps `saved`; `retitled` tells `main.gd`'s `_title`; Esc is heard in the editor's `gui_input`, since a focused `LineEdit` keeps it); `closed` tells the menu, which drops
 "Continuar" if nothing is left. It opens over the paused quit dialog and pauses
 nothing itself.
 
@@ -849,7 +849,7 @@ a `den` far off in the woods or heights and a `trail` of `TRAIL` cells away from
 it, far end first (what the mission points at). The `Bear` node draws the trail
 as paw prints, a sibling of `Tracks` that never fades. While `HUNTING` the bear
 is a `Critter.BEAR` at the den (`_tend_bear`, `_beast`), shy for `Bear.SHY`
-after it runs off (not saved), and never prey; it `charges` (`Critter.CHARGE`, a `WIND_UP` beat then a straight `RUSH` you can step out of) and `mauled` costs `Bear.MAUL` energy (`_mauled`). Critters are pinned by their feet (`Critter._stand`, the clear rows under each row of the sheet). Ruma's bench offers `Work.TRAP`
+after it runs off (not saved), and never prey; it `charges` (`Critter.CHARGE`, a `WIND_UP` beat then a straight `RUSH` you can step out of) and `mauled` costs `Bear.MAUL` energy (`_mauled`). Critters are pinned by their feet (`Critter.pin`, the clear rows under each row of the sheet; the trapped bear in `Work` too). Ruma's bench offers `Work.TRAP`
 only then (`_offered_works`, `Bench.open`'s `works`); it goes down only within
 `AT_DEN` (`_at_den`), the axe does not take it up, and setting it (`_trap_set`)
 makes its cell the den. On a `phase_changed` `SETTLE` later (or after a dawn: a night slept) with you `AWAY`

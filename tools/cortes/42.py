@@ -1,5 +1,5 @@
 # 42 - El oso ataca: si te acercas a su guarida va a por ti, el oso pisa el
-# suelo, y una noche dormida basta para que caiga en la trampa.
+# suelo (también el de la trampa), y una noche dormida basta para que caiga.
 
 CUTS = {
     "scripts/critter.gd": [
@@ -144,17 +144,22 @@ func _charging(delta: float) -> void:
 ## Pins the sprite by its feet: the bottom of its cell, less the clear rows
 ## under this row's drawing.
 func _stand() -> void:
+	pin(_sprite, kind)
+
+
+## The same for any sprite showing a kind's sheet - the bear in a trap too.
+static func pin(sprite: Sprite2D, of: int) -> void:
 	var rows := Player.HEADINGS * 2
-	var height := _sprite.texture.get_height() / rows
-	if not _feet.has(kind):
-		var sheet := _sprite.texture.get_image()
+	var height := sprite.texture.get_height() / rows
+	if not _feet.has(of):
+		var sheet := sprite.texture.get_image()
 		var gaps := []
 		for row in rows:
 			var used := sheet.get_region(Rect2i(0, row * height, sheet.get_width(), height)) \\
 				.get_used_rect()
 			gaps.append(height - used.end.y if used.has_area() else 0)
-		_feet[kind] = gaps
-	_sprite.offset.y = -height * 0.5 + _feet[kind][_sprite.frame_coords.y]
+		_feet[of] = gaps
+	sprite.offset.y = -height * 0.5 + _feet[of][sprite.frame_coords.y]
 
 ''',
             '''	queue_redraw()
@@ -218,6 +223,23 @@ func _spring_trap() -> void:
 func _spring_trap() -> void:
 	if _bear.get("stage", -1) != Bear.TRAPPED or _clock.now() - _bear["set"] < Bear.SETTLE:
 		return
+'''),
+    ],
+    "scripts/work.gd": [
+        cut('''		_bear.frame_coords = Vector2i(0, Player.SOUTH)
+		Critter.pin(_bear, Critter.BEAR)
+		add_child(_bear)
+''',
+            '''		_bear.frame_coords = Vector2i(0, Player.SOUTH)
+		_bear.offset.y = -_bear.texture.get_height() / (Player.HEADINGS * 2.0) * 0.5
+		add_child(_bear)
+'''),
+        cut('''			Player.SOUTH_EAST][randi() % 3])
+		Critter.pin(_bear, Critter.BEAR)
+
+''',
+            '''			Player.SOUTH_EAST][randi() % 3])
+
 '''),
     ],
 }

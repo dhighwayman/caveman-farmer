@@ -402,17 +402,22 @@ func _show() -> void:
 ## Pins the sprite by its feet: the bottom of its cell, less the clear rows
 ## under this row's drawing.
 func _stand() -> void:
+	pin(_sprite, kind)
+
+
+## The same for any sprite showing a kind's sheet - the bear in a trap too.
+static func pin(sprite: Sprite2D, of: int) -> void:
 	var rows := Player.HEADINGS * 2
-	var height := _sprite.texture.get_height() / rows
-	if not _feet.has(kind):
-		var sheet := _sprite.texture.get_image()
+	var height := sprite.texture.get_height() / rows
+	if not _feet.has(of):
+		var sheet := sprite.texture.get_image()
 		var gaps := []
 		for row in rows:
 			var used := sheet.get_region(Rect2i(0, row * height, sheet.get_width(), height)) \
 				.get_used_rect()
 			gaps.append(height - used.end.y if used.has_area() else 0)
-		_feet[kind] = gaps
-	_sprite.offset.y = -height * 0.5 + _feet[kind][_sprite.frame_coords.y]
+		_feet[of] = gaps
+	sprite.offset.y = -height * 0.5 + _feet[of][sprite.frame_coords.y]
 
 
 ## Its shadow, which stays on the ground when it leaves it, and shrinks.

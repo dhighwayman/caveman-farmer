@@ -43,8 +43,8 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(44.0, 42.0)
-const OFFSET := Vector2(0.0, -21.0)
+const CELL := Vector2(44.0, 44.0)
+const OFFSET := Vector2(0.0, -22.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
 const ICON_CELL := Vector2(20.0, 20.0)
 ## Where in its cell it stands - its foot, low in the cell, the way a prop's is -
@@ -89,7 +89,7 @@ func _ready() -> void:
 		_bear.hframes = Critter.FRAMES
 		_bear.vframes = Player.HEADINGS * 2
 		_bear.frame_coords = Vector2i(0, Player.SOUTH)
-		_bear.offset.y = -_bear.texture.get_height() / (Player.HEADINGS * 2.0) * 0.5
+		Critter.pin(_bear, Critter.BEAR)
 		add_child(_bear)
 		caught = caught
 	if KINDS[kind]["solid"]:
@@ -106,6 +106,7 @@ func _process(delta: float) -> void:
 	if beat < delta:
 		_bear.frame_coords = Vector2i(0, [Player.SOUTH, Player.SOUTH_WEST,
 			Player.SOUTH_EAST][randi() % 3])
+		Critter.pin(_bear, Critter.BEAR)
 
 
 func _region() -> Rect2:

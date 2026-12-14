@@ -384,6 +384,9 @@ func _ready() -> void:
 	_refresh_craft()
 	_quit.save_requested.connect(func() -> void: _slots.open_to_save(_title, _slot))
 	_slots.chosen.connect(_save)
+	_slots.retitled.connect(func(slot: int, title: String) -> void:
+		if slot == _slot:
+			_title = title)
 	if SaveGame.resume != SaveGame.NEW:
 		_slot = SaveGame.resume
 		SaveGame.resume = SaveGame.NEW

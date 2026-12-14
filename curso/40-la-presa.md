@@ -60,7 +60,8 @@ const BEAR := 2
 ## rabbit's is a `v3` hop drawn whole - it gathers itself, leaps and sits back up
 ## - so it goes nowhere while crouching or settling; the squirrel's is a gallop,
 ## off the ground throughout. `meat` is what one gives a hunter, and `shadow`
-## the size of its shadow, for one bigger than a rabbit.
+## the size of its shadow, for one bigger than a rabbit. One that `charges`
+## does not run from you at all: it goes for you (`CHARGE`).
 const KINDS := {
 	RABBIT: {"name": "conejo", "zones": [World.LLANADA, World.PARAMO, World.MARISMA],
 		"share": 30, "speed": 230.0, "climbs": false, "air": Vector2(0.25, 0.75),

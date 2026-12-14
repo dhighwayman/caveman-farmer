@@ -1746,3 +1746,20 @@ is `mauled`, which `main.gd` turns into `Bear.MAUL` energy and a shove
 A trap wanted half a day of clock, so one set in the evening was still empty
 after a night slept, which reads as the night not having passed. A dawn since
 it was set now counts as long enough too.
+
+## Renaming a saved game
+
+A game's name was set when it was saved and never again. Each slot now has a
+`Nombre` button: one `LineEdit` (`Slots._editor`, a copy of the save-name box,
+so it looks the same) takes the slot button's place in its row, Enter keeps
+the name, Esc keeps the old one. `SaveGame.rename` rewrites only `title`, not
+through `write`, because `write` stamps `saved` and that is when the game was
+played. `main.gd` listens to `retitled` so the game being played does not save
+its old name back over the new one - `retitled`, not `renamed`, which every
+`Node` already has. A focused `LineEdit` swallows Esc before
+`_unhandled_input`, so the editor's own `gui_input` hears it.
+
+Ruma's fence, sign and bench were redrawn in PixelLab at the same 48-pixel
+canvas, with rope lashings and shading like the rest of the world; the first
+attempt at 64 pixels made one fence section span two cells. The trapped bear
+in `Work` is pinned by its feet with `Critter.pin`, like the free one.

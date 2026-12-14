@@ -66,6 +66,20 @@ static func read(slot: int) -> Dictionary:
 	return data
 
 
+## Gives a saved game a new name, and nothing else: it keeps the time it was
+## saved at, which is when the game was played, not when it was named.
+static func rename(slot: int, title: String) -> bool:
+	var data := read(slot)
+	if data.is_empty():
+		return false
+	data["title"] = title
+	var file := FileAccess.open(PATH % slot, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_var(data, false)
+	return true
+
+
 ## Throws a saved game away, file and all.
 static func erase(slot: int) -> void:
 	if FileAccess.file_exists(PATH % slot):
