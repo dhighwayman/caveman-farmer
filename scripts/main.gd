@@ -2874,8 +2874,25 @@ func _tend_bear() -> void:
 	_beast.fled.connect(func() -> void:
 		_beast = null
 		_bear_shy = _clock.now() + Bear.SHY)
+	_beast.mauled.connect(_mauled)
 	_entities.add_child(_beast)
 	_stand_in_front()
+
+
+## The bear has you: a blow that costs `Bear.MAUL` energy and throws you back
+## the way it came, as far as there is ground to land on.
+func _mauled() -> void:
+	if not is_instance_valid(_beast):
+		return
+	var away := (_player.position - _beast.position).normalized()
+	_spend(mini(Bear.MAUL, _energy))
+	_hud.deny_energy()
+	_sound.play(&"golpe")
+	_player.move_and_collide(away * Bear.THROWN)
+	var flash := _player.create_tween()
+	flash.tween_property(_player, "modulate", Color.WHITE, 0.4).from(Color(2.2, 0.6, 0.5))
+	_says.say([["¡Ay! El oso me ha atacado. Mejor no acercarme cuando está en su guarida.",
+		&"energy"]])
 
 
 ## The trap is down at the den: the bear is off, and it is a waiting game. The
@@ -2892,9 +2909,15 @@ func _trap_set(cell: Vector2i) -> void:
 
 
 ## On every moment of the day: a trap set long enough ago, with nobody near
-## it, has the bear in it.
+## it, has the bear in it. A night slept counts as long enough whenever the
+## trap went down: waking to find it still empty would say the night had not
+## passed.
 func _spring_trap() -> void:
-	if _bear.get("stage", -1) != Bear.TRAPPED or _clock.now() - _bear["set"] < Bear.SETTLE:
+	if _bear.get("stage", -1) != Bear.TRAPPED:
+		return
+	var waited: float = _clock.now() - _bear["set"]
+	var slept := int(_clock.now() / Clock.DAY) > int(_bear["set"] / Clock.DAY)
+	if waited < Bear.SETTLE and not slept:
 		return
 	if Vector2(_player_cell() - _bear["den"]).length() < Bear.AWAY and not _indoors:
 		return

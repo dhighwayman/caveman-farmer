@@ -1728,3 +1728,21 @@ the map, the inventory and the quit dialog close on the same key. A thought
 used to `await` its timer, which cannot be cut short from outside; it now
 waits on its own `_over` signal, which the timer or Esc emits, and `_run`
 makes a stale timer from a thought already put away end nothing.
+
+## The bear stands, charges, and is caught overnight
+
+PixelLab leaves clear rows under some drawings - up to nine pixels under the
+bear - and `Critter` pinned its sprite by the bottom of the cell, so the bear
+hovered over its shadow. `_stand` measures each row's margin once per sheet
+(`get_used_rect` on a region, native rather than a GDScript pixel loop) and
+lifts the sprite by it.
+
+A bear does not bolt like a rabbit. A `KINDS` row with `charges` turns on you
+within `CHARGE`, stands for `WIND_UP` - the warning - and rushes along the line
+it set off on; the line is fixed, so stepping aside is the way out. Reaching you
+is `mauled`, which `main.gd` turns into `Bear.MAUL` energy and a shove
+(`move_and_collide`, so it never puts you through a wall).
+
+A trap wanted half a day of clock, so one set in the evening was still empty
+after a night slept, which reads as the night not having passed. A dawn since
+it was set now counts as long enough too.

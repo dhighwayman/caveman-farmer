@@ -38,6 +38,10 @@ const AWAY := 14
 const SHY := Clock.DAY * 0.25
 ## How close to the den the trap has to go down, in cells.
 const AT_DEN := 2
+## What it costs you to be caught by it (`Critter.mauled`), in energy, and
+## how far it throws you.
+const MAUL := 25
+const THROWN := 24.0
 ## What it gives Dako's smokehouse, and you.
 const MEAT := 12
 ## A mission's id for the hunt: past every errand's.

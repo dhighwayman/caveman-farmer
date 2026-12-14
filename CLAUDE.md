@@ -169,7 +169,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-41, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-42, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -849,10 +849,10 @@ a `den` far off in the woods or heights and a `trail` of `TRAIL` cells away from
 it, far end first (what the mission points at). The `Bear` node draws the trail
 as paw prints, a sibling of `Tracks` that never fades. While `HUNTING` the bear
 is a `Critter.BEAR` at the den (`_tend_bear`, `_beast`), shy for `Bear.SHY`
-after it runs off (not saved), and never prey. Ruma's bench offers `Work.TRAP`
+after it runs off (not saved), and never prey; it `charges` (`Critter.CHARGE`, a `WIND_UP` beat then a straight `RUSH` you can step out of) and `mauled` costs `Bear.MAUL` energy (`_mauled`). Critters are pinned by their feet (`Critter._stand`, the clear rows under each row of the sheet). Ruma's bench offers `Work.TRAP`
 only then (`_offered_works`, `Bench.open`'s `works`); it goes down only within
 `AT_DEN` (`_at_den`), the axe does not take it up, and setting it (`_trap_set`)
-makes its cell the den. On a `phase_changed` `SETTLE` later with you `AWAY`
+makes its cell the den. On a `phase_changed` `SETTLE` later (or after a dawn: a night slept) with you `AWAY`
 (`_spring_trap`) it is `CAUGHT` (`Work.caught` draws the bear in it); telling
 Dako (`_bear_home`) gives `MEAT`, the bag first and the smokehouse's store the
 rest, and removes trap and trail (`DONE`).

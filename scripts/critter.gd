@@ -22,6 +22,8 @@ extends Node2D
 ## an animal you would walk round, which is the opposite of what it is for.
 
 signal fled
+## It went for you and reached you: only a kind that `charges` does.
+signal mauled
 
 const NONE := -1
 const RABBIT := 0
@@ -40,7 +42,8 @@ const BEAR := 2
 ## rabbit's is a `v3` hop drawn whole - it gathers itself, leaps and sits back up
 ## - so it goes nowhere while crouching or settling; the squirrel's is a gallop,
 ## off the ground throughout. `meat` is what one gives a hunter, and `shadow`
-## the size of its shadow, for one bigger than a rabbit.
+## the size of its shadow, for one bigger than a rabbit. One that `charges`
+## does not run from you at all: it goes for you (`CHARGE`).
 const KINDS := {
 	RABBIT: {"name": "conejo", "zones": [World.LLANADA, World.PARAMO, World.MARISMA],
 		"share": 30, "speed": 230.0, "climbs": false, "air": Vector2(0.25, 0.75),
@@ -50,7 +53,7 @@ const KINDS := {
 		"lift": 4.0, "meat": 1, "sheet": preload("res://assets/critter_squirrel.png")},
 	BEAR: {"name": "oso", "zones": [], "share": 0, "speed": 70.0, "climbs": false,
 		"air": Vector2(0.0, 1.0), "lift": 1.0, "meat": 0, "shadow": Vector2(22.0, 7.0),
-		"sheet": preload("res://assets/critter_bear.png")},
+		"charges": true, "sheet": preload("res://assets/critter_bear.png")},
 }
 
 ## How long the move is: the sheets' width, in frames, and how fast it plays.
@@ -87,6 +90,16 @@ const OFFSTAGE := 24.0
 const HIDES := Clock.DAY * 0.5
 ## How long between looking round, sitting still.
 const FIDGET := Vector2(1.5, 4.0)
+## A bear's charge: within `CHARGE` pixels it turns on you and stands a beat
+## (`WIND_UP`), which is the warning, then runs at where you were at
+## `RUSH` pixels a second, for at most `RUSH_FOR` seconds. The line is fixed
+## when it sets off, so stepping aside is how you get out of it; within
+## `HIT` of you it has you (`mauled`). Either way it then lumbers off.
+const CHARGE := 120.0
+const WIND_UP := 0.6
+const RUSH := 190.0
+const RUSH_FOR := 1.2
+const HIT := 22.0
 
 var kind := RABBIT
 ## Where it lives, and the trunk it runs up, if it has one (`Vector2.INF` if not).
@@ -106,6 +119,14 @@ var _spurt := 0.0
 var _sit := 0.0
 ## How far through the current bound it is, 0 to 1.
 var _stride := 0.0
+## Where a charge is in it: below zero for none, else the seconds since it
+## turned on you (the wind-up, then the rush).
+var _charge := -1.0
+
+## How many clear rows there are under each row's feet, per sheet: PixelLab
+## leaves a margin under some drawings (the bear's is up to nine pixels), and a
+## sprite pinned by the bottom of its cell stands that far over its shadow.
+static var _feet := {}
 
 
 func _ready() -> void:
@@ -113,8 +134,6 @@ func _ready() -> void:
 	_sprite.texture = KINDS[kind]["sheet"]
 	_sprite.hframes = FRAMES
 	_sprite.vframes = Player.HEADINGS * 2
-	# Standing on its feet, which are at the bottom of the cell.
-	_sprite.offset.y = -_sprite.texture.get_height() / (Player.HEADINGS * 2.0) * 0.5
 	add_child(_sprite)
 	_heading = World.roll(home, 4001) % Player.HEADINGS
 	_fidget = randf_range(FIDGET.x, FIDGET.y)
@@ -122,10 +141,21 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _charge >= 0.0:
+		_charging(delta)
+		return
 	if _running:
 		_run(delta)
 		return
-	if watch and watch.position.distance_to(position) < SCARE:
+	var near: bool = watch and watch.position.distance_to(position) \
+		< (CHARGE if KINDS[kind].get("charges", false) else SCARE)
+	if near and KINDS[kind].get("charges", false):
+		_charge = 0.0
+		_head((watch.position - position).normalized())
+		_sprite.frame_coords = Vector2i(0, _heading)
+		_stand()
+		return
+	if near:
 		_bolt()
 		return
 	# Sitting: now and then it turns to look somewhere else.
@@ -134,6 +164,28 @@ func _process(delta: float) -> void:
 		_fidget = randf_range(FIDGET.x, FIDGET.y)
 		_heading = posmod(_heading + (1 if randf() < 0.5 else -1), Player.HEADINGS)
 		_show()
+
+
+## Turned on you: the beat standing there, then the rush along the line it
+## set off on, until it has you, runs out of rush or hits water.
+func _charging(delta: float) -> void:
+	_charge += delta
+	if _charge < WIND_UP:
+		return
+	var rush := _charge - WIND_UP
+	_sprite.frame_coords = Vector2i(int(rush * RUN_FPS) % FRAMES, Player.HEADINGS + _heading)
+	_stand()
+	var next: Vector2 = position + _away * RUSH * delta
+	if watch and next.distance_to(watch.position) < HIT:
+		_charge = -1.0
+		mauled.emit()
+		_bolt()
+		return
+	if rush >= RUSH_FOR or not World.walkable(Grid.world_to_cell(next)):
+		_charge = -1.0
+		_bolt()
+		return
+	position = next
 
 
 ## Off it goes: up its tree if it has one still standing, or else on the first
@@ -171,6 +223,7 @@ func _run(delta: float) -> void:
 				or (watch and watch.position.distance_to(position) < SCARE * 0.5):
 			_hop()
 		_sprite.frame_coords = Vector2i(0, _heading)
+		_stand()
 		_sprite.position.y = 0.0
 	elif _aloft():
 		var next: Vector2 = position + _away * KINDS[kind]["speed"] * delta
@@ -223,6 +276,7 @@ func hunted(from := Vector2.INF) -> void:
 	var away := Vector2.RIGHT if from == Vector2.INF else (position - from).normalized()
 	var side := 1.0 if away.x >= 0.0 else -1.0
 	_sprite.frame_coords = Vector2i(0, _heading)
+	_stand()
 	_sprite.position = Vector2.ZERO
 	_sprite.scale = Vector2.ONE
 	var fall := create_tween()
@@ -329,6 +383,7 @@ func _aloft() -> bool:
 func _show() -> void:
 	if not _running:
 		_sprite.frame_coords = Vector2i(0, _heading)
+		_stand()
 		return
 	var bound := _bound()
 	var air: Vector2 = KINDS[kind]["air"]
@@ -338,9 +393,26 @@ func _show() -> void:
 	_stride = bound
 	_sprite.frame_coords = Vector2i(mini(int(bound * FRAMES), FRAMES - 1),
 		Player.HEADINGS + _heading)
+	_stand()
 	var flight := _flight(bound)
 	_sprite.position.y = -roundf(sin(maxf(flight, 0.0) * PI) * KINDS[kind]["lift"])
 	queue_redraw()
+
+
+## Pins the sprite by its feet: the bottom of its cell, less the clear rows
+## under this row's drawing.
+func _stand() -> void:
+	var rows := Player.HEADINGS * 2
+	var height := _sprite.texture.get_height() / rows
+	if not _feet.has(kind):
+		var sheet := _sprite.texture.get_image()
+		var gaps := []
+		for row in rows:
+			var used := sheet.get_region(Rect2i(0, row * height, sheet.get_width(), height)) \
+				.get_used_rect()
+			gaps.append(height - used.end.y if used.has_area() else 0)
+		_feet[kind] = gaps
+	_sprite.offset.y = -height * 0.5 + _feet[kind][_sprite.frame_coords.y]
 
 
 ## Its shadow, which stays on the ground when it leaves it, and shrinks.
