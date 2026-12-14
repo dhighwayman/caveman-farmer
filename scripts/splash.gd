@@ -16,6 +16,7 @@ var _leaving := false
 
 
 func _ready() -> void:
+	Cursor.wear(get_tree())
 	_credit.modulate.a = 0.0
 	_title.modulate.a = 0.0
 

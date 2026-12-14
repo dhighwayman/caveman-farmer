@@ -1802,9 +1802,27 @@ heading's row (`_wear_sack`, on the walk's `frame_changed`).
 
 It is a child of `Walk` rather than of the player, so it breathes with the
 sprite and goes when an action hides the walk - no action was drawn with a sack,
-and one hanging in the air while he crouches is worse than none. It is behind
-him (`show_behind_parent`) except with his back to us (`Rod.AWAY`): drawn on
-top, as PixelLab composites it, its rope strap crossed the arms holding a tool,
-which that layer was never drawn round. `pixellab.py --layer` cuts it with the
-walks' own box on their canvas, into its own smaller cell, and prints the
-offset that puts it back on him.
+and one hanging in the air while he crouches is worse than none. It is on top
+of him, as PixelLab composites it, except facing us (`SACK_BEHIND`: south-east,
+south, south-west), where its rope strap would cross the arms holding a tool,
+which that layer was never drawn round. Behind him sideways, it was worse: the
+hide on his back showed through it like a hole. `pixellab.py --layer` cuts it
+with the walks' own box on their canvas, into its own smaller cell, and prints
+the offset that puts it back on him. Six of the eight rows of the committed
+`player_walk.png` stand two pixels lower than today's export cuts them (cut
+when those headings had a smaller canvas), so `--layer` measures that against
+the committed sheet, frame by frame, and moves the sack with it; unmoved, it
+jumped two pixels every time he turned between a side and a diagonal.
+
+## The pointer
+
+The mouse pointer is the spear pictogram (`Cursor`, put on once by the splash
+screen, since a cursor outlives scenes), flipped to point up-left, its flint the
+hot spot. A custom cursor is drawn in screen pixels, not the viewport's, so it
+is blown up by a whole factor of the window's height over 540 - half the game's
+own, because at full scale a 28-pixel spear is a twentieth of the screen - and
+again on `size_changed`.
+
+The meat icon is the PixelLab `meat` pictogram again (`share_icons.gd`):
+`make_icons.py` no longer draws a haunch, because rerunning it had silently put
+its hand-drawn one back over the pictogram.

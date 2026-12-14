@@ -64,6 +64,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [43](43-renombrar-partidas.md) | Renombrar partidas | Un botón junto a cada partida guardada para cambiarle el nombre |
 | [44](44-tejos-resina-lino-obsidiana.md) | Tejos, resina, lino y obsidiana | Cuatro hallazgos que crecen en el mundo, se trabajan y se acumulan |
 | [45](45-el-saco.md) | El saco a la espalda | Lo que llevas se ve: un saco de PixelLab, una capa sobre las siete caminatas |
+| [46](46-el-puntero.md) | El puntero | La lanza de los pictogramas como puntero del ratón, a la escala de la ventana |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

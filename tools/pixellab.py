@@ -288,7 +288,14 @@ def layer(rows, boxed, folder, target, directions):
 
     Its cell is its own (a sack sticks out past him), but placed by the same
     canvas, so the offset printed puts it on him exactly: the walk is not
-    re-cut, and its sheet's offset is what this one's is worked out from."""
+    re-cut, and its sheet's offset is what this one's is worked out from.
+
+    Except where the sheet in the game is not the export any more: six of the
+    eight bare-handed rows of `player_walk.png` stand two pixels lower than the
+    same rows cut from today's export (they were cut when those headings had a
+    smaller canvas). So each heading is moved by however far the game's sheet
+    has its head from the export's, measured, frame by frame, on the target's
+    neighbour `player_walk.png` - the walk the layer is worn over."""
     worn = []
     for d in directions:
         paths = sorted(os.listdir(os.path.join(folder, d)))
@@ -299,11 +306,32 @@ def layer(rows, boxed, folder, target, directions):
     both = centred(rows + worn)
     body = box_of(both[:boxed] if boxed else both[:len(rows)])
     worn = both[len(rows):]
+    _, _, game = decode_png(os.path.join(ASSETS, "player_walk.png"))
+    ours = cut(both[:len(directions)], body)
+    for r, frames in enumerate(worn):
+        drop = [_head(game, r, c, body) - _head(ours, r, c, body)
+                for c in range(len(frames))]
+        dy = max(set(drop), key=drop.count)
+        if dy:
+            print("%s: %+d px, como la hoja del juego" % (directions[r], dy))
+            empty = [(0, 0, 0, 0)] * len(frames[0][0])
+            worn[r] = [[empty] * dy + f[:-dy] if dy > 0 else f[-dy:] + [empty] * -dy
+                       for f in frames]
     own = box_of(worn)
     write_png(os.path.join(ASSETS, target), cut(worn, own))
     shift = own[1] + own[3] // 2 - (body[1] + body[3] // 2)
     print("celda %dx%d, %d filas -> offset = (0, %d)"
           % (own[2], own[3], len(worn), -body[3] // 2 + shift))
+
+
+def _head(sheet_pixels, row, column, box):
+    """The first opaque line of one cell of a sheet cut with `box`."""
+    _, _, w, h = box
+    for y in range(h):
+        line = sheet_pixels[row * h + y][column * w:(column + 1) * w]
+        if any(px[3] >= ALPHA_CUT for px in line):
+            return y
+    return h
 
 
 ## The Godot blob layout## The Godot blob layout: twelve tiles by four, each this many pixels square.

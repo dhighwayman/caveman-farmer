@@ -66,7 +66,7 @@ python3 tools/pixellab.py art_src/pixellab/urko48_carry carry_v3 villager_20_car
 # ...and the same for tarsa48_carry (21), ameka48_carry (00), bruk48_carry (01), ruma48_carry (22), dako48_carry (23):
 # each a `carry` state of the villager, exported alone (`download?states=<id>`), walked in v3, first 8 of 9 frames
 python3 tools/pixellab.py objects art_src/pixellab/objects granary.png "home_00&gran_1&gran_2&gran_3"  # Bruk's granary (fishery.png: pesq_*, smokehouse.png: ahum_*)
-cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, meat, rod, hoe, spear
+cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, rod, hoe, spear (the meat is the `meat` glyph, via share_icons.gd)
 # player_walk.png is the committed six-walk sheet with the spear's eight rows (`--box 6`: cut with the six walks'
 # box) pasted under it - the first 48 rows no longer rebuild byte-identical from the export, so they are not rebuilt:
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_walk.png --box 6 \
@@ -174,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-45, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-46, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -312,6 +312,8 @@ a node's lines as `Speech` pages, pictograms from a `#signos:a,b` tag, keys as
 and `Folk.column` otherwise, so moving someone over is writing their `.yarn`
 and deleting their columns (`says` too). So far: Urko. The course adds it in
 lesson 38, and both course builds copy `addons/` in like the art.
+
+**The mouse pointer** is the spear glyph, flipped (`Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
 `tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a
@@ -550,7 +552,7 @@ game is first exported, `data/*.txt` must be added to the export's include filte
 **The rod is drawn too.** `rod.gd` puts a stick, line and float in the fists of the
 `grip_cast`/`grip_wait` rows (`HANDS`, one point per heading); PixelLab could not
 draw one rod reliably and no picture can aim a line at the water you cast at.
-**The sack** (`Walk/Sack`, `player_sack.png`) is PixelLab equipment over the bare walk, worn over all seven walks (same column, heading's row), behind him unless `Rod.AWAY`, shown while `Player.laden` (any `Bag.carried`), hidden with the walk during actions. **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
+**The sack** (`Walk/Sack`, `player_sack.png`) is PixelLab equipment over the bare walk, worn over all seven walks (same column, heading's row), over him except facing us (`SACK_BEHIND`), moved by `--layer` to match the committed sheet's rows (two of them lower than the export), shown while `Player.laden` (any `Bag.carried`), hidden with the walk during actions. **The walk carries the tool in your hands**: `player_walk.png` is six walks stacked
 (bare, then `Toolkit.KINDS` order), and `Player.holding` picks the block. The walks are PixelLab
 `v3` animations ("legs stepping clearly apart", "keeps holding the axe"), not the
 `walking-8-frames` template, which merged the far leg into the near one sideways

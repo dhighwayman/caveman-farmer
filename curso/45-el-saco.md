@@ -19,15 +19,22 @@ herramienta) dan los mismos pasos, así que la misma capa sirve para todas: el
 fotograma del saco es la **columna** de la caminata en la **fila** de la
 dirección a la que mira. `pixellab.py` la recorta con la caja de las caminatas
 (`--layer`, ver el apéndice de arte) en `player_sack.png`: nueve columnas, ocho
-filas, y el `offset` que imprime la deja justo sobre él.
+filas, y el `offset` que imprime la deja justo sobre él. Seis de las ocho filas
+de `player_walk.png` están dos píxeles más abajo que en la exportación de hoy,
+así que `--layer` mide cuánto y baja el saco lo mismo en esas filas; si no,
+el saco daría un salto cada vez que gira.
 
 ## Delante o detrás
 
-El saco va a la espalda, así que **casi siempre está detrás de él**: mirando
-hacia ti o de lado solo asoma por los bordes. Cuando te da la espalda (noroeste,
-norte, noreste, las mismas tres direcciones de `Rod.AWAY`), el saco va
-**delante**. Un `Sprite2D` hijo se dibuja encima de su padre, salvo que tenga
-`show_behind_parent`, y eso es lo único que cambia con la dirección.
+PixelLab pinta el saco **encima** del personaje, con la correa cruzándole el
+pecho, y así se queda casi siempre: de lado tapa la piel que lleva colgada a la
+espalda (si fuera detrás, esa piel se vería por delante del saco, como un
+agujero), y de espaldas es lo que más se ve. Pero cuando te mira de frente
+(sureste, sur, suroeste, `SACK_BEHIND`) la correa le cruzaría los brazos con
+los que sujeta la herramienta, y la capa se dibujó sobre los brazos vacíos. Ahí
+el saco va **detrás** y solo asoma por los bordes. Un `Sprite2D` hijo se dibuja
+encima de su padre, salvo que tenga `show_behind_parent`, y eso es lo único que
+cambia con la dirección.
 
 Es hijo de `Walk`, no del jugador, por dos motivos: sube y baja con la
 respiración del sprite, y cuando una acción (talar, pescar...) oculta la
@@ -66,7 +73,7 @@ visible = false
 texture = ExtResource("5_sack")
 hframes = 9
 vframes = 8
-offset = Vector2(0, -27)
+offset = Vector2(0, -25)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false
@@ -106,6 +113,7 @@ conecta a `frame_changed` de la caminata: cada vez que cambia el fotograma de
 ## frame is the walk's column in the heading's row. A child of the walk, so it
 ## goes when an action takes the walk's place: no action was drawn with it.
 @onready var _sack: Sprite2D = $Walk/Sack
+const SACK_BEHIND := [SOUTH_EAST, SOUTH, SOUTH_WEST]
 
 ## Whether there is anything in his bag, set from `main.gd`: the sack is the bag,
 ## so it is on his back only when something is in it.
@@ -129,11 +137,13 @@ func _begin(action: int) -> void:
 	...
 
 
-## The sack's frame for the walk's: on his back, so behind him unless his back is
-## to us.
+## The sack's frame for the walk's. Over him, as PixelLab drew it, except when he
+## faces us: then it is behind him, because over him its strap crosses the arms
+## that hold a tool, which the layer was drawn without. Sideways it has to be
+## over him, or the hide on his back shows through it like a hole.
 func _wear_sack() -> void:
 	_sack.frame = _heading * _sack.hframes + _walk.frame % _walk.hframes
-	_sack.show_behind_parent = _heading not in Rod.AWAY
+	_sack.show_behind_parent = _heading in SACK_BEHIND
 ```
 <!-- /código -->
 

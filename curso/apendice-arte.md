@@ -64,7 +64,8 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 \
     east south-east south south-west west north-west north north-east
 ```
 
-Imprime el `offset` del `Sprite2D` del saco, `(0, -27)`.
+Imprime el `offset` del `Sprite2D` del saco, `(0, -25)`, y en qué filas lo ha
+bajado para que case con `player_walk.png`.
 
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no
 poder más, entregar, lanzar) van en otra hoja, ocho filas por acción:

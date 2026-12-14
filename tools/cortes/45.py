@@ -9,6 +9,7 @@ CUTS = {
 ## frame is the walk's column in the heading's row. A child of the walk, so it
 ## goes when an action takes the walk's place: no action was drawn with it.
 @onready var _sack: Sprite2D = $Walk/Sack
+const SACK_BEHIND := [SOUTH_EAST, SOUTH, SOUTH_WEST]
 
 ## Whether there is anything in his bag, set from `main.gd`: the sack is the bag,
 ## so it is on his back only when something is in it.
@@ -37,11 +38,13 @@ func _ready() -> void:
         cut('''	move_child(_rod, 0 if _heading in Rod.AWAY else -1)
 
 
-## The sack's frame for the walk's: on his back, so behind him unless his back is
-## to us.
+## The sack's frame for the walk's. Over him, as PixelLab drew it, except when he
+## faces us: then it is behind him, because over him its strap crosses the arms
+## that hold a tool, which the layer was drawn without. Sideways it has to be
+## over him, or the hide on his back shows through it like a hole.
 func _wear_sack() -> void:
 	_sack.frame = _heading * _sack.hframes + _walk.frame % _walk.hframes
-	_sack.show_behind_parent = _heading not in Rod.AWAY
+	_sack.show_behind_parent = _heading in SACK_BEHIND
 
 ''',
             '''	move_child(_rod, 0 if _heading in Rod.AWAY else -1)
@@ -69,7 +72,7 @@ visible = false
 texture = ExtResource("5_sack")
 hframes = 9
 vframes = 8
-offset = Vector2(0, -27)
+offset = Vector2(0, -25)
 
 ''',
             '''offset = Vector2(0, -26)

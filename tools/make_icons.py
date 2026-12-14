@@ -2,7 +2,8 @@
 """Draws the icons that no generated image gave us, into assets/ui/.
 
 The other three counters came out of `import_art.py icons`, and three of the four
-tools out of `import_art.py tool_icons`. The fish, the meat, the fishing rod, the hoe and the spear are here
+tools out of `import_art.py tool_icons`. The fish, the fishing rod, the hoe and the spear are here
+(the meat is the PixelLab pictogram's, copied by `share_icons.gd`)
 because asking a model for one small icon, keying out what came back and fixing
 it is more work than placing 200 pixels — the same trade `make_font.py` makes for
 its glyphs.
@@ -168,43 +169,6 @@ SPEAR = [
     "..................",
 ]
 
-# A haunch: dark red meat round a pale knuckle of bone sticking out at the lower
-# left, the shape every picture of meat in any game has, because it is the one
-# that says "meat" and not "a red stone".
-MEAT_PALETTE = {
-    ".": (0, 0, 0, 0),
-    "d": (128, 40, 34, 255),     # the meat in shadow
-    "m": (176, 62, 48, 255),     # the meat
-    "l": (214, 108, 84, 255),    # where the light catches it
-    "f": (236, 214, 176, 255),   # the fat round its edge
-    "b": (232, 226, 210, 255),   # bone
-    "k": (188, 180, 160, 255),   # bone in shadow
-}
-MEAT = [
-    "......................",
-    "......................",
-    "...........fffff......",
-    ".........ffmmmmmff....",
-    "........fmmllllmmmf...",
-    ".......fmmlllllmmmdf..",
-    "......fmmmlllmmmmmdf..",
-    "......fmmmmmmmmmmmdf..",
-    "......fmmmmmmmmmmddf..",
-    ".......fmmmmmmmmmddf..",
-    ".......fdmmmmmmmddf...",
-    "........fdmmmmmddf....",
-    ".......kbfdddddff.....",
-    "......kbbbfffff.......",
-    ".....bbbk.............",
-    "...bbbbk..............",
-    "..bbbbk...............",
-    "..bbbk................",
-    "...bk.................",
-    "......................",
-    "......................",
-    "......................",
-]
-
 # The bin on a saved game's slot: a wicker basket, the one thing to throw
 # something into that a cave would have, with a gnawed bone over the rim so it
 # reads as rubbish rather than as a basket of anything worth keeping. Bands of
@@ -351,7 +315,7 @@ BOWL_STEW = bowl_palette((150, 92, 52, 255), (196, 228, 120, 255))
 
 ICONS = [("icon_fish", FISH, PALETTE), ("icon_rod", ROD, TOOL_PALETTE),
          ("icon_hoe", HOE, TOOL_PALETTE), ("icon_spear", SPEAR, TOOL_PALETTE),
-         ("icon_meat", MEAT, MEAT_PALETTE), ("icon_bin", BASKET, BASKET_PALETTE),
+         ("icon_bin", BASKET, BASKET_PALETTE),
          ("icon_crop_0", SHEAF, SHEAF_WHEAT), ("icon_crop_1", SHEAF, SHEAF_BARLEY),
          ("icon_crop_2", PODS, PODS_LENTIL), ("icon_crop_3", PODS, PODS_PEA),
          ("icon_dish_0", BOWL, BOWL_PORRIDGE), ("icon_dish_1", BOWL, BOWL_CAKE),

@@ -26,7 +26,7 @@ visible = false
 texture = ExtResource("5_sack")
 hframes = 9
 vframes = 8
-offset = Vector2(0, -27)
+offset = Vector2(0, -25)
 
 [node name="Act" type="Sprite2D" parent="."]
 visible = false
