@@ -174,7 +174,28 @@ func put_away(keeps: StringName) -> int:
 func helping(prop_kind: int) -> int:
 	if tools.get(held, 0) <= 0:
 		return Toolkit.NONE
-	return held if Toolkit.KINDS[held]["helps"] == prop_kind else Toolkit.NONE
+	# A yew is felled like any tree and obsidian broken like any rock: the
+	# row's `like` is what the tool knows it as.
+	var like: int = Harvestable.KINDS.get(prop_kind, {}).get("like", prop_kind)
+	return held if Toolkit.KINDS[held]["helps"] == like else Toolkit.NONE
+
+
+## Every find there is to pay with: what the villagers kept of your errands
+## and what you carry.
+func all_finds() -> Dictionary:
+	var out := finds_given.duplicate()
+	for find: int in finds:
+		out[find] = out.get(find, 0) + finds[find]
+	return out
+
+
+## Puts finds in the bag, as many as fit (`CARRY` of each, like materials), and
+## says how many went in.
+func give_find(find: int, amount: int) -> int:
+	var room := mini(amount, CARRY - finds.get(find, 0))
+	if room > 0:
+		finds[find] = finds.get(find, 0) + room
+	return maxi(room, 0)
 
 
 ## A new one, or one as good as new: making one you already carry renews it,
@@ -187,13 +208,18 @@ func make(kind: int) -> void:
 
 
 ## A master's tool, paid for: it takes the plain one's slot for good, and its
-## finds are what the villagers kept of your errands, used up.
+## finds are what the villagers kept of your errands, used up, and then what
+## you carry of them.
 func make_master(kind: int) -> void:
 	var finds_cost: Dictionary = Toolkit.MASTERS[kind]["finds"]
 	for find: int in finds_cost:
-		finds_given[find] -= finds_cost[find]
-		if finds_given[find] <= 0:
-			finds_given.erase(find)
+		var owed: int = finds_cost[find]
+		for pile: Dictionary in [finds_given, finds]:
+			var spent := mini(owed, pile.get(find, 0))
+			owed -= spent
+			pile[find] = pile.get(find, 0) - spent
+			if pile[find] <= 0:
+				pile.erase(find)
 	masters[kind] = true
 	make(kind)
 

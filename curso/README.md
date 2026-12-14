@@ -62,6 +62,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [41](41-esc-para-cerrar.md) | Esc para cerrar | Las pistas se quitan con Esc en cuanto las has leído |
 | [42](42-el-oso-ataca.md) | El oso ataca | El oso pisa el suelo, carga si te acercas y cae en la trampa tras una noche |
 | [43](43-renombrar-partidas.md) | Renombrar partidas | Un botón junto a cada partida guardada para cambiarle el nombre |
+| [44](44-tejos-resina-lino-obsidiana.md) | Tejos, resina, lino y obsidiana | Cuatro hallazgos que crecen en el mundo, se trabajan y se acumulan |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

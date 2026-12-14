@@ -1763,3 +1763,28 @@ Ruma's fence, sign and bench were redrawn in PixelLab at the same 48-pixel
 canvas, with rope lashings and shading like the rest of the world; the first
 attempt at 64 pixels made one fence section span two cells. The trapped bear
 in `Work` is pinned by its feet with `Critter.pin`, like the free one.
+
+## Finds that grow
+
+Four of the errands' finds - yew wood, resin, flax, obsidian - were a single
+piece an errand put down somewhere, which made them scarce in a way nothing
+else in the world is. They are now props as well (`Harvestable.YEW`, `RESIN`
+and the `BLED` pine it leaves for a day, `FLAX` and `PICKED_FLAX`, `OBSIDIAN`),
+in their errand's zones, worked like any tree or rock and gathered a few at a
+time into `Bag.finds` (capped at `CARRY`, refused with the same strain as a
+full bag of logs). A row's `find` makes `hit` emit `found` with an `Errand`
+kind instead of `gathered` with a material; `like` is the kind a tool takes it
+for, so the axe fells a yew without `Toolkit` knowing yews exist.
+
+They were added at the **end** of each zone's `finds`: `prop_at` walks the
+dictionary summing percentages, so appending only turns empty cells into
+something, and no tree or rock of a saved game moves. Their art is the
+PixelLab objects that already drew the finds, animated like the trees and the
+boulder (`props.png` grew four rows, `prop.tscn` 15 `vframes`).
+
+An errand for one of them (`grows`) places nothing: it wants `wants` of it in
+the bag (`_errand_ready`) and points at one growing, found by `Errand.spot`
+with more tries (`GROWN_TRIES`) since they are rare. Masters' tools pay their
+finds from what the villagers kept and then from the bag (`Bag.all_finds`).
+The inventory shows what you carry on a "Hallazgos" shelf under the portrait,
+three to a row - the bag's column was already the height of the screen.

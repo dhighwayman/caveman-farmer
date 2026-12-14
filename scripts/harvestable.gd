@@ -11,6 +11,9 @@ extends Node2D
 
 ## Emitted when a hit hands something over.
 signal gathered(resource: StringName, amount: int)
+## The same for one of the errands' finds (`Errand.KINDS`), which is a kind
+## number rather than a material: the row's `find` column.
+signal found(find: int, amount: int)
 ## Emitted when it turns into something else - a tree into a log, a stripped bush
 ## back into a bush. The world is a function of the cell, so it can say what
 ## *should* be standing here but not what you have already done to it: this is how
@@ -31,6 +34,17 @@ const PICKED_BUSH := 5
 ## tree you just felled are not the same picture - the stump is that tree's
 ## roots, and which tree it was is the cell's `look`, which both share.
 const STUMP := 6
+## The four finds that grow in the world as well as turning up on an errand:
+## a yew felled for its wood, a pine bled of its resin (and the pine it is
+## until the resin is back), flax pulled up (and the stubble it leaves, which
+## grows back), and an outcrop of obsidian worn away. Each hands over its find
+## (`find`) instead of a material, a little at a time.
+const YEW := 7
+const RESIN := 8
+const BLED := 9
+const FLAX := 10
+const PICKED_FLAX := 11
+const OBSIDIAN := 12
 
 ## What a kind turns into when it has nothing left to turn into.
 const GONE := -1
@@ -53,6 +67,10 @@ const GONE := -1
 ## leaves is worth one more. Putting the bulk of it on the *tree* rather than on
 ## what lies about is what keeps a stray log in the grass worth picking up
 ## without making it the best source of timber in the world.
+##
+## A row with `find` hands over one of the errands' finds instead of `gives`
+## (`found`), and `like` is the kind a tool takes it for - the axe fells a yew
+## as it fells any tree.
 ##
 ## `looks` is which rows of `LOOKS` it can be drawn as, and the cell picks one, so
 ## a wood is three kinds of tree without being three kinds of thing. A felled tree
@@ -102,6 +120,24 @@ const KINDS := {
 	STUMP: {"verb": "Arrancar", "hits": 1, "energy": 1, "action": Player.PICK,
 		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [3, 9, 10], "chips": Puff.NONE},
+	YEW: {"verb": "Talar tejo", "like": TREE, "hits": 3, "energy": 5, "action": Player.SWING,
+		"gives": &"", "find": Errand.YEW, "amount": 1, "becomes": STUMP, "after": 0.0,
+		"solid": true, "girth": 7.0, "looks": [11], "chips": Puff.WOOD},
+	RESIN: {"verb": "Sacar resina", "hits": 3, "energy": 2, "action": Player.PICK,
+		"gives": &"", "find": Errand.RESIN, "amount": 1, "becomes": BLED, "after": 0.0,
+		"solid": true, "girth": 7.0, "looks": [12], "chips": Puff.NONE},
+	BLED: {"verb": "", "hits": 0, "energy": 0, "action": Player.PICK,
+		"gives": &"", "amount": 0, "becomes": RESIN, "after": Clock.DAY,
+		"solid": true, "girth": 7.0, "looks": [1], "chips": Puff.NONE},
+	FLAX: {"verb": "Arrancar lino", "hits": 1, "energy": 1, "action": Player.PICK,
+		"gives": &"", "find": Errand.FLAX, "amount": 2, "becomes": PICKED_FLAX, "after": 0.0,
+		"solid": false, "girth": 0.0, "looks": [13], "chips": Puff.NONE},
+	PICKED_FLAX: {"verb": "", "hits": 0, "energy": 0, "action": Player.PICK,
+		"gives": &"", "amount": 0, "becomes": FLAX, "after": Clock.DAY,
+		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
+	OBSIDIAN: {"verb": "Picar obsidiana", "like": ORE, "hits": 4, "energy": 5, "action": Player.SWING,
+		"gives": &"", "find": Errand.OBSIDIAN, "amount": 1, "becomes": GONE, "after": 0.0,
+		"solid": true, "girth": 9.0, "looks": [14], "chips": Puff.STONE},
 }
 
 ## The rows of `props.png`, from PixelLab through `pixellab.py objects`, and what
@@ -136,6 +172,10 @@ const LOOKS := [
 	{"idle": 1, "hit": 0, "fall": 0},  # stubble
 	{"idle": 1, "hit": 0, "fall": 0},  # pine stump
 	{"idle": 1, "hit": 0, "fall": 0},  # oak stump
+	{"idle": 9, "hit": 9, "fall": 9},  # yew
+	{"idle": 9, "hit": 9, "fall": 0},  # pine weeping resin
+	{"idle": 9, "hit": 0, "fall": 0},  # flax in flower
+	{"idle": 1, "hit": 9, "fall": 0, "worn": 3},  # obsidian, cracked, split, rubble
 ]
 
 ## How fast each of the three plays. The idle is slow because it is wind, and a
@@ -341,7 +381,9 @@ func hit(times := 1) -> bool:
 	_hits_left -= 1
 	_burst(KINDS[kind]["chips"])
 	var recipe: Dictionary = KINDS[kind]
-	if recipe["amount"] > 0:
+	if recipe["amount"] > 0 and recipe.has("find"):
+		found.emit(recipe["find"], recipe["amount"] * times)
+	elif recipe["amount"] > 0:
 		gathered.emit(recipe["gives"], recipe["amount"] * times)
 	if _hits_left > 0:
 		_flinch()

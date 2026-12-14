@@ -56,8 +56,12 @@ extends RefCounted
 ## row of `ui/finds_icons.png`, both PixelLab's (`pixellab.py objects`), so a
 ## kind's number is both rows, the way a crop's is its row in `crop.png`.
 ##
-## Nothing is done with a find yet beyond handing it over: it is kept, in
-## `Bag.finds_given`, for what the villagers will make of it later.
+## Four of them also grow out in the world (`grows`, a `Harvestable` kind:
+## the yew, the resin pine, flax and obsidian), worked like any prop for a
+## few at a time; their errand places nothing, asks for `wants` of them and
+## points at one of them growing. The rest are only ever the one an errand
+## puts down. What is handed over is kept, in `Bag.finds_given`, and a
+## master's tool is paid for out of it and then out of the bag.
 
 const YEW := 0
 const OBSIDIAN := 1

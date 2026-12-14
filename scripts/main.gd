@@ -901,7 +901,7 @@ func _talk(person: Villager) -> void:
 	var site: House = _sites.get(who)
 	# Back from an errand with what they wanted: that first. Then, out of doors,
 	# a settled villager with nothing asked of you lately sends you on one.
-	if _errands.has(who) and _errands[who]["found"]:
+	if _errands.has(who) and _errand_ready(who):
 		_deliver(who, person)
 		return
 	# Dako and his bear: the one in the trap first, then the hunt itself.
@@ -1019,11 +1019,26 @@ func _send_on_errand(who: int, person: Villager) -> void:
 		_speak(person, &"tells")
 		return
 	_errands[who] = {"find": kind, "cell": cell, "found": false}
-	_place_find(who)
+	var where := " Te marco en el mapa {map} dónde está."
+	if Errand.KINDS[kind].has("wants"):
+		# Grown, not put down: what you gather of it counts, from the bag.
+		_errands[who]["wants"] = Errand.KINDS[kind]["wants"]
+		where = " Te marco en el mapa {map} dónde hay."
+	else:
+		_place_find(who)
 	_tracking = Errand.MISSION + who
 	_refresh_craft()
-	person.say([[KeyPad.keyed(Errand.KINDS[kind]["asks"] + " Te marco en el mapa {map} dónde está."),
+	person.say([[KeyPad.keyed(Errand.KINDS[kind]["asks"] + where),
 		Errand.icon(kind), &"arrow", preload("res://assets/ui/icon_map.png")]])
+
+
+## Whether you have what somebody sent you for: the find picked up, or, for
+## one that grows, as many as they want of it in the bag.
+func _errand_ready(who: int) -> bool:
+	var errand: Dictionary = _errands[who]
+	if errand.has("wants"):
+		return _bag.finds.get(errand["find"], 0) >= errand["wants"]
+	return errand["found"]
 
 
 ## The find for somebody's errand, put where it is.
@@ -1067,10 +1082,11 @@ func _pick_find(who: int) -> void:
 ## The bag is settled before anything is seen, as in `_exchange`.
 func _deliver(who: int, person: Villager) -> void:
 	var kind: int = _errands[who]["find"]
-	_bag.finds[kind] -= 1
+	var many: int = _errands[who].get("wants", 1)
+	_bag.finds[kind] -= many
 	if _bag.finds[kind] <= 0:
 		_bag.finds.erase(kind)
-	_bag.finds_given[kind] = _bag.finds_given.get(kind, 0) + 1
+	_bag.finds_given[kind] = _bag.finds_given.get(kind, 0) + many
 	_errands.erase(who)
 	_errand_done[who] = _clock.now()
 	_refresh_craft()
@@ -1295,6 +1311,7 @@ func _show_round(building: House, who: int) -> void:
 ## Listens to a prop the streamer has brought in.
 func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
 	prop.gathered.connect(_on_gathered)
+	prop.found.connect(_on_found.bind(prop))
 	# Both of these write down what the world can no longer tell you: what this
 	# cell has turned into, and that it is empty now.
 	prop.became.connect(func(next: int) -> void:
@@ -1654,7 +1671,7 @@ func _work(at: Vector2i) -> void:
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	# A bag full of what this gives: he reaches for it and cannot. Before the
 	# energy, which a refusal must not cost.
-	if _full(recipe["gives"]):
+	if _full_of_find(recipe["find"]) if recipe.has("find") else _full(recipe["gives"]):
 		return
 	# Too worn out to swing at anything. Picking things up, planting and fishing
 	# still work, which is what stops being tired from being a dead end.
@@ -2449,6 +2466,19 @@ func _full(resource: StringName) -> bool:
 	return true
 
 
+## The same refusal for one of the errands' finds, kept by kind in
+## `Bag.finds` rather than as a material.
+func _full_of_find(find: int) -> bool:
+	if _bag.finds.get(find, 0) < Bag.CARRY:
+		return false
+	if _player.act(Player.STRAIN):
+		_sweat()
+	if not _says.busy():
+		_says.say([["No me cabe más %s en la bolsa." % Errand.KINDS[find]["name"],
+			&"bag", Bag.CARRY, Errand.icon(find)]])
+	return true
+
+
 ## Drops of sweat off his brow, a few, either side.
 func _sweat() -> void:
 	for i in 3:
@@ -2650,7 +2680,7 @@ func _make_master(kind: int) -> void:
 	var master: Dictionary = Toolkit.MASTERS[kind]
 	if _maker < 0 or Folk.KINDS[_maker].get("teaches", Toolkit.NONE) != kind \
 			or _bag.masters.has(kind) or not _bag.can_pay(master["costs"]) \
-			or not Bag.enough(_bag.finds_given, master["finds"]):
+			or not Bag.enough(_bag.all_finds(), master["finds"]):
 		return
 	_pay(master["costs"])
 	_bag.make_master(kind)
@@ -2700,7 +2730,7 @@ func _refresh_craft() -> void:
 	var missions := _missions()
 	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
 		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
-		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1)
+		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds)
 	_hud.show_mission(_tracked_mission(missions))
 
 
@@ -2754,7 +2784,8 @@ func _missions() -> Array:
 		var kind: int = errand["find"]
 		var row: Dictionary = Errand.KINDS[kind]
 		var name: String = Folk.KINDS[who]["name"]
-		var found: bool = errand["found"]
+		var found := _errand_ready(who)
+		var wants: int = errand.get("wants", 1)
 		var person: Villager = _village.folk.get(who)
 		var at := Grid.cell_to_world(errand["cell"])
 		if found:
@@ -2764,7 +2795,8 @@ func _missions() -> Array:
 			"step": "Llévaselo a %s" % name if found else "Busca %s en %s" % [row["name"],
 				World.ZONES[World.zone_at(errand["cell"])]["name"]],
 			"needs": [{"icon": Errand.icon(kind), "name": row["name"],
-				"have": 1 if found else 0, "want": 1}],
+				"have": mini(_bag.finds.get(kind, 0), wants) if errand.has("wants") \
+					else (1 if found else 0), "want": wants}],
 			"tracked": Errand.MISSION + who == follow, "at": at})
 	if _hunting():
 		out.append(_bear_mission(follow == Bear.MISSION))
@@ -2779,7 +2811,7 @@ func _missions() -> Array:
 func _open_bench(who: int) -> void:
 	_maker = who
 	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest(), _offered_works(),
-		_bag.finds_given, _bag.masters)
+		_bag.all_finds(), _bag.masters)
 
 
 ## A new day only turns the counter: energy comes back from sleeping, and where
@@ -2792,6 +2824,17 @@ func _on_day_changed(day: int) -> void:
 ## Into the bag, as much as fits: what does not is left where it fell. The
 ## refusal is asked before any work starts (`_full`), so this only clips the last
 ## armful - three logs off a tree with two places left in the bag.
+## A find worked off something growing - a yew, a resin pine, flax, obsidian:
+## into the bag, as much as fits, its picture flying up to his hands, and the
+## errand that wants it told.
+func _on_found(find: int, amount: int, prop: Harvestable) -> void:
+	if _bag.give_find(find, amount) <= 0:
+		return
+	if is_instance_valid(prop):
+		Handover.throw(_entities, Errand.icon(find), prop.position, _player.position)
+	_refresh_craft()
+
+
 func _on_gathered(resource: StringName, amount: int) -> void:
 	_bag.add(resource, amount)
 	_show_stock(resource)
@@ -3240,7 +3283,7 @@ func _load(data: Dictionary) -> void:
 	_errands = data.get("errands", {})
 	_errand_done = data.get("errand_done", {})
 	for who: int in _errands:
-		if not _errands[who]["found"]:
+		if not _errands[who]["found"] and not _errands[who].has("wants"):
 			_place_find(who)
 
 	for resource in _bag.carried:

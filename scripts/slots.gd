@@ -98,6 +98,13 @@ func _ready() -> void:
 	_name.text_submitted.connect(func(_text: String) -> void: _buttons[_first()].grab_focus())
 
 
+## The rename box is only in the tree while a name is typed: out of it, it is
+## this node's to free.
+func _exit_tree() -> void:
+	if _editor and not _editor.is_inside_tree():
+		_editor.free()
+
+
 ## Overlays are later siblings, so they hear Escape first: this one closes and
 ## keeps it from the dialog underneath, which stays open.
 func _unhandled_input(event: InputEvent) -> void:

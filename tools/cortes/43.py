@@ -55,9 +55,20 @@ var _was_focused: Control = null
 			_editor.accept_event()
 			_finish_rename(false))
 	# Enter in the name goes on to the list rather than saving somewhere.
+	_name.text_submitted.connect(func(_text: String) -> void: _buttons[_first()].grab_focus())
+
+
+## The rename box is only in the tree while a name is typed: out of it, it is
+## this node's to free.
+func _exit_tree() -> void:
+	if _editor and not _editor.is_inside_tree():
+		_editor.free()
+
 ''',
             '''	_back.pressed.connect(close)
 	# Enter in the name goes on to the list rather than saving somewhere.
+	_name.text_submitted.connect(func(_text: String) -> void: _buttons[_first()].grab_focus())
+
 '''),
         cut('''	if visible and event.is_action_pressed("ui_cancel"):
 		if _renaming != SaveGame.NEW:

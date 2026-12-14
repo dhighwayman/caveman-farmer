@@ -35,6 +35,7 @@ signal work_picked(kind: int)
 @onready var _energy: Control = $Center/Panel/Box/Columns/Who/Energy
 @onready var _close: Button = $Center/Panel/Box/Footer/Close
 @onready var _columns: Control = $Center/Panel/Box/Columns
+@onready var _who: VBoxContainer = $Center/Panel/Box/Columns/Who
 
 ## A mission: a title, the step it is on, and a line per thing it still wants - its icon, how many of it you have and how many it wants, green
 ## once you have enough. A mission is `main.gd`'s to work out (`_missions`);
@@ -54,6 +55,7 @@ var _seed_title: Label
 var _harvest_slots := {}  # Crop kind -> ToolSlot
 var _dish_slots := {}  # Dish kind -> ToolSlot
 var _work_slots := {}  # Work kind -> ToolSlot
+var _find_slots := {}  # Errand kind -> ToolSlot
 var _was_focused: Control = null
 
 
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_build_seeds()
 	_build_harvest()
 	_build_works()
+	_build_finds()
 	_build_missions()
 	_build_tabs()
 
@@ -108,7 +111,8 @@ func close() -> void:
 ## place and there is no point letting the halves drift apart.
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
-		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1) -> void:
+		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1,
+		finds := {}) -> void:
 	_show_missions(missions)
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
@@ -128,6 +132,8 @@ func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		_dish_slots[kind].show_tool(dishes.get(kind, 0), false)
 	for kind in _work_slots:
 		_work_slots[kind].show_tool(works.get(kind, 0), kind == placing)
+	for kind in _find_slots:
+		_find_slots[kind].show_tool(finds.get(kind, 0), false)
 
 
 func _build_missions() -> void:
@@ -284,12 +290,35 @@ func _build_works() -> void:
 			close())
 
 
-func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable) -> Dictionary:
+## What you carry of the errands' finds - the yew, resin, flax and obsidian
+## you gather, and a shell or antlers on your way to whoever asked. Under
+## him, three to a row: the bag's column is already the height of the screen.
+func _build_finds() -> void:
+	_find_slots = _shelf("Hallazgos", Errand.KINDS, Errand.icons(),
+		func(kind: int) -> String: return Errand.KINDS[kind]["name"], _who, FIND_ROW)
+
+
+## How many finds to a row under the portrait.
+const FIND_ROW := 3
+
+
+func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable,
+		into: Container = null, across := 0) -> Dictionary:
+	if into == null:
+		into = _bag
 	var label := Label.new()
 	label.text = title
-	_bag.add_child(label)
-	var shelf := HBoxContainer.new()
-	shelf.add_theme_constant_override("separation", 4)
+	into.add_child(label)
+	var shelf: Container
+	if across > 0:
+		var grid := GridContainer.new()
+		grid.columns = across
+		grid.add_theme_constant_override("v_separation", 4)
+		grid.add_theme_constant_override("h_separation", 4)
+		shelf = grid
+	else:
+		shelf = HBoxContainer.new()
+		shelf.add_theme_constant_override("separation", 4)
 	var slots := {}
 	for kind: int in table:
 		var slot := ToolSlot.new()
@@ -300,5 +329,5 @@ func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable) ->
 		slot.tooltip_text = tip.call(kind)
 		shelf.add_child(slot)
 		slots[kind] = slot
-	_bag.add_child(shelf)
+	into.add_child(shelf)
 	return slots

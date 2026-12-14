@@ -611,7 +611,7 @@ script = ExtResource("1_prop")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_prop_tex")
 hframes = 27
-vframes = 11
+vframes = 15
 offset = Vector2(0, -43)
 ```
 <!-- /código -->

@@ -114,33 +114,33 @@ const ZONES := {
 	BOSQUE: {
 		"name": "el bosque", "ground": FOREST, "lush": 50, "edge": 20, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.TREE: 6, Harvestable.WOOD: 3,
-			Harvestable.BUSH: 2},
+			Harvestable.BUSH: 2, Harvestable.YEW: 1, Harvestable.RESIN: 1},
 		"step": &"paso_hierba", "music": &"bosque",
 	},
 	CANTERA: {
 		"name": "la cantera", "ground": QUARRY, "lush": 45, "edge": 72, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 10, Harvestable.STONE: 6},
+		"fish": 0, "finds": {Harvestable.ORE: 10, Harvestable.STONE: 6, Harvestable.OBSIDIAN: 1},
 		"step": &"paso_piedra", "music": &"piedra",
 	},
 	CUMBRES: {
 		"name": "las cumbres", "ground": SNOWS, "lush": 62, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3},
+		"fish": 0, "finds": {Harvestable.ORE: 5, Harvestable.STONE: 3, Harvestable.RESIN: 2},
 		"step": &"paso_piedra", "music": &"piedra",
 	},
 	PARAMO: {
 		"name": "el páramo", "ground": BADLAND, "lush": 42, "edge": 78, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.ORE: 3, Harvestable.STONE: 1,
-			Harvestable.BUSH: 1},
+			Harvestable.BUSH: 1, Harvestable.OBSIDIAN: 2},
 		"step": &"paso_piedra", "music": &"piedra",
 	},
 	MARISMA: {
 		"name": "la marisma", "ground": MARSHES, "lush": 52, "walk": true, "sow": true,
-		"fish": 0, "finds": {Harvestable.BUSH: 7, Harvestable.WOOD: 2},
+		"fish": 0, "finds": {Harvestable.BUSH: 7, Harvestable.WOOD: 2, Harvestable.FLAX: 2},
 		"step": &"paso_hierba", "music": &"llanura",
 	},
 	CIENAGA: {
 		"name": "la ciénaga", "ground": BOGS, "lush": 50, "walk": true, "sow": false,
-		"fish": 0, "finds": {Harvestable.BUSH: 6},
+		"fish": 0, "finds": {Harvestable.BUSH: 6, Harvestable.FLAX: 3},
 		"step": &"paso_hierba", "music": &"bosque",
 	},
 	PLAYA: {

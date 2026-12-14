@@ -46,6 +46,10 @@ Un detalle: cuando un `LineEdit` tiene el foco, el Esc se lo queda él y nunca
 llega a `_unhandled_input`. Por eso el Esc del cuadro se escucha en su propio
 `gui_input`. Lo marca con `accept_event` para que tampoco cierre la lista.
 
+El cuadro solo está en el árbol mientras escribes. El resto del tiempo nadie
+lo libera por ti, así que `_exit_tree` lo libera a mano: sin eso, Godot avisa
+al salir de que se han perdido objetos (*leaked*).
+
 Y la señal se llama `retitled`, no `renamed`: todo `Node` tiene ya una señal
 `renamed`, la de cambiar el nombre del nodo, y Godot no deja repetirla.
 
@@ -151,6 +155,13 @@ func _ready() -> void:
 			_finish_rename(false))
 	# Enter in the name goes on to the list rather than saving somewhere.
 	_name.text_submitted.connect(func(_text: String) -> void: _buttons[_first()].grab_focus())
+
+
+## The rename box is only in the tree while a name is typed: out of it, it is
+## this node's to free.
+func _exit_tree() -> void:
+	if _editor and not _editor.is_inside_tree():
+		_editor.free()
 
 
 ## Overlays are later siblings, so they hear Escape first: this one closes and

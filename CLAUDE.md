@@ -35,7 +35,9 @@ python3 tools/pixellab.py art_src/pixellab/caveman Walking east south north  # .
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png  # a ground tileset (Godot export)
 python3 tools/pixellab.py objects art_src/pixellab/objects props.png "tree_broadleaf@swaying+tree_broadleaf@shaking+tree_broadleaf@tips" \
     "tree_pine@swaying+tree_pine@shaking+tree_pine@tips" "tree_oak@swaying+tree_oak@shaking+tree_oak@tips" stump_broadleaf logs \
-    "boulder+boulder@shakes&boulder_worn_1&boulder_worn_2&boulder_worn_3" stones "grass@swaying" stubble stump_pine stump_oak  # the props (`&` = same canvas as the piece before)
+    "boulder+boulder@shakes&boulder_worn_1&boulder_worn_2&boulder_worn_3" stones "grass@swaying" stubble stump_pine stump_oak \
+    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@swaying+tree_resin@shaking" "flax@swaying" \
+    "obsidian+obsidian@shakes&obsidian_worn_1&obsidian_worn_2&obsidian_worn_3"  # the props (`&` = same canvas as the piece before; 15 rows, `prop.tscn`'s vframes)
 P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_src/pixellab/objects decor.png \
     plain_cluster_of_small_white_daisies@swaying plain_cluster_of_small_white_daisies_2@swaying \
     plain_cluster_of_small_white_daisies_3@swaying plain_cluster_of_small_white_daisies_4@swaying \
@@ -169,7 +171,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-43, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-44, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -242,7 +244,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 
 | Table | Holds |
 | --- | --- |
-| `Harvestable.KINDS` | the seven props: hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
+| `Harvestable.KINDS` | the thirteen props (the last six the errands' finds that grow: yew, resin pine and the pine `BLED` of it, flax and `PICKED_FLAX`, obsidian - `find` hands over an `Errand` kind through `found`, `like` is the kind a tool takes it for): hits, energy, action, yield, what it becomes, whether it blocks, which `LOOKS` rows it is drawn as (`LOOKS` also has `worn`: stills a rock wears down through) |
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the six tools (the spear last): cost, durability, harvestable helped, gesture, and its pictogram (`sign`); `Toolkit.YIELD` multiplies each helped blow's yield; `Toolkit.MASTERS` is each teacher's better version (price in materials and errand `finds`, `does`, icon) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
@@ -254,7 +256,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
 | `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence's look (`across`) follows its neighbours |
-| `Errand.KINDS` | the seven finds villagers send you for: name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
+| `Errand.KINDS` | the seven finds villagers send you for (four also `grows` as a `Harvestable` kind: their errand places nothing, wants `wants` from `Bag.finds` - `_errand_ready` - and `spot` points at one growing): name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
 

@@ -96,6 +96,24 @@ la fila; `@palabra` coge la animación cuyo nombre contiene esa palabra. El scri
 alinea cada pieza sobre su base y dice el `offset` que hay que poner al
 `Sprite2D` (o la `BASE` si el nodo se dibuja él solo).
 
+Los cuatro hallazgos que crecen (lección 44) son los mismos objetos que ya
+pintaban los encargos, animados como los árboles y la roca: el tejo con
+`swaying`, `shaking` y `tips`; el pino resinero con `swaying` y `shaking`; el
+lino con `swaying`; y la obsidiana con `shakes` y tres estados de desgaste
+(`create_object_state`: «agrietada», «partida», «un montón de esquirlas»). Son
+cuatro filas más al final de `props.png`, así que las once de antes salen
+idénticas:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects props.png ... \
+    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@swaying+tree_resin@shaking" \
+    "flax@swaying" "obsidian+obsidian@shakes&obsidian_worn_1&obsidian_worn_2&obsidian_worn_3"
+```
+
+La valla, el cartel y el banco de Ruma se pidieron otra vez en un lienzo de
+48 px, con cuerdas y sombreado como el resto. Un primer intento a 64 px
+quedaba bonito pero demasiado grande: un tramo de valla ocupaba dos celdas.
+
 Las habitaciones son `create_room` de PixelLab: una pintura de 256×256 con
 paredes, suelo y muebles. Como la pintura no sabe qué se puede atravesar, los pies
 de los muebles se marcan a mano en `Interior.ROOMS`.
