@@ -1820,9 +1820,10 @@ jumped two pixels every time he turned between a side and a diagonal.
 
 ## The pointer
 
-The mouse pointer is the spear pictogram (`Cursor`, put on once by the splash
-screen, since a cursor outlives scenes), flipped to point up-left, its flint the
-hot spot. A custom cursor is drawn in screen pixels, not the viewport's, so it
+The mouse pointer is a PixelLab flint arrowhead on a stub of shaft
+(`assets/ui/cursor.png`; `Cursor`, put on once by the splash screen, since a
+cursor outlives scenes), pointing up-left, its tip the hot spot. The spear
+pictogram was tried first and was too much: a whole weapon on the mouse. A custom cursor is drawn in screen pixels, not the viewport's, so it
 is blown up by a whole factor of the window's height over 540 - half the game's
 own, because at full scale a 28-pixel spear is a twentieth of the screen - and
 again on `size_changed`.
@@ -1830,3 +1831,22 @@ again on `size_changed`.
 The meat icon is the PixelLab `meat` pictogram again (`share_icons.gd`):
 `make_icons.py` no longer draws a haunch, because rerunning it had silently put
 its hand-drawn one back over the pictogram.
+
+## Villagers only strike at their work
+
+A villager sent to work (`Village._work_spot`) used to go to the routine's
+place and swing at whatever was in front of them when nothing of their trade
+was near - Tarsa picking at bare ground once the rocks by her quarry were gone.
+Now a trade that aims at something (`props` or `water`; the hunter's does not)
+strolls round the place instead, and on arriving, and before every blow, they
+check they got where they meant to (a path can end short at `DETOUR`) and that
+it is still there (`Village._works_at`, bound into `Villager.works_at`); if
+not, they set off for another, and after `TRIES` they give it up until the
+next part of the day.
+
+## The stores in the inventory
+
+The inventory's bag column used to show `Bag.stock()`, bag and stores summed,
+so twenty logs on the carpentry's heap read as twenty logs on your back. It
+shows `Bag.carried` now, and what is kept in a store after each count, dimmer
+and only when there is some ("+23 en almacén").

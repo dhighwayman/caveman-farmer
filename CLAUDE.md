@@ -174,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-46, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-47, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -313,7 +313,7 @@ and `Folk.column` otherwise, so moving someone over is writing their `.yarn`
 and deleting their columns (`says` too). So far: Urko. The course adds it in
 lesson 38, and both course builds copy `addons/` in like the art.
 
-**The mouse pointer** is the spear glyph, flipped (`Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
+**The mouse pointer** is a PixelLab flint arrowhead (`assets/ui/cursor.png`, `pixellab.py objects ... ui/cursor.png cursor`; `Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
 `tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a
@@ -836,6 +836,8 @@ is what makes them read as a massif - the tileset alone looked like paving.
 - User-facing text is **Spanish**; code, comments and `README.md` are **English**.
 - Comments explain *why*, at the density of the surrounding files — load-bearing
   decisions get a sentence, obvious code gets nothing.
+
+**Villagers work only at their trade**: `Village._works_at` (bound as `Villager.works_at`) is checked on arrival and before each blow; no spot near means a stroll (`STROLL`), `TRIES` misses give up till the next phase. The inventory's bag column is `Bag.carried`, with each material's store after it (`CraftMenu._kept`).
 
 **Ruma's works.** Ruma builds a workshop (`House.INVENTOR`) after teaching the
 fire, and once it is up his bench (`Bench`, rows keyed `Work.ROW + kind` past

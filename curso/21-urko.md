@@ -471,11 +471,13 @@ const LEAN_TIME := 0.18
 
 const STOP_PAUSE := Vector2(2.0, 5.0)
 
-## Their trade (`Folk.KINDS`' `works`), and the two things about it only the
+## Their trade (`Folk.KINDS`' `works`), and the three things about it only the
 ## village can answer: where to work, given the routine's place - `[stand,
-## face]`, or empty for anywhere there - and where what they bring home goes.
+## face]`, or empty for anywhere there - whether a cell is still something of
+## their trade, and where what they bring home goes.
 var trade := {}
 var find_work := Callable()
+var works_at := Callable()
 var drop_at := Vector2.ZERO
 
 ## How far a trip to work has got, how many blows it has left, the cell they
@@ -483,6 +485,14 @@ var drop_at := Vector2.ZERO
 var _job := IDLE
 var _beats := 0
 var _facing_cell := Vector2i.ZERO
+## Where they meant to stand to work, and how many spots they have set out for
+## and found no work at since they last did any.
+var _work_from := Vector2i.ZERO
+var _tries := 0
+## How many of those before they give up on work until the next part of the day.
+const TRIES := 3
+## How far they stroll round the place instead.
+const STROLL := 2
 
 ## The legs of a trip to work: not on one, on the way out, at it, on the way
 ## home with a load, and the breather at the door before setting out again.
@@ -510,6 +520,7 @@ func follow(plan: Dictionary, working: bool) -> void:
 	_paused = false
 	_indoors(false)
 	_does = plan["does"]
+	_tries = 0
 	_looks_at = plan.get("face", _cell)
 	_stops.assign(plan["stops"])
 	_stop = 0
@@ -551,11 +562,20 @@ func _round() -> void:
 func _work() -> void:
 	match _job:
 		GOING:
+			if not _at_work():
+				_to_work()
+				return
+			_tries = 0
 			_face(Player.heading_of(Vector2(_facing_cell - _cell)))
 			_job = WORKING
 			_beats = BEATS
 			_rest = BEAT
 		WORKING:
+			if _beats > 0 and not _at_work():
+				# Gone from under them: off to the next, as if they had not set out.
+				_job = IDLE
+				_rest = BEAT
+				return
 			if _beats > 0:
 				_beats -= 1
 				_blow(_beats == 0)
@@ -581,11 +601,32 @@ func _work() -> void:
 func _to_work() -> void:
 	var place: Vector2i = _stops[0] if not _stops.is_empty() else anchor
 	var spot: Array = find_work.call(place) if find_work.is_valid() else []
+	if (spot.is_empty() and _aims()) or _tries >= TRIES:
+		# Nothing of their trade left near, or none they can get to: no blows
+		# at thin air, a stroll round the place instead.
+		go(place, STROLL)
+		return
+	_tries += 1
 	if spot.is_empty():
 		spot = [place, place + Vector2i(randi_range(-1, 1), 1)]
+	_work_from = spot[0]
 	_facing_cell = spot[1]
 	_job = GOING
 	_head_to(spot[0])
+
+
+## Whether their work is at a thing - a rock, a tree, water - rather than
+## anywhere, like the hunter's.
+func _aims() -> bool:
+	return trade.has("props") or trade.has("water")
+
+
+## Whether they are where they set out to stand and what they came for is still
+## there in front of them. A path can end short (`DETOUR`), and you may have
+## picked the rock clean on their way.
+func _at_work() -> bool:
+	return not _aims() or not works_at.is_valid() \
+		or (_cell == _work_from and works_at.call(_facing_cell))
 
 
 ## One blow at the work: they lean into it and something flies off it.
@@ -1141,13 +1182,11 @@ func _spot_of(who: int, phase: int) -> Dictionary:
 ## of their trade, picked at random so it is not always the same tree - `[stand,
 ## face]` - or empty if there is nothing of it there.
 func _work_spot(place: Vector2i, who: int) -> Array:
-	var trade: Dictionary = Folk.KINDS[who]["works"]
 	var found := []
 	for y in range(-WORK_LOOKS, WORK_LOOKS + 1):
 		for x in range(-WORK_LOOKS, WORK_LOOKS + 1):
 			var cell := place + Vector2i(x, y)
-			var fits: bool = kind_at.call(cell) in trade.get("props", [])
-			if not fits:
+			if not _works_at(cell, who):
 				continue
 			for side: Vector2i in World.SIDES:
 				if open.call(cell + side):
@@ -1158,6 +1197,14 @@ func _work_spot(place: Vector2i, who: int) -> Array:
 	found.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0].distance_squared_to(place) < b[0].distance_squared_to(place))
 	return found[randi() % mini(found.size(), 4)]
+
+
+## Whether `cell` is something of `who`'s trade to work at: water for a fisher,
+## one of their `props` for the rest - still, since a rock you picked clean is
+## gone from under the blows of someone who set out for it.
+func _works_at(cell: Vector2i, who: int) -> bool:
+	var trade: Dictionary = Folk.KINDS[who]["works"]
+	return kind_at.call(cell) in trade.get("props", [])
 
 
 func ahead(indoors: bool) -> Villager:
@@ -1190,6 +1237,7 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 	if walks and row.has("works"):
 		person.trade = row["works"]
 		person.find_work = _work_spot.bind(who)
+		person.works_at = _works_at.bind(who)
 		# What they bring home goes into their building, or onto the hearth for
 		# one who has none.
 		person.drop_at = Grid.cell_to_world(row["site"]) + House.PLAN.get_center() \

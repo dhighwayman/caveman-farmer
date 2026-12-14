@@ -150,14 +150,11 @@ func _spot_of(who: int, phase: int) -> Dictionary:
 ## of their trade, picked at random so it is not always the same tree - `[stand,
 ## face]` - or empty if there is nothing of it there.
 func _work_spot(place: Vector2i, who: int) -> Array:
-	var trade: Dictionary = Folk.KINDS[who]["works"]
 	var found := []
 	for y in range(-WORK_LOOKS, WORK_LOOKS + 1):
 		for x in range(-WORK_LOOKS, WORK_LOOKS + 1):
 			var cell := place + Vector2i(x, y)
-			var fits: bool = World.watery(cell) if trade.get("water", false) \
-				else kind_at.call(cell) in trade.get("props", [])
-			if not fits:
+			if not _works_at(cell, who):
 				continue
 			for side: Vector2i in World.SIDES:
 				if open.call(cell + side) and not World.watery(cell + side):
@@ -168,6 +165,15 @@ func _work_spot(place: Vector2i, who: int) -> Array:
 	found.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0].distance_squared_to(place) < b[0].distance_squared_to(place))
 	return found[randi() % mini(found.size(), 4)]
+
+
+## Whether `cell` is something of `who`'s trade to work at: water for a fisher,
+## one of their `props` for the rest - still, since a rock you picked clean is
+## gone from under the blows of someone who set out for it.
+func _works_at(cell: Vector2i, who: int) -> bool:
+	var trade: Dictionary = Folk.KINDS[who]["works"]
+	return World.watery(cell) if trade.get("water", false) \
+		else kind_at.call(cell) in trade.get("props", [])
 
 
 ## Every frame you are outdoors. Somebody you said hello to forgets it once you
@@ -301,6 +307,7 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 	if walks and row.has("works"):
 		person.trade = row["works"]
 		person.find_work = _work_spot.bind(who)
+		person.works_at = _works_at.bind(who)
 		# What they bring home goes into their building, or onto the hearth for
 		# one who has none.
 		person.drop_at = Grid.cell_to_world(row["site"]) + House.PLAN.get_center() \

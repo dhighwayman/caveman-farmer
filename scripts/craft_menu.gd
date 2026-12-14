@@ -56,6 +56,12 @@ var _harvest_slots := {}  # Crop kind -> ToolSlot
 var _dish_slots := {}  # Dish kind -> ToolSlot
 var _work_slots := {}  # Work kind -> ToolSlot
 var _find_slots := {}  # Errand kind -> ToolSlot
+## Material -> a label after its count: how much of it is kept in a store.
+## The bag column is what is on your back; what you have put away is yours too
+## and every price can take it, but it is not in the bag, so it is said apart,
+## dimmer, and only when there is some.
+var _kept := {}
+const KEPT := Color(0.72, 0.66, 0.55)
 var _was_focused: Control = null
 
 
@@ -63,6 +69,12 @@ func _ready() -> void:
 	visible = false
 	_close.pressed.connect(close)
 	_tools.tool_picked.connect(tool_picked.emit)
+	for resource: StringName in _counts:
+		var kept := Label.new()
+		kept.add_theme_color_override("font_color", KEPT)
+		kept.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_counts[resource].get_parent().add_child(kept)
+		_kept[resource] = kept
 	_build_seeds()
 	_build_harvest()
 	_build_works()
@@ -112,10 +124,12 @@ func close() -> void:
 func show_state(carried: Dictionary, tools: Dictionary, held: int,
 		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
 		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1,
-		finds := {}) -> void:
+		finds := {}, stored := {}) -> void:
 	_show_missions(missions)
 	for resource in _counts:
 		_counts[resource].text = str(carried[resource])
+		var kept: int = stored.get(resource, 0)
+		_kept[resource].text = "+%d en almacén" % kept if kept > 0 else ""
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)

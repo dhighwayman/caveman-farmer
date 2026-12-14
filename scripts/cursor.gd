@@ -1,17 +1,18 @@
 class_name Cursor
 extends RefCounted
 
-## The mouse pointer: the spear's pictogram (`Bubble.GLYPHS`), turned to point up
-## and to the left like any pointer, its flint tip the hot spot. PixelLab's art
+## The mouse pointer: a knapped flint arrowhead on a stub of shaft, pointing up
+## and to the left like any pointer, its tip the hot spot. PixelLab's art
 ## rather than the system's arrow, which is the one thing on screen that would
 ## otherwise not belong to the game.
 ##
 ## A custom cursor is drawn in the screen's pixels, not the game's: the viewport
 ## is scaled up to the window but the cursor is not. So it is blown up here by
 ## half the same factor, and again whenever the window changes size. Half,
-## because at the game's own scale the spear is a twentieth of the screen high,
+## because at the game's own scale it would be a twentieth of the screen high,
 ## far bigger than any pointer; a whole factor still, so its pixels stay square.
 
+const PICTURE := "res://assets/ui/cursor.png"
 ## The window height the game is drawn for, as in project.godot.
 const HEIGHT := 540.0
 ## The most a cursor image may measure, Godot's limit.
@@ -26,17 +27,14 @@ static func wear(tree: SceneTree) -> void:
 
 
 static func _fit() -> void:
-	var sheet: Image = load("res://assets/ui/glyphs.png").get_image()
-	var at := Vector2i(Bubble.GLYPHS.find(&"spear") * int(Bubble.GLYPH.x), 0)
-	var spear := sheet.get_region(Rect2i(at, Vector2i(Bubble.GLYPH)))
-	spear = spear.get_region(spear.get_used_rect())
-	spear.flip_x()
+	var head: Image = (load(PICTURE) as Texture2D).get_image()
+	head = head.get_region(head.get_used_rect())
 	var scale := maxi(1, floori(DisplayServer.window_get_size().y / HEIGHT / 2.0))
-	scale = mini(scale, LARGEST / maxi(spear.get_width(), spear.get_height()))
-	var tip := _tip(spear) * scale
-	spear.resize(spear.get_width() * scale, spear.get_height() * scale,
+	scale = mini(scale, LARGEST / maxi(head.get_width(), head.get_height()))
+	var tip := _tip(head) * scale
+	head.resize(head.get_width() * scale, head.get_height() * scale,
 		Image.INTERPOLATE_NEAREST)
-	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(spear),
+	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(head),
 		Input.CURSOR_ARROW, tip)
 
 

@@ -37,13 +37,14 @@ CUTS = {
     ],
     "scripts/village.gd": [
         drop("var host", "func welcome", "func dismiss", "const WORK_LOOKS", "var kind_at",
-             "func works", "func _work_spot"),
+             "func works", "func _work_spot", "func _works_at"),
         regex(r", works\(who\)\)", ")", 3),
         cut('''
 	var row: Dictionary = Folk.KINDS[who]
 	if walks and row.has("works"):
 		person.trade = row["works"]
 		person.find_work = _work_spot.bind(who)
+		person.works_at = _works_at.bind(who)
 		# What they bring home goes into their building, or onto the hearth for
 		# one who has none.
 		person.drop_at = Grid.cell_to_world(row["site"]) + House.PLAN.get_center() \\
@@ -61,7 +62,10 @@ func ahead(indoors: bool) -> Villager:'''),
              "var drop_at", "var _job", "var _beats", "var _facing_cell",
              "const IDLE", "const GOING", "const WORKING", "const HOMING", "const RESTING",
              "const BEATS", "const BEAT", "const DOOR_PAUSE", "const AWAY",
-             "func _work", "func _to_work", "func _blow", "func _carry"),
+             "func _work", "func _to_work", "func _blow", "func _carry",
+             "var works_at", "var _work_from", "var _tries", "const TRIES", "const STROLL",
+             "func _aims", "func _at_work"),
+        lines("	_tries = 0"),
         cut('''		"trabajar":
 			_work()
 '''),

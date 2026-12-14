@@ -162,6 +162,15 @@ python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
     "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat"
 ```
 
+## El puntero
+
+Una punta de flecha de pedernal, un objeto de una dirección a 32 px (se eligió
+uno de los candidatos), recortado como los demás objetos:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/cursor.png cursor
+```
+
 ## Lo que está dibujado a mano
 
 Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpiar:

@@ -100,9 +100,9 @@ const GAIN'''),
         lines("	shoals.show_spots(spots)"),
     ],
     "scripts/village.gd": [
-        cut('''			var fits: bool = World.watery(cell) if trade.get("water", false) \\
-				else kind_at.call(cell) in trade.get("props", [])''',
-            '''			var fits: bool = kind_at.call(cell) in trade.get("props", [])'''),
+        cut('''	return World.watery(cell) if trade.get("water", false) \\
+		else kind_at.call(cell) in trade.get("props", [])''',
+            '''	return kind_at.call(cell) in trade.get("props", [])'''),
         cut("				if open.call(cell + side) and not World.watery(cell + side):",
             "				if open.call(cell + side):"),
     ],

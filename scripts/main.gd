@@ -2729,9 +2729,10 @@ func _show_tools() -> void:
 
 func _refresh_craft() -> void:
 	var missions := _missions()
-	_craft.show_state(_bag.stock(), _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
+	_craft.show_state(_bag.carried, _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
 		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
-		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds)
+		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds,
+		_bag.stored)
 	_hud.show_mission(_tracked_mission(missions))
 
 
