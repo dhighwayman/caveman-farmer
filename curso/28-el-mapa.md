@@ -217,11 +217,13 @@ const HEADER := 18.0
 
 ## The mission's mark: a ring that breathes round where it is, in the gold the
 ## inventory and the HUD name missions in, or an arrow at the window's edge
-## pointing the way when it is off it.
+## pointing the way when it is off it. The arrow has a shaft and a barbed head:
+## a bare triangle is the same shape as half the map's relief and read as a
+## mark, not a way.
 const GOAL := Color(0.98, 0.82, 0.36)
 const GOAL_RING := 7.0
 const GOAL_BREATH := 3.0
-const GOAL_ARROW := 6.0
+const GOAL_ARROW := 7.0
 
 ## How fast he breathes on the map, in radians a second. The marker used to blink
 ## for the same reason the player breathes: with this much detail drawn behind
@@ -514,11 +516,17 @@ static func draw_goal(canvas: CanvasItem, at: Vector2, window: Rect2, time: floa
 	var half := window.size * 0.5 - Vector2.ONE * (GOAL_ARROW + 3.0)
 	var reach := minf(half.x / maxf(absf(toward.x), 0.001), half.y / maxf(absf(toward.y), 0.001))
 	var tip := middle + toward * (reach + breath * 0.5)
-	var side := toward.orthogonal() * GOAL_ARROW * 0.7
-	var back := tip - toward * GOAL_ARROW * 1.4
-	var arrow := PackedVector2Array([tip, back + side, back - side])
+	var across := toward.orthogonal() * GOAL_ARROW
+	var at_back := func(back: float, wide: float) -> Vector2:
+		return tip - toward * GOAL_ARROW * back + across * wide
+	var arrow := PackedVector2Array([tip, at_back.call(1.4, 1.0), at_back.call(1.0, 0.35),
+		at_back.call(2.6, 0.35), at_back.call(2.6, -0.35), at_back.call(1.0, -0.35),
+		at_back.call(1.4, -1.0)])
+	# The outline is the arrow grown a pixel, not a thick line round it: a line
+	# spikes out at the barbs' sharp corners.
+	for rim in Geometry2D.offset_polygon(arrow, 1.0, Geometry2D.JOIN_ROUND):
+		canvas.draw_colored_polygon(rim, OUTLINE)
 	canvas.draw_colored_polygon(arrow, GOAL)
-	canvas.draw_polyline(arrow + PackedVector2Array([tip]), OUTLINE, 1.0)
 
 
 ## A fire as a picture for `draw_building`: its burning frame, standing where

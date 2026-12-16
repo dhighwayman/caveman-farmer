@@ -292,11 +292,14 @@ def layer(rows, boxed, folders, target, directions):
     re-cut, and its sheet's offset is what this one's is worked out from.
 
     Except where the sheet in the game is not the export any more: six of the
-    eight bare-handed rows of `player_walk.png` stand two pixels lower than the
-    same rows cut from today's export (they were cut when those headings had a
-    smaller canvas). So each heading is moved by however far the game's sheet
-    has its head from the export's, measured, frame by frame, on the target's
-    neighbour `player_walk.png` - the walk the layer is worn over."""
+    eight bare-handed rows of `player_walk.png` stand two pixels lower and two
+    to the right of the same rows cut from today's export (they were cut when
+    those headings had a smaller canvas). So each heading is moved by however
+    far the game's sheet has him from the export's, measured, frame by frame,
+    on the target's neighbour `player_walk.png` - the walk the layer is worn
+    over - as the shift that lays the most of one figure on the other. It used
+    to be only the top of his head, which found the drop and missed the step
+    sideways, and the sack hung two pixels off his back."""
     worn = []
     for folder in folders.split(","):
         for d in directions:
@@ -311,16 +314,13 @@ def layer(rows, boxed, folders, target, directions):
     _, _, game = decode_png(os.path.join(ASSETS, "player_walk.png"))
     ours = cut(both[:len(directions)], body)
     for r, d in enumerate(directions):
-        drop = [_head(game, r, c, body) - _head(ours, r, c, body)
-                for c in range(len(worn[r]))]
-        dy = max(set(drop), key=drop.count)
-        if not dy:
+        moves = [_shift(game, ours, r, c, body) for c in range(len(worn[r]))]
+        dx, dy = max(set(moves), key=moves.count)
+        if not (dx or dy):
             continue
-        print("%s: %+d px, como la hoja del juego" % (d, dy))
+        print("%s: %+d, %+d px, como la hoja del juego" % (d, dx, dy))
         for row in range(r, len(worn), len(directions)):
-            empty = [(0, 0, 0, 0)] * len(worn[row][0][0])
-            worn[row] = [[empty] * dy + f[:-dy] if dy > 0 else f[-dy:] + [empty] * -dy
-                         for f in worn[row]]
+            worn[row] = [_moved(f, dx, dy) for f in worn[row]]
     own = box_of(worn)
     write_png(os.path.join(ASSETS, target), cut(worn, own))
     shift = own[1] + own[3] // 2 - (body[1] + body[3] // 2)
@@ -328,14 +328,32 @@ def layer(rows, boxed, folders, target, directions):
           % (own[2], own[3], len(worn), -body[3] // 2 + shift))
 
 
-def _head(sheet_pixels, row, column, box):
-    """The first opaque line of one cell of a sheet cut with `box`."""
+def _shift(game, ours, row, column, box, reach=3):
+    """How far one cell of `ours` has to move to lie on the same cell of `game`:
+    the (dx, dy) within `reach` that lays the most opaque pixels on opaque ones."""
     _, _, w, h = box
-    for y in range(h):
-        line = sheet_pixels[row * h + y][column * w:(column + 1) * w]
-        if any(px[3] >= ALPHA_CUT for px in line):
-            return y
-    return h
+
+    def figure(pixels):
+        return {(x, y) for y in range(h) for x in range(w)
+                if pixels[row * h + y][column * w + x][3] >= ALPHA_CUT}
+    theirs, mine = figure(game), figure(ours)
+    moves = [(dx, dy) for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1)]
+    # Ties go to the smallest move, so a figure that already fits stays put.
+    moves.sort(key=lambda m: abs(m[0]) + abs(m[1]))
+    return max(moves, key=lambda m: len({(x + m[0], y + m[1]) for x, y in mine} & theirs))
+
+
+def _moved(frame, dx, dy):
+    """A frame moved right `dx` and down `dy` pixels on its own canvas."""
+    width = len(frame[0])
+    empty = (0, 0, 0, 0)
+    lines = [[empty] * width] * dy + frame[:-dy] if dy > 0 else \
+        frame[-dy:] + [[empty] * width] * -dy if dy < 0 else frame
+    if dx > 0:
+        return [[empty] * dx + line[:-dx] for line in lines]
+    if dx < 0:
+        return [line[-dx:] + [empty] * -dx for line in lines]
+    return lines
 
 
 ## The Godot blob layout## The Godot blob layout: twelve tiles by four, each this many pixels square.
