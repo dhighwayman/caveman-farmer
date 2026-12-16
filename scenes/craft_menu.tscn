@@ -86,9 +86,11 @@ theme_override_constants/separation = 4
 layout_mode = 2
 text = "Mochila"
 
-[node name="Counters" type="VBoxContainer" parent="Center/Panel/Box/Columns/Bag"]
+[node name="Counters" type="GridContainer" parent="Center/Panel/Box/Columns/Bag"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 3
+columns = 2
 
 [node name="Wood" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
 layout_mode = 2
