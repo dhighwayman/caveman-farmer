@@ -2626,10 +2626,12 @@ func _storable() -> Array:
 		return _bag.has_for(keeps))
 
 
-## How much a building's store holds, everything it keeps together.
-func _heap_of(building: House) -> int:
-	return (building.row()["stores"] as Array).reduce(
-		func(sum: int, keeps: StringName) -> int: return sum + _bag.kept(keeps), 0)
+## How much a building's store holds of each thing it keeps, for its heaps.
+func _heap_of(building: House) -> Dictionary:
+	var out := {}
+	for keeps: StringName in building.row()["stores"]:
+		out[keeps] = _bag.kept(keeps)
+	return out
 
 
 ## The action key in a room: the store, if you are at it with something for it -

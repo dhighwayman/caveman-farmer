@@ -82,7 +82,7 @@ python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
     east south-east south south-west west north-west north north-east   # a villager, same canvas, same rows
 python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east south-east south south-west west north-west north north-east  # Brak, the cook
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
-# ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five are in curso/apendice-arte.md
+# ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five, and the `piles`, are in curso/apendice-arte.md
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
 python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works (fence, sign, bench redrawn at 48 with rope lashings, 2026-12)
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
@@ -174,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-49, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-50, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -504,7 +504,10 @@ whenever the key would put something on it, and spend like the bag everywhere, b
 included. A store's heap is drawn as full as it is (`Interior.fill`, from
 `main.gd`'s `_heap_of` -> `Bag.kept`): `heap` is that corner of the room at
 `HEAP_LEVELS` (bare, a little, full from `Bag.CARRY`), laid over the picture at
-`heap_at`, the new level dropping in.
+`heap_at`, the new level dropping in. A store of several things has a heap each
+(lesson 50): `heap` is the first of `stores`, `piles` the rest (material -> `art`, `at`;
+a patch of bare floor inpainted, its bare level the room; also in `blocks`), `Interior.heaps()`
+lists them, `fill` takes material -> amount (`main.gd`'s `_heap_of`).
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it

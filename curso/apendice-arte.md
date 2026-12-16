@@ -154,6 +154,16 @@ $P assets/interior/smokehouse.png interior/smokehouse_store.png 56,32,168,48 smo
 $P assets/interior/hut.png interior/cantina_store.png 128,28,72,56 room hut_half hut_full
 ```
 
+Los almacenes que guardan dos cosas tienen un segundo montón (lección 50): un
+trozo de suelo vacío al lado, recortado con algo de margen (96x96) y repintado
+dentro del corte con un poco y con mucho; el vacío es la habitación:
+
+```
+$P assets/interior/carpentry.png interior/carpentry_oak.png 60,112,44,56 room carpentry_oak_half carpentry_oak_full
+$P assets/interior/stoneyard.png interior/stoneyard_obsidian.png 132,60,44,48 room stoneyard_obsidian_half stoneyard_obsidian_full
+$P assets/interior/granary.png interior/granary_herb.png 72,156,48,48 room granary_herb_half granary_herb_full
+```
+
 Los pictogramas de los bocadillos son objetos pedidos con dos pictogramas ya hechos
 como referencia de estilo, para que todos parezcan pintados en la misma pared:
 

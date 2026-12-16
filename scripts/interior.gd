@@ -65,6 +65,12 @@ const WALLS := [
 ## (`pixellab.py stores`), laid over the picture at `heap_at`. The bare and
 ## the little are PixelLab inpaintings of the corner, because the room was
 ## painted with its store full (the cantina's with its pots bare).
+##
+## A store that keeps more than one thing shows each: `heap` is the first of its
+## building's `stores`, and `piles` the rest, material -> its picture (`art`, at
+## the same three levels) and where it goes (`at`), a patch of bare floor beside
+## the heap with the pile inpainted on it - so its bare level is the room
+## itself. The pile's patch is furniture too, in `blocks`.
 const ROOMS := {
 	House.HOME: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
@@ -72,19 +78,27 @@ const ROOMS := {
 		"store": Rect2(), "master": Vector2.ZERO, "hearth": Vector2(128, 145)},
 	House.WORKSHOP: {"picture": preload("res://assets/interior/carpentry.png"),
 		"blocks": [Rect2(90, 64, 76, 24), Rect2(16, 96, 40, 68),
-			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22)],
+			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(64, 128, 36, 36)],
 		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF,
-		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76)},
+		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76),
+		"piles": {&"oak": {"art": preload("res://assets/interior/carpentry_oak.png"),
+			"at": Vector2(60, 112)}}},
 	House.STONEYARD: {"picture": preload("res://assets/interior/stoneyard.png"),
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
-			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22)],
+			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22),
+			Rect2(138, 72, 32, 28)],
 		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF,
-		"heap": preload("res://assets/interior/stoneyard_store.png"), "heap_at": Vector2(160, 36)},
+		"heap": preload("res://assets/interior/stoneyard_store.png"), "heap_at": Vector2(160, 36),
+		"piles": {&"obsidian": {"art": preload("res://assets/interior/stoneyard_obsidian.png"),
+			"at": Vector2(132, 60)}}},
 	House.GRANARY: {"picture": preload("res://assets/interior/granary.png"),
 		"blocks": [Rect2(18, 62, 52, 28), Rect2(16, 132, 54, 40), Rect2(108, 60, 54, 16),
-			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74)],
+			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74),
+			Rect2(78, 168, 36, 30)],
 		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF,
-		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36)},
+		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36),
+		"piles": {&"herb": {"art": preload("res://assets/interior/granary_herb.png"),
+			"at": Vector2(72, 156)}}},
 	House.FISHERY: {"picture": preload("res://assets/interior/fishery.png"),
 		"blocks": [Rect2(16, 110, 32, 84), Rect2(102, 140, 56, 26), Rect2(20, 80, 64, 10),
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
@@ -160,10 +174,10 @@ var store_lit := false:
 			store_lit = value
 			queue_redraw()
 
-## How full the heap looks: an index into `heap`'s levels, and the one it is
-## turning from, faded out as `_settle` goes from 0 to 1.
-var _level := -1
-var _was := -1
+## How full each heap looks, material -> an index into its picture's levels,
+## and the ones they are turning from, faded out as `_settle` goes from 0 to 1.
+var _level := {}
+var _was := {}
 var _settle := 1.0:
 	set(value):
 		_settle = value
@@ -237,23 +251,38 @@ func store_rect() -> Rect2:
 	return Rect2(position + store.position, store.size)
 
 
-## Shows the heap as full as `amount` is: bare at nothing, piled up from a
-## bag's worth (`Bag.CARRY`), a little in between. `settle` drops the new heap
-## in, for something just put away; without it, as when you walk in, it is
-## simply there.
-func fill(amount: int, settle := true) -> void:
-	if not ROOMS[kind].has("heap"):
+## Shows each heap as full as `amounts` (material -> how many) says: bare at
+## nothing, piled up from a bag's worth (`Bag.CARRY`), a little in between.
+## `settle` drops what changed in, for something just put away; without it, as
+## when you walk in, it is simply there.
+func fill(amounts: Dictionary, settle := true) -> void:
+	var was := {}
+	for keeps: StringName in heaps():
+		var amount: int = amounts.get(keeps, 0)
+		var level := 0 if amount <= 0 else (HEAP_LEVELS - 1 if amount >= Bag.CARRY else 1)
+		if level != _level.get(keeps, -1):
+			was[keeps] = _level.get(keeps, -1) if settle else -1
+			_level[keeps] = level
+	if was.is_empty():
 		return
-	var level := 0 if amount <= 0 else (HEAP_LEVELS - 1 if amount >= Bag.CARRY else 1)
-	if level == _level:
-		return
-	_was = _level if settle else -1
-	_level = level
-	_settle = 0.0 if settle and _was >= 0 else 1.0
+	_was = was
+	_settle = 0.0 if settle and was.values().any(func(level: int) -> bool: return level >= 0) \
+		else 1.0
 	if _settle < 1.0:
 		create_tween().tween_property(self, "_settle", 1.0, SETTLE) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	queue_redraw()
+
+
+## The heaps of this room, material -> its picture and where it goes: the main
+## one, for the first thing its building stores, and its `piles`.
+func heaps() -> Dictionary:
+	if not ROOMS[kind].has("heap"):
+		return {}
+	var out := {(House.KINDS[kind]["stores"] as Array)[0]:
+		{"art": ROOMS[kind]["heap"], "at": ROOMS[kind]["heap_at"]}}
+	out.merge(ROOMS[kind].get("piles", {}))
+	return out
 
 
 ## Whether he is close enough to the store to put something in it.
@@ -303,18 +332,28 @@ func _draw() -> void:
 	draw_rect(Rect2(-room * 4.0, room * 9.0), OUTSIDE)
 	draw_texture(picture, Vector2.ZERO)
 	var store: Rect2 = ROOMS[kind]["store"]
-	if _level >= 0:
-		var heap: Texture2D = ROOMS[kind]["heap"]
-		var at: Vector2 = ROOMS[kind]["heap_at"]
+	var heaps := heaps()
+	for keeps: StringName in heaps:
+		if not _level.has(keeps):
+			continue
+		var heap: Texture2D = heaps[keeps]["art"]
+		var at: Vector2 = heaps[keeps]["at"]
 		var size := Vector2(heap.get_width() / float(HEAP_LEVELS), heap.get_height())
-		if _was >= 0 and _settle < 1.0:
-			draw_texture_rect_region(heap, Rect2(at, size), Rect2(Vector2(size.x * _was, 0), size))
-		draw_texture_rect_region(heap, Rect2(at + Vector2(0, -DROP * (1.0 - _settle)), size),
-			Rect2(Vector2(size.x * _level, 0), size), Color(1, 1, 1, _settle))
-		if store_lit:
-			draw_texture_rect_region(heap, store,
-				Rect2(store.position - at + Vector2(size.x * _level, 0), store.size), Harvestable.LIT)
-	elif store_lit:
+		var level: int = _level[keeps]
+		var turning: bool = _settle < 1.0 and _was.get(keeps, -1) >= 0
+		if turning:
+			draw_texture_rect_region(heap, Rect2(at, size),
+				Rect2(Vector2(size.x * _was[keeps], 0), size))
+		var falls := DROP * (1.0 - _settle) if turning else 0.0
+		draw_texture_rect_region(heap, Rect2(at + Vector2(0, -falls), size),
+			Rect2(Vector2(size.x * level, 0), size), Color(1, 1, 1, _settle if turning else 1.0))
+		if not store_lit:
+			continue
+		# Lit: the store's own corner of the main heap, and a pile whole.
+		var lit := store if keeps == heaps.keys()[0] else Rect2(at, size)
+		draw_texture_rect_region(heap, lit,
+			Rect2(lit.position - at + Vector2(size.x * level, 0), lit.size), Harvestable.LIT)
+	if heaps.is_empty() and store_lit:
 		draw_texture_rect_region(picture, store, store, Harvestable.LIT)
 	if lit:
 		var at: Vector2 = ROOMS[kind]["hearth"] + Vector2(0, -8)
