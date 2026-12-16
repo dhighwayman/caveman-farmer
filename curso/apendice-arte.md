@@ -186,6 +186,17 @@ uno de los candidatos), recortado como los demás objetos:
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/cursor.png cursor
 ```
 
+## Los marcos
+
+Un panel y un botón de piedra y madera, una hoja de PixelLab (`create_ui_asset`
+con las dos piezas, bordes finos) recortada pieza a pieza:
+
+```
+S=art_src/pixellab/ui/stone_frames_thin.png
+python3 tools/pixellab.py crop $S ui/frame_panel.png 11,11,104,67
+python3 tools/pixellab.py crop $S ui/frame_button.png 10,103,106,25
+```
+
 ## Lo que está dibujado a mano
 
 Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpiar:
