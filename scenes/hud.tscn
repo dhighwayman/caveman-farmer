@@ -256,7 +256,7 @@ layout_mode = 2
 text = "Sin semillas"
 
 [node name="Energy" type="Control" parent="Panel/Box"]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(120, 30)
 layout_mode = 2
 script = ExtResource("5_energy")
 

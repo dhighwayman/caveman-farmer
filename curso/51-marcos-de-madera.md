@@ -1,10 +1,10 @@
-# 51. Marcos de piedra
+# 51. Marcos de madera
 
 Hasta ahora los paneles y los botones eran rectángulos lisos: un fondo oscuro
 con un borde de un píxel. Funcionaban, pero no parecían de este mundo. En esta
-lección los cambiamos por **marcos de piedra y madera** dibujados por PixelLab,
-y no hay que tocar ni una línea de código: todo pasa por el tema.
-De paso, el inventario deja de salirse de la pantalla.
+lección los cambiamos por **marcos de madera vieja atados con cuerda**,
+dibujados por PixelLab, y no hay que tocar ni una línea de código: todo pasa
+por el tema. De paso, el inventario deja de salirse de la pantalla.
 
 ## Por qué basta con el tema
 
@@ -17,15 +17,17 @@ cambian todos a la vez, y ningún script se entera.
 ## Los dibujos
 
 PixelLab tiene una herramienta para interfaz (`create_ui_asset`): se le pide una
-hoja con varias piezas, aquí un panel y un botón de piedra gris con esquinas
-atadas con cuerda y madera. Se dibujan juntas para que compartan paleta. La
-primera hoja salió con bordes de veinte píxeles, demasiado gruesos para una
-pantalla de 960x540; la segunda, pedida con bordes finos, es la que se usa.
-Luego se recorta cada pieza tal cual (ver el apéndice de arte):
+hoja con unas piezas y las dibuja juntas, con la misma paleta. Dos hojas: los
+paneles, de madera gris y gastada con las esquinas atadas con cuerda, y los
+botones, una tabla lisa sin cuerdas. Se pidieron **sobrios**: pardos y grises
+apagados, sin ribetes de color. Un primer intento, con piedra y una línea
+naranja por dentro, gritaba más que el juego; y con cuerdas también en los
+botones, tres botones seguidos eran un montón de aspas. Cada pieza se recorta
+tal cual (ver el apéndice de arte):
 
 ```
-python3 tools/pixellab.py crop art_src/pixellab/ui/stone_frames_thin.png ui/frame_panel.png 11,11,104,67
-python3 tools/pixellab.py crop art_src/pixellab/ui/stone_frames_thin.png ui/frame_button.png 10,103,106,25
+python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76
+python3 tools/pixellab.py crop art_src/pixellab/ui/sober_buttons.png ui/frame_button.png 10,10,111,23
 ```
 
 ## Un StyleBoxTexture
@@ -34,23 +36,27 @@ Abre `assets/ui/theme.tres` en el inspector. Donde había un **StyleBoxFlat**
 para `PanelContainer/panel`, pon un **StyleBoxTexture** nuevo:
 
 - **Texture**: `res://assets/ui/frame_panel.png`.
-- **Texture Margin** 12 en los cuatro lados: es lo que mide el marco. Esas
-  franjas no se estiran nunca; solo el centro y los lados crecen con el panel.
-  Por eso un dibujo de 104x67 vale para el reloj y para el inventario.
+- **Texture Margin** 18 a los lados y 16 arriba y abajo: lo que mide el marco
+  con sus esquinas. Esas franjas no se estiran nunca; solo el centro y los
+  lados crecen con el panel. Por eso un dibujo de 117x76 vale para el reloj y
+  para el inventario. (Con dos píxeles menos, los nudos de madera de las
+  esquinas caían dentro del centro y se repetían por todo el panel como motas.)
+- **Expand Margin** 6 a los lados y 4 arriba y abajo: las aspas de cuerda
+  sobresalen de la madera, y así se dibujan **fuera** de la caja del panel en
+  vez de empujar su contenido hacia dentro.
 - **Axis Stretch** horizontal y vertical en **Tile Fit**: los lados y el centro
-  se repiten en vez de estirarse, así que la piedra no se emborrona ni los
+  se repiten en vez de estirarse, así que la madera no se emborrona ni los
   píxeles se vuelven rectángulos.
-- **Content Margin** 12 a los lados y 10 arriba y abajo: el hueco entre el
+- **Content Margin** 14 a los lados y 13 arriba y abajo: el hueco entre el
   marco y lo que hay dentro.
 
-Para `Button` lo mismo con `frame_button.png`: márgenes de textura 10 a los
-lados y 8 arriba y abajo, **Tile Fit** solo en horizontal (el botón ya tiene la
-altura justa) y contenido a 10 y 6. Los tres estados del botón usan **la misma
-textura** con otro **Modulate**: `hover` un poco más claro y cálido
-(`1.35, 1.25, 1.1`), `pressed` más oscuro (`0.85, 0.82, 0.78`) y con el
+Para `Button` lo mismo con `frame_button.png`: márgenes de textura 6, **Tile
+Fit** solo en horizontal y contenido a 10 y 5. Los tres estados del botón usan
+**la misma textura** con otro **Modulate**: `hover` un poco más claro
+(`1.25, 1.22, 1.18`), `pressed` más oscuro (`0.8, 0.78, 0.76`) y con el
 contenido un píxel más abajo, para que parezca hundido. El estilo `focus` sigue
-siendo un StyleBoxFlat, el recuadro dorado: tiene que verse bien encima de
-cualquier marco.
+siendo un StyleBoxFlat, un recuadro claro de color hueso: tiene que verse bien
+encima de cualquier marco.
 
 ## La mochila, a dos columnas
 

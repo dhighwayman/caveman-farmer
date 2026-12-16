@@ -1,0 +1,78 @@
+# 52 - Una interfaz más callada: el HUD solo cuenta lo que llevas (y la línea de
+# semillas solo si tienes), con lo que ocupa menos; y un clic para andar deja un
+# anillo en el suelo donde pinchaste.
+
+CUTS = {
+    "scripts/click_mark.gd": [gone()],
+    "scripts/main.gd": [
+        cut('''	_player.follow(_way_to(point))
+	# Where it sent him, on the floor under everyone (just before `Entities`,
+	# after the rooms, so it shows indoors too).
+	var mark := ClickMark.new()
+	mark.position = point
+	add_child(mark)
+	move_child(mark, _entities.get_index())
+''', '''	_player.follow(_way_to(point))
+'''),
+        cut('''## and after the last of them, how full the part is: "6", then "2 = 8/10".
+##
+## Nothing is said of what he is not carrying - an empty string, and the HUD
+## hides that counter - so the corner is as small as the bag is light; the part's
+## load goes after the last member he does carry, alone it is just "6/10".
+func _show_stock(resource: StringName) -> void:
+	var sharing := _bag.sharing(resource)
+	var held := sharing.filter(func(other: StringName) -> bool:
+		return _bag.carried[other] > 0)
+	for other: StringName in sharing:
+		var bag := ""
+		if _bag.carried[other] > 0:
+			bag = str(_bag.carried[other])
+			if other == held[-1]:
+				bag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \\
+					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
+''', '''## and after the last of them, how full the part is: "6", then "2 = 8/10".
+func _show_stock(resource: StringName) -> void:
+	var sharing := _bag.sharing(resource)
+	for other: StringName in sharing:
+		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \\
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
+'''),
+    ],
+    "scripts/hud.gd": [
+        lines('## Materials with a store built for them (`show_stores`).', 'var _open := {}'),
+        cut('''	_build_spot()
+	# Empty-handed until `main.gd` says otherwise: a new game never shows the
+	# scene's placeholder counts.
+	for resource: StringName in _bag:
+		_bag[resource].text = ""
+		_bag[resource].get_parent().hide()
+''', '''	_build_spot()
+'''),
+        cut('''## Each flashes only when it changed, so putting wood in the store lights both.
+## A counter with nothing to say is hidden - "" in the bag, 0 in a store - so
+## the corner is only as wide as what you have.
+''', '''## Each flashes only when it changed, so putting wood in the store lights both.
+'''),
+        cut('''## row, the ones with something in it, and the row only once one has.
+func show_stores(open: Dictionary) -> void:
+	_open = open
+	_show_kept()
+''', '''## row, and the row only once there is one.
+func show_stores(open: Dictionary) -> void:
+	for resource: StringName in _stored:
+		_stored[resource].get_parent().visible = open.has(resource)
+	_stores.visible = not open.is_empty()
+'''),
+        drop("func _show_kept"),
+        lines('	_bag[resource].get_parent().visible = bag != ""', '	_show_kept()'),
+        lines('	# No seed, no line: the empty slot already says so.',
+              '	_seed.visible = sowing != Crop.NONE'),
+    ],
+    "scenes/hud.tscn": [
+        cut('''[node name="Energy" type="Control" parent="Panel/Box"]
+custom_minimum_size = Vector2(120, 30)''', '''[node name="Energy" type="Control" parent="Panel/Box"]
+custom_minimum_size = Vector2(0, 30)'''),
+    ],
+}

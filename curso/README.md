@@ -69,7 +69,8 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [48](48-el-raton.md) | El ratón | Un clic lleva al cavernícola allí, y junto a algo, el puntero dice qué hará el clic |
 | [49](49-roble-y-obsidiana.md) | Roble y obsidiana | Dos materiales nuevos que comparten hueco en la bolsa con la madera y la piedra |
 | [50](50-almacenes-de-varias-cosas.md) | Almacenes de varias cosas | Cada cosa que guarda un almacén tiene su propio montón |
-| [51](51-marcos-de-piedra.md) | Marcos de piedra | Los paneles y botones son marcos de PixelLab, solo cambiando el tema |
+| [51](51-marcos-de-madera.md) | Marcos de madera | Los paneles y botones son marcos de PixelLab, solo cambiando el tema |
+| [52](52-una-interfaz-mas-callada.md) | Una interfaz más callada | El HUD solo cuenta lo que llevas, y un clic deja una marca en el suelo |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

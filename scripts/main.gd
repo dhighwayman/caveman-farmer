@@ -663,6 +663,12 @@ func _click(point: Vector2) -> void:
 		intent[1].call()
 		return
 	_player.follow(_way_to(point))
+	# Where it sent him, on the floor under everyone (just before `Entities`,
+	# after the rooms, so it shows indoors too).
+	var mark := ClickMark.new()
+	mark.position = point
+	add_child(mark)
+	move_child(mark, _entities.get_index())
 
 
 ## The points he walks through to get to `point`: round what is in the way
@@ -2536,13 +2542,21 @@ func _pay(costs: Dictionary) -> void:
 ## The corner's two counts of a material, the bag's and the stores', from the bag.
 ## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
 ## and after the last of them, how full the part is: "6", then "2 = 8/10".
+##
+## Nothing is said of what he is not carrying - an empty string, and the HUD
+## hides that counter - so the corner is as small as the bag is light; the part's
+## load goes after the last member he does carry, alone it is just "6/10".
 func _show_stock(resource: StringName) -> void:
 	var sharing := _bag.sharing(resource)
+	var held := sharing.filter(func(other: StringName) -> bool:
+		return _bag.carried[other] > 0)
 	for other: StringName in sharing:
-		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
-		if sharing.size() > 1:
-			bag = str(_bag.carried[other]) if other != sharing[-1] \
-				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
+		var bag := ""
+		if _bag.carried[other] > 0:
+			bag = str(_bag.carried[other])
+			if other == held[-1]:
+				bag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \
+					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
 		_hud.show_amount(other, bag, _bag.stored.get(other, 0))
 	_player.carrying = _bag.carried
 	# What is carried is what a mission counts.

@@ -82,6 +82,8 @@ void fragment() {
 	&"meat": $Panel/Box/Store/Meat/Count,
 }
 @onready var _stores: Control = $Panel/Box/Store
+## Materials with a store built for them (`show_stores`).
+var _open := {}
 @onready var _seed: Label = $Panel/Box/Seed
 @onready var _short: Label = $Panel/Box/Short
 @onready var _energy: EnergyBar = $Panel/Box/Energy
@@ -141,6 +143,11 @@ const SIGNS := {
 
 func _ready() -> void:
 	_build_spot()
+	# Empty-handed until `main.gd` says otherwise: a new game never shows the
+	# scene's placeholder counts.
+	for resource: StringName in _bag:
+		_bag[resource].text = ""
+		_bag[resource].get_parent().hide()
 	_mission = VBoxContainer.new()
 	_mission.add_theme_constant_override("separation", 2)
 	_mission.hide()
@@ -156,21 +163,33 @@ func use_sound(sound: Sound) -> void:
 
 ## How much of something is in the bag, as `main.gd` words it, and how much is stored.
 ## Each flashes only when it changed, so putting wood in the store lights both.
+## A counter with nothing to say is hidden - "" in the bag, 0 in a store - so
+## the corner is only as wide as what you have.
 func show_amount(resource: StringName, bag: String, stored: int) -> void:
 	if _bag[resource].text != bag:
 		_flash(_bag[resource], GAIN)
 	_bag[resource].text = bag
+	_bag[resource].get_parent().visible = bag != ""
 	if _stored[resource].text != str(stored):
 		_flash(_stored[resource], GAIN)
 	_stored[resource].text = str(stored)
+	_show_kept()
 
 
 ## Which materials have a store built for them: only those show in the stores'
-## row, and the row only once there is one.
+## row, the ones with something in it, and the row only once one has.
 func show_stores(open: Dictionary) -> void:
+	_open = open
+	_show_kept()
+
+
+func _show_kept() -> void:
+	var any := false
 	for resource: StringName in _stored:
-		_stored[resource].get_parent().visible = open.has(resource)
-	_stores.visible = not open.is_empty()
+		var shown: bool = _open.has(resource) and _stored[resource].text != "0"
+		_stored[resource].get_parent().visible = shown
+		any = any or shown
+	_stores.visible = any
 
 
 ## The bag is full of this: its count flashes, the same refusal noise as every
@@ -237,6 +256,8 @@ func deny_catch(resource := &"fish") -> void:
 ## see but cannot *name*. The line answers "which one is that".
 func show_seeds(seeds: Dictionary, sowing: int, in_hand: bool) -> void:
 	_seedbar.show_seed(sowing, seeds.get(sowing, 0), in_hand)
+	# No seed, no line: the empty slot already says so.
+	_seed.visible = sowing != Crop.NONE
 	if sowing == Crop.NONE:
 		_seed.text = "Sin semillas"
 		return

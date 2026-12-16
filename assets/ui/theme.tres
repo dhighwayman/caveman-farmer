@@ -14,59 +14,71 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 0.87, 0.55, 1)
+border_color = Color(0.86, 0.8, 0.66, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hover"]
-content_margin_left = 10.0
-content_margin_top = 6.0
-content_margin_right = 10.0
-content_margin_bottom = 6.0
-texture = ExtResource("3_button")
-texture_margin_left = 10.0
-texture_margin_top = 8.0
-texture_margin_right = 10.0
-texture_margin_bottom = 8.0
-axis_stretch_horizontal = 2
-modulate_color = Color(1.35, 1.25, 1.1, 1)
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pressed"]
-content_margin_left = 10.0
-content_margin_top = 7.0
-content_margin_right = 10.0
-content_margin_bottom = 5.0
-texture = ExtResource("3_button")
-texture_margin_left = 10.0
-texture_margin_top = 8.0
-texture_margin_right = 10.0
-texture_margin_bottom = 8.0
-axis_stretch_horizontal = 2
-modulate_color = Color(0.85, 0.82, 0.78, 1)
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_button"]
-content_margin_left = 10.0
-content_margin_top = 6.0
-content_margin_right = 10.0
-content_margin_bottom = 6.0
-texture = ExtResource("3_button")
-texture_margin_left = 10.0
-texture_margin_top = 8.0
-texture_margin_right = 10.0
-texture_margin_bottom = 8.0
-axis_stretch_horizontal = 2
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel"]
 content_margin_left = 12.0
-content_margin_top = 10.0
+content_margin_top = 8.0
 content_margin_right = 12.0
-content_margin_bottom = 10.0
+content_margin_bottom = 8.0
+texture = ExtResource("3_button")
+texture_margin_left = 13.0
+texture_margin_top = 11.0
+texture_margin_right = 13.0
+texture_margin_bottom = 11.0
+expand_margin_left = 4.0
+expand_margin_top = 3.0
+expand_margin_right = 4.0
+expand_margin_bottom = 3.0
+axis_stretch_horizontal = 2
+modulate_color = Color(1.25, 1.22, 1.18, 1)
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pressed"]
+content_margin_left = 12.0
+content_margin_top = 9.0
+content_margin_right = 12.0
+content_margin_bottom = 7.0
+texture = ExtResource("3_button")
+texture_margin_left = 13.0
+texture_margin_top = 11.0
+texture_margin_right = 13.0
+texture_margin_bottom = 11.0
+expand_margin_left = 4.0
+expand_margin_top = 3.0
+expand_margin_right = 4.0
+expand_margin_bottom = 3.0
+axis_stretch_horizontal = 2
+modulate_color = Color(0.8, 0.78, 0.76, 1)
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_button"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+texture = ExtResource("3_button")
+texture_margin_left = 13.0
+texture_margin_top = 11.0
+texture_margin_right = 13.0
+texture_margin_bottom = 11.0
+expand_margin_left = 4.0
+expand_margin_top = 3.0
+expand_margin_right = 4.0
+expand_margin_bottom = 3.0
+axis_stretch_horizontal = 2
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_panel"]
+content_margin_left = 14.0
+content_margin_top = 13.0
+content_margin_right = 14.0
+content_margin_bottom = 13.0
 texture = ExtResource("2_panel")
-texture_margin_left = 12.0
-texture_margin_top = 12.0
-texture_margin_right = 12.0
-texture_margin_bottom = 12.0
+texture_margin_left = 18.0
+texture_margin_top = 16.0
+texture_margin_right = 18.0
+texture_margin_bottom = 16.0
+expand_margin_left = 6.0
+expand_margin_top = 4.0
+expand_margin_right = 6.0
+expand_margin_bottom = 4.0
 axis_stretch_horizontal = 2
 axis_stretch_vertical = 2
-
 [resource]
 default_font = ExtResource("1_font")
 default_font_size = 9
