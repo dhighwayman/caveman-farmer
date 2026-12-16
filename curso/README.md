@@ -67,6 +67,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [46](46-el-puntero.md) | El puntero | Una punta de flecha de PixelLab como puntero del ratón, a la escala de la ventana |
 | [47](47-almacenes-en-el-inventario.md) | Lo que hay en los almacenes | La mochila dice lo que llevas encima, y lo guardado aparte |
 | [48](48-el-raton.md) | El ratón | Un clic lleva al cavernícola allí, y junto a algo, el puntero dice qué hará el clic |
+| [49](49-roble-y-obsidiana.md) | Roble y obsidiana | Dos materiales nuevos que comparten hueco en la bolsa con la madera y la piedra |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

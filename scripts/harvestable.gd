@@ -37,8 +37,9 @@ const STUMP := 6
 ## The four finds that grow in the world as well as turning up on an errand:
 ## a yew felled for its wood, a pine bled of its resin (and the pine it is
 ## until the resin is back), flax pulled up (and the stubble it leaves, which
-## grows back), and an outcrop of obsidian worn away. Each hands over its find
-## (`find`) instead of a material, a little at a time.
+## grows back), and an outcrop of obsidian worn away. The first three hand over
+## their find (`find`) instead of a material, a little at a time; obsidian is a
+## material, like the stone it shares the bag with (`Bag.SHARES`).
 const YEW := 7
 const RESIN := 8
 const BLED := 9
@@ -136,7 +137,7 @@ const KINDS := {
 		"gives": &"", "amount": 0, "becomes": FLAX, "after": Clock.DAY,
 		"solid": false, "girth": 0.0, "looks": [8], "chips": Puff.NONE},
 	OBSIDIAN: {"verb": "Picar obsidiana", "like": ORE, "hits": 4, "energy": 5, "action": Player.SWING,
-		"gives": &"", "find": Errand.OBSIDIAN, "amount": 1, "becomes": GONE, "after": 0.0,
+		"gives": &"obsidian", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": true, "girth": 9.0, "looks": [14], "chips": Puff.STONE},
 }
 
@@ -146,6 +147,9 @@ const KINDS := {
 ## lands - on top of whatever it leaves behind, so the tree goes down over its own
 ## stump rather than vanishing and leaving one. A row with one idle frame is a
 ## picture that does not move. The numbers are the ones the script prints.
+##
+## `gives`, on a row, is what it hands over instead of its kind's `gives`: the
+## oak is a broadleaf to fell, but it is oak that comes off it, and off its stump.
 ##
 ## `worn` is how many pictures of it being worn down follow those, each a still:
 ## the boulder cracks, splits and crumbles a blow at a time instead of shaking
@@ -163,7 +167,7 @@ const KINDS := {
 const LOOKS := [
 	{"idle": 9, "hit": 9, "fall": 9},  # broadleaf
 	{"idle": 9, "hit": 9, "fall": 9},  # pine
-	{"idle": 9, "hit": 9, "fall": 9},  # oak
+	{"idle": 9, "hit": 9, "fall": 9, "gives": &"oak"},  # oak
 	{"idle": 1, "hit": 0, "fall": 0},  # broadleaf stump
 	{"idle": 1, "hit": 0, "fall": 0},  # logs
 	{"idle": 1, "hit": 9, "fall": 0, "worn": 3},  # boulder, cracked, split, crumbled
@@ -171,7 +175,7 @@ const LOOKS := [
 	{"idle": 9, "hit": 0, "fall": 0},  # grass in seed
 	{"idle": 1, "hit": 0, "fall": 0},  # stubble
 	{"idle": 1, "hit": 0, "fall": 0},  # pine stump
-	{"idle": 1, "hit": 0, "fall": 0},  # oak stump
+	{"idle": 1, "hit": 0, "fall": 0, "gives": &"oak"},  # oak stump
 	{"idle": 9, "hit": 9, "fall": 9},  # yew
 	{"idle": 9, "hit": 9, "fall": 0},  # pine weeping resin
 	{"idle": 9, "hit": 0, "fall": 0},  # flax in flower
@@ -384,7 +388,7 @@ func hit(times := 1) -> bool:
 	if recipe["amount"] > 0 and recipe.has("find"):
 		found.emit(recipe["find"], recipe["amount"] * times)
 	elif recipe["amount"] > 0:
-		gathered.emit(recipe["gives"], recipe["amount"] * times)
+		gathered.emit(gives(), recipe["amount"] * times)
 	if _hits_left > 0:
 		_flinch()
 		return true
@@ -393,6 +397,11 @@ func hit(times := 1) -> bool:
 	_become(recipe["becomes"])
 	_fall(was, recipe["chips"])
 	return true
+
+
+## The material a blow here hands over: its look's, or else its kind's.
+func gives() -> StringName:
+	return LOOKS[_row].get("gives", KINDS[kind]["gives"])
 
 
 func _take_shape() -> void:

@@ -18,7 +18,9 @@ extends RefCounted
 ## few at a time; their errand places nothing, asks for `wants` of them and
 ## points at one of them growing. The rest are only ever the one an errand
 ## puts down. What is handed over is kept, in `Bag.finds_given`, and a
-## master's tool is paid for out of it and then out of the bag.
+## master's tool is paid for out of it and then out of the bag. One of them is
+## a `material` besides: obsidian is mined into the bag like stone, so its
+## errand counts and hands over the material, not a find.
 
 const YEW := 0
 const OBSIDIAN := 1
@@ -35,6 +37,7 @@ const KINDS := {
 		"thanks": "¡Madera de tejo! Dura como la piedra. Con ella podré hacer cosas nuevas."},
 	OBSIDIAN: {"name": "obsidiana", "zones": [World.PARAMO, World.CANTERA], "far": 30,
 		"acts": Player.PICK, "verb": "Coger obsidiana", "grows": Harvestable.OBSIDIAN, "wants": 3,
+		"material": &"obsidian",
 		"asks": "Lejos hay rocas negras que brillan como el agua: obsidiana. Corta más que cualquier otra piedra. Pícala y tráeme tres trozos.",
 		"thanks": "¡Obsidiana! Mira cómo brilla. Con esto podré tallar cosas nuevas."},
 	FLAX: {"name": "lino", "zones": [World.MARISMA, World.CIENAGA], "far": 30,

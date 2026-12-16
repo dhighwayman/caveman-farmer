@@ -65,14 +65,18 @@ void fragment() {
 
 @onready var _bag := {
 	&"wood": $Panel/Box/Bag/Wood/Count,
+	&"oak": $Panel/Box/Bag/Oak/Count,
 	&"stone": $Panel/Box/Bag/Stone/Count,
+	&"obsidian": $Panel/Box/Bag/Obsidian/Count,
 	&"herb": $Panel/Box/Bag/Herb/Count,
 	&"fish": $Panel/Box/Bag/Fish/Count,
 	&"meat": $Panel/Box/Bag/Meat/Count,
 }
 @onready var _stored := {
 	&"wood": $Panel/Box/Store/Wood/Count,
+	&"oak": $Panel/Box/Store/Oak/Count,
 	&"stone": $Panel/Box/Store/Stone/Count,
+	&"obsidian": $Panel/Box/Store/Obsidian/Count,
 	&"herb": $Panel/Box/Store/Herb/Count,
 	&"fish": $Panel/Box/Store/Fish/Count,
 	&"meat": $Panel/Box/Store/Meat/Count,
@@ -150,10 +154,9 @@ func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
-## How much of something is in the bag, out of `most`, and how much is stored.
+## How much of something is in the bag, as `main.gd` words it, and how much is stored.
 ## Each flashes only when it changed, so putting wood in the store lights both.
-func show_amount(resource: StringName, carried: int, most: int, stored: int) -> void:
-	var bag := "%d/%d" % [carried, most]
+func show_amount(resource: StringName, bag: String, stored: int) -> void:
 	if _bag[resource].text != bag:
 		_flash(_bag[resource], GAIN)
 	_bag[resource].text = bag

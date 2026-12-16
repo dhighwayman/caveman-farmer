@@ -18,7 +18,12 @@ const CARRY := 10
 
 ## What to call each resource when a recipe is read out.
 const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
-	&"fish": "pescado", &"meat": "carne"}
+	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}
+
+## Materials that go in the same part of the bag as another, and share its
+## `CARRY`: oak with the wood, obsidian with the stone. Ten logs is an armful
+## whatever tree they came off, and the bag is not a set of ten pockets.
+const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}
 
 ## What a building's store keeps when it keeps seed rather than a material
 ## (`House.KINDS`' `stores`): every crop's grain at once, in `seed_store`.
@@ -27,9 +32,10 @@ const SEEDS := &"seeds"
 ## every crop at once, in `harvest_store`.
 const HARVEST := &"harvest"
 
-## Material -> how many on your back. Always all five, even at nought, because
-## the HUD shows all five.
-var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0, &"meat": 0}
+## Material -> how many on your back. Always all of them, even at nought,
+## because the HUD shows all of them.
+var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"herb": 0,
+	&"fish": 0, &"meat": 0}
 ## Material -> how many put away in a store: the carpentry's log stack, the
 ## stoneyard's blocks, the fish on the racks and the meat in the smokehouse.
 var stored := {}
@@ -102,12 +108,38 @@ func take(costs: Dictionary) -> void:
 ## Whether there is no room on your back for any more of this. Nothing (`&""`)
 ## always fits.
 func full(resource: StringName) -> bool:
-	return resource != &"" and carried.get(resource, 0) >= CARRY
+	return resource != &"" and room(resource) <= 0
+
+
+## How many more of a material fit on your back: `CARRY` less everything
+## carried that shares its part of the bag (`SHARES`).
+func room(resource: StringName) -> int:
+	return CARRY - load_of(resource)
+
+
+## How much is carried in the part of the bag a material goes in: it and every
+## material that shares it.
+func load_of(resource: StringName) -> int:
+	var total := 0
+	for other: StringName in sharing(resource):
+		total += carried[other]
+	return total
+
+
+## Every material in the same part of the bag as this one, itself included, in
+## `carried`'s order: the HUD says the part's load after the last of them.
+func sharing(resource: StringName) -> Array[StringName]:
+	var part: StringName = SHARES.get(resource, resource)
+	var out: Array[StringName] = []
+	for other: StringName in carried:
+		if SHARES.get(other, other) == part:
+			out.append(other)
+	return out
 
 
 ## Into the bag, as much as fits: what does not is left where it fell.
 func add(resource: StringName, amount: int) -> void:
-	carried[resource] = mini(carried[resource] + amount, CARRY)
+	carried[resource] += clampi(amount, 0, room(resource))
 
 
 ## Takes up to `most` of a material, out of the bag first and then the store,
@@ -357,7 +389,10 @@ func save() -> Dictionary:
 
 ## And back.
 func restore(data: Dictionary) -> void:
-	carried = data["carried"]
+	# Games saved before oak and obsidian were materials have none of them: the
+	# saved bag goes over the noughts, not in place of them.
+	for resource: StringName in data["carried"]:
+		carried[resource] = data["carried"][resource]
 	stored = data["stored"]
 	tools = data["tools"]
 	held = data["held"]
@@ -375,6 +410,10 @@ func restore(data: Dictionary) -> void:
 	placing = data.get("placing", Work.FENCE)
 	# Games saved before the masters' tools have none of them.
 	masters = data.get("masters", {})
+	# And obsidian carried as a find is the material now, as much as fits.
+	if finds.has(Errand.OBSIDIAN):
+		add(&"obsidian", finds[Errand.OBSIDIAN])
+		finds.erase(Errand.OBSIDIAN)
 
 
 # --------------------------------------------------------------------------

@@ -1127,8 +1127,17 @@ func _send_on_errand(who: int, person: Villager) -> void:
 func _errand_ready(who: int) -> bool:
 	var errand: Dictionary = _errands[who]
 	if errand.has("wants"):
-		return _bag.finds.get(errand["find"], 0) >= errand["wants"]
+		return _have_of(errand["find"]) >= errand["wants"]
 	return errand["found"]
+
+
+## How much of a find you have: in `Bag.finds`, or, for one that is a material
+## (obsidian), everything you have of the material, bag and stores.
+func _have_of(find: int) -> int:
+	var material: StringName = Errand.KINDS[find].get("material", &"")
+	if material != &"":
+		return _bag.stock()[material]
+	return _bag.finds.get(find, 0)
 
 
 ## The find for somebody's errand, put where it is.
@@ -1173,9 +1182,13 @@ func _pick_find(who: int) -> void:
 func _deliver(who: int, person: Villager) -> void:
 	var kind: int = _errands[who]["find"]
 	var many: int = _errands[who].get("wants", 1)
-	_bag.finds[kind] -= many
-	if _bag.finds[kind] <= 0:
-		_bag.finds.erase(kind)
+	var material: StringName = Errand.KINDS[kind].get("material", &"")
+	if material != &"":
+		_pay({material: many})
+	else:
+		_bag.finds[kind] -= many
+		if _bag.finds[kind] <= 0:
+			_bag.finds.erase(kind)
 	_bag.finds_given[kind] = _bag.finds_given.get(kind, 0) + many
 	_errands.erase(who)
 	_errand_done[who] = _clock.now()
@@ -1761,7 +1774,7 @@ func _work(at: Vector2i) -> void:
 	var recipe: Dictionary = Harvestable.KINDS[prop.kind]
 	# A bag full of what this gives: he reaches for it and cannot. Before the
 	# energy, which a refusal must not cost.
-	if _full_of_find(recipe["find"]) if recipe.has("find") else _full(recipe["gives"]):
+	if _full_of_find(recipe["find"]) if recipe.has("find") else _full(prop.gives()):
 		return
 	# Too worn out to swing at anything. Picking things up, planting and fishing
 	# still work, which is what stops being tired from being a dead end.
@@ -2521,9 +2534,16 @@ func _pay(costs: Dictionary) -> void:
 
 
 ## The corner's two counts of a material, the bag's and the stores', from the bag.
+## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
+## and after the last of them, how full the part is: "6", then "2 = 8/10".
 func _show_stock(resource: StringName) -> void:
-	_hud.show_amount(resource, _bag.carried[resource], Bag.CARRY,
-		_bag.stored.get(resource, 0))
+	var sharing := _bag.sharing(resource)
+	for other: StringName in sharing:
+		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
+		_hud.show_amount(other, bag, _bag.stored.get(other, 0))
 	_player.carrying = _bag.carried
 	# What is carried is what a mission counts.
 	_hud.show_mission(_tracked_mission(_missions()))
@@ -2553,7 +2573,8 @@ func _full(resource: StringName) -> bool:
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", Bag.CARRY, resource]])
-	_hud.deny_bag(resource)
+	# The count that says the part is full: the last of those sharing it.
+	_hud.deny_bag(_bag.sharing(resource)[-1])
 	return true
 
 
@@ -2887,7 +2908,7 @@ func _missions() -> Array:
 			"step": "Llévaselo a %s" % name if found else "Busca %s en %s" % [row["name"],
 				World.ZONES[World.zone_at(errand["cell"])]["name"]],
 			"needs": [{"icon": Errand.icon(kind), "name": row["name"],
-				"have": mini(_bag.finds.get(kind, 0), wants) if errand.has("wants") \
+				"have": mini(_have_of(kind), wants) if errand.has("wants") \
 					else (1 if found else 0), "want": wants}],
 			"tracked": Errand.MISSION + who == follow, "at": at})
 	if _hunting():

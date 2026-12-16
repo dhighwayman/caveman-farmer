@@ -94,8 +94,8 @@ const KINDS := {
 ## rod, `MASTER_AIM` more to hit for the spear, and a furrow `MASTER_FURROW`
 ## wide for the plough.
 const MASTERS := {
-	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4},
-		"finds": {Errand.OBSIDIAN: 1, Errand.YEW: 1},
+	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4, &"obsidian": 1},
+		"finds": {Errand.YEW: 1},
 		"does": "No se rompe nunca y saca tres troncos por golpe.",
 		"icon": preload("res://assets/ui/icon_axe_master.png")},
 	PICK: {"name": "Pico de asta", "costs": {&"wood": 3, &"stone": 5},
@@ -110,8 +110,8 @@ const MASTERS := {
 		"finds": {Errand.YEW: 1, Errand.FLAX: 1},
 		"does": "No se rompe nunca y abre tres surcos de una pasada.",
 		"icon": preload("res://assets/ui/icon_hoe_master.png")},
-	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2},
-		"finds": {Errand.OBSIDIAN: 1, Errand.ANTLERS: 1},
+	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2, &"obsidian": 1},
+		"finds": {Errand.ANTLERS: 1},
 		"does": "No se rompe nunca y acierta mucho más.",
 		"icon": preload("res://assets/ui/icon_spear_master.png")},
 }

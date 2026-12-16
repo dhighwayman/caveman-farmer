@@ -24,7 +24,9 @@ signal work_picked(kind: int)
 
 @onready var _counts := {
 	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
+	&"oak": $Center/Panel/Box/Columns/Bag/Counters/Oak/Count,
 	&"stone": $Center/Panel/Box/Columns/Bag/Counters/Stone/Count,
+	&"obsidian": $Center/Panel/Box/Columns/Bag/Counters/Obsidian/Count,
 	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
 	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
 	&"meat": $Center/Panel/Box/Columns/Bag/Counters/Meat/Count,
@@ -304,11 +306,16 @@ func _build_works() -> void:
 			close())
 
 
-## What you carry of the errands' finds - the yew, resin, flax and obsidian
-## you gather, and a shell or antlers on your way to whoever asked. Under
-## him, three to a row: the bag's column is already the height of the screen.
+## What you carry of the errands' finds - the yew, resin and flax you
+## gather, and a shell or antlers on your way to whoever asked. Not obsidian,
+## which is a material and counted with them. Under him, three to a row: the
+## bag's column is already the height of the screen.
 func _build_finds() -> void:
-	_find_slots = _shelf("Hallazgos", Errand.KINDS, Errand.icons(),
+	var finds := {}
+	for kind: int in Errand.KINDS:
+		if not Errand.KINDS[kind].has("material"):
+			finds[kind] = Errand.KINDS[kind]
+	_find_slots = _shelf("Hallazgos", finds, Errand.icons(),
 		func(kind: int) -> String: return Errand.KINDS[kind]["name"], _who, FIND_ROW)
 
 
