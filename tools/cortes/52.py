@@ -41,6 +41,31 @@ func _show_stock(resource: StringName) -> void:
 '''),
     ],
     "scripts/hud.gd": [
+        lines('## How long a counter hidden for being empty stays up when a refusal is about',
+              '## it: long enough to read "0" once the flash has gone.',
+              'const BARE_FOR := 1.5',
+              '## Material -> how many times its empty counter was put up for a refusal',
+              '## (`_flash_bag`): only the latest may take it down again.',
+              'var _bared := {}'),
+        drop("func _flash_bag"),
+        cut('''		_sound.play(&"negar")
+	_flash_bag(resource, SHORT)
+''', '''		_sound.play(&"negar")
+	_flash(_bag[resource], SHORT)
+'''),
+        cut('''	_flash_bag(resource, MISS)
+''', '''	_flash(_bag[resource], MISS)
+'''),
+        cut('''		if missing.has(resource):
+			_flash_bag(resource, SHORT)
+			_flash(_stored[resource], SHORT)
+		elif missing.is_empty():
+			_flash(_bag[resource], SHORT)
+			_flash(_stored[resource], SHORT)
+''', '''		if missing.is_empty() or missing.has(resource):
+			_flash(_bag[resource], SHORT)
+			_flash(_stored[resource], SHORT)
+'''),
         lines('## Materials with a store built for them (`show_stores`).', 'var _open := {}'),
         cut('''	_build_spot()
 	# Empty-handed until `main.gd` says otherwise: a new game never shows the

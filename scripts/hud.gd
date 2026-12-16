@@ -29,6 +29,9 @@ const SHORT := Color(2.0, 0.6, 0.5)
 ## How long the line saying what is missing stays up, and how long it takes to go.
 const SHORT_FOR := 2.6
 const SHORT_FADE := 0.5
+## How long a counter hidden for being empty stays up when a refusal is about
+## it: long enough to read "0" once the flash has gone.
+const BARE_FOR := 1.5
 
 ## The spotlight on a key's button, the first time it is worth knowing
 ## (`Thought.HINTS`' `key`): everything else goes this dark but him and what he
@@ -84,6 +87,9 @@ void fragment() {
 @onready var _stores: Control = $Panel/Box/Store
 ## Materials with a store built for them (`show_stores`).
 var _open := {}
+## Material -> how many times its empty counter was put up for a refusal
+## (`_flash_bag`): only the latest may take it down again.
+var _bared := {}
 @onready var _seed: Label = $Panel/Box/Seed
 @onready var _short: Label = $Panel/Box/Short
 @onready var _energy: EnergyBar = $Panel/Box/Energy
@@ -197,7 +203,7 @@ func _show_kept() -> void:
 func deny_bag(resource: StringName) -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_bag[resource], SHORT)
+	_flash_bag(resource, SHORT)
 
 
 func show_energy(amount: int, most: int) -> void:
@@ -222,7 +228,10 @@ func deny_materials(missing := {}) -> void:
 	if _sound:
 		_sound.play(&"negar")
 	for resource in _bag:
-		if missing.is_empty() or missing.has(resource):
+		if missing.has(resource):
+			_flash_bag(resource, SHORT)
+			_flash(_stored[resource], SHORT)
+		elif missing.is_empty():
 			_flash(_bag[resource], SHORT)
 			_flash(_stored[resource], SHORT)
 	if missing.is_empty():
@@ -243,7 +252,7 @@ func deny_materials(missing := {}) -> void:
 func deny_catch(resource := &"fish") -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_bag[resource], MISS)
+	_flash_bag(resource, MISS)
 
 
 ## Which seed you would sow and how much of it you have, said twice on purpose:
@@ -479,6 +488,24 @@ func blink() -> void:
 	# The way back is not awaited: the world is already the next morning, and
 	# there is no reason to make you wait to walk around in it.
 	create_tween().tween_property(_fade, "color", Color(0.0, 0.0, 0.0, 0.0), BLINK)
+
+
+## A refusal about a material: its bag counter flashes, and if it is hidden for
+## being empty it comes up as "0" for `BARE_FOR` first - a refusal about
+## something you have none of still has to point at something. "0" is never
+## what `show_amount` says (empty is ""), so it marks the counter as up for this.
+func _flash_bag(resource: StringName, tone: Color) -> void:
+	var count: Label = _bag[resource]
+	if count.text == "" or count.text == "0":
+		count.text = "0"
+		count.get_parent().show()
+		_bared[resource] = _bared.get(resource, 0) + 1
+		var mine: int = _bared[resource]
+		get_tree().create_timer(BARE_FOR).timeout.connect(func() -> void:
+			if count.text == "0" and _bared[resource] == mine:
+				count.text = ""
+				count.get_parent().hide())
+	_flash(count, tone)
 
 
 ## Flashes a label back down from `tone`. A number ticking over in a corner is

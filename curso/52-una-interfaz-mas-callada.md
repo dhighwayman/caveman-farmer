@@ -48,13 +48,30 @@ la línea de semillas solo cuando hay una semilla elegida (si no, la casilla
 vacía de la barra ya lo dice). Al empezar, `_ready` esconde todos: la escena
 trae "0/10" de ejemplo y una partida nueva no debe enseñarlo.
 
+Pero esconder tiene una trampa: un fallo (la lanza que no acierta, una obra sin
+piedra suficiente) hace parpadear el contador de lo que faltaba, y si no llevas
+nada de eso, ese contador está escondido y el aviso no señala nada.
+`_flash_bag` lo saca un momento como "0", lo hace parpadear y, pasado
+`BARE_FOR`, lo vuelve a esconder si sigue vacío. Cada vez que lo saca apunta
+un número, y solo el último puede esconderlo, para que un segundo fallo seguido
+no se lo lleve antes de tiempo.
+
 <!-- código: scripts/hud.gd -->
 **`scripts/hud.gd`** (cambios)
 
 ```gdscript
+const SHORT_FADE := 0.5
+## How long a counter hidden for being empty stays up when a refusal is about
+## it: long enough to read "0" once the flash has gone.
+const BARE_FOR := 1.5
+
+
 @onready var _stores: Control = $Panel/Box/Store
 ## Materials with a store built for them (`show_stores`).
 var _open := {}
+## Material -> how many times its empty counter was put up for a refusal
+## (`_flash_bag`): only the latest may take it down again.
+var _bared := {}
 
 
 func _ready() -> void:
@@ -104,6 +121,53 @@ func _show_kept() -> void:
 	_stores.visible = any
 
 
+## The bag is full of this: its count flashes, the same refusal noise as every
+## other, because the bag is what was wrong.
+func deny_bag(resource: StringName) -> void:
+	if _sound:
+		_sound.play(&"negar")
+	_flash_bag(resource, SHORT)
+
+
+## Flashes what a building stage wanted and did not get. The counters rather than
+## the energy bar, because those are the numbers that were short - a refusal that
+## points at the wrong thing is worse than a silent one.
+##
+## `missing` is `Bag.shortfall`: only those counters flash, and a line under
+## them says how many more of each, because "not enough" sends you off to fetch
+## you do not know how much. Empty is a refusal that was not about the bag at all
+## (the wrong place for a fire, say), and then every counter flashes as before.
+func deny_materials(missing := {}) -> void:
+	if _sound:
+		_sound.play(&"negar")
+	for resource in _bag:
+		if missing.has(resource):
+			_flash_bag(resource, SHORT)
+			_flash(_stored[resource], SHORT)
+		elif missing.is_empty():
+			_flash(_bag[resource], SHORT)
+			_flash(_stored[resource], SHORT)
+	if missing.is_empty():
+		return
+	_short.text = Bag.lacking(missing)
+	_short.visible = true
+	if _short_tween:
+		_short_tween.kill()
+	_short_tween = create_tween()
+	_short_tween.tween_property(_short, "modulate:a", 1.0, 0.1).from(1.0)
+	_short_tween.tween_interval(SHORT_FOR)
+	_short_tween.tween_property(_short, "modulate:a", 0.0, SHORT_FADE)
+	_short_tween.tween_callback(_short.hide)
+
+
+## The line came back empty, or the spear went wide. Nothing changed, so the
+## flash on what you were after *is* the news.
+func deny_catch(resource := &"fish") -> void:
+	if _sound:
+		_sound.play(&"negar")
+	_flash_bag(resource, MISS)
+
+
 ## Which seed you would sow and how much of it you have, said twice on purpose:
 ## the seed slot in the quick bar, lit when it is in your hands, and its name in
 ## the corner.
@@ -120,6 +184,28 @@ func show_seeds(seeds: Dictionary, sowing: int, in_hand: bool) -> void:
 		_seed.text = "Sin semillas"
 		return
 	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
+
+
+func blink() -> void:
+	...
+
+
+## A refusal about a material: its bag counter flashes, and if it is hidden for
+## being empty it comes up as "0" for `BARE_FOR` first - a refusal about
+## something you have none of still has to point at something. "0" is never
+## what `show_amount` says (empty is ""), so it marks the counter as up for this.
+func _flash_bag(resource: StringName, tone: Color) -> void:
+	var count: Label = _bag[resource]
+	if count.text == "" or count.text == "0":
+		count.text = "0"
+		count.get_parent().show()
+		_bared[resource] = _bared.get(resource, 0) + 1
+		var mine: int = _bared[resource]
+		get_tree().create_timer(BARE_FOR).timeout.connect(func() -> void:
+			if count.text == "0" and _bared[resource] == mine:
+				count.text = ""
+				count.get_parent().hide())
+	_flash(count, tone)
 ```
 <!-- /código -->
 
