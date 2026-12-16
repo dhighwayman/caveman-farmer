@@ -245,6 +245,16 @@ const NOWHERE := Vector2.INF
 var _goal := NOWHERE
 ## How much faster than his own pace he goes there.
 var _hurry := 1.0
+## Where a click sent him: points to walk through, the next first. Unlike `_goal`
+## this is his own walk, so he walks it as he walks with the keys - into trees,
+## round villagers - and a key, or getting stuck, ends it.
+var _route: Array[Vector2] = []
+## How close to a point of the route counts as there, and how long he may push
+## without getting anywhere before he gives up on it: a villager standing in
+## the way would otherwise have him treading on the spot for good.
+const ARRIVE := 3.0
+const STUCK := 0.4
+var _stuck := 0.0
 ## Whether the keys are off for a moment while the game shows him something -
 ## a tool changing hands, a new building site. He stands, breathing.
 var still := false
@@ -286,9 +296,15 @@ func _physics_process(delta: float) -> void:
 	).normalized()
 	if still:
 		input = Vector2.ZERO
+		_route.clear()
+	if input != Vector2.ZERO:
+		_route.clear()
 
 	var pace := speed * (tired_pace if tired else 1.0)
 	var got_there := false
+	var routed := _goal == NOWHERE and _steer(pace * delta)
+	if routed:
+		input = (_route[0] - position).normalized()
 	if _goal != NOWHERE:
 		pace *= _hurry
 		# Straight there, through whatever is in the way: the way round a house
@@ -304,8 +320,13 @@ func _physics_process(delta: float) -> void:
 			input = way.normalized()
 			position += input * pace * delta
 	else:
+		var was := position
 		velocity = input * pace
 		move_and_slide()
+		if routed:
+			_stuck = _stuck + delta if position.distance_to(was) < pace * delta * 0.25 else 0.0
+			if _stuck > STUCK:
+				_route.clear()
 
 	if input != Vector2.ZERO:
 		_want = heading_of(input)
@@ -345,6 +366,45 @@ func _physics_process(delta: float) -> void:
 func walk_to(point: Vector2, hurry := 1.0) -> void:
 	_goal = point
 	_hurry = hurry
+	_route.clear()
+
+
+## Sends him along `route`, a click's way somewhere: through each point in
+## turn, walking as the keys walk him.
+func follow(route: Array[Vector2]) -> void:
+	_route = route
+	_stuck = 0.0
+
+
+## Stops a click's walk where he is.
+func halt() -> void:
+	_route.clear()
+
+
+## Drops the points of the route he has reached; whether any are left to go to.
+func _steer(step: float) -> bool:
+	while not _route.is_empty() and position.distance_to(_route[0]) <= maxf(ARRIVE, step):
+		_route.remove_at(0)
+	return not _route.is_empty()
+
+
+## Whether an action is playing: a click does nothing until it is over, as the
+## key does nothing.
+func acting() -> bool:
+	return _action != NONE
+
+
+## Which way he faces, as `face` leaves it, to put back with `turn_back`: asking
+## what the key would do towards the pointer means turning him there for a
+## moment without him being seen to turn.
+func turned() -> Array:
+	return [_heading, _want, _facing_left]
+
+
+func turn_back(was: Array) -> void:
+	_heading = was[0]
+	_want = was[1]
+	_facing_left = was[2]
 
 
 ## Whether the game is walking him somewhere, which is also whether the keys are

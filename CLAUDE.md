@@ -174,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-47, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-48, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -314,6 +314,7 @@ and deleting their columns (`says` too). So far: Urko. The course adds it in
 lesson 38, and both course builds copy `addons/` in like the art.
 
 **The mouse pointer** is a PixelLab flint arrowhead (`assets/ui/cursor.png`, `pixellab.py objects ... ui/cursor.png cursor`; `Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
+**The mouse plays too** (lesson 48): a left click `main.gd` hears in `_unhandled_input` (so HUD buttons keep theirs; position from the event, `make_input_local`) either acts or walks. Beside him (`CLICK_REACH` of his middle) it is `_intent_at`: `_intent` asked with him turned to the point and back (`Player.turned`/`turn_back`), so a click never does what the key could not; `_pointer` wears that action's pictogram (`POINTERS`, the helping tool, or `fist`) through `Cursor.point`. Otherwise `_way_to`: `Route.find` (bounded BFS, eight-way, no corner cutting, over `_walkable` minus `_blocked`; nearest reachable cell if not), `Route.points` (string-pulled), into a finished building's door; straight indoors. `Player.follow` walks it with `move_and_slide` (keys cancel; `STUCK` gives up), unlike `walk_to`, which is the game's walk and goes through things.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
 `tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a

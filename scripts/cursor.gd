@@ -18,6 +18,13 @@ const HEIGHT := 540.0
 ## The most a cursor image may measure, Godot's limit.
 const LARGEST := 256
 
+## What it is now: the arrowhead (`&""`), or a pictogram of `Bubble.GLYPHS` -
+## what a click would do to whatever it is over, worn instead of the arrowhead.
+static var _sign := &""
+## Each picture as it was last blown up, with its hot spot, so pointing at a tree
+## a frame at a time is not an image resized a frame at a time.
+static var _made := {}
+
 
 ## Puts it on, for good: a cursor outlives the scene that set it.
 static func wear(tree: SceneTree) -> void:
@@ -26,16 +33,40 @@ static func wear(tree: SceneTree) -> void:
 		tree.root.size_changed.connect(_fit)
 
 
-static func _fit() -> void:
-	var head: Image = (load(PICTURE) as Texture2D).get_image()
+## Points with `sign` (`&""` for the arrowhead). Cheap to call every frame: only
+## a change reaches the display server.
+static func point(sign: StringName) -> void:
+	if sign == _sign:
+		return
+	_sign = sign
+	_fit(false)
+
+
+static func _fit(resized := true) -> void:
+	if resized:
+		_made.clear()
+	if not _made.has(_sign):
+		_made[_sign] = _blown_up(_sign)
+	var made: Array = _made[_sign]
+	Input.set_custom_mouse_cursor(made[0], Input.CURSOR_ARROW, made[1])
+
+
+## A picture at the window's scale, and its hot spot: the flint's tip, or a
+## pictogram's middle, since it stands for what it is held over.
+static func _blown_up(sign: StringName) -> Array:
+	var head: Image
+	if sign == &"":
+		head = (load(PICTURE) as Texture2D).get_image()
+	else:
+		head = Bubble.SIGNS.get_image().get_region(Rect2i(
+			Vector2i(Bubble.GLYPHS.find(sign) * int(Bubble.GLYPH.x), 0), Vector2i(Bubble.GLYPH)))
 	head = head.get_region(head.get_used_rect())
 	var scale := maxi(1, floori(DisplayServer.window_get_size().y / HEIGHT / 2.0))
 	scale = mini(scale, LARGEST / maxi(head.get_width(), head.get_height()))
-	var tip := _tip(head) * scale
+	var tip := _tip(head) if sign == &"" else head.get_size() / 2
 	head.resize(head.get_width() * scale, head.get_height() * scale,
 		Image.INTERPOLATE_NEAREST)
-	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(head),
-		Input.CURSOR_ARROW, tip)
+	return [head, tip * scale]
 
 
 ## The opaque pixel nearest the top-left corner: where the flint ends.

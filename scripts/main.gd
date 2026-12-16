@@ -463,6 +463,7 @@ func _wake() -> void:
 func _process(_delta: float) -> void:
 	if _crossing:
 		return
+	Cursor.point(_pointer())
 	if _indoors:
 		if _room.leaving(_player.position):
 			_go_out()
@@ -570,6 +571,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	# over - not even the workshop, which would pause him halfway round.
 	if _building or _handing:
 		return
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		_click((make_input_local(event) as InputEventMouseButton).position)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("craft"):
 		_refresh_craft()
 		_craft.open()
@@ -594,6 +600,90 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hold(keys[key])
 			get_viewport().set_input_as_handled()
 			return
+
+
+## How far from him, in pixels from his middle, the pointer can be and a click
+## still act rather than walk: beside him, as the key only reaches beside him.
+const CLICK_REACH := 60.0
+const MIDDLE := Vector2(0, -20)
+
+
+## Whether he is his own to move: not walked by the game, not mid-blow, not
+## being shown something.
+func _free() -> bool:
+	return not (_crossing or _building or _handing or _resting or _player.still
+		or _player.walking_to() or _player.acting())
+
+
+## What the action key would do if he were facing `point`, which must be beside
+## him: `_intent`'s answer, asked with him turned there for the asking and turned
+## straight back. The same question as the key's, so a click can do nothing the
+## key could not.
+func _intent_at(point: Vector2) -> Array:
+	if not _free() or point.distance_to(_player.position + MIDDLE) > CLICK_REACH:
+		return []
+	var was := _player.turned()
+	_player.face(point - _player.position)
+	var intent := _intent()
+	_player.turn_back(was)
+	return intent
+
+
+## The pictogram the pointer wears over what a click there would act on: whose
+## voice, or what in his hands, or his fist; `&""` for the arrowhead.
+const POINTERS := {&"_talk": &"hello", &"_sleep": &"sleep", &"_relight": &"fire",
+	&"_light_fire": &"fire", &"_light_hearth": &"fire", &"_cast": &"rod", &"_till": &"hoe",
+	&"_hunt": &"spear", &"_build": &"house", &"_store": &"store"}
+
+
+func _pointer() -> StringName:
+	var intent := _intent_at(get_global_mouse_position())
+	if intent.is_empty():
+		return &""
+	var does: Callable = intent[1]
+	if POINTERS.has(does.get_method()):
+		return POINTERS[does.get_method()]
+	if does.get_method() == &"_work":
+		var prop: Harvestable = _streamer.props.get(does.get_bound_arguments()[0])
+		var tool := _bag.helping(prop.kind) if prop else Toolkit.NONE
+		if tool != Toolkit.NONE:
+			return Toolkit.KINDS[tool]["sign"]
+	return &"fist"
+
+
+## A click: beside him on something the key would act on, it is acted on, him
+## turned to it first; anywhere else, he walks there.
+func _click(point: Vector2) -> void:
+	if not _free():
+		return
+	var intent := _intent_at(point)
+	if not intent.is_empty():
+		_player.halt()
+		_player.face(point - _player.position)
+		intent[1].call()
+		return
+	_player.follow(_way_to(point))
+
+
+## The points he walks through to get to `point`: round what is in the way
+## (`Route`), as near as he can get if he cannot get there, and in through the
+## door of a finished building clicked on. Indoors straight there - a room is
+## one open floor - and never asking `World`, which does not know rooms.
+func _way_to(point: Vector2) -> Array[Vector2]:
+	var straight: Array[Vector2] = [point]
+	if _indoors:
+		return straight
+	var to := Grid.world_to_cell(point)
+	if to == _player_cell():
+		return straight
+	var stand := func(cell: Vector2i) -> bool:
+		return _walkable(cell) and not _blocked(cell)
+	var way := Route.points(_player.position, Route.find(_player_cell(), to, stand),
+		point, stand)
+	for building: House in _all:
+		if building.finished() and building.blocks(to):
+			way.append(building.position + building.row()["door"].get_center())
+	return way
 
 
 func _limit_camera() -> void:
