@@ -799,6 +799,7 @@ layout_mode = 2
 theme_override_constants/separation = 4
 
 [node name="Back" type="Button" parent="Center/Panel/Box"]
+theme_type_variation = &"CloseButton"
 layout_mode = 2
 text = "Volver"
 ```
@@ -1018,6 +1019,7 @@ theme_override_constants/v_separation = 4
 columns = 2
 
 [node name="Back" type="Button" parent="Center/Panel/Box"]
+theme_type_variation = &"CloseButton"
 custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
 size_flags_horizontal = 4

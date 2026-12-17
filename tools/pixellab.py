@@ -522,12 +522,32 @@ def stores(folder, picture, target, box, specs):
     print("%d niveles de %dx%d en %s" % (len(levels), box[2], box[3], target))
 
 
-def crop(source, target, box):
+# A rope pixel in the grey frames: pale, and warmer than the wood (red well over
+# blue). The wood's greys are never more than about 20 apart; the hemp's are 28
+# and up. Read off the panel's palette.
+ROPE_WARMTH = 26
+ROPE_LIGHT = 130
+# The rope's mean lightness, which the tint is given at: lighter strands come
+# out lighter, darker ones darker, so the twist of the rope survives.
+ROPE_MIDDLE = 165
+
+
+def crop(source, target, box, rope=None):
     """A piece of a PixelLab picture as it is, `box` (x,y,w,h) of it: the UI
-    frames, cut out of the one sheet they were drawn on together."""
+    frames, cut out of the one sheet they were drawn on together. With `rope`
+    ("r,g,b"), the rope's pixels are dyed that colour at their own lightness and
+    the wood is left grey: colour on the lashings only."""
     x, y, w, h = [int(n) for n in box.split(",")]
     _, _, pixels = decode_png(source)
-    write_png(os.path.join(ASSETS, target), [line[x:x + w] for line in pixels[y:y + h]])
+    piece = [list(line[x:x + w]) for line in pixels[y:y + h]]
+    if rope:
+        dye = [int(n) for n in rope.split(",")]
+        for line in piece:
+            for i, (r, g, b, a) in enumerate(line):
+                if a and r - b >= ROPE_WARMTH and (r + g + b) / 3 >= ROPE_LIGHT:
+                    k = (r + g + b) / 3 / ROPE_MIDDLE
+                    line[i] = tuple(min(255, round(c * k)) for c in dye) + (a,)
+    write_png(os.path.join(ASSETS, target), piece)
 
 
 def main(argv):
@@ -546,7 +566,8 @@ def main(argv):
         stores(argv[1], argv[2], argv[3], argv[4], argv[5:])
         return
     if argv[0] == "crop":
-        crop(argv[1], argv[2], argv[3])
+        rope = argv[argv.index("--rope") + 1] if "--rope" in argv else None
+        crop(argv[1], argv[2], argv[3], rope)
         return
     folder = argv[0]
     if len(argv) == 1:

@@ -91,6 +91,11 @@ const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}'''),
         ext("17_resin"), ext("18_flax"),
     ],
     "scenes/craft_menu.tscn": [
+        cut('''theme_override_constants/v_separation = 3
+columns = 3
+''', '''theme_override_constants/v_separation = 3
+columns = 2
+'''),
         node("Resin", "Center/Panel/Box/Columns/Bag/Counters"),
         node("Flax", "Center/Panel/Box/Columns/Bag/Counters"),
         ext("15_resin"), ext("16_flax"),

@@ -1190,6 +1190,7 @@ layout_mode = 2
 alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
+theme_type_variation = &"CloseButton"
 custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "Cerrar"

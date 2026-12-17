@@ -968,7 +968,7 @@ text = "Mochila"
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 3
-columns = 2
+columns = 3
 
 [node name="Wood" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
 layout_mode = 2
@@ -1173,6 +1173,7 @@ layout_mode = 2
 alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
+theme_type_variation = &"CloseButton"
 custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "Cerrar"

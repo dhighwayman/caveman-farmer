@@ -188,13 +188,16 @@ python3 tools/pixellab.py objects art_src/pixellab/objects ui/cursor.png cursor
 
 ## Los marcos
 
-Un panel de madera gris atado con cuerda y un botón de tabla lisa, dos hojas de
-PixelLab (`create_ui_asset`, pedidas sobrias: pardos y grises apagados)
-recortadas pieza a pieza:
+Un panel de madera gris atado con cuerda, un botón de tabla lisa y uno de
+cerrar con una vuelta de cuerda en cada punta: tres hojas de PixelLab
+(`create_ui_asset`, pedidas sobrias: pardos y grises apagados; la de cerrar, con
+la de botones como referencia de estilo) recortadas pieza a pieza. `--rope` tiñe
+solo la cuerda:
 
 ```
-python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76
+python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76 --rope 190,120,58
 python3 tools/pixellab.py crop art_src/pixellab/ui/sober_buttons.png ui/frame_button.png 10,10,111,23
+python3 tools/pixellab.py crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58
 ```
 
 ## Lo que está dibujado a mano

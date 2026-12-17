@@ -22,12 +22,18 @@ paneles, de madera gris y gastada con las esquinas atadas con cuerda, y los
 botones, una tabla lisa sin cuerdas. Se pidieron **sobrios**: pardos y grises
 apagados, sin ribetes de color. Un primer intento, con piedra y una línea
 naranja por dentro, gritaba más que el juego; y con cuerdas también en los
-botones, tres botones seguidos eran un montón de aspas. Cada pieza se recorta
-tal cual (ver el apéndice de arte):
+botones, tres botones seguidos eran un montón de aspas. El único color está en
+**las cuerdas**: al recortar, `--rope` tiñe de ocre los píxeles de cuerda (los
+claros y cálidos, que la madera gris nunca es) a su propia luz, así que la
+cuerda conserva su trenzado y la madera sigue gris. Una tercera hoja da el botón
+de **cerrar**: la misma tabla con una vuelta de cuerda en cada punta, para que
+"Cerrar" y "Volver" no se confundan con los botones que hacen algo (ver el
+apéndice de arte):
 
 ```
-python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76
+python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76 --rope 190,120,58
 python3 tools/pixellab.py crop art_src/pixellab/ui/sober_buttons.png ui/frame_button.png 10,10,111,23
+python3 tools/pixellab.py crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58
 ```
 
 ## Un StyleBoxTexture
@@ -57,6 +63,13 @@ Fit** solo en horizontal y contenido a 10 y 5. Los tres estados del botón usan
 contenido un píxel más abajo, para que parezca hundido. El estilo `focus` sigue
 siendo un StyleBoxFlat, un recuadro claro de color hueso: tiene que verse bien
 encima de cualquier marco.
+
+El botón de cerrar es una **variación de tipo** del tema: `CloseButton`, con
+**Base Type** `Button` y sus tres estilos sobre `frame_close.png` (márgenes de
+textura 14 y 13 a los lados, para que las cuerdas no se estiren nunca, y 12
+arriba y abajo). Un botón la usa poniendo `CloseButton` en su **Theme Type
+Variation**; los de cerrar del inventario y el banco, y los de volver de las
+instrucciones y las partidas, la llevan desde su escena.
 
 ## La mochila, a dos columnas
 
@@ -327,6 +340,7 @@ layout_mode = 2
 alignment = 2
 
 [node name="Close" type="Button" parent="Center/Panel/Box/Footer"]
+theme_type_variation = &"CloseButton"
 custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "Cerrar"
