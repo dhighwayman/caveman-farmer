@@ -11,7 +11,7 @@ CUTS = {
 ## the heap with the pile inpainted on it - so its bare level is the room
 ## itself. The pile's patch is furniture too, in `blocks`.
 const ROOMS := {''', '''const ROOMS := {'''),
-        cut('''			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(64, 128, 36, 36)],''',
+        cut('''			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(70, 130, 46, 28)],''',
             '''			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22)],'''),
         cut('''		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76),
 		"piles": {&"oak": {"art": preload("res://assets/interior/carpentry_oak.png"),

@@ -69,6 +69,7 @@ void fragment() {
 @onready var _bag := {
 	&"wood": $Panel/Box/Bag/Wood/Count,
 	&"oak": $Panel/Box/Bag/Oak/Count,
+	&"yew": $Panel/Box/Bag/Yew/Count,
 	&"stone": $Panel/Box/Bag/Stone/Count,
 	&"obsidian": $Panel/Box/Bag/Obsidian/Count,
 	&"resin": $Panel/Box/Bag/Resin/Count,
@@ -80,6 +81,7 @@ void fragment() {
 @onready var _stored := {
 	&"wood": $Panel/Box/Store/Wood/Count,
 	&"oak": $Panel/Box/Store/Oak/Count,
+	&"yew": $Panel/Box/Store/Yew/Count,
 	&"stone": $Panel/Box/Store/Stone/Count,
 	&"obsidian": $Panel/Box/Store/Obsidian/Count,
 	&"resin": $Panel/Box/Store/Resin/Count,

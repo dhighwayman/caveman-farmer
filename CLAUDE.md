@@ -50,12 +50,13 @@ python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png til
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
-# ^ carp_6w and cant_6w are the finished pictures widened to 208 px and their cut-off eaves
-#   inpainted (`inpaint_image_pro_flash`, the margins only); the stages before are still cut at the canvas
+# ^ carp_6w, cant_6w and inv_3w are the finished pictures widened (208, 224 and 192 px) and their
+#   cut-off eaves, sign and rail inpainted (`inpaint_image_pro_flash`, the margins only); the stages
+#   before are still cut at the canvas
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
-python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin"  # the pictograms (then share_icons.gd)
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"  # the pictograms (then share_icons.gd)
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
 python3 tools/pixellab.py objects art_src/pixellab/objects finds.png find_yew find_obsidian find_flax find_shell find_antlers find_hive find_resin  # the errands' finds
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/finds_icons.png icon_yew icon_obsidian icon_flax icon_shell icon_antlers icon_honey icon_resin  # ...and their icons
@@ -83,7 +84,7 @@ python3 tools/pixellab.py art_src/pixellab/ameka48 Walking villager_00.png \
 python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east south-east south south-west west north-west north north-east  # Brak, the cook
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
 # ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five, and the `piles`, are in curso/apendice-arte.md
-python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"  # Ruma's workshop (states of the granary)
+python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"  # Ruma's workshop (states of the granary)
 python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works (fence, sign, bench redrawn at 48 with rope lashings, 2026-12)
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_1&mammoth_2&mammoth_3&mammoth_legs&mammoth_5&mammoth_6&mammoth_7&mammoth_noskull&mammoth_9&mammoth_full"  # Tarsa's mammoth, a picture per bone (each state asked of the next with a bone off)
@@ -174,7 +175,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-53, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-54, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -730,7 +731,7 @@ square; the pond (`LAKES[0]`) is a short walk south-west, for learning to fish.
 `meat` into the bag; a miss flashes the meat counter (`Hud.deny_catch`). Meat is
 the fifth material (`Bag.carried`, the HUD, `icon_meat.png`).
 
-**Materials that share the bag** (lesson 49): `Bag.SHARES` puts oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's; lesson 53 adds resin (stone's part too) and flax (the herb's), both former finds made materials the same way, their pictograms their errand icons. `Bag.room`/`load_of`/`sharing`; the HUD shows each member's count and the part's load after the last ("3 = 10/10"). Oak is kept for later: nothing asks for it yet.
+**Materials that share the bag** (lesson 49): `Bag.SHARES` puts oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's; lesson 53 adds resin (stone's part too) and flax (the herb's), both former finds made materials the same way, their pictograms their errand icons; lesson 54 the yew (the wood's), so the masters that wanted a yew find want the material and the bench drops the " + " when `finds` is empty. `Bag.room`/`load_of`/`sharing`; the HUD shows each member's count and the part's load after the last ("3 = 10/10"). Oak is kept for later: nothing asks for it yet.
 
 **Seed has a bag limit too**: `Bag.give_seed` keeps at most `CARRY` of each crop
 in `seeds`; the granary `stores` `[Bag.SEEDS, &"herb"]`, `SEEDS` being every

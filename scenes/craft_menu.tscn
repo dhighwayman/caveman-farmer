@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/craft_menu.gd" id="1_craft"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="2_row"]
@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_obsidian.png" id="14_obsidian"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_resin.png" id="15_resin"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_flax.png" id="16_flax"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_yew.png" id="17_yew"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_portrait"]
 atlas = ExtResource("4_player")
@@ -134,6 +135,27 @@ vertical_alignment = 1
 [node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Oak"]
 layout_mode = 2
 text = "roble"
+vertical_alignment = 1
+
+[node name="Yew" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Center/Panel/Box/Columns/Bag/Counters/Yew"]
+layout_mode = 2
+texture = ExtResource("17_yew")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Yew"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="Center/Panel/Box/Columns/Bag/Counters/Yew"]
+layout_mode = 2
+text = "tejo"
 vertical_alignment = 1
 
 [node name="Stone" type="HBoxContainer" parent="Center/Panel/Box/Columns/Bag/Counters"]

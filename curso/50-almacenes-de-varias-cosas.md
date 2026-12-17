@@ -68,7 +68,7 @@ const ROOMS := {
 		"store": Rect2(), "master": Vector2.ZERO, "hearth": Vector2(128, 145)},
 	House.WORKSHOP: {"picture": preload("res://assets/interior/carpentry.png"),
 		"blocks": [Rect2(90, 64, 76, 24), Rect2(16, 96, 40, 68),
-			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(64, 128, 36, 36)],
+			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(70, 130, 46, 28)],
 		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76),
 		"piles": {&"oak": {"art": preload("res://assets/interior/carpentry_oak.png"),

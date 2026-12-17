@@ -6,8 +6,8 @@ extends SceneTree
 ## the HUD, the inventory and the hand-over from the icons (`assets/ui/icon_*.png`),
 ## and two drawings of the same log side by side is the thing falling out of step.
 ## So each material has one picture, chosen by eye, and this copies it over the
-## other: the wood, the meat, the oak, the obsidian, the flax and the resin are
-## the pictograms' (the last three are their errand icons' PixelLab drawings),
+## other: the wood, the meat, the oak, the obsidian, the flax, the resin and the
+## yew are the pictograms' (the last four are their errand icons' PixelLab drawings),
 ## the herb is the icon's. Run it after anything that rewrites either -
 ## `pixellab.py objects ... glyphs.png`, `make_icons.py`, `import_art.py icons`:
 ##
@@ -21,7 +21,7 @@ extends SceneTree
 const GLYPHS := "res://assets/ui/glyphs.png"
 const ICON := "res://assets/ui/icon_%s.png"
 ## Material -> where its one picture comes from.
-const FROM_GLYPH := [&"wood", &"meat", &"oak", &"obsidian", &"flax", &"resin"]
+const FROM_GLYPH := [&"wood", &"meat", &"oak", &"obsidian", &"flax", &"resin", &"yew"]
 const FROM_ICON := [&"herb"]
 
 

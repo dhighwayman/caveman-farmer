@@ -27,6 +27,7 @@ const ICONS := {
 	&"oak": preload("res://assets/ui/icon_oak.png"),
 	&"obsidian": preload("res://assets/ui/icon_obsidian.png"),
 	&"resin": preload("res://assets/ui/icon_resin.png"),
+	&"yew": preload("res://assets/ui/icon_yew.png"),
 	&"flax": preload("res://assets/ui/icon_flax.png"),
 }
 

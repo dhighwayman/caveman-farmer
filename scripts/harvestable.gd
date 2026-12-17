@@ -37,9 +37,8 @@ const STUMP := 6
 ## The four finds that grow in the world as well as turning up on an errand:
 ## a yew felled for its wood, a pine bled of its resin (and the pine it is
 ## until the resin is back), flax pulled up (and the stubble it leaves, which
-## grows back), and an outcrop of obsidian worn away. The yew hands over its
-## find (`find`) instead of a material, a little at a time; the other three are
-## materials, sharing the bag with the stone or the herb (`Bag.SHARES`).
+## grows back), and an outcrop of obsidian worn away. All four are materials,
+## sharing the bag with the wood, the stone or the herb (`Bag.SHARES`).
 const YEW := 7
 const RESIN := 8
 const BLED := 9
@@ -122,7 +121,7 @@ const KINDS := {
 		"gives": &"wood", "amount": 1, "becomes": GONE, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [3, 9, 10], "chips": Puff.NONE},
 	YEW: {"verb": "Talar tejo", "like": TREE, "hits": 3, "energy": 5, "action": Player.SWING,
-		"gives": &"", "find": Errand.YEW, "amount": 1, "becomes": STUMP, "after": 0.0,
+		"gives": &"yew", "amount": 1, "becomes": STUMP, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [11], "chips": Puff.WOOD},
 	RESIN: {"verb": "Sacar resina", "hits": 3, "energy": 2, "action": Player.PICK,
 		"gives": &"resin", "amount": 1, "becomes": BLED, "after": 0.0,

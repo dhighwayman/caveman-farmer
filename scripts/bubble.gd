@@ -46,7 +46,8 @@ const RISE := 5.0
 const SIGNS := preload("res://assets/ui/glyphs.png")
 const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
 	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired",
-	&"spear", &"meat", &"hello", &"bag", &"store", &"fist", &"oak", &"obsidian", &"flax", &"resin"]
+	&"spear", &"meat", &"hello", &"bag", &"store", &"fist", &"oak", &"obsidian", &"flax", &"resin",
+	&"yew"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
 const ROCK := Color(0.80, 0.71, 0.55, 0.96)

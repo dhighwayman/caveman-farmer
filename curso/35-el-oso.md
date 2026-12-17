@@ -16,8 +16,8 @@ diccionario en `main.gd`, `_bear`, con la etapa en la que va.
 `CAUGHT`, `DONE`), los números de la caza y `plan`, que elige dónde: una
 casilla del bosque o de las cumbres lejos del pueblo, como el hallazgo de un
 encargo (`Errand.spot`), y un camino de huellas que se aleja de ella dando
-tumbos. Se guarda empezando por el extremo lejano, que es adonde apunta el
-mapa.
+tumbos. El mapa apunta a la guarida, que es donde va la trampa, y las huellas
+llevan hasta ella desde donde las encuentres.
 
 El propio nodo es el rastro. Las huellas se **dibujan**, como las pisadas de
 todos (`Tracks`), pero no se borran: son el camino a casa del oso. Va colgado
@@ -37,9 +37,10 @@ extends Node2D
 ## settled in his smokehouse once Ruma has his workshop, tells you he has seen
 ## bear tracks and that Ruma can make a trap. Where is random, like an errand's
 ## find (`Errand.spot`): a `den` in the woods or the heights, far from the
-## village, and a `trail` walking away from it, `TRAIL` cells long, whose far
-## end is what the map points you at. Follow the prints to the den, set the trap
-## there (`Work.TRAP`, which goes down nowhere else) and come back later.
+## village, and a `trail` walking away from it, `TRAIL` cells long. The map
+## points at the den, where the trap goes, and the prints lead there from
+## wherever you meet them. Set the trap there (`Work.TRAP`, which goes down
+## nowhere else) and come back later.
 ##
 ## This node is the trail: paw prints pressed into the ground, drawn - like
 ## everyone's footprints (`Tracks`) - rather than pictures, and unlike theirs
@@ -835,7 +836,8 @@ func _hunting() -> bool:
 
 
 ## Dako tells you about the bear and where its tracks are: the den and the
-## trail are picked there and then, and the map points at the trail's far end.
+## trail are picked there and then, and the map points at the den, where the
+## trap goes.
 func _ask_bear(person: Villager) -> bool:
 	var plan := Bear.plan(_rng)
 	if plan.is_empty():
@@ -844,7 +846,7 @@ func _ask_bear(person: Villager) -> bool:
 	_show_bear()
 	_tracking = Bear.MISSION
 	_refresh_craft()
-	var zone: String = World.ZONES[World.zone_at(_bear["trail"][0])]["name"]
+	var zone: String = World.ZONES[World.zone_at(_bear["den"])]["name"]
 	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
 		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
 	return true
@@ -954,8 +956,8 @@ func _bear_mission(tracked: bool) -> Dictionary:
 	var step := "Pídele una trampa a Ruma"
 	var at: Vector2 = where.call(Folk.FIREKEEPER)
 	if stage == Bear.HUNTING and trap:
-		step = "Sigue el rastro hasta su guarida y pon la trampa"
-		at = Grid.cell_to_world(_bear["trail"][0])
+		step = "Pon la trampa en su guarida"
+		at = Grid.cell_to_world(_bear["den"])
 	elif stage == Bear.TRAPPED:
 		step = "Aléjate y vuelve más tarde"
 		at = Grid.cell_to_world(_bear["den"])
@@ -1098,8 +1100,8 @@ func _load(data: Dictionary) -> void:
 ## Pruébalo
 
 Pulsa **F5** y juega hasta tener a Dako y a Ruma en sus casas. Habla con Dako
-fuera: te cuenta lo del oso y el mapa (**M**) marca el principio del rastro.
-Haz la trampa en el banco de Ruma, ve hasta las huellas y síguelas. Al final
-hay un oso, que se va si te acercas. Pon la trampa junto a la guarida con
+fuera: te cuenta lo del oso y, en cuanto tengas la trampa, el mapa (**M**)
+marca la guarida. Haz la trampa en el banco de Ruma y ve hacia allí; las
+huellas te llevan hasta ella. Allí hay un oso, que se va si te acercas. Pon la trampa junto a la guarida con
 **E**, aléjate y duerme o deja pasar el día. Cuando vuelvas el oso estará en la
 trampa. Ve a contárselo a Dako.

@@ -403,7 +403,7 @@ los almacenes) y en la mochila, junto a su compañero:
 **`scenes/hud.tscn`**
 
 ```ini
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -874,7 +874,7 @@ color = Color(0, 0, 0, 0)
 **`scenes/craft_menu.tscn`**
 
 ```ini
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/craft_menu.gd" id="1_craft"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="2_row"]

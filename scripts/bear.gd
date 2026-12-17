@@ -8,9 +8,10 @@ extends Node2D
 ## settled in his smokehouse once Ruma has his workshop, tells you he has seen
 ## bear tracks and that Ruma can make a trap. Where is random, like an errand's
 ## find (`Errand.spot`): a `den` in the woods or the heights, far from the
-## village, and a `trail` walking away from it, `TRAIL` cells long, whose far
-## end is what the map points you at. Follow the prints to the den, set the trap
-## there (`Work.TRAP`, which goes down nowhere else) and come back later.
+## village, and a `trail` walking away from it, `TRAIL` cells long. The map
+## points at the den, where the trap goes, and the prints lead there from
+## wherever you meet them. Set the trap there (`Work.TRAP`, which goes down
+## nowhere else) and come back later.
 ##
 ## This node is the trail: paw prints pressed into the ground, drawn - like
 ## everyone's footprints (`Tracks`) - rather than pictures, and unlike theirs

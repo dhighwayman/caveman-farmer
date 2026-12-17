@@ -118,7 +118,10 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 			continue
 		if kind >= Toolkit.MASTER_ROW:
 			var master: Dictionary = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]
-			var bill := "%s + %s" % [Bag.bill(master["costs"]), Toolkit.finds_bill(master["finds"])]
+			# Some are all materials now: no finds, and no " + " after them.
+			var bill := Bag.bill(master["costs"])
+			if not master["finds"].is_empty():
+				bill += " + " + Toolkit.finds_bill(master["finds"])
 			var short := Bag.missing(stock, master["costs"])
 			var far := Bag.missing(_finds, master["finds"])
 			var lacking := PackedStringArray()

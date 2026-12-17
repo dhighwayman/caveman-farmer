@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_obsidian.png" id="16_obsidian"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_resin.png" id="17_resin"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_flax.png" id="18_flax"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_yew.png" id="19_yew"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="2_wood"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="3_stone"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
@@ -71,6 +72,20 @@ texture = ExtResource("15_oak")
 stretch_mode = 3
 
 [node name="Count" type="Label" parent="Panel/Box/Bag/Oak"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Yew" type="HBoxContainer" parent="Panel/Box/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Yew"]
+layout_mode = 2
+texture = ExtResource("19_yew")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Bag/Yew"]
 layout_mode = 2
 text = "0/10"
 vertical_alignment = 1
@@ -207,6 +222,20 @@ texture = ExtResource("15_oak")
 stretch_mode = 3
 
 [node name="Count" type="Label" parent="Panel/Box/Store/Oak"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Yew" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Yew"]
+layout_mode = 2
+texture = ExtResource("19_yew")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Yew"]
 layout_mode = 2
 text = "0"
 vertical_alignment = 1

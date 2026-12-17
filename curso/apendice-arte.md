@@ -159,7 +159,7 @@ trozo de suelo vacío al lado, recortado con algo de margen (96x96) y repintado
 dentro del corte con un poco y con mucho; el vacío es la habitación:
 
 ```
-$P assets/interior/carpentry.png interior/carpentry_oak.png 60,112,44,56 room carpentry_oak_half carpentry_oak_full
+$P assets/interior/carpentry.png interior/carpentry_oak.png 60,112,56,56 room carpentry_oak_half carpentry_oak_full
 $P assets/interior/stoneyard.png interior/stoneyard_obsidian.png 132,60,44,48 room stoneyard_obsidian_half stoneyard_obsidian_full
 $P assets/interior/granary.png interior/granary_herb.png 72,156,48,48 room granary_herb_half granary_herb_full
 ```
@@ -169,12 +169,12 @@ como referencia de estilo, para que todos parezcan pintados en la misma pared:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
-    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin"
+    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"
 ```
 
 El roble se pidió igual (un objeto de una dirección a 32 px, con la madera y la
 piedra como referencia, eligiendo un candidato más oscuro que la madera). La
-obsidiana, el lino y la resina son el dibujo de su icono de encargo, copiado a
+obsidiana, el lino, la resina y el tejo son el dibujo de su icono de encargo, copiado a
 `art_src/pixellab/glyphs/<nombre>/rotations/<nombre>.png`.
 
 ## El puntero
@@ -210,7 +210,7 @@ Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpi
 - **Un dibujo por material**: los bocadillos usan los pictogramas y el marcador
   los iconos, y cada material tiene que ser el mismo dibujo en los dos sitios.
   `godot --headless --script res://tools/share_icons.gd` copia el elegido sobre
-  el otro (la madera, la carne, el roble, la obsidiana, el lino y la resina, de los pictogramas; la
+  el otro (la madera, la carne, el roble, la obsidiana, el lino, la resina y el tejo, de los pictogramas; la
   hierba, de los iconos).
   Hay que repetirlo después de regenerar cualquiera de los dos.
 - **El mapa**: `godot --headless --script res://tools/draw_map.gd` lo dibuja desde el
@@ -242,10 +242,14 @@ Hay bibliotecas de arte libre con tilesets cenitales listos:
 [OpenGameArt](https://opengameart.org/) son los sitios habituales.
 
 El taller de Ruma son estados del granero (lección 34), y sus obras,
-`create_map_object` de 48 píxeles con iconos de `create_image_pixen` a 24:
+`create_map_object` de 48 píxeles con iconos de `create_image_pixen` a 24. El
+taller acabado se salía del lienzo por los lados: `inv_3w` es ese dibujo
+centrado en 192 píxeles con los márgenes repintados por
+`inpaint_image_pro_flash` (el cartel y la barandilla), y lo mismo la cantería
+acabada, `cant_6w`, a 224 con los aleros:
 
 ```
-python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3"
+python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"
 python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap
 ```

@@ -2998,7 +2998,8 @@ func _hunting() -> bool:
 
 
 ## Dako tells you about the bear and where its tracks are: the den and the
-## trail are picked there and then, and the map points at the trail's far end.
+## trail are picked there and then, and the map points at the den, where the
+## trap goes.
 func _ask_bear(person: Villager) -> bool:
 	var plan := Bear.plan(_rng)
 	if plan.is_empty():
@@ -3007,7 +3008,7 @@ func _ask_bear(person: Villager) -> bool:
 	_show_bear()
 	_tracking = Bear.MISSION
 	_refresh_craft()
-	var zone: String = World.ZONES[World.zone_at(_bear["trail"][0])]["name"]
+	var zone: String = World.ZONES[World.zone_at(_bear["den"])]["name"]
 	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
 		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
 	return true
@@ -3140,8 +3141,8 @@ func _bear_mission(tracked: bool) -> Dictionary:
 	var step := "Pídele una trampa a Ruma"
 	var at: Vector2 = where.call(Folk.FIREKEEPER)
 	if stage == Bear.HUNTING and trap:
-		step = "Sigue el rastro hasta su guarida y pon la trampa"
-		at = Grid.cell_to_world(_bear["trail"][0])
+		step = "Pon la trampa en su guarida"
+		at = Grid.cell_to_world(_bear["den"])
 	elif stage == Bear.TRAPPED:
 		step = "Aléjate y vuelve más tarde"
 		at = Grid.cell_to_world(_bear["den"])

@@ -18,9 +18,10 @@ extends RefCounted
 ## few at a time; their errand places nothing, asks for `wants` of them and
 ## points at one of them growing. The rest are only ever the one an errand
 ## puts down. What is handed over is kept, in `Bag.finds_given`, and a
-## master's tool is paid for out of it and then out of the bag. Three of them
-## are a `material` besides: obsidian and resin go into the bag like stone, and
-## flax like herb, so their errands count and hand over the material, not a find.
+## master's tool is paid for out of it and then out of the bag. Four of them
+## are a `material` besides: obsidian and resin go into the bag like stone, flax
+## like herb and yew like wood, so their errands count and hand over the
+## material, not a find.
 
 const YEW := 0
 const OBSIDIAN := 1
@@ -33,6 +34,7 @@ const RESIN := 6
 const KINDS := {
 	YEW: {"name": "madera de tejo", "zones": [World.BOSQUE], "far": 30,
 		"acts": Player.SWING, "verb": "Arrancar tejo", "grows": Harvestable.YEW, "wants": 3,
+		"material": &"yew",
 		"asks": "En el bosque hay tejos viejos, de madera dura y roja. Tala uno y tráeme tres trozos.",
 		"thanks": "¡Madera de tejo! Dura como la piedra. Con ella podré hacer cosas nuevas."},
 	OBSIDIAN: {"name": "obsidiana", "zones": [World.PARAMO, World.CANTERA], "far": 30,
