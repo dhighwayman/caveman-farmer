@@ -42,7 +42,7 @@ CUTS = {
         lines("	_route.clear()\n"),
     ],
     "scripts/cursor.gd": [
-        drop("func point", "func _blown_up"),
+        drop("const MOUSE", "const MOUSE_INK", "func point", "func _blown_up", "func _with_mouse"),
         regex(r'\n## What it is now:.*?static var _made := \{\}\n', "", count=1),
         cut('''static func _fit(resized := true) -> void:
 	if resized:
