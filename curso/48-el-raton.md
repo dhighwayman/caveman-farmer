@@ -1,10 +1,11 @@
 # 48. El ratón
 
 Hasta ahora el ratón solo servía en los menús. En esta lección también se juega
-con él: **un clic en el suelo lleva al cavernícola allí**, rodeando árboles,
+con él: **el clic izquierdo lleva al cavernícola allí**, rodeando árboles,
 agua y casas, y **junto a algo que la tecla de acción trabajaría, el puntero
 cambia** al dibujo de esa acción (un saludo si es una persona, el hacha si es un
-árbol y la llevas en la mano, el puño si no). Un clic encima la hace.
+árbol y la llevas en la mano, el puño si no). **El clic derecho** la hace: es el
+botón de acción del ratón.
 
 La regla que lo mantiene simple: el ratón no decide nada nuevo. Lo que hace un
 clic sobre algo es **exactamente lo que haría la tecla de acción** si estuvieras
@@ -348,8 +349,11 @@ algo que le enseña el juego). `_pointer` elige el dibujo por lo que haría
 (`POINTERS`, y para un golpe, la herramienta que ayuda o el puño), y `_process`
 se lo pone al puntero en cada fotograma.
 
-`_click` hace la acción, girándolo antes hacia allí, o si no hay acción lo
-manda andar por `_way_to`: dentro de una habitación, recto (es un solo suelo, y
+`_click` sabe qué botón fue. El derecho hace la acción de debajo del puntero,
+girándolo antes hacia allí, y si no hay ninguna, lo mismo que la tecla
+(`_on_gather_requested`). El izquierdo solo anda, aunque pinches sobre un árbol
+a su lado: con un solo botón para las dos cosas, ir hacia algo acababa a veces
+en un hachazo que no querías. Anda por `_way_to`: dentro de una habitación, recto (es un solo suelo, y
 a `World` no se le pregunta nada dentro); fuera, por `Route`, y si el clic cae
 en un edificio terminado, hasta dentro por su puerta. El clic llega por
 `_unhandled_input`, así que uno sobre un botón del HUD es del botón; y su
@@ -472,8 +476,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _building or _handing:
 		return
 	if event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT:
-		_click((make_input_local(event) as InputEventMouseButton).position)
+			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_click((make_input_local(event) as InputEventMouseButton).position,
+			event.button_index == MOUSE_BUTTON_RIGHT)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("craft"):
@@ -551,13 +556,19 @@ func _pointer() -> StringName:
 	return &"fist"
 
 
-## A click: beside him on something the key would act on, it is acted on, him
-## turned to it first; anywhere else, he walks there.
-func _click(point: Vector2) -> void:
+## A click. The left button only ever walks him there. The right one is the
+## action key: on something beside him the key would act on, under the pointer,
+## it acts on that, him turned to it first; anywhere else it does what the key
+## would. Two buttons, because one that sometimes walked and sometimes swung
+## had you chopping a tree you only meant to walk past.
+func _click(point: Vector2, acts: bool) -> void:
 	if not _free():
 		return
-	var intent := _intent_at(point)
-	if not intent.is_empty():
+	if acts:
+		var intent := _intent_at(point)
+		if intent.is_empty():
+			_on_gather_requested()
+			return
 		_player.halt()
 		_player.face(point - _player.position)
 		intent[1].call()
@@ -588,7 +599,8 @@ func _way_to(point: Vector2) -> Array[Vector2]:
 <!-- /código -->
 
 Haz clic lejos: va, rodeando los árboles. Acércate a un árbol y pasa el ratón
-por encima: el puntero es un puño (o el hacha, si la llevas). Clic, y golpea.
+por encima: el puntero es un puño (o el hacha, si la llevas). Clic derecho, y
+golpea.
 
 ## En las instrucciones
 
@@ -602,7 +614,8 @@ se juega con el ratón:
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],
+	["Clic izquierdo", "Ir hasta allí"],
+	["Clic derecho", "Actuar, como la E, sobre lo que tengas al lado"],
 	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
 	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
 	["M", "Mirar el mapa del mundo y dónde estás"],

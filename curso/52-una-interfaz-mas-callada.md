@@ -659,13 +659,19 @@ de las habitaciones, para que se vea también dentro de casa.
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
-## A click: beside him on something the key would act on, it is acted on, him
-## turned to it first; anywhere else, he walks there.
-func _click(point: Vector2) -> void:
+## A click. The left button only ever walks him there. The right one is the
+## action key: on something beside him the key would act on, under the pointer,
+## it acts on that, him turned to it first; anywhere else it does what the key
+## would. Two buttons, because one that sometimes walked and sometimes swung
+## had you chopping a tree you only meant to walk past.
+func _click(point: Vector2, acts: bool) -> void:
 	if not _free():
 		return
-	var intent := _intent_at(point)
-	if not intent.is_empty():
+	if acts:
+		var intent := _intent_at(point)
+		if intent.is_empty():
+			_on_gather_requested()
+			return
 		_player.halt()
 		_player.face(point - _player.position)
 		intent[1].call()

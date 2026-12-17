@@ -65,15 +65,17 @@ CUTS = {
 '''),
     ],
     "scripts/instructions.gd": [
-        lines('	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],'),
+        lines('	["Clic izquierdo", "Ir hasta allí"],',
+              '	["Clic derecho", "Actuar, como la E, sobre lo que tengas al lado"],'),
     ],
     "scripts/main.gd": [
         drop("const CLICK_REACH", "const MIDDLE", "func _free", "func _intent_at",
              "const POINTERS", "func _pointer", "func _click", "func _way_to"),
         lines("	Cursor.point(_pointer())\n"),
         cut('''	if event is InputEventMouseButton and event.pressed \\
-			and event.button_index == MOUSE_BUTTON_LEFT:
-		_click((make_input_local(event) as InputEventMouseButton).position)
+			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_click((make_input_local(event) as InputEventMouseButton).position,
+			event.button_index == MOUSE_BUTTON_RIGHT)
 		get_viewport().set_input_as_handled()
 		return
 ''', ""),

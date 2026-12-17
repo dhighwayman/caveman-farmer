@@ -12,7 +12,8 @@ extends CanvasLayer
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],
+	["Clic izquierdo", "Ir hasta allí"],
+	["Clic derecho", "Actuar, como la E, sobre lo que tengas al lado"],
 	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
 	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
