@@ -44,8 +44,10 @@ const PADS := {
 
 ## How big a button of each kind is. Both are 30 tall, because both carry a 24
 ## pixel icon: the picture is what you aim at with a mouse and the word is what
-## tells you which one it is.
-const WIDE := {&"do": 120.0}
+## tells you which one it is. Wide enough for the longest word the action key
+## says ("Hablar con Tarsa"), and never wider: a button that grew with its word
+## pushed the whole column about every time something came within reach.
+const WIDE := {&"do": 152.0}
 const TALL := {&"do": 30.0}
 
 ## Which of the two runs down the screen instead of across it.
@@ -113,6 +115,8 @@ func _build(key: Dictionary) -> Button:
 	# them, which is the same deal the quick-bar slots get.
 	button.expand_icon = false
 	button.custom_minimum_size = Vector2(WIDE[pad], TALL[pad])
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# Never takes the keyboard. A button with focus would swallow the very key it
 	# stands for: press `E` once with the mouse and every `E` after that would be
 	# "activate the focused button" instead of "swing".
