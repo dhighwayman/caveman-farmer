@@ -5,22 +5,16 @@ extends CanvasLayer
 ##
 ## It is no longer where you learn them, though - that is `thought.gd`, which
 ## tells you about a key at the moment it would be useful. This is the reference
-## you come back to, which is why it can afford to list the same key three times:
-## `E` means something different with empty hands, with a rod and with a fire.
+## you come back to. `E` is one line: what it does depends on where you are and
+## what you hold, and the action button always says it, so listing every case
+## here was a second copy of that button that could only fall out of step.
 
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["E / F", "Talar, romper, recoger o cosechar lo que pisas, hablar, construir"],
-	["1 - 6", "Coger o dejar una herramienta de la barra"],
-	["7 - 0", "Elegir de qué grano sale la próxima semilla"],
-	["E / F", "Con la azada, abrir un surco en la tierra"],
-	["E / F", "En un surco, sembrar del grano que tengas elegido"],
-	["E / F", "Con la caña, pescar donde el agua burbujea"],
-	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
-	["E / F", "Con la lanza, tirarla al animal que tengas más cerca"],
-	["E / F", "En la orilla, tender un puente"],
-	["E / F", "Junto a una hoguera encendida, dormir hasta el amanecer"],
+	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],
+	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
+	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
 	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],

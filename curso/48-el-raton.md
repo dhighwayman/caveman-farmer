@@ -589,3 +589,25 @@ func _way_to(point: Vector2) -> Array[Vector2]:
 
 Haz clic lejos: va, rodeando los árboles. Acércate a un árbol y pasa el ratón
 por encima: el puntero es un puño (o el hacha, si la llevas). Clic, y golpea.
+
+## En las instrucciones
+
+Y una línea más en la pantalla de instrucciones del menú, para quien busque cómo
+se juega con el ratón:
+
+<!-- código: scripts/instructions.gd -->
+**`scripts/instructions.gd`** (cambios)
+
+```gdscript
+## Every key and what it does, in the order you meet them.
+const KEYS := [
+	["WASD / flechas", "Andar por el mundo"],
+	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],
+	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
+	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
+	["M", "Mirar el mapa del mundo y dónde estás"],
+	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
+	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
+]
+```
+<!-- /código -->

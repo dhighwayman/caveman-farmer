@@ -882,13 +882,12 @@ leaves_to = "res://scenes/menu.tscn"
 
 La pantalla de instrucciones es la lista de teclas, para consultarla desde el menú.
 No es donde se aprenden (eso lo hacen los pensamientos, en el momento en que una
-tecla sirve para algo); es la referencia a la que se vuelve. Por eso puede repetir
-la misma tecla muchas veces: `E` es casi todo el juego. Con las manos vacías tala,
-rompe, recoge, cosecha, habla y construye junto a una obra; en un surco siembra; con
-la azada labra, con la caña pesca, con la hoguera la deja en el suelo, con la lanza
-caza; en la orilla tiende un puente; y junto a una hoguera encendida, o junto al
-hogar encendido de tu casa, duerme hasta el amanecer. No hay tecla de construir,
-ni de sembrar, ni de dormir: la misma tecla hace lo que tiene sentido donde estás.
+tecla sirve para algo); es la referencia a la que se vuelve. `E` es casi todo el
+juego, y sin embargo tiene una sola línea: tala, recoge, habla, construye, siembra,
+pesca o duerme según dónde estés y qué lleves, y el botón de acción ya dice en
+cada momento qué hará. Repetir aquí todos los casos sería una segunda copia de ese
+botón, que solo podría quedarse atrás. No hay tecla de construir, ni de sembrar, ni
+de dormir: la misma tecla hace lo que tiene sentido donde estás.
 La tabla `KEYS` son datos: añadir una tecla es una línea y nada más. Las
 etiquetas se crean en `_ready`, dos por fila, dentro de un `GridContainer` de dos
 columnas.
@@ -909,22 +908,15 @@ extends CanvasLayer
 ##
 ## It is no longer where you learn them, though - that is `thought.gd`, which
 ## tells you about a key at the moment it would be useful. This is the reference
-## you come back to, which is why it can afford to list the same key three times:
-## `E` means something different with empty hands, with a rod and with a fire.
+## you come back to. `E` is one line: what it does depends on where you are and
+## what you hold, and the action button always says it, so listing every case
+## here was a second copy of that button that could only fall out of step.
 
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
-	["E / F", "Talar, romper, recoger o cosechar lo que pisas, hablar, construir"],
-	["1 - 6", "Coger o dejar una herramienta de la barra"],
-	["7 - 0", "Elegir de qué grano sale la próxima semilla"],
-	["E / F", "Con la azada, abrir un surco en la tierra"],
-	["E / F", "En un surco, sembrar del grano que tengas elegido"],
-	["E / F", "Con la caña, pescar donde el agua burbujea"],
-	["E / F", "Con la hoguera, dejarla encendida en el suelo"],
-	["E / F", "Con la lanza, tirarla al animal que tengas más cerca"],
-	["E / F", "En la orilla, tender un puente"],
-	["E / F", "Junto a una hoguera encendida, dormir hasta el amanecer"],
+	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
+	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
 	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],

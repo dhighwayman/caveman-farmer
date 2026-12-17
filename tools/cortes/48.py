@@ -64,6 +64,9 @@ CUTS = {
 		Input.CURSOR_ARROW, tip)
 '''),
     ],
+    "scripts/instructions.gd": [
+        lines('	["Clic", "Ir hasta allí, o hacer lo que se pueda con lo que tengas al lado"],'),
+    ],
     "scripts/main.gd": [
         drop("const CLICK_REACH", "const MIDDLE", "func _free", "func _intent_at",
              "const POINTERS", "func _pointer", "func _click", "func _way_to"),
