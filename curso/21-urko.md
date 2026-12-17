@@ -2069,7 +2069,13 @@ func _build_missions() -> void:
 	_missions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(_missions)
+	# The scroll clips at its edge, and a button flush against it loses the
+	# right side of its frame.
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_right", 6)
+	inset.add_child(_missions)
+	scroll.add_child(inset)
 	scroll.visible = false
 	_columns.get_parent().add_child(scroll)
 	_columns.get_parent().move_child(scroll, _columns.get_index() + 1)
