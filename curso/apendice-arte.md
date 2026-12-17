@@ -259,12 +259,14 @@ python3 tools/pixellab.py art_src/pixellab/bear64 rotations,walk critter_bear.pn
 ```
 
 El mamut de Tarsa (lección 36) es un `create_map_object` de 144×128, el
-esqueleto entero, y tres `create_object_state` suyos (sin cráneo, solo las
-patas, la piedra sola); los huesos, dos objetos de 48 y un icono de
+esqueleto entero, y `create_object_state` suyos, uno por hueso: cada uno
+pedido como el siguiente con un hueso menos (sin colmillos, sin cráneo, sin
+las costillas de delante, sin costillas, solo patas y cadera, las cuatro patas,
+tres, dos, una, la piedra sola); los huesos, dos objetos de 48 y un icono de
 `create_image_pixen`:
 
 ```
-python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_legs&mammoth_noskull&mammoth_full"
+python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_1&mammoth_2&mammoth_3&mammoth_legs&mammoth_5&mammoth_6&mammoth_7&mammoth_noskull&mammoth_9&mammoth_full"
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone
 ```

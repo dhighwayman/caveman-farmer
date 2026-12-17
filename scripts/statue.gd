@@ -13,15 +13,15 @@ extends Node2D
 ## are carried - not in the bag, they are not a material - and the action key
 ## beside the plinth puts them on it.
 ##
-## This node is the statue: one PixelLab object drawn four times on one canvas
-## (`statue.png`, `pixellab.py objects ... "mammoth_plinth&mammoth_legs&..."`) -
-## the bare plinth, the legs, the body without its head, and whole. Which one is
-## `picture()`, from the bones on it: the four legs first, then the spine and
-## ribs, then the skull and its tusks.
+## This node is the statue: one PixelLab object drawn eleven times on one canvas
+## (`statue.png`, `pixellab.py objects ... "mammoth_plinth&mammoth_1&..."`) - the
+## bare plinth and then a picture per bone: the four legs one at a time, the
+## pelvis, the spine, the back ribs, the front ribs, the skull and its tusks.
+## Each was asked of PixelLab as the next one with a bone taken off, so they
+## stay the same skeleton. Which one is `picture()`: the bones on it.
 
-## How many bones, and how many make each picture after the plinth.
+## How many bones: a picture each, after the plinth.
 const BONES := 10
-const STEPS := [0, 4, 8, 10]
 ## Where it stands: the west of the square, between the stoneyard and the
 ## fishing hut, north of the main street.
 const CELL := Vector2i(82, 177)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	position = Grid.cell_to_world(CELL) + STANDS
 	_sprite = Sprite2D.new()
 	_sprite.texture = SHEET
-	_sprite.hframes = STEPS.size()
+	_sprite.hframes = BONES + 1
 	_sprite.offset = OFFSET
 	_sprite.frame = picture()
 	add_child(_sprite)
@@ -77,11 +77,7 @@ func _ready() -> void:
 
 ## Which picture the bones on it make.
 func picture() -> int:
-	var at := 0
-	for step in STEPS.size():
-		if given >= STEPS[step]:
-			at = step
-	return at
+	return mini(given, BONES)
 
 
 func finished() -> bool:
