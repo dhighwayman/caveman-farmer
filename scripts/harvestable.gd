@@ -37,9 +37,9 @@ const STUMP := 6
 ## The four finds that grow in the world as well as turning up on an errand:
 ## a yew felled for its wood, a pine bled of its resin (and the pine it is
 ## until the resin is back), flax pulled up (and the stubble it leaves, which
-## grows back), and an outcrop of obsidian worn away. The first three hand over
-## their find (`find`) instead of a material, a little at a time; obsidian is a
-## material, like the stone it shares the bag with (`Bag.SHARES`).
+## grows back), and an outcrop of obsidian worn away. The yew hands over its
+## find (`find`) instead of a material, a little at a time; the other three are
+## materials, sharing the bag with the stone or the herb (`Bag.SHARES`).
 const YEW := 7
 const RESIN := 8
 const BLED := 9
@@ -125,13 +125,13 @@ const KINDS := {
 		"gives": &"", "find": Errand.YEW, "amount": 1, "becomes": STUMP, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [11], "chips": Puff.WOOD},
 	RESIN: {"verb": "Sacar resina", "hits": 3, "energy": 2, "action": Player.PICK,
-		"gives": &"", "find": Errand.RESIN, "amount": 1, "becomes": BLED, "after": 0.0,
+		"gives": &"resin", "amount": 1, "becomes": BLED, "after": 0.0,
 		"solid": true, "girth": 7.0, "looks": [12], "chips": Puff.NONE},
 	BLED: {"verb": "", "hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": RESIN, "after": Clock.DAY,
 		"solid": true, "girth": 7.0, "looks": [1], "chips": Puff.NONE},
 	FLAX: {"verb": "Arrancar lino", "hits": 1, "energy": 1, "action": Player.PICK,
-		"gives": &"", "find": Errand.FLAX, "amount": 2, "becomes": PICKED_FLAX, "after": 0.0,
+		"gives": &"flax", "amount": 2, "becomes": PICKED_FLAX, "after": 0.0,
 		"solid": false, "girth": 0.0, "looks": [13], "chips": Puff.NONE},
 	PICKED_FLAX: {"verb": "", "hits": 0, "energy": 0, "action": Player.PICK,
 		"gives": &"", "amount": 0, "becomes": FLAX, "after": Clock.DAY,

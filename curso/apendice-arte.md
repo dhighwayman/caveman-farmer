@@ -169,13 +169,13 @@ como referencia de estilo, para que todos parezcan pintados en la misma pared:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
-    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian"
+    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin"
 ```
 
 El roble se pidió igual (un objeto de una dirección a 32 px, con la madera y la
 piedra como referencia, eligiendo un candidato más oscuro que la madera). La
-obsidiana es el dibujo de su icono de encargo, copiado a
-`art_src/pixellab/glyphs/obsidian/rotations/obsidian.png`.
+obsidiana, el lino y la resina son el dibujo de su icono de encargo, copiado a
+`art_src/pixellab/glyphs/<nombre>/rotations/<nombre>.png`.
 
 ## El puntero
 
@@ -207,7 +207,7 @@ Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpi
 - **Un dibujo por material**: los bocadillos usan los pictogramas y el marcador
   los iconos, y cada material tiene que ser el mismo dibujo en los dos sitios.
   `godot --headless --script res://tools/share_icons.gd` copia el elegido sobre
-  el otro (la madera, la carne, el roble y la obsidiana, de los pictogramas; la
+  el otro (la madera, la carne, el roble, la obsidiana, el lino y la resina, de los pictogramas; la
   hierba, de los iconos).
   Hay que repetirlo después de regenerar cualquiera de los dos.
 - **El mapa**: `godot --headless --script res://tools/draw_map.gd` lo dibuja desde el

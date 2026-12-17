@@ -26,6 +26,8 @@ const ICONS := {
 	&"meat": preload("res://assets/ui/icon_meat.png"),
 	&"oak": preload("res://assets/ui/icon_oak.png"),
 	&"obsidian": preload("res://assets/ui/icon_obsidian.png"),
+	&"resin": preload("res://assets/ui/icon_resin.png"),
+	&"flax": preload("res://assets/ui/icon_flax.png"),
 }
 
 ## Where the hands are, from the feet: chest height on a 48-pixel figure, where

@@ -18,12 +18,14 @@ const CARRY := 10
 
 ## What to call each resource when a recipe is read out.
 const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
-	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}
+	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana",
+	&"resin": "resina", &"flax": "lino"}
 
 ## Materials that go in the same part of the bag as another, and share its
-## `CARRY`: oak with the wood, obsidian with the stone. Ten logs is an armful
-## whatever tree they came off, and the bag is not a set of ten pockets.
-const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}
+## `CARRY`: oak with the wood, obsidian and resin with the stone, flax with the
+## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
+## set of ten pockets.
+const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}
 
 ## What a building's store keeps when it keeps seed rather than a material
 ## (`House.KINDS`' `stores`): every crop's grain at once, in `seed_store`.
@@ -34,8 +36,8 @@ const HARVEST := &"harvest"
 
 ## Material -> how many on your back. Always all of them, even at nought,
 ## because the HUD shows all of them.
-var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"herb": 0,
-	&"fish": 0, &"meat": 0}
+var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"resin": 0,
+	&"herb": 0, &"flax": 0, &"fish": 0, &"meat": 0}
 ## Material -> how many put away in a store: the carpentry's log stack, the
 ## stoneyard's blocks, the fish on the racks and the meat in the smokehouse.
 var stored := {}
@@ -410,10 +412,12 @@ func restore(data: Dictionary) -> void:
 	placing = data.get("placing", Work.FENCE)
 	# Games saved before the masters' tools have none of them.
 	masters = data.get("masters", {})
-	# And obsidian carried as a find is the material now, as much as fits.
-	if finds.has(Errand.OBSIDIAN):
-		add(&"obsidian", finds[Errand.OBSIDIAN])
-		finds.erase(Errand.OBSIDIAN)
+	# And obsidian, resin and flax carried as finds are materials now, as much
+	# as fits.
+	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX]:
+		if finds.has(find):
+			add(Errand.KINDS[find]["material"], finds[find])
+			finds.erase(find)
 
 
 # --------------------------------------------------------------------------

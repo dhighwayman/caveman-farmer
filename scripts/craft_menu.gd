@@ -27,7 +27,9 @@ signal work_picked(kind: int)
 	&"oak": $Center/Panel/Box/Columns/Bag/Counters/Oak/Count,
 	&"stone": $Center/Panel/Box/Columns/Bag/Counters/Stone/Count,
 	&"obsidian": $Center/Panel/Box/Columns/Bag/Counters/Obsidian/Count,
+	&"resin": $Center/Panel/Box/Columns/Bag/Counters/Resin/Count,
 	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
+	&"flax": $Center/Panel/Box/Columns/Bag/Counters/Flax/Count,
 	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
 	&"meat": $Center/Panel/Box/Columns/Bag/Counters/Meat/Count,
 }
@@ -312,10 +314,10 @@ func _build_works() -> void:
 			close())
 
 
-## What you carry of the errands' finds - the yew, resin and flax you
-## gather, and a shell or antlers on your way to whoever asked. Not obsidian,
-## which is a material and counted with them. Under him, three to a row: the
-## bag's column is already the height of the screen.
+## What you carry of the errands' finds - the yew you fell, and a shell or
+## antlers on your way to whoever asked. Not obsidian, resin or flax, which are
+## materials and counted with them. Under him, three to a row: the bag's column
+## is already the height of the screen.
 func _build_finds() -> void:
 	var finds := {}
 	for kind: int in Errand.KINDS:

@@ -55,7 +55,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
-python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian"  # the pictograms (then share_icons.gd)
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin"  # the pictograms (then share_icons.gd)
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
 python3 tools/pixellab.py objects art_src/pixellab/objects finds.png find_yew find_obsidian find_flax find_shell find_antlers find_hive find_resin  # the errands' finds
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/finds_icons.png icon_yew icon_obsidian icon_flax icon_shell icon_antlers icon_honey icon_resin  # ...and their icons
@@ -174,7 +174,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-52, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-53, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -730,7 +730,7 @@ square; the pond (`LAKES[0]`) is a short walk south-west, for learning to fish.
 `meat` into the bag; a miss flashes the meat counter (`Hud.deny_catch`). Meat is
 the fifth material (`Bag.carried`, the HUD, `icon_meat.png`).
 
-**Materials that share the bag** (lesson 49): `Bag.SHARES` puts oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's. `Bag.room`/`load_of`/`sharing`; the HUD shows each member's count and the part's load after the last ("3 = 10/10"). Oak is kept for later: nothing asks for it yet.
+**Materials that share the bag** (lesson 49): `Bag.SHARES` puts oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's; lesson 53 adds resin (stone's part too) and flax (the herb's), both former finds made materials the same way, their pictograms their errand icons. `Bag.room`/`load_of`/`sharing`; the HUD shows each member's count and the part's load after the last ("3 = 10/10"). Oak is kept for later: nothing asks for it yet.
 
 **Seed has a bag limit too**: `Bag.give_seed` keeps at most `CARRY` of each crop
 in `seeds`; the granary `stores` `[Bag.SEEDS, &"herb"]`, `SEEDS` being every

@@ -71,6 +71,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [50](50-almacenes-de-varias-cosas.md) | Almacenes de varias cosas | Cada cosa que guarda un almacén tiene su propio montón |
 | [51](51-marcos-de-madera.md) | Marcos de madera | Los paneles y botones son marcos de PixelLab, solo cambiando el tema |
 | [52](52-una-interfaz-mas-callada.md) | Una interfaz más callada | El HUD solo cuenta lo que llevas, y un clic deja una marca en el suelo |
+| [53](53-lino-y-resina.md) | Lino y resina | Dos hallazgos que pasan a ser materiales, compartiendo hueco en la bolsa |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

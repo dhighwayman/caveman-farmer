@@ -8,6 +8,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_meat.png" id="12_meat"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_oak.png" id="15_oak"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_obsidian.png" id="16_obsidian"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_resin.png" id="17_resin"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_flax.png" id="18_flax"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_wood.png" id="2_wood"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_stone.png" id="3_stone"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_herb.png" id="4_herb"]
@@ -101,6 +103,20 @@ layout_mode = 2
 text = "0/10"
 vertical_alignment = 1
 
+[node name="Resin" type="HBoxContainer" parent="Panel/Box/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Resin"]
+layout_mode = 2
+texture = ExtResource("17_resin")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Bag/Resin"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
 [node name="Herb" type="HBoxContainer" parent="Panel/Box/Bag"]
 layout_mode = 2
 theme_override_constants/separation = 3
@@ -111,6 +127,20 @@ texture = ExtResource("4_herb")
 stretch_mode = 3
 
 [node name="Count" type="Label" parent="Panel/Box/Bag/Herb"]
+layout_mode = 2
+text = "0/10"
+vertical_alignment = 1
+
+[node name="Flax" type="HBoxContainer" parent="Panel/Box/Bag"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Bag/Flax"]
+layout_mode = 2
+texture = ExtResource("18_flax")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Bag/Flax"]
 layout_mode = 2
 text = "0/10"
 vertical_alignment = 1
@@ -209,6 +239,20 @@ layout_mode = 2
 text = "0"
 vertical_alignment = 1
 
+[node name="Resin" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Resin"]
+layout_mode = 2
+texture = ExtResource("17_resin")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Resin"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
 [node name="Herb" type="HBoxContainer" parent="Panel/Box/Store"]
 layout_mode = 2
 theme_override_constants/separation = 3
@@ -219,6 +263,20 @@ texture = ExtResource("4_herb")
 stretch_mode = 3
 
 [node name="Count" type="Label" parent="Panel/Box/Store/Herb"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1
+
+[node name="Flax" type="HBoxContainer" parent="Panel/Box/Store"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Panel/Box/Store/Flax"]
+layout_mode = 2
+texture = ExtResource("18_flax")
+stretch_mode = 3
+
+[node name="Count" type="Label" parent="Panel/Box/Store/Flax"]
 layout_mode = 2
 text = "0"
 vertical_alignment = 1

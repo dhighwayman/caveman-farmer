@@ -18,9 +18,9 @@ extends RefCounted
 ## few at a time; their errand places nothing, asks for `wants` of them and
 ## points at one of them growing. The rest are only ever the one an errand
 ## puts down. What is handed over is kept, in `Bag.finds_given`, and a
-## master's tool is paid for out of it and then out of the bag. One of them is
-## a `material` besides: obsidian is mined into the bag like stone, so its
-## errand counts and hands over the material, not a find.
+## master's tool is paid for out of it and then out of the bag. Three of them
+## are a `material` besides: obsidian and resin go into the bag like stone, and
+## flax like herb, so their errands count and hand over the material, not a find.
 
 const YEW := 0
 const OBSIDIAN := 1
@@ -42,6 +42,7 @@ const KINDS := {
 		"thanks": "¡Obsidiana! Mira cómo brilla. Con esto podré tallar cosas nuevas."},
 	FLAX: {"name": "lino", "zones": [World.MARISMA, World.CIENAGA], "far": 30,
 		"acts": Player.PICK, "verb": "Arrancar lino", "grows": Harvestable.FLAX, "wants": 4,
+		"material": &"flax",
 		"asks": "En la marisma crece el lino, de flor azul. Con sus tallos se hacen cuerdas. Tráeme cuatro manojos.",
 		"thanks": "¡Lino! Con sus fibras haremos cuerdas y telas."},
 	SHELL: {"name": "caracola", "zones": [World.PLAYA], "far": 30,
@@ -58,6 +59,7 @@ const KINDS := {
 		"thanks": "¡Miel! Huele a flores. Con esto cocinaré cosas nuevas."},
 	RESIN: {"name": "resina", "zones": [World.CUMBRES, World.BOSQUE], "far": 30,
 		"acts": Player.PICK, "verb": "Coger resina", "grows": Harvestable.RESIN, "wants": 3,
+		"material": &"resin",
 		"asks": "Algunos pinos lloran resina dorada. Arde despacio y pega. Tráeme tres pellas.",
 		"thanks": "¡Resina! Con ella el fuego dura más y las cosas se pegan."},
 }

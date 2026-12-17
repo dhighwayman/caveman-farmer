@@ -71,7 +71,9 @@ void fragment() {
 	&"oak": $Panel/Box/Bag/Oak/Count,
 	&"stone": $Panel/Box/Bag/Stone/Count,
 	&"obsidian": $Panel/Box/Bag/Obsidian/Count,
+	&"resin": $Panel/Box/Bag/Resin/Count,
 	&"herb": $Panel/Box/Bag/Herb/Count,
+	&"flax": $Panel/Box/Bag/Flax/Count,
 	&"fish": $Panel/Box/Bag/Fish/Count,
 	&"meat": $Panel/Box/Bag/Meat/Count,
 }
@@ -80,7 +82,9 @@ void fragment() {
 	&"oak": $Panel/Box/Store/Oak/Count,
 	&"stone": $Panel/Box/Store/Stone/Count,
 	&"obsidian": $Panel/Box/Store/Obsidian/Count,
+	&"resin": $Panel/Box/Store/Resin/Count,
 	&"herb": $Panel/Box/Store/Herb/Count,
+	&"flax": $Panel/Box/Store/Flax/Count,
 	&"fish": $Panel/Box/Store/Fish/Count,
 	&"meat": $Panel/Box/Store/Meat/Count,
 }
