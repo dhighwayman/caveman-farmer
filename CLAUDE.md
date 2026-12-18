@@ -58,6 +58,8 @@ python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east s
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"  # the pictograms (then share_icons.gd)
+python3 tools/pixellab.py balloon art_src/pixellab/ui/speech_balloon.png ui/balloon.png ui/balloon_tail.png 84,72,90,55 123,123,13,11
+# ^ the balloon's stone slab (Speech.stone, also under Bubble's thoughts) and its tail apart, the border the tail breaks mended
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
 python3 tools/pixellab.py objects art_src/pixellab/objects finds.png find_yew find_obsidian find_flax find_shell find_antlers find_hive find_resin  # the errands' finds
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/finds_icons.png icon_yew icon_obsidian icon_flax icon_shell icon_antlers icon_honey icon_resin  # ...and their icons
@@ -177,7 +179,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-59, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-60, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -332,7 +334,9 @@ keep to it.
 **The mouse plays too** (lesson 48): a click `main.gd` hears in `_unhandled_input` (so HUD buttons keep theirs; position from the event, `make_input_local`): the left button only walks, the right one acts (`_click(point, acts)`; with nothing actable under the pointer it is the key, `_on_gather_requested`). Beside him (`CLICK_REACH` of his middle) it is `_intent_at`: `_intent` asked with him turned to the point and back (`Player.turned`/`turn_back`), so a click never does what the key could not; `_pointer` wears that action's pictogram (`POINTERS`, the helping tool, or `fist`) through `Cursor.point`, with a little mouse, right button lit, beside it (`Cursor.MOUSE`, `_with_mouse`). Otherwise `_way_to`: `Route.find` (bounded BFS, eight-way, no corner cutting, over `_walkable` minus `_blocked`; nearest reachable cell if not), `Route.points` (string-pulled), into a finished building's door; straight indoors. `Player.follow` walks it with `move_and_slide` (keys cancel; `STUCK` gives up), unlike `walk_to`, which is the game's walk and goes through things.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
-`tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()`. This is deliberate: a
+`tool_slot.gd`, `bubble.gd` and `speech.gd` all draw in `_draw()` (since lesson 60
+the last two lay their box as a stretched PixelLab slab, `Speech.stone`, the
+layout still theirs). This is deliberate: a
 `_draw` that walks the table cannot fall out of step with it the way a hand-made
 image can. The tool icons were drawn too and are now imported (`import_art.py
 tool_icons`, a column in `Toolkit.KINDS`) — not a reversal but the same rule

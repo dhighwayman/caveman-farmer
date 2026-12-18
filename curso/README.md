@@ -78,6 +78,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [57](57-el-roble-espera.md) | El roble espera | No hay robles hasta que Urko tiene su carpintería |
 | [58](58-tejo-y-resina-al-almacen.md) | El tejo y la resina, al almacén | La carpintería guarda también el tejo y la cantería la resina |
 | [59](59-un-guion-para-el-pueblo.md) | Un guion para el pueblo | Todos los maestros hablan desde Yarn, con una historia común |
+| [60](60-el-bocadillo-de-piedra.md) | El bocadillo de piedra | Los bocadillos y los pensamientos, sobre una losa de PixelLab |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

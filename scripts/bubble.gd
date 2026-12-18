@@ -23,18 +23,15 @@ extends Control
 ## and above the caveman, who is in the middle.
 const FROM_TOP := 62.0
 
-## The box around the pictures, and the dots under it.
+## The box around the pictures - the balloon's slab of stone (`Speech.stone`) -
+## and the dots under it, of the same stone.
 const PAD := Vector2(9.0, 7.0)
-const NOTCH := 3.0
 const DOTS := 3
 const DOT_STEP := 7.0
 
-const BACK := Color(0.09, 0.08, 0.06, 0.90)
-const FRAME := Color(0.72, 0.62, 0.44)
-
-## What the frame flares to on the way in, and how far below its place the box
-## starts. Five pixels is enough to read as movement.
-const FLARE := Color(1.00, 0.93, 0.70)
+## What the slab flares to on the way in, brighter than itself, and how far
+## below its place the box starts. Five pixels is enough to read as movement.
+const FLARE := Color(1.30, 1.25, 1.10)
 const RISE := 5.0
 
 ## Pictures, because there are no words yet: what he works out - that he wants a
@@ -50,7 +47,6 @@ const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus
 	&"yew"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
-const ROCK := Color(0.80, 0.71, 0.55, 0.96)
 
 var _signs: Array = []
 
@@ -84,43 +80,20 @@ func _draw() -> void:
 		_draw_signs()
 
 
-## A row of glyphs on a slab of rock, framed, with the dots under it.
+## A row of glyphs on the slab of stone, with the dots under it.
 func _draw_signs() -> void:
 	var row := Vector2(_signs.size() * GLYPH.x + (_signs.size() - 1) * GLYPH_GAP, GLYPH.y)
 	var box := Rect2(
 		Vector2(roundf((size.x - row.x) * 0.5 - PAD.x),
 			FROM_TOP + roundf((1.0 - pop) * RISE)),
 		(row + PAD * 2.0).ceil())
-	_panel(box, ROCK)
+	Speech.stone(get_canvas_item(), box, Color.WHITE.lerp(FLARE, 1.0 - pop))
 	var at := box.position + PAD
 	for name: StringName in _signs:
 		draw_texture_rect_region(SIGNS, Rect2(at, GLYPH),
 			Rect2(Vector2(GLYPHS.find(name) * GLYPH.x, 0.0), GLYPH))
 		at.x += GLYPH.x + GLYPH_GAP
-	_dots(box, ROCK)
-
-
-## The panel: a rectangle with its four corner pixels taken off. Rounding a
-## corner at this scale is not a curve, it is a missing pixel, and drawing three
-## rectangles instead of one is the cheapest way to say so.
-func _panel(box: Rect2, back := BACK) -> void:
-	var frame := FRAME.lerp(FLARE, 1.0 - pop)
-	draw_rect(Rect2(box.position + Vector2(0.0, NOTCH),
-		Vector2(box.size.x, box.size.y - NOTCH * 2.0)), back)
-	draw_rect(Rect2(box.position + Vector2(NOTCH, 0.0),
-		Vector2(box.size.x - NOTCH * 2.0, box.size.y)), back)
-	# The frame, as four lines rather than an outlined rect, so it follows the
-	# notches instead of squaring them off again.
-	var left := box.position.x
-	var right := box.end.x
-	var top := box.position.y
-	var bottom := box.end.y
-	draw_line(Vector2(left + NOTCH, top), Vector2(right - NOTCH, top), frame, 1.0)
-	draw_line(Vector2(left + NOTCH, bottom), Vector2(right - NOTCH, bottom),
-		frame, 1.0)
-	draw_line(Vector2(left, top + NOTCH), Vector2(left, bottom - NOTCH), frame, 1.0)
-	draw_line(Vector2(right, top + NOTCH), Vector2(right, bottom - NOTCH),
-		frame, 1.0)
+	_dots(box, Speech.STONE)
 
 
 ## The three dots, getting smaller as they go down, so the bubble reads as
@@ -131,12 +104,12 @@ func _panel(box: Rect2, back := BACK) -> void:
 ## the order that reads as a thought travelling rather than as a panel switching
 ## on. `DOTS + 1` steps rather than `DOTS`, so the last dot lands before the pop
 ## is over instead of exactly on it.
-func _dots(box: Rect2, back := BACK) -> void:
+func _dots(box: Rect2, back: Color) -> void:
 	for i in DOTS:
 		if pop * (DOTS + 1) < DOTS - i:
 			continue
 		var radius := 3.0 - i * 0.7
 		var at := Vector2(box.get_center().x - 14.0,
 			box.end.y + 4.0 + i * DOT_STEP)
-		draw_circle(at, radius + 1.0, FRAME.lerp(FLARE, 1.0 - pop))
+		draw_circle(at, radius + 1.0, Speech.OUTLINE)
 		draw_circle(at, radius, back)

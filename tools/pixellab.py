@@ -550,6 +550,24 @@ def crop(source, target, box, rope=None):
     write_png(os.path.join(ASSETS, target), piece)
 
 
+def balloon(source, slab, tail, box, gap):
+    """A speech balloon in two pieces, for `Speech` to stretch: `box` (x,y,w,h)
+    is the slab with its tail, `gap` (x,y,w,h) the tail and the stretch of
+    border it breaks through. The slab is written with that stretch mended - each
+    of its columns the column just left of it - so stretching it sideways never
+    stretches the tail with it; the tail is written alone, to be drawn back over
+    the mended border wherever the middle of the balloon ends up."""
+    x, y, w, h = [int(n) for n in box.split(",")]
+    gx, gy, gw, gh = [int(n) for n in gap.split(",")]
+    _, _, pixels = decode_png(source)
+    piece = [list(line[x:x + w]) for line in pixels[y:y + h]]
+    for row in range(gy - y, h):
+        for col in range(gx - x, gx - x + gw):
+            piece[row][col] = piece[row][gx - x - 1]
+    write_png(os.path.join(ASSETS, slab), piece)
+    write_png(os.path.join(ASSETS, tail), [list(line[gx:gx + gw]) for line in pixels[gy:gy + gh]])
+
+
 def main(argv):
     if not argv:
         raise SystemExit(__doc__)
@@ -564,6 +582,9 @@ def main(argv):
         return
     if argv[0] == "stores":
         stores(argv[1], argv[2], argv[3], argv[4], argv[5:])
+        return
+    if argv[0] == "balloon":
+        balloon(argv[1], argv[2], argv[3], argv[4], argv[5])
         return
     if argv[0] == "crop":
         rope = argv[argv.index("--rope") + 1] if "--rope" in argv else None

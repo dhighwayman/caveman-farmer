@@ -184,7 +184,9 @@ python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
 El roble se pidió igual (un objeto de una dirección a 32 px, con la madera y la
 piedra como referencia, eligiendo un candidato más oscuro que la madera). La
 obsidiana, el lino, la resina y el tejo son el dibujo de su icono de encargo, copiado a
-`art_src/pixellab/glyphs/<nombre>/rotations/<nombre>.png`.
+`art_src/pixellab/glyphs/<nombre>/rotations/<nombre>.png`. La cara de cansado
+(`tired`) es otro objeto de una dirección a 32 px, con dormir y madera como
+referencia: una cara ocre despeinada, con ojeras y una gota de sudor.
 
 ## El puntero
 
@@ -207,6 +209,16 @@ solo la cuerda:
 python3 tools/pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76 --rope 190,120,58
 python3 tools/pixellab.py crop art_src/pixellab/ui/sober_buttons.png ui/frame_button.png 10,10,111,23
 python3 tools/pixellab.py crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58
+```
+
+El bocadillo (lección 60) es otra hoja de `create_ui_asset`: una losa de
+arenisca con el borde cincelado y un pico abajo, pedida con el panel como
+referencia de estilo. `balloon` la corta en dos: la losa, con el trozo de borde
+que rompe el pico arreglado (para estirarla sin estirar el pico), y el pico
+aparte con ese trozo de borde:
+
+```
+python3 tools/pixellab.py balloon art_src/pixellab/ui/speech_balloon.png ui/balloon.png ui/balloon_tail.png 84,72,90,55 123,123,13,11
 ```
 
 ## Lo que está dibujado a mano

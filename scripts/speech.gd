@@ -37,15 +37,30 @@ signal _turn
 ## How far over the feet the tail ends: just above a 48-pixel head. A building
 ## sets its own `above`, over its roof.
 const ABOVE := 50.0
-const PAD := Vector2(6.0, 5.0)
-const TAIL := 5.0
+const PAD := Vector2(8.0, 6.0)
+const TAIL := 9.0
+
+## The balloon is a PixelLab slab of sandstone (`assets/ui/balloon.png`, cut by
+## `pixellab.py balloon`): its corners kept as drawn and the rest stretched to
+## the words, `SLAB_CORNER` from the top left and `SLAB_CORNER_END` from the
+## bottom right, `SLAB_OUT` outside the box the words need because its edge is
+## thicker than a line. Its tail is a piece apart, laid back over the middle of
+## the bottom edge `TAIL_INTO` pixels up: stretching the slab never stretches
+## the tail.
+const SLAB := preload("res://assets/ui/balloon.png")
+const SLAB_TAIL := preload("res://assets/ui/balloon_tail.png")
+const SLAB_CORNER := Vector2(16.0, 8.0)
+const SLAB_CORNER_END := Vector2(16.0, 9.0)
+const SLAB_OUT := 2.0
+const TAIL_INTO := 4.0
+## Its stone and its outline, for whatever has to match it (a thought's dots).
+const STONE := Color8(226, 201, 161)
+const OUTLINE := Color8(67, 56, 49)
 
 ## Like a thought: a little to notice it, a second a picture to read it.
 const LINGER := 1.4
 const PER_SIGN := 0.8
 const FADE := 0.25
-
-const FRAME := Color(0.20, 0.15, 0.10)
 
 ## Words: the interface's pixel font at its own size, in charcoal on the rock,
 ## wrapped at `WRAP` pixels so a sentence is a block over the pictures rather
@@ -334,15 +349,12 @@ func _draw() -> void:
 		+ (UNDER if text.y > 0.0 and row.y > 0.0 else 0.0))
 	var box := Rect2(Vector2(-roundf(inner.x * 0.5) - PAD.x,
 		-above - TAIL - inner.y - PAD.y * 2.0), inner + PAD * 2.0)
-	_box = box.grow(1.0)
-	draw_rect(box.grow(1.0), FRAME)
-	draw_rect(box, Bubble.ROCK)
-	# The tail: a little triangle under the middle, pointing at the speaker.
-	var foot := Vector2(0.0, box.end.y)
-	draw_colored_polygon(PackedVector2Array([foot + Vector2(-TAIL, -1.0),
-		foot + Vector2(TAIL, -1.0), foot + Vector2(0.0, TAIL)]), Bubble.ROCK)
-	draw_line(foot + Vector2(-TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	draw_line(foot + Vector2(TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
+	var slab := box.grow(SLAB_OUT)
+	_box = slab
+	Speech.stone(get_canvas_item(), slab)
+	# The tail, under the middle, pointing at the speaker.
+	draw_texture(SLAB_TAIL, Vector2(-floorf(SLAB_TAIL.get_width() * 0.5),
+		slab.end.y - TAIL_INTO))
 	var top := box.position.y + PAD.y
 	# Each row stays where it will be once whole, so the words write in from
 	# the left of their own row and nothing moves.
@@ -434,3 +446,11 @@ func _width(item: Variant) -> float:
 
 static func _wide(letter: String) -> float:
 	return DIGITS[letter][0].length() * (X_DAB if letter == "x" else DAB)
+
+
+## The slab, stretched over `rect` on a canvas item and tinted `tint`: a
+## balloon's, and a thought's (`Bubble`), which flares it on the way in.
+static func stone(item: RID, rect: Rect2, tint := Color.WHITE) -> void:
+	RenderingServer.canvas_item_add_nine_patch(item, rect, Rect2(Vector2.ZERO, SLAB.get_size()),
+		SLAB.get_rid(), SLAB_CORNER, SLAB_CORNER_END, RenderingServer.NINE_PATCH_STRETCH,
+		RenderingServer.NINE_PATCH_STRETCH, true, tint)
