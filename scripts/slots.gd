@@ -24,6 +24,7 @@ signal retitled(slot: int, title: String)
 
 const ASK_SAVE := "¿Dónde la guardas?"
 const ASK_LOAD := "¿Qué partida sigues?"
+const SAVED := "Partida guardada: %s"
 const EMPTY := "(vacío)"
 const AGAIN := "¿Encima de %s? Otra vez"
 const THROW := "¿Tirar %s? Pulsa otra vez"
@@ -139,7 +140,6 @@ func close() -> void:
 
 func _open() -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_question.text = ASK_SAVE if _saving else ASK_LOAD
 	_name.visible = _saving
 	_armed = SaveGame.NEW
 	_doomed = SaveGame.NEW
@@ -152,6 +152,7 @@ func _open() -> void:
 ## or that it is empty. An empty slot cannot be continued, so it is greyed out
 ## there; saving into one is the whole point of it.
 func _label_slots() -> void:
+	_question.text = ASK_SAVE if _saving else ASK_LOAD
 	for slot in SaveGame.SLOTS:
 		var button := _buttons[slot]
 		var data := SaveGame.read(slot)
@@ -190,8 +191,19 @@ func _on_slot_pressed(slot: int) -> void:
 	if title.is_empty():
 		title = "Partida %d" % (slot + 1)
 	_own = slot
-	close()
+	if not _saving:
+		close()
+		chosen.emit(slot, title)
+		return
+	# Saving stays open and says so, with the slot's new date on its line: one
+	# more press to leave, but no wondering whether it took.
+	_armed = SaveGame.NEW
+	_doomed = SaveGame.NEW
 	chosen.emit(slot, title)
+	_label_slots()
+	if SaveGame.read(slot).get("title", "") == title:
+		_question.text = SAVED % title
+	_back.grab_focus()
 
 
 ## The bin: the first press asks, on the slot's own line; the second throws the

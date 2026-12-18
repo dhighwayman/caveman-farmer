@@ -530,6 +530,13 @@ misma razón: la primera pregunta en la línea del propio hueco (`_doomed`), la
 segunda llama a `SaveGame.erase`. Al cerrarse, la capa emite `closed`, porque el
 menú tiene que saber si le has dejado sin nada que continuar.
 
+Cargar cierra la lista, porque lo siguiente es otra escena. Guardar no: la lista
+se queda abierta, emite `chosen` (que es cuando `main.gd` escribe el fichero),
+vuelve a rotular los huecos para que el elegido lleve ya su fecha nueva, y
+cambia la pregunta de arriba por «Partida guardada: » y el nombre, comprobando
+antes que el hueco lo tiene de verdad. El foco pasa a **Volver**. Es una
+pulsación más, pero no te deja dudando de si se ha guardado.
+
 Crea `scripts/slots.gd`:
 
 <!-- código: scripts/slots.gd -->
@@ -560,6 +567,7 @@ signal closed
 
 const ASK_SAVE := "¿Dónde la guardas?"
 const ASK_LOAD := "¿Qué partida sigues?"
+const SAVED := "Partida guardada: %s"
 const EMPTY := "(vacío)"
 const AGAIN := "¿Encima de %s? Otra vez"
 const THROW := "¿Tirar %s? Pulsa otra vez"
@@ -640,7 +648,6 @@ func close() -> void:
 
 func _open() -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_question.text = ASK_SAVE if _saving else ASK_LOAD
 	_name.visible = _saving
 	_armed = SaveGame.NEW
 	_doomed = SaveGame.NEW
@@ -653,6 +660,7 @@ func _open() -> void:
 ## or that it is empty. An empty slot cannot be continued, so it is greyed out
 ## there; saving into one is the whole point of it.
 func _label_slots() -> void:
+	_question.text = ASK_SAVE if _saving else ASK_LOAD
 	for slot in SaveGame.SLOTS:
 		var button := _buttons[slot]
 		var data := SaveGame.read(slot)
@@ -689,8 +697,19 @@ func _on_slot_pressed(slot: int) -> void:
 	if title.is_empty():
 		title = "Partida %d" % (slot + 1)
 	_own = slot
-	close()
+	if not _saving:
+		close()
+		chosen.emit(slot, title)
+		return
+	# Saving stays open and says so, with the slot's new date on its line: one
+	# more press to leave, but no wondering whether it took.
+	_armed = SaveGame.NEW
+	_doomed = SaveGame.NEW
 	chosen.emit(slot, title)
+	_label_slots()
+	if SaveGame.read(slot).get("title", "") == title:
+		_question.text = SAVED % title
+	_back.grab_focus()
 
 
 ## The bin: the first press asks, on the slot's own line; the second throws the
@@ -2661,7 +2680,9 @@ piensa en golpear un árbol, la pantalla se oscurece menos él, su bocadillo y e
 botón de actuar, que late; pulsa **E** y el foco se va. Pulsa
 **Esc**: el juego se para y pregunta si quieres volver al menú. Pulsa **Guardar
 partida**: aparecen los cinco huecos, vacíos. Escribe un nombre, pulsa el
-primero, y debajo de los botones pondrá «Guardada en el hueco 1.». Guarda otra vez
+primero: la lista se queda abierta, arriba pone «Partida guardada: » y su nombre, y
+el hueco ya lleva la fecha. Pulsa **Volver** (el foco ya está en él) y debajo de los
+botones del diálogo pondrá «Guardada en el hueco 1.». Guarda otra vez
 en el tercero y luego intenta guardar en el primero: te preguntará si quieres
 guardar encima. Pulsa la papelera del tercero dos veces: queda vacío. Vuelve al
 menú: ahora aparece **Continuar**, con el foco. Púlsalo,
