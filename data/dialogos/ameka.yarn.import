@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://cqc8ajfuyylt0"
+path="res://.godot/imported/ameka.yarn-2660f739883886ce950423a680c1ff32.res"
+
+[deps]
+
+source_file="res://data/dialogos/ameka.yarn"
+dest_files=["res://.godot/imported/ameka.yarn-2660f739883886ce950423a680c1ff32.res"]
+
+[params]
+

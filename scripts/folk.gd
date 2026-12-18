@@ -58,12 +58,9 @@ extends RefCounted
 ##	18: {"name": "Suna", "home": Vector2i(100, 174), "focus": &"", "roam": 3},
 ##	19: {"name": "Turok", "home": Vector2i(207, 149), "focus": &"pesca", "roam": 4},
 ##
-## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
-## less - under `tells`, the same in words. `meets` is how they introduce
-## themselves the first time, over the tool they have come to teach. Somebody
-## whose words are written in Yarn (`Dialogue`, `data/dialogos/`) has none of
-## these columns: Urko, so far.
+## What they say is not here: everybody's words are a Yarn script
+## (`Dialogue`, `data/dialogos/`), a node for each moment - meeting you, telling
+## you about their trade, thanking you, showing you their bench and their heap.
 ##
 ## `teaches` is the one column that makes a villager more than scenery: a tool
 ## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
@@ -101,21 +98,11 @@ extends RefCounted
 ## Nothing they make is yours: it is a village going about its life.
 const KINDS := {
 	FISHER: {"name": "Ameka", "errand": Errand.SHELL, "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
-		"focus": &"pesca", "roam": 4, "says": [&"rod"], "teaches": Toolkit.ROD,
-		"meets": "Soy Ameka. En el agua hay peces, y con una caña puedes sacarlos. Yo sé hacerlas.",
-		"tells": "Los peces se mueven: si dejan de picar, prueba más allá en la orilla.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi pesquero. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado.",
-		"bench": "Aquí te hago una caña cuando la necesites. Háblame {gather} y elige qué fabricar.",
-		"heap": "Y en esas rejillas puedes dejar tu pescado. Acércate con él y déjalo {gather}: lo guardado lo puedes gastar en cualquier sitio.",
+		"focus": &"pesca", "roam": 4, "teaches": Toolkit.ROD,
 		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
 		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	FARMER: {"name": "Bruk", "errand": Errand.FLAX, "home": World.VILLAGE[&"granero"] + DOORSTEP,
-		"focus": &"campo", "roam": 5, "says": [&"hoe", &"plot"], "teaches": Toolkit.HOE,
-		"meets": "Soy Bruk. Con una azada abres surcos en la tierra y puedes sembrar.",
-		"tells": "Ara {gather} con la azada, siembra {gather} y espera unos días: la cosecha te da más semillas.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi granero. Entra siempre que quieras: allí te hago azadas, y puedes guardar tus semillas y tu hierba.",
-		"bench": "Aquí te hago una azada cuando la necesites. Háblame {gather} y elige qué fabricar.",
-		"heap": "Y en esas tinajas puedes guardar tus semillas y tu hierba. Acércate y déjalas {gather}: lo guardado lo puedes sembrar o gastar en cualquier sitio.",
+		"focus": &"campo", "roam": 5, "teaches": Toolkit.HOE,
 		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
 		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
 			"chips": Puff.LEAVES, "carries": &"herb"}},
@@ -125,42 +112,23 @@ const KINDS := {
 		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
 		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
 	MASON: {"name": "Tarsa", "errand": Errand.OBSIDIAN, "home": World.VILLAGE[&"cantería"] + DOORSTEP,
-		"focus": &"piedra", "roam": 3, "says": [&"stone", &"arrow", &"pick"],
-		"meets": "Soy Tarsa. Urko me ha hablado de ti. Con un pico sacarás piedra de las rocas sin dejarte las manos.",
-		"tells": "Trabajo la piedra. Si necesitas otro pico, búscame en la cantería.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantería. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra.",
-		"bench": "Aquí te hago un pico cuando lo necesites. Háblame {gather} y elige qué fabricar.",
-		"heap": "Y ese montón es para tu piedra. Acércate con ella y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
+		"focus": &"piedra", "roam": 3,
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
 		"site": World.VILLAGE[&"cantería"], "after": ELDER,
 		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
 	FIREKEEPER: {"name": "Ruma", "errand": Errand.RESIN, "home": World.VILLAGE[&"taller"] + DOORSTEP,
-		"focus": &"fuego", "roam": 3, "says": [&"fire"], "teaches": Toolkit.FIRE, "after": FARMER,
-		"meets": "Soy Ruma, guardo el fuego e invento cosas. Te enseño a hacer una hoguera que puedas llevar contigo.",
-		"tells": "Una hoguera arde una noche. Dormir {gather} junto a ella te devuelve las fuerzas.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi taller. Entra cuando quieras: allí te hago hogueras, y te enseño a hacer vallas, carteles y bancos.",
-		"bench": "En este banco invento cosas. Háblame {gather} y elige qué hacer: lo que hagas lo llevas en el inventario, y desde allí lo pones donde quieras.",
+		"focus": &"fuego", "roam": 3, "teaches": Toolkit.FIRE, "after": FARMER,
 		"builds": House.INVENTOR, "site": World.VILLAGE[&"taller"], "invents": true,
 		"works": {"props": [Harvestable.TREE, Harvestable.STUMP, Harvestable.WOOD],
 			"chips": Puff.WOOD, "carries": &"wood"}},
 	HUNTER: {"name": "Dako", "errand": Errand.ANTLERS, "home": World.VILLAGE[&"ahumadero"] + DOORSTEP,
-		"focus": &"caza", "roam": 4, "says": [&"spear"], "teaches": Toolkit.SPEAR,
-		"meets": "Soy Dako, cazador. Con una lanza puedes cazar conejos y ardillas, y tener carne.",
-		"tells": "Acércate despacio: un animal quieto es más fácil de cazar {gather} que uno que huye.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi ahumadero. Entra siempre que quieras: allí te hago lanzas, y puedes guardar tu carne.",
-		"bench": "Aquí te hago una lanza cuando la necesites. Háblame {gather} y elige qué fabricar.",
-		"heap": "Y ahí cuelga la carne. Acércate con la tuya y déjala {gather}: la guardada la puedes gastar en cualquier sitio.",
+		"focus": &"caza", "roam": 4, "teaches": Toolkit.SPEAR,
 		"builds": House.SMOKEHOUSE, "site": World.VILLAGE[&"ahumadero"],
 		"after": FIREKEEPER,
 		"works": {"chips": Puff.NONE, "carries": &"meat", "spear": true}},
 	COOK: {"name": "Brak", "errand": Errand.HONEY, "home": World.VILLAGE[&"cantina"] + DOORSTEP,
-		"focus": &"cocina", "roam": 2, "says": [&"plot", &"arrow", &"full"],
+		"focus": &"cocina", "roam": 2,
 		"cooks": true, "comes": &"cosecha",
-		"meets": "Soy Brak, cocinero. ¡Has sacado tu primera cosecha! Si me ayudas a levantar una cantina, te cocino lo que siembres.",
-		"tells": "Tráeme lo que coseches: con trigo, cebada, lentejas y guisantes te hago platos que te devuelven las fuerzas.",
-		"thanks": "¡Gracias por tu esfuerzo! Ya tengo mi cantina. Entra siempre que quieras: allí te cocino, y puedes guardar tu cosecha.",
-		"bench": "Aquí, junto al fuego, te cocino lo que traigas. Háblame {gather} y elige un plato: comértelo te devuelve las fuerzas al momento.",
-		"heap": "Y en esas vasijas puedes guardar tu cosecha. Acércate con ella y déjala {gather}: la guardada también me sirve para cocinar.",
 		"builds": House.CANTINA, "site": World.VILLAGE[&"cantina"]},
 }
 
@@ -211,16 +179,6 @@ static func asking(who: int, meets: Array) -> Array:
 	pages[-1] = pages[-1] + [tool]
 	return pages + [[KeyPad.keyed("Tráeme %s, dámelo {gather} y te enseño.") % Bag.listed(costs)]
 		+ Speech.signs(costs) + [&"arrow", tool]]
-
-
-## What they say at `moment` (`meets`, `tells`, `thanks`, `bench`, `heap`), for
-## somebody whose words are still columns: one page, keys written in, and what
-## they are about in pictures when they tell you about it or thank you.
-static func column(who: int, moment: StringName) -> Array:
-	var page: Array = [KeyPad.keyed(KINDS[who][moment])]
-	if moment in [&"tells", &"thanks"]:
-		page += KINDS[who]["says"]
-	return page
 
 
 ## The sheet a villager is drawn from. Built from the number rather than stored,

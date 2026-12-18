@@ -1,0 +1,30 @@
+// Ameka, la pescadora: enseña la caña y quiere un pesquero. Cuando el clan
+// se deshizo bajó al mar.
+
+title: Ameka_Conoce
+---
+Ameka: ¡Eh, tú! ¿Eres el que ha despertado el claro? Desde la playa se veía un humo, luego dos, luego tres.
+Ameka: Soy Ameka. Cuando el clan se deshizo, yo bajé al mar. Viví de caracolas y de lo que el agua quiso darme.
+Ameka: Pero el mar es traicionero, y estos ríos están llenos de truchas. Con una caña podrías sacarlas. Yo sé hacerlas.
+===
+
+title: Ameka_Cuenta
+---
+Ameka: Los peces no son tontos: si dejan de picar, cambia de orilla. Y fíjate en dónde saltan, que ahí hay banco. #signos:rod
+===
+
+title: Ameka_Gracias
+---
+Ameka: ¡Un pesquero de verdad, con sus rejillas! Mi abuela tenía uno igual, junto a este mismo río.
+Ameka: Gracias por tu esfuerzo. Entra siempre que quieras: allí te hago cañas, y puedes guardar tu pescado. #signos:rod
+===
+
+title: Ameka_Banco
+---
+Ameka: Aquí remiendo sedales y hago cañas. Háblame {tecla("gather")} cuando necesites una y elige qué fabricar.
+===
+
+title: Ameka_Monton
+---
+Ameka: Y en esas rejillas puedes dejar tu pescado. Déjalo {tecla("gather")}: el guardado lo puedes gastar en cualquier sitio.
+===

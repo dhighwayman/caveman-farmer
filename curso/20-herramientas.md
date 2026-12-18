@@ -2029,7 +2029,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	_refresh_craft()
 	_sound.play(&"craftear")
 	_show_tools()
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if is_instance_valid(person):

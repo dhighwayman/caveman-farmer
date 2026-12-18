@@ -75,31 +75,31 @@ const KINDS := {
 	YEW: {"name": "madera de tejo", "zones": [World.BOSQUE], "far": 30,
 		"acts": Player.SWING, "verb": "Arrancar tejo",
 		"asks": "En el bosque hay tejos viejos, de madera dura y roja. Tráeme un trozo y veré qué puedo hacer con ella.",
-		"thanks": "¡Madera de tejo! Dura como la piedra. Con ella podré hacer cosas nuevas."},
+		"thanks": "¡Tejo! Hacía años que no tenía uno en las manos. Dura como la piedra: con ella haré cosas que ni te imaginas."},
 	OBSIDIAN: {"name": "obsidiana", "zones": [World.PARAMO, World.CANTERA], "far": 30,
 		"acts": Player.PICK, "verb": "Coger obsidiana",
 		"asks": "Lejos hay una piedra negra que brilla como el agua: obsidiana. Corta más que cualquier otra. Tráeme un trozo.",
-		"thanks": "¡Obsidiana! Mira cómo brilla. Con esto podré tallar cosas nuevas."},
+		"thanks": "¡Obsidiana! Mira cómo brilla. Mi maestra decía que es fuego del fondo de la tierra, enfriado."},
 	FLAX: {"name": "lino", "zones": [World.MARISMA, World.CIENAGA], "far": 30,
 		"acts": Player.PICK, "verb": "Arrancar lino",
 		"asks": "En la marisma crece el lino, de flor azul. Con sus tallos se hacen cuerdas. Tráeme un manojo.",
-		"thanks": "¡Lino! Con sus fibras haremos cuerdas y telas."},
+		"thanks": "¡Lino! Con estas fibras tejeremos como antes. El próximo invierno nadie tiritará."},
 	SHELL: {"name": "caracola", "zones": [World.PLAYA], "far": 30,
 		"acts": Player.PICK, "verb": "Coger caracola",
-		"asks": "Junto al mar, en la playa, el agua deja caracolas grandes. Tráeme una.",
-		"thanks": "¡Una caracola! Soplando en ella se oye desde lejos."},
+		"asks": "En la playa, el mar deja caracolas grandes. Mi madre llamaba al clan soplando en una. ¿Me traes una?",
+		"thanks": "¡Una caracola! Escucha... todavía suena a mar. Con ella llamaremos al pueblo a cenar."},
 	ANTLERS: {"name": "astas de ciervo", "zones": [World.BOSQUE, World.LLANADA], "far": 40,
 		"acts": Player.PICK, "verb": "Coger astas",
-		"asks": "Los ciervos dejan caer sus astas lejos de aquí. Tráeme unas: son duras y se trabajan bien.",
-		"thanks": "¡Astas de ciervo! Con ellas haré puntas y punzones."},
+		"asks": "Los ciervos mudan las astas lejos de aquí, en sitios que solo ellos conocen. Encuéntrame unas: son duras y se trabajan bien.",
+		"thanks": "¡Astas de ciervo! Con ellas haré puntas que no se doblan. El oso tendrá que andarse con cuidado."},
 	HONEY: {"name": "miel", "zones": [World.BOSQUE, World.LLANADA], "far": 30,
 		"acts": Player.SWING, "verb": "Sacar miel",
-		"asks": "Hay un árbol hueco con un panal de abejas salvajes. Tráeme su miel y cocinaré algo dulce.",
-		"thanks": "¡Miel! Huele a flores. Con esto cocinaré cosas nuevas."},
+		"asks": "Hay un árbol hueco con un panal de abejas salvajes. Tráeme su miel y cenarás algo dulce como nunca has probado.",
+		"thanks": "¡Miel! Huele a todas las flores del valle. Prepárate, que voy a cocinar algo que se recordará."},
 	RESIN: {"name": "resina", "zones": [World.CUMBRES, World.BOSQUE], "far": 30,
 		"acts": Player.PICK, "verb": "Coger resina",
 		"asks": "Algunos pinos lloran resina dorada. Arde despacio y pega. Tráeme un poco.",
-		"thanks": "¡Resina! Con ella el fuego dura más y las cosas se pegan."},
+		"thanks": "¡Resina! Con esto el fuego dura más, y las cosas se quedan donde las pongo."},
 }
 
 ## The finds as they stand in the world: one row of `finds.png` a kind, every
@@ -527,7 +527,7 @@ func _talk(person: Villager) -> void:
 		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a

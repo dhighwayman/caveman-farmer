@@ -31,9 +31,11 @@ extends CanvasLayer
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"mala_noche": {"says": "Vaya noche he pasado. Dormiría mejor en una casa.",
+	&"mala_noche": {"says": "Vaya noche he pasado... Tres días huyendo de la crecida que se llevó mi campamento, y otra noche al raso. Dormiría mejor en una casa.",
 		"draws": [&"tired", &"arrow", &"house"]},
-	&"casa": {"says": "Creo que este es un buen lugar para asentarme y construir mi casa.",
+	&"fuego": {"says": "Este fuego arde y no hay nadie a su lado. Alguien lo aviva cada noche... pero ¿quién?",
+		"draws": [&"fire"]},
+	&"casa": {"says": "Agua cerca, leña de sobra y un fuego que no se apaga. Creo que este es un buen lugar para asentarme y construir mi casa.",
 		"draws": [&"plot", &"arrow", &"house"]},
 	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
 		"draws": [&"fist", &"arrow", &"wood"], "key": &"gather", "word": "Golpear"},

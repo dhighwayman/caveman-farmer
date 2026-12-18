@@ -1,0 +1,26 @@
+// Ruma, el guardián del fuego: enseña la hoguera y quiere un taller, donde
+// inventa. Huyó del oso como todos, y Urko cuidó su fuego por él.
+// Su taller no guarda nada: no tiene nodo Ruma_Monton.
+
+title: Ruma_Conoce
+---
+Ruma: Así que es verdad. El fuego del claro sigue vivo.
+Ruma: Soy Ruma. Yo era el guardián de ese fuego. Cuando llegó el oso, huí como todos... y Urko lo mantuvo vivo por mí.
+Ruma: No puedo devolverle esos años, pero a ti puedo enseñarte algo: a hacer una hoguera que puedas llevar contigo.
+===
+
+title: Ruma_Cuenta
+---
+Ruma: Una hoguera arde una noche entera. Dormir {tecla("gather")} junto a ella te devuelve las fuerzas, estés donde estés. #signos:fire
+===
+
+title: Ruma_Gracias
+---
+Ruma: Mi taller... Aquí dentro se me ocurren cosas. Llevaba años con la cabeza llena y las manos vacías.
+Ruma: Gracias por tu esfuerzo. Entra cuando quieras: allí te hago hogueras, y te enseño a hacer vallas, carteles y bancos. #signos:fire
+===
+
+title: Ruma_Banco
+---
+Ruma: En este banco invento cosas. Háblame {tecla("gather")} y elige qué hacer: lo que hagas lo llevas en el inventario, y desde allí lo pones donde quieras.
+===

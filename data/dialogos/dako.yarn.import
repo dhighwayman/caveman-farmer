@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://clejml370fxnq"
+path="res://.godot/imported/dako.yarn-b5a49d3fc079b3c7993a02cc8b74b64d.res"
+
+[deps]
+
+source_file="res://data/dialogos/dako.yarn"
+dest_files=["res://.godot/imported/dako.yarn-b5a49d3fc079b3c7993a02cc8b74b64d.res"]
+
+[params]
+

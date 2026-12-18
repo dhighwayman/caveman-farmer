@@ -1,0 +1,31 @@
+// Tarsa, la cantera: enseña el pico y quiere una cantería. Talló las piedras
+// del viejo pueblo, y la del mamut de la plaza.
+
+title: Tarsa_Conoce
+---
+Tarsa: Vi el humo desde los riscos y pensé: o Urko se ha vuelto loco, o el claro vuelve a vivir.
+Tarsa: Soy Tarsa. Antes del invierno largo, yo tallaba la piedra de este pueblo. Las del hogar las puse yo.
+Tarsa: Urko dice que trabajas como un buey. Con un pico sacarías piedra de las rocas sin dejarte las manos.
+===
+
+title: Tarsa_Cuenta
+---
+Tarsa: La piedra tiene vetas, como la madera: golpéala por donde quiere romperse. Si se te rompe el pico, búscame en la cantería. #signos:stone,arrow,pick
+===
+
+title: Tarsa_Gracias
+---
+Tarsa: Mi cantería... Huele a polvo de piedra, como antes. No sabes cuánto lo echaba de menos.
+Tarsa: Gracias por tu esfuerzo. Entra siempre que quieras: allí te hago picos, y puedes guardar tu piedra. #signos:stone,arrow,pick
+Tarsa: Algún día te contaré lo del mamut que había en la plaza. Pero hoy no: hoy toca celebrarlo.
+===
+
+title: Tarsa_Banco
+---
+Tarsa: Aquí labro los picos. Háblame {tecla("gather")} cuando necesites uno y elige qué fabricar.
+===
+
+title: Tarsa_Monton
+---
+Tarsa: Y ese montón es para tu piedra. Déjala {tecla("gather")} aquí: la guardada la puedes gastar en cualquier sitio.
+===

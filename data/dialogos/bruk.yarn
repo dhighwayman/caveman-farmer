@@ -1,0 +1,30 @@
+// Bruk, el labrador: enseña la azada y quiere un granero. Se llevó las
+// semillas de los campos del clan y no se atrevió a sembrarlas.
+
+title: Bruk_Conoce
+---
+Bruk: Huele a pescado y a humo. Igual que antes. Por fin.
+Bruk: Soy Bruk. Me fui con el invierno largo, pero me llevé esto: una bolsa de semillas de los campos del clan.
+Bruk: Las he guardado todos estos años sin atreverme a sembrarlas. Con una azada abrirías surcos, y la tierra haría el resto.
+===
+
+title: Bruk_Cuenta
+---
+Bruk: Ara {tecla("gather")} con la azada, siembra {tecla("gather")} y ten paciencia: en unos días la tierra devuelve más de lo que le das. #signos:hoe,plot
+===
+
+title: Bruk_Gracias
+---
+Bruk: Un granero. ¿Sabes lo que significa? Que este invierno nadie en el claro pasará hambre.
+Bruk: Gracias por tu esfuerzo. Entra siempre que quieras: allí te hago azadas, y puedes guardar tus semillas y tu hierba. #signos:hoe,plot
+===
+
+title: Bruk_Banco
+---
+Bruk: Aquí te hago una azada cuando la necesites. Háblame {tecla("gather")} y elige qué fabricar.
+===
+
+title: Bruk_Monton
+---
+Bruk: Y en esas tinajas guardo semillas y hierba. Déjalas {tecla("gather")}: lo guardado lo puedes sembrar o gastar en cualquier sitio.
+===

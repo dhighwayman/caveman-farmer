@@ -1,0 +1,30 @@
+// Brak, el cocinero: no es del clan. Llega oliendo tu primera cosecha y
+// quiere una cantina, donde cocina lo que siembras.
+
+title: Brak_Conoce
+---
+Brak: ¡Ese olor! Trigo recién cortado... Llevo tres valles siguiéndolo con la nariz.
+Brak: Soy Brak, y cocino. No soy de vuestro clan, pero un pueblo que siembra es un pueblo que necesita un cocinero.
+Brak: Ayúdame a levantar una cantina y te cocino todo lo que coseches. Te lo prometo por mi cucharón.
+===
+
+title: Brak_Cuenta
+---
+Brak: Tráeme lo que coseches: con trigo, cebada, lentejas y guisantes hago platos que levantan a un muerto. #signos:plot,arrow,full
+===
+
+title: Brak_Gracias
+---
+Brak: ¡Mi cantina! Con su fuego y sus vasijas. Esta noche cena todo el pueblo, y tú el primero.
+Brak: Gracias por tu esfuerzo. Entra siempre que quieras: allí te cocino, y puedes guardar tu cosecha. #signos:plot,arrow,full
+===
+
+title: Brak_Banco
+---
+Brak: Aquí, junto al fuego, te cocino lo que traigas. Háblame {tecla("gather")} y elige un plato: comértelo te devuelve las fuerzas al momento.
+===
+
+title: Brak_Monton
+---
+Brak: Y en esas vasijas puedes guardar tu cosecha. Déjala {tecla("gather")}: la guardada también me sirve para cocinar.
+===

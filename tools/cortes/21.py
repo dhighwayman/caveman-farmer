@@ -229,7 +229,7 @@ func _talk(person: Villager) -> void:
 	var site: House = _sites.get(who)
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a
@@ -305,7 +305,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	if not is_instance_valid(person):
 		return
 	# The price was the exchange itself; what is left to say is what it was for.
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if not is_instance_valid(person):
@@ -325,7 +325,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	_refresh_craft()
 	_sound.play(&"craftear")
 	_show_tools()
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if is_instance_valid(person):

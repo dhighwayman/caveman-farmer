@@ -362,7 +362,7 @@ func _talk(person: Villager) -> void:
 		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a
@@ -614,7 +614,9 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
+	person.say([["Antes del invierno largo había un mamut en la plaza: sus huesos, sobre una piedra que tallé yo. Era el orgullo del clan."],
+		["Cuando huimos, las bestias se llevaron los huesos y los desperdigaron por todo el valle."],
+		["Tráeme los %d y lo levantamos otra vez. Tendrás que buscarlos tú: nadie sabe dónde acabó cada uno." % Statue.BONES,
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -664,7 +666,7 @@ func _pick_bone(cell: Vector2i) -> void:
 	_refresh_craft()
 	var line := "Un hueso de mamut. Ya llevo %d." % _statue["carried"]
 	if _statue["bones"].is_empty():
-		line = "¡El último! Se los llevo a la plaza."
+		line = "¡El último! Ya puedo llevárselos a Tarsa, a la plaza."
 	_says.say([[line, _statue["carried"], Statue.ICON]])
 
 
@@ -690,7 +692,7 @@ func _give_bones() -> void:
 	_sound.play(&"recoger")
 	_refresh_craft()
 	if _plinth.finished():
-		_plinth.say([["¡El mamut, entero! Ya tiene el pueblo algo que enseñar.", Statue.ICON]])
+		_plinth.say([["¡El mamut, entero otra vez! El clan vuelve a tener su orgullo.", Statue.ICON]])
 	else:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 

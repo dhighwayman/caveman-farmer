@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://od4w56jq2lfk"
+path="res://.godot/imported/bruk.yarn-48f4099ed62c4a675b752cdf17c47f40.res"
+
+[deps]
+
+source_file="res://data/dialogos/bruk.yarn"
+dest_files=["res://.godot/imported/bruk.yarn-48f4099ed62c4a675b752cdf17c47f40.res"]
+
+[params]
+

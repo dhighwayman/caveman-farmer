@@ -177,7 +177,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-58, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-59, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -257,7 +257,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `House.KINDS` | the buildings - your house, the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage) and the cook's cantina (drawn as your house, for now): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` (an Array of materials) |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
-| `Folk.KINDS` | the villagers: home, roam, what they say in pictograms (`says`) and in words (`tells`; a teacher's `meets`, `thanks`, `bench`, `heap`; Urko's are Yarn nodes instead), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
+| `Folk.KINDS` | the villagers: home, roam (their words are Yarn nodes, `data/dialogos/`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
 | `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
@@ -311,10 +311,18 @@ the generated, gitignored `aldea.ysls.json`. A villager's moments are nodes
 `<Name>_<Moment>` (`Dialogue.MOMENTS`: `meets` -> `Conoce`...); `Dialogue`
 (a node in `main.tscn`, a `YarnDialoguePresenter`) shows nothing and returns
 a node's lines as `Speech` pages, pictograms from a `#signos:a,b` tag, keys as
-`{tecla("gather")}`. `main.gd`'s `_words`/`_speak` read a node if there is one
-and `Folk.column` otherwise, so moving someone over is writing their `.yarn`
-and deleting their columns (`says` too). So far: Urko. The course adds it in
-lesson 38, and both course builds copy `addons/` in like the art.
+`{tecla("gather")}`. `main.gd`'s `_words`/`_speak` read the node and nothing
+else: since lesson 59 everybody's words are Yarn (one `.yarn` each,
+Ruma with no `Monton`), and `Folk.KINDS` has no word columns. The course adds
+Yarn in lesson 38 (Urko alone, his columns kept by the others until 59), and
+both course builds copy `addons/` in like the art. **The story** the scripts
+tell (lesson 59): a long winter and a huge bear drove the clan out of the
+clearing; Urko stayed and kept the hearth alight (why it never goes out); he
+arrives fleeing a flood, and each teacher comes back on seeing new smoke - so
+Dako's bear is that bear and Tarsa's mammoth the clan's pride. Lines said
+outside Yarn (`_learn`, `_ask_for_a_house`, the bear, the mammoth, errands'
+`asks`/`thanks`, the first morning's thoughts: `mala_noche`, `fuego`, `casa`)
+keep to it.
 
 **Balloons write themselves in** (lesson 56): `Speech.say` types the words a letter every `TYPE` s (`_letters`), the pictures once they are all there; `SKIP_AFTER` later any key or click (consumed; not Esc, not a spotlit line's own key, `lets_through`) emits `_turn`, the next line, the reading-time timer still the fallback. `hold` shows a line whole. **A building's wants are a board, not a balloon**: `Needs` (drawn, a plank on two stakes) shows "Casa: Suelo" and a row per material of the stage, given/takes and a tick; `House.ask` feeds it. The first morning (`_wake`) hides the plot, says `mala_noche` and `casa` (`_muse` awaits each), then fades the plot in on the way to `_show_site`.
 **Oak waits for the carpentry** (lesson 57): `Streamer.oaks` (Urko `HOUSED`) gates `_look`: before it an oak look is its kind's first (broadleaf, or its stump); `_housed(ELDER)` calls `Streamer.relook`.

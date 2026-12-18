@@ -1,0 +1,31 @@
+// Dako, el cazador: enseña la lanza y quiere un ahumadero. Lleva desde el
+// invierno largo siguiendo al oso que echó al clan del claro.
+
+title: Dako_Conoce
+---
+Dako: Quieto. No te muevas... Vale, era una ardilla. Perdona: son muchos años durmiendo con un ojo abierto.
+Dako: Soy Dako, el cazador del clan. Fue un oso, ¿sabes? Uno enorme bajó al claro aquel invierno, y todos huyeron.
+Dako: Lo sigo desde entonces. Pero eso es para otro día. Con una lanza tendrías carne de conejo y de ardilla.
+===
+
+title: Dako_Cuenta
+---
+Dako: Acércate despacio y contra el viento: un animal quieto es más fácil de cazar {tecla("gather")} que uno que huye. #signos:spear
+===
+
+title: Dako_Gracias
+---
+Dako: Un ahumadero. La carne aguantará el invierno colgada ahí, y ya no tendré que comerla cruda en el monte.
+Dako: Gracias por tu esfuerzo. Entra siempre que quieras: allí te hago lanzas, y puedes guardar tu carne. #signos:spear
+Dako: Y cuando estés listo, ven a hablarme del oso. Tengo un plan, y Ruma tendrá que echarnos una mano.
+===
+
+title: Dako_Banco
+---
+Dako: Aquí te hago una lanza cuando la necesites. Háblame {tecla("gather")} y elige qué fabricar.
+===
+
+title: Dako_Monton
+---
+Dako: Y ahí cuelga la carne, al humo. Deja la tuya {tecla("gather")}: la guardada la puedes gastar en cualquier sitio.
+===

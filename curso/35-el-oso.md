@@ -612,7 +612,7 @@ func _talk(person: Villager) -> void:
 		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a
@@ -847,7 +847,8 @@ func _ask_bear(person: Villager) -> bool:
 	_tracking = Bear.MISSION
 	_refresh_craft()
 	var zone: String = World.ZONES[World.zone_at(_bear["den"])]["name"]
-	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
+	person.say([["Huellas frescas en %s. Es él, el oso que nos echó del claro: no hay otras garras así." % zone],
+		[KeyPad.keyed("Pídele a Ruma una trampa, sigue el rastro hasta su guarida y ponla allí. Te lo marco en el mapa {map}."),
 		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
 	return true
 
@@ -909,7 +910,7 @@ func _trap_set(cell: Vector2i) -> void:
 		_beast.queue_free()
 		_beast = null
 	_refresh_craft()
-	_says.say([["Ya está puesta. Volveré más tarde, sin que me vea.", Work.icon(Work.TRAP)]])
+	_says.say([["Ya está puesta. Ahora, a alejarme sin hacer ruido... y a esperar.", Work.icon(Work.TRAP)]])
 
 
 ## On every moment of the day: a trap set long enough ago, with nobody near
@@ -940,8 +941,8 @@ func _bear_home(person: Villager) -> void:
 	_show_stock(&"meat")
 	_refresh_craft()
 	Handover.throw(_entities, Handover.ICONS[&"meat"], person.position, _player.position)
-	person.say([["¡Un oso! Ya he ido a por él. Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.",
-		Bear.MEAT, &"meat"]])
+	person.say([["¡Lo tenemos! Después de tantos inviernos... Ya nadie tendrá que huir de este claro."],
+		["Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.", Bear.MEAT, &"meat"]])
 
 
 ## The hunt, as a mission: what to do next and where.

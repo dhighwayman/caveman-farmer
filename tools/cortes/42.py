@@ -197,7 +197,7 @@ func _mauled() -> void:
 	_player.move_and_collide(away * Bear.THROWN)
 	var flash := _player.create_tween()
 	flash.tween_property(_player, "modulate", Color.WHITE, 0.4).from(Color(2.2, 0.6, 0.5))
-	_says.say([["¡Ay! El oso me ha atacado. Mejor no acercarme cuando está en su guarida.",
+	_says.say([["¡Ay! Menudo zarpazo. Mejor no acercarme a su guarida mientras él esté dentro.",
 		&"energy"]])
 
 ''',

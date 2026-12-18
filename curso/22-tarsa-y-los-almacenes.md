@@ -296,7 +296,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	if not is_instance_valid(person):
 		return
 	# The price was the exchange itself; what is left to say is what it was for.
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if not is_instance_valid(person):

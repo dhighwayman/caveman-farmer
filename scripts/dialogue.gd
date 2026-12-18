@@ -15,7 +15,8 @@ extends YarnDialoguePresenter
 ## A line's pictograms are its `#signos:` tag, `Bubble.GLYPHS` names with
 ## commas; a key is `{tecla("gather")}`, Yarn's own interpolation calling
 ## `KeyPad.keyed`, because `{gather}` on its own would be read as a variable.
-## Anybody without a node keeps their words in `Folk.KINDS` (`has`).
+## Everybody's words are here; `has` is for a moment not everybody has, like
+## a heap to show in a room that keeps nothing.
 
 ## The Yarn project: every `.yarn` beside it.
 const PROJECT := "res://data/dialogos/aldea.yarnproject"

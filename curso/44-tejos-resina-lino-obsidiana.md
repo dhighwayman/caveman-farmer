@@ -420,32 +420,32 @@ antes: en el curso, los comentarios describen el código terminado.
 const KINDS := {
 	YEW: {"name": "madera de tejo", "zones": [World.BOSQUE], "far": 30,
 		"acts": Player.SWING, "verb": "Arrancar tejo", "grows": Harvestable.YEW, "wants": 3,
-		"asks": "En el bosque hay tejos viejos, de madera dura y roja. Tala uno y tráeme tres trozos.",
-		"thanks": "¡Madera de tejo! Dura como la piedra. Con ella podré hacer cosas nuevas."},
+		"asks": "En el bosque quedan tejos viejos, de madera roja y dura: con ella el clan hacía sus mejores arcos. Tala uno y tráeme tres trozos.",
+		"thanks": "¡Tejo! Hacía años que no tenía uno en las manos. Dura como la piedra: con ella haré cosas que ni te imaginas."},
 	OBSIDIAN: {"name": "obsidiana", "zones": [World.PARAMO, World.CANTERA], "far": 30,
 		"acts": Player.PICK, "verb": "Coger obsidiana", "grows": Harvestable.OBSIDIAN, "wants": 3,
-		"asks": "Lejos hay rocas negras que brillan como el agua: obsidiana. Corta más que cualquier otra piedra. Pícala y tráeme tres trozos.",
-		"thanks": "¡Obsidiana! Mira cómo brilla. Con esto podré tallar cosas nuevas."},
+		"asks": "Lejos hay rocas negras que brillan como el agua de noche: obsidiana. Corta más que cualquier piedra. Pícala y tráeme tres trozos.",
+		"thanks": "¡Obsidiana! Mira cómo brilla. Mi maestra decía que es fuego del fondo de la tierra, enfriado."},
 	FLAX: {"name": "lino", "zones": [World.MARISMA, World.CIENAGA], "far": 30,
 		"acts": Player.PICK, "verb": "Arrancar lino", "grows": Harvestable.FLAX, "wants": 4,
-		"asks": "En la marisma crece el lino, de flor azul. Con sus tallos se hacen cuerdas. Tráeme cuatro manojos.",
-		"thanks": "¡Lino! Con sus fibras haremos cuerdas y telas."},
+		"asks": "En la marisma crece el lino, de flor azul. El clan vestía con sus fibras y trenzaba cuerdas con sus tallos. Tráeme cuatro manojos.",
+		"thanks": "¡Lino! Con estas fibras tejeremos como antes. El próximo invierno nadie tiritará."},
 	SHELL: {"name": "caracola", "zones": [World.PLAYA], "far": 30,
 		"acts": Player.PICK, "verb": "Coger caracola",
-		"asks": "Junto al mar, en la playa, el agua deja caracolas grandes. Tráeme una.",
-		"thanks": "¡Una caracola! Soplando en ella se oye desde lejos."},
+		"asks": "En la playa, el mar deja caracolas grandes. Mi madre llamaba al clan soplando en una. ¿Me traes una?",
+		"thanks": "¡Una caracola! Escucha... todavía suena a mar. Con ella llamaremos al pueblo a cenar."},
 	ANTLERS: {"name": "astas de ciervo", "zones": [World.BOSQUE, World.LLANADA], "far": 40,
 		"acts": Player.PICK, "verb": "Coger astas",
-		"asks": "Los ciervos dejan caer sus astas lejos de aquí. Tráeme unas: son duras y se trabajan bien.",
-		"thanks": "¡Astas de ciervo! Con ellas haré puntas y punzones."},
+		"asks": "Los ciervos mudan las astas lejos de aquí, en sitios que solo ellos conocen. Encuéntrame unas: son duras y se trabajan bien.",
+		"thanks": "¡Astas de ciervo! Con ellas haré puntas que no se doblan. El oso tendrá que andarse con cuidado."},
 	HONEY: {"name": "miel", "zones": [World.BOSQUE, World.LLANADA], "far": 30,
 		"acts": Player.SWING, "verb": "Sacar miel",
-		"asks": "Hay un árbol hueco con un panal de abejas salvajes. Tráeme su miel y cocinaré algo dulce.",
-		"thanks": "¡Miel! Huele a flores. Con esto cocinaré cosas nuevas."},
+		"asks": "Hay un árbol hueco con un panal de abejas salvajes. Tráeme su miel y cenarás algo dulce como nunca has probado.",
+		"thanks": "¡Miel! Huele a todas las flores del valle. Prepárate, que voy a cocinar algo que se recordará."},
 	RESIN: {"name": "resina", "zones": [World.CUMBRES, World.BOSQUE], "far": 30,
 		"acts": Player.PICK, "verb": "Coger resina", "grows": Harvestable.RESIN, "wants": 3,
-		"asks": "Algunos pinos lloran resina dorada. Arde despacio y pega. Tráeme tres pellas.",
-		"thanks": "¡Resina! Con ella el fuego dura más y las cosas se pegan."},
+		"asks": "Algunos pinos lloran resina dorada. Arde despacio y lo pega todo: es el secreto de una buena antorcha. Tráeme tres pellas.",
+		"thanks": "¡Resina! Con esto el fuego dura más, y las cosas se quedan donde las pongo."},
 }
 
 
@@ -1532,7 +1532,7 @@ func _talk(person: Villager) -> void:
 		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a
@@ -1727,7 +1727,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	if not is_instance_valid(person):
 		return
 	# The price was the exchange itself; what is left to say is what it was for.
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if not is_instance_valid(person):
@@ -1828,7 +1828,7 @@ func _found_site(who: int) -> void:
 
 ## And then they say so: they draw it for you, and go and wait by it.
 func _ask_for_a_house(who: int, person: Villager) -> void:
-	person.say([["Ahora ayúdame a levantar mi %s, allí. El sitio te dirá lo que hace falta."
+	person.say([["Y ahora, un favor: ayúdame a levantar mi %s, allí. Sin un techo, un oficio no aguanta un invierno."
 		% House.KINDS[Folk.KINDS[who]["builds"]]["name"], &"house", &"arrow", &"plot"]])
 	person.go(Folk.KINDS[who]["home"], 1)
 
@@ -3476,7 +3476,8 @@ func _ask_bear(person: Villager) -> bool:
 	_tracking = Bear.MISSION
 	_refresh_craft()
 	var zone: String = World.ZONES[World.zone_at(_bear["den"])]["name"]
-	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
+	person.say([["Huellas frescas en %s. Es él, el oso que nos echó del claro: no hay otras garras así." % zone],
+		[KeyPad.keyed("Pídele a Ruma una trampa, sigue el rastro hasta su guarida y ponla allí. Te lo marco en el mapa {map}."),
 		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
 	return true
 
@@ -3541,7 +3542,7 @@ func _mauled() -> void:
 	_player.move_and_collide(away * Bear.THROWN)
 	var flash := _player.create_tween()
 	flash.tween_property(_player, "modulate", Color.WHITE, 0.4).from(Color(2.2, 0.6, 0.5))
-	_says.say([["¡Ay! El oso me ha atacado. Mejor no acercarme cuando está en su guarida.",
+	_says.say([["¡Ay! Menudo zarpazo. Mejor no acercarme a su guarida mientras él esté dentro.",
 		&"energy"]])
 
 
@@ -3555,7 +3556,7 @@ func _trap_set(cell: Vector2i) -> void:
 		_beast.queue_free()
 		_beast = null
 	_refresh_craft()
-	_says.say([["Ya está puesta. Volveré más tarde, sin que me vea.", Work.icon(Work.TRAP)]])
+	_says.say([["Ya está puesta. Ahora, a alejarme sin hacer ruido... y a esperar.", Work.icon(Work.TRAP)]])
 
 
 ## On every moment of the day: a trap set long enough ago, with nobody near
@@ -3592,8 +3593,8 @@ func _bear_home(person: Villager) -> void:
 	_show_stock(&"meat")
 	_refresh_craft()
 	Handover.throw(_entities, Handover.ICONS[&"meat"], person.position, _player.position)
-	person.say([["¡Un oso! Ya he ido a por él. Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.",
-		Bear.MEAT, &"meat"]])
+	person.say([["¡Lo tenemos! Después de tantos inviernos... Ya nadie tendrá que huir de este claro."],
+		["Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.", Bear.MEAT, &"meat"]])
 
 
 ## The hunt, as a mission: what to do next and where.
@@ -3656,7 +3657,9 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
+	person.say([["Antes del invierno largo había un mamut en la plaza: sus huesos, sobre una piedra que tallé yo. Era el orgullo del clan."],
+		["Cuando huimos, las bestias se llevaron los huesos y los desperdigaron por todo el valle."],
+		["Tráeme los %d y lo levantamos otra vez. Tendrás que buscarlos tú: nadie sabe dónde acabó cada uno." % Statue.BONES,
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -3706,7 +3709,7 @@ func _pick_bone(cell: Vector2i) -> void:
 	_refresh_craft()
 	var line := "Un hueso de mamut. Ya llevo %d." % _statue["carried"]
 	if _statue["bones"].is_empty():
-		line = "¡El último! Se los llevo a la plaza."
+		line = "¡El último! Ya puedo llevárselos a Tarsa, a la plaza."
 	_says.say([[line, _statue["carried"], Statue.ICON]])
 
 
@@ -3732,7 +3735,7 @@ func _give_bones() -> void:
 	_sound.play(&"recoger")
 	_refresh_craft()
 	if _plinth.finished():
-		_plinth.say([["¡El mamut, entero! Ya tiene el pueblo algo que enseñar.", Statue.ICON]])
+		_plinth.say([["¡El mamut, entero otra vez! El clan vuelve a tener su orgullo.", Statue.ICON]])
 	else:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 

@@ -57,7 +57,7 @@ CUTS = {
             '\n## Where everybody about is, for the map: whoever is streamed in where they\n'),
     ],
     'scripts/thought.gd': [
-        cut('const HINTS := {\n\t&"mala_noche": {"says": "Vaya noche he pasado. Dormiría mejor en una casa.",\n\t\t"draws": [&"tired", &"arrow", &"house"]},\n\t&"casa": {"says": "Creo que este es un buen lugar para asentarme y construir mi casa.",\n\t\t"draws": [&"plot", &"arrow", &"house"]},\n\t&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",\n',
+        cut('const HINTS := {\n\t&"mala_noche": {"says": "Vaya noche he pasado... Tres días huyendo de la crecida que se llevó mi campamento, y otra noche al raso. Dormiría mejor en una casa.",\n\t\t"draws": [&"tired", &"arrow", &"house"]},\n\t&"casa": {"says": "Agua cerca, leña de sobra y un fuego que no se apaga. Creo que este es un buen lugar para asentarme y construir mi casa.",\n\t\t"draws": [&"plot", &"arrow", &"house"]},\n\t&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",\n',
             'const HINTS := {\n\t&"casa": {"says": "Necesito materiales para hacerme una casa.",\n\t\t"draws": [&"wood", &"plus", &"stone", &"arrow", &"house"]},\n\t&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",\n'),
         cut('\t_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])\n\t_voice.lets_through = row.get("key", &"")\n\tif row.has("key") and _spot.is_valid():\n',
             '\t_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])\n\tif row.has("key") and _spot.is_valid():\n'),

@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://c2lm75g6bkkh7"
+path="res://.godot/imported/tarsa.yarn-60c774699aa4cee9d7473d6d0540e20e.res"
+
+[deps]
+
+source_file="res://data/dialogos/tarsa.yarn"
+dest_files=["res://.godot/imported/tarsa.yarn-60c774699aa4cee9d7473d6d0540e20e.res"]
+
+[params]
+

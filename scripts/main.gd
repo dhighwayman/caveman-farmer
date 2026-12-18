@@ -459,13 +459,14 @@ func _wake() -> void:
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
 	await tween.finished
-	# Then why he wants a house and where: two things said, standing still, and
-	# then the plot appears where he means as the camera goes in on it, and its
-	# board says what it wants. Nothing he says lists materials: that is the
-	# board's.
+	# Then why he wants a house and where: three things said, standing still -
+	# the night, the fire nobody is tending, the place - and then the plot
+	# appears where he means as the camera goes in on it, and its board says
+	# what it wants. Nothing he says lists materials: that is the board's.
 	_handing = true
 	_player.still = true
 	await _muse(&"mala_noche")
+	await _muse(&"fuego")
 	await _muse(&"casa")
 	_handing = false
 	_player.still = false
@@ -1057,7 +1058,7 @@ func _talk(person: Villager) -> void:
 		return
 	if state == Folk.BUILDING and site and not site.finished():
 		# Their house, over there: what it wants, it asks for itself.
-		person.say([["Aún falta para mi %s. Acércate al sitio y verás qué." % site.row()["name"],
+		person.say([["Mi %s aún está a medias. Acércate al sitio: el cartel de la obra te dice lo que le falta." % site.row()["name"],
 			&"house", &"arrow", &"plot"]])
 		return
 	# Taught you already: they make it for you - at their bench, if they have a
@@ -1091,13 +1092,11 @@ func _talk(person: Villager) -> void:
 	_learn(who, person, kind, costs)
 
 
-## What `who` says at `moment` (a column of `Folk.KINDS`), page by page: their
-## Yarn node if they have one, else the column. `signs` go on the last page:
-## what the game knows and the words do not, like a price or a tool.
+## What `who` says at `moment` (`Dialogue.MOMENTS`), page by page: their Yarn
+## node. `signs` go on the last page: what the game knows and the words do
+## not, like a price or a tool.
 func _words(who: int, moment: StringName, signs: Array = []) -> Array:
-	var node := Dialogue.node_of(who, moment)
-	var pages: Array = await _dialogue.lines(node) if _dialogue.has(node) \
-		else [Folk.column(who, moment)]
+	var pages: Array = await _dialogue.lines(Dialogue.node_of(who, moment))
 	pages[-1] = pages[-1] + signs
 	return pages
 
@@ -1290,7 +1289,7 @@ func _learn(who: int, person: Villager, kind: int, costs: Dictionary) -> void:
 	if not is_instance_valid(person):
 		return
 	# The price was the exchange itself; what is left to say is what it was for.
-	person.say([["Toma, para ti. Si un día necesitas otra, ven a verme.",
+	person.say([["Toma, es para ti. Desde hoy el oficio también es tuyo. Si un día se te rompe, vuelve a verme.",
 		Toolkit.KINDS[kind]["sign"]]])
 	await person.finished_speaking
 	if not is_instance_valid(person):
@@ -1391,7 +1390,7 @@ func _found_site(who: int) -> void:
 
 ## And then they say so: they draw it for you, and go and wait by it.
 func _ask_for_a_house(who: int, person: Villager) -> void:
-	person.say([["Ahora ayúdame a levantar mi %s, allí. El sitio te dirá lo que hace falta."
+	person.say([["Y ahora, un favor: ayúdame a levantar mi %s, allí. Sin un techo, un oficio no aguanta un invierno."
 		% House.KINDS[Folk.KINDS[who]["builds"]]["name"], &"house", &"arrow", &"plot"]])
 	person.go(Folk.KINDS[who]["home"], 1)
 
@@ -1451,7 +1450,7 @@ func _show_round(building: House, who: int) -> void:
 	_hud.spotlight(&"gather", "", host.voice())
 	await _hud.spot_ended
 	# A room that keeps nothing - Ruma's - has no heap to show.
-	if not row.has("heap") and not _dialogue.has(Dialogue.node_of(who, &"heap")):
+	if not _dialogue.has(Dialogue.node_of(who, &"heap")):
 		return
 	# Talking opens the bench, which pauses everything: the store waits for it
 	# to close, and for what they were saying to end.
@@ -3065,7 +3064,8 @@ func _ask_bear(person: Villager) -> bool:
 	_tracking = Bear.MISSION
 	_refresh_craft()
 	var zone: String = World.ZONES[World.zone_at(_bear["den"])]["name"]
-	person.say([[KeyPad.keyed("He visto huellas de oso en %s. Pídele a Ruma una trampa, síguelas hasta su guarida y ponla allí. Te lo marco en el mapa {map}." % zone),
+	person.say([["Huellas frescas en %s. Es él, el oso que nos echó del claro: no hay otras garras así." % zone],
+		[KeyPad.keyed("Pídele a Ruma una trampa, sigue el rastro hasta su guarida y ponla allí. Te lo marco en el mapa {map}."),
 		Work.icon(Work.TRAP), &"arrow", preload("res://assets/ui/icon_map.png")]])
 	return true
 
@@ -3130,7 +3130,7 @@ func _mauled() -> void:
 	_player.move_and_collide(away * Bear.THROWN)
 	var flash := _player.create_tween()
 	flash.tween_property(_player, "modulate", Color.WHITE, 0.4).from(Color(2.2, 0.6, 0.5))
-	_says.say([["¡Ay! El oso me ha atacado. Mejor no acercarme cuando está en su guarida.",
+	_says.say([["¡Ay! Menudo zarpazo. Mejor no acercarme a su guarida mientras él esté dentro.",
 		&"energy"]])
 
 
@@ -3144,7 +3144,7 @@ func _trap_set(cell: Vector2i) -> void:
 		_beast.queue_free()
 		_beast = null
 	_refresh_craft()
-	_says.say([["Ya está puesta. Volveré más tarde, sin que me vea.", Work.icon(Work.TRAP)]])
+	_says.say([["Ya está puesta. Ahora, a alejarme sin hacer ruido... y a esperar.", Work.icon(Work.TRAP)]])
 
 
 ## On every moment of the day: a trap set long enough ago, with nobody near
@@ -3181,8 +3181,8 @@ func _bear_home(person: Villager) -> void:
 	_show_stock(&"meat")
 	_refresh_craft()
 	Handover.throw(_entities, Handover.ICONS[&"meat"], person.position, _player.position)
-	person.say([["¡Un oso! Ya he ido a por él. Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.",
-		Bear.MEAT, &"meat"]])
+	person.say([["¡Lo tenemos! Después de tantos inviernos... Ya nadie tendrá que huir de este claro."],
+		["Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.", Bear.MEAT, &"meat"]])
 
 
 ## The hunt, as a mission: what to do next and where.
@@ -3245,7 +3245,9 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
+	person.say([["Antes del invierno largo había un mamut en la plaza: sus huesos, sobre una piedra que tallé yo. Era el orgullo del clan."],
+		["Cuando huimos, las bestias se llevaron los huesos y los desperdigaron por todo el valle."],
+		["Tráeme los %d y lo levantamos otra vez. Tendrás que buscarlos tú: nadie sabe dónde acabó cada uno." % Statue.BONES,
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -3295,7 +3297,7 @@ func _pick_bone(cell: Vector2i) -> void:
 	_refresh_craft()
 	var line := "Un hueso de mamut. Ya llevo %d." % _statue["carried"]
 	if _statue["bones"].is_empty():
-		line = "¡El último! Se los llevo a la plaza."
+		line = "¡El último! Ya puedo llevárselos a Tarsa, a la plaza."
 	_says.say([[line, _statue["carried"], Statue.ICON]])
 
 
@@ -3321,7 +3323,7 @@ func _give_bones() -> void:
 	_sound.play(&"recoger")
 	_refresh_craft()
 	if _plinth.finished():
-		_plinth.say([["¡El mamut, entero! Ya tiene el pueblo algo que enseñar.", Statue.ICON]])
+		_plinth.say([["¡El mamut, entero otra vez! El clan vuelve a tener su orgullo.", Statue.ICON]])
 	else:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 
