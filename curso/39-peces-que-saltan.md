@@ -188,8 +188,9 @@ static func _leap(canvas: CanvasItem, spot: Vector2, seed: int, time: float) -> 
 	var splash_for := Puff.FRAMES / Puff.FPS
 	if into > LEAP + splash_for:
 		return
-	var roll := absi(hash([turn, seed]))
-	var way := Vector2.from_angle((roll % 628) / 100.0) * Vector2(1.0, 0.5)
+	var way := _leap_way(spot, absi(hash([turn, seed])))
+	if way == Vector2.ZERO:
+		return
 	var from := spot + UNDER + way * CIRCLE.x * 0.5
 	var to := from + way * SPAN
 	if into < splash_for:
@@ -202,6 +203,21 @@ static func _leap(canvas: CanvasItem, spot: Vector2, seed: int, time: float) -> 
 	var lift := HIGH * 4.0 * part * (1.0 - part)
 	_shadow(canvas, ground, way, 0.6 * (1.0 - lift / HIGH * 0.5))
 	draw_fish(canvas, (ground - Vector2(0.0, lift)).round(), int(into * FPS) % FRAMES, way.x < 0.0)
+
+
+## Which way a leap goes: its roll's way if it starts, passes and lands on
+## water, else the first of the other seven eighths that does - a brook is a
+## cell or two wide, and a leap across it came down in the grass - and none at
+## all if no way does.
+static func _leap_way(spot: Vector2, roll: int) -> Vector2:
+	var angle := (roll % 628) / 100.0
+	for turn in 8:
+		var way := Vector2.from_angle(angle + turn * TAU / 8.0) * Vector2(1.0, 0.5)
+		var from := spot + UNDER + way * CIRCLE.x * 0.5
+		if [from, from + way * SPAN * 0.5, from + way * SPAN].all(func(at: Vector2) -> bool:
+				return World.watery(Grid.world_to_cell(at))):
+			return way
+	return Vector2.ZERO
 
 
 ## A splash `age` seconds old: the one a line going in makes.

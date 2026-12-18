@@ -237,6 +237,15 @@ func next_after(who: int) -> void:
 			send_for(next, NEXT_TEACHER)
 
 
+## Whether anybody is saying something to him right now - out of doors or
+## the host of the room he is in - which is when he stands and listens.
+func speaking() -> bool:
+	for person: Villager in folk.values():
+		if person.voice().busy():
+			return true
+	return host != null and host.voice().busy()
+
+
 ## Where everybody about is, for the map: whoever is streamed in where they
 ## stand, everybody else where their routine has them now. A teacher who has
 ## not come yet is nowhere, as in `stream`.

@@ -16,7 +16,11 @@ se mandan recados), así que la partimos en dos: `_errand_waits`, que no
 necesita a la persona y sirve para quien está lejos o ni siquiera está cargado,
 y `_errand_due`, que es eso más «no estás en su sala». `_beckoning` junta las
 tres preguntas, en el mismo orden que `_talk`, para que la admiración no
-prometa nunca lo que hablar con él no daría.
+prometa nunca lo que hablar con él no daría. Y una cuarta, la primera: quien
+acaba de llegar a ofrecerte su oficio. Un maestro (o el cocinero) traído hasta
+tu puerta está aún en `COMING` (por eso se mira también que esté en
+`_village.folk`, que es estar ya aquí), y en `ASKING` una vez que te ha
+saludado y hasta que le pagas.
 
 <!-- código: scripts/main.gd _errand_due _errand_waits _beckoning -->
 **`scripts/main.gd`** (cambios)
@@ -40,14 +44,20 @@ func _errand_waits(who: int) -> bool:
 	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
 
 
-## Who has something to send you off on, out of doors: an errand, Dako's bear,
-## Tarsa's mammoth. The same tests `_talk` makes, in its order, so the mark over
-## a head (`Villager.beckons`) and on the map never promises what talking to
-## them would not give.
+## Who has something for you, out of doors: a newcomer come to offer you their
+## trade (fetched to your door, `COMING`, or met and still asking, `ASKING`: a
+## teacher's tool, the cook's cantina), an errand, Dako's bear, Tarsa's mammoth.
+## The same tests `_talk` makes, in its order, so the mark over a head
+## (`Villager.beckons`) and on the map never promises what talking to them
+## would not give.
 func _beckoning() -> Array:
 	var out := []
 	for who: int in Folk.KINDS:
-		if (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
+		var row: Dictionary = Folk.KINDS[who]
+		var state := _village.state(who)
+		var comes := state == Folk.ASKING or state == Folk.COMING and _village.folk.has(who)
+		if ((row.has("teaches") or row.has("cooks")) and comes) \
+				or (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
 				or _errand_waits(who):
 			out.append(who)
 	return out
@@ -375,6 +385,8 @@ func _mark_person(at: Vector2, who: int, cell: Vector2i) -> void:
 <!-- /código -->
 
 ## Pruébalo
+
+Termina tu casa: cuando Urko llega a tu puerta, ya lleva la admiración.
 
 Con la carpintería de Urko terminada, sal a la plaza: Urko lleva la admiración
 encima. Abre el mapa (`M`): también la lleva allí. Habla con él, te manda a por

@@ -403,6 +403,12 @@ func gives() -> StringName:
 	return LOOKS[_row].get("gives", KINDS[kind]["gives"])
 
 
+## Wears another of its kind's looks from now on (`Streamer.relook`).
+func relook(value: int) -> void:
+	look = value
+	_take_shape()
+
+
 func _take_shape() -> void:
 	var looks: Array = KINDS[kind]["looks"]
 	_row = looks[look % looks.size()]

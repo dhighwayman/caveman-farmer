@@ -52,8 +52,8 @@ const INVENTOR := 7
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
 ## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
-## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
-## farmer's herbs with the seed - or nothing.
+## (`Interior.ROOMS`' `store`): its materials - the carpentry every wood, the
+## granary its farmer's herbs with the seed - or nothing.
 ##
 ## The sheds have no front wall, so their `door` is not a gap in one: it is
 ## their whole open front, under the roof, and walking in anywhere is going in.
@@ -1560,7 +1560,7 @@ const HINTS := {
 		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
 		"text": "Durmiendo junto al fuego las recupero todas."},
-	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+	&"casa_hecha": {"says": "Esto ya sí que es una casa. Ahora podré descansar dentro.",
 		"draws": [&"house"]},
 	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
 		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},

@@ -71,6 +71,13 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 \
 Imprime el `offset` de los `Sprite2D` del saco, `(0, -27)`, y en qué filas lo ha
 movido (abajo y a un lado) para que case con `player_walk.png`.
 
+La piedra asomando, mirando al sureste, venía con un saco gris y sus correas
+pintados encima del saco marrón. Sus nueve fotogramas
+(`shoulders-asoma-piedra-.../south-east/frame_00N.png`) están retocados en
+`art_src`: borrado todo lo que queda más de una fila por debajo del último
+píxel claro de la piedra, que es donde empieza ese saco. No vuelvas a
+descargar esa capa sin repetirlo.
+
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no
 poder más, entregar, lanzar) van en otra hoja, ocho filas por acción:
 
@@ -160,7 +167,9 @@ dentro del corte con un poco y con mucho; el vacío es la habitación:
 
 ```
 $P assets/interior/carpentry.png interior/carpentry_oak.png 60,112,56,56 room carpentry_oak_half carpentry_oak_full
+$P assets/interior/carpentry.png interior/carpentry_yew.png 140,128,56,56 room carpentry_yew_half carpentry_yew_full
 $P assets/interior/stoneyard.png interior/stoneyard_obsidian.png 132,60,44,48 room stoneyard_obsidian_half stoneyard_obsidian_full
+$P assets/interior/stoneyard.png interior/stoneyard_resin.png 48,176,44,48 room stoneyard_resin_half stoneyard_resin_full
 $P assets/interior/granary.png interior/granary_herb.png 72,156,48,48 room granary_herb_half granary_herb_full
 ```
 
@@ -245,8 +254,10 @@ El taller de Ruma son estados del granero (lección 34), y sus obras,
 `create_map_object` de 48 píxeles con iconos de `create_image_pixen` a 24. El
 taller acabado se salía del lienzo por los lados: `inv_3w` es ese dibujo
 centrado en 192 píxeles con los márgenes repintados por
-`inpaint_image_pro_flash` (el cartel y la barandilla), y lo mismo la cantería
-acabada, `cant_6w`, a 224 con los aleros:
+`inpaint_image_pro_flash` (el cartel y la barandilla). Con la cantería acabada
+se hizo lo mismo (`cant_6w`, a 224 con los aleros), pero los aleros repintados y
+el cobertizo que salió a un lado quedaban mal, y se volvió al dibujo del lienzo,
+`cant_6`, cortado por los lados como las etapas de antes:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"

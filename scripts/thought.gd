@@ -31,8 +31,10 @@ extends CanvasLayer
 ## its `text` is only what they mean, for whoever reads this table: he has no
 ## words to think them in.
 const HINTS := {
-	&"casa": {"says": "Necesito materiales para hacerme una casa.",
-		"draws": [&"wood", &"plus", &"stone", &"arrow", &"house"]},
+	&"mala_noche": {"says": "Vaya noche he pasado. Dormiría mejor en una casa.",
+		"draws": [&"tired", &"arrow", &"house"]},
+	&"casa": {"says": "Creo que este es un buen lugar para asentarme y construir mi casa.",
+		"draws": [&"plot", &"arrow", &"house"]},
 	&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",
 		"draws": [&"fist", &"arrow", &"wood"], "key": &"gather", "word": "Golpear"},
 	&"golpear_stone": {"says": "Si la golpeo fuerte {gather}, seguro que me da piedra.",
@@ -47,7 +49,7 @@ const HINTS := {
 		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
 		"text": "Durmiendo junto al fuego las recupero todas."},
-	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+	&"casa_hecha": {"says": "Esto ya sí que es una casa. Ahora podré descansar dentro.",
 		"draws": [&"house"]},
 	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
 		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
@@ -250,6 +252,7 @@ func _say(row: Dictionary) -> void:
 	if _sound:
 		_sound.play(&"pensar")
 	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
+	_voice.lets_through = row.get("key", &"")
 	if row.has("key") and _spot.is_valid():
 		_spot.call(row["key"], row.get("word", ""))
 

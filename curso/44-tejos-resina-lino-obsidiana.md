@@ -3656,7 +3656,7 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Te marco en el mapa {map} dónde está el más cercano." % Statue.BONES),
+	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -3737,23 +3737,20 @@ func _give_bones() -> void:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 
 
-## The mammoth, as a mission: the bones still to find, then the plinth.
+## The mammoth, as a mission: the bones still to find, then the plinth. The
+## bones are not marked on the map - finding them is the errand - so it points
+## nowhere until they are all found, and then at the plinth.
 func _statue_mission(tracked: bool) -> Dictionary:
-	var at := _plinth.position
-	var step := "Lleva los huesos a la plaza"
-	var bones: Array = _statue["bones"]
-	if not bones.is_empty():
-		step = "Busca huesos de mamut"
-		var nearest: Vector2i = bones[0]
-		var here := _player_cell()
-		for cell: Vector2i in bones:
-			if Vector2(cell - here).length() < Vector2(nearest - here).length():
-				nearest = cell
-		at = Grid.cell_to_world(nearest)
-	return {"id": Statue.MISSION, "title": "El mamut de Tarsa", "step": step,
+	var mission := {"id": Statue.MISSION, "title": "El mamut de Tarsa",
+		"step": "Lleva los huesos a la plaza",
 		"needs": [{"icon": Statue.ICON, "name": "huesos",
 			"have": _statue["given"] + _statue["carried"], "want": Statue.BONES}],
-		"tracked": tracked, "at": at}
+		"tracked": tracked}
+	if (_statue["bones"] as Array).is_empty():
+		mission["at"] = _plinth.position
+	else:
+		mission["step"] = "Busca huesos de mamut"
+	return mission
 
 
 # --------------------------------------------------------------------------

@@ -336,8 +336,8 @@ const FISHERY_STAGES'''),
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
 		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
 		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb"]},'''),
-        cut('''## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
-## farmer's herbs with the seed - or nothing.''', '''## (`Interior.ROOMS`' `store`): its materials, or none.'''),
+        cut('''## (`Interior.ROOMS`' `store`): its materials - the carpentry every wood, the
+## granary its farmer's herbs with the seed - or nothing.''', '''## (`Interior.ROOMS`' `store`): its materials, or none.'''),
         cut('''## The sheds have no front wall, so their `door` is not a gap in one: it is
 ## their whole open front, under the roof, and walking in anywhere is going in.
 ## The stoneyard's front is stone wall on one side and block heap on the other,

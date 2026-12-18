@@ -683,5 +683,27 @@ func _click(point: Vector2, acts: bool) -> void:
 	mark.position = point
 	add_child(mark)
 	move_child(mark, _entities.get_index())
+
+
+## Whether the bag has no room for any more of this, and if so, says so: he
+## strains under it, sweat flies, the bag's count flashes, and he says which -
+## the bag, ten of it - over his head, because the strain only says that
+## something is too much, and a full bag of logs is no reason not to pick up a
+## stone.
+func _full(resource: StringName) -> bool:
+	if not _bag.full(resource):
+		return false
+	if _player.act(Player.STRAIN):
+		_sweat()
+	if not _says.busy():
+		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
+			&"bag", Bag.CARRY, resource]])
+	# The count that says the part is full: the last of those sharing it that
+	# he carries, the one showing the part's load - not one at nought, which
+	# the HUD does not show.
+	var held := _bag.sharing(resource).filter(func(other: StringName) -> bool:
+		return _bag.carried[other] > 0)
+	_hud.deny_bag(held[-1] if not held.is_empty() else resource)
+	return true
 ```
 <!-- /código -->

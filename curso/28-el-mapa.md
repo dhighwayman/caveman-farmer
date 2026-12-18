@@ -585,6 +585,16 @@ extends CanvasLayer
 
 var _was_focused: Control = null
 
+## How much turning is one level of zoom, and the least time between two.
+## `PAN_SHARE`, `PINCH_SHARE`: a pan gesture's pixels and a pinch's stretch
+## in the same units as a wheel's notch.
+const WHEEL_STEP := 1.0
+const WHEEL_REST := 150
+const PAN_SHARE := 0.25
+const PINCH_SHARE := 8.0
+var _wheel := 0.0
+var _turned_at := -WHEEL_REST
+
 
 func _ready() -> void:
 	visible = false
@@ -594,13 +604,35 @@ func _ready() -> void:
 ## The wheel is heard here, before the GUI: `Dim` stops the mouse so a click
 ## cannot reach the game under the map, and so it would swallow the wheel too
 ## before `_unhandled_input` ever saw it.
+##
+## A notch is not one event everywhere. A smooth wheel on a Mac sends a run of
+## small ones, each with its share in `factor`, and a Magic Mouse or a trackpad
+## sends pan gestures instead, or pinches: so what turns is added up in `_wheel`
+## and every `WHEEL_STEP` of it is one level, at most one every `WHEEL_REST`
+## milliseconds, or one flick of the wheel ran straight to the last level and
+## looked like nothing at all.
 func _input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventMouseButton and event.pressed):
+	if not visible:
 		return
-	var by: int = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
-	if by != 0:
-		_chart.zoom(by)
-		get_viewport().set_input_as_handled()
+	var turned := 0.0
+	if event is InputEventMouseButton and event.pressed:
+		var way: int = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
+		turned = way * (event.factor if event.factor > 0.0 else 1.0)
+	elif event is InputEventPanGesture:
+		turned = -event.delta.y * PAN_SHARE
+	elif event is InputEventMagnifyGesture:
+		turned = (event.factor - 1.0) * PINCH_SHARE
+	if turned == 0.0:
+		return
+	get_viewport().set_input_as_handled()
+	if signf(turned) != signf(_wheel):
+		_wheel = 0.0
+	_wheel += turned
+	var now := Time.get_ticks_msec()
+	if absf(_wheel) >= WHEEL_STEP and now - _turned_at >= WHEEL_REST:
+		_chart.zoom(int(signf(_wheel)))
+		_wheel = 0.0
+		_turned_at = now
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1412,7 +1444,7 @@ const HINTS := {
 		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
 	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
 		"text": "Durmiendo junto al fuego las recupero todas."},
-	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+	&"casa_hecha": {"says": "Esto ya sí que es una casa. Ahora podré descansar dentro.",
 		"draws": [&"house"]},
 	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
 		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},

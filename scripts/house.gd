@@ -254,8 +254,8 @@ const INVENTOR := 7
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
 ## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
-## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
-## farmer's herbs with the seed - or nothing.
+## (`Interior.ROOMS`' `store`): its materials - the carpentry every wood, the
+## granary its farmer's herbs with the seed - or nothing.
 ##
 ## The sheds have no front wall, so their `door` is not a gap in one: it is
 ## their whole open front, under the roof, and walking in anywhere is going in.
@@ -273,12 +273,12 @@ const KINDS := {
 		"sheet": preload("res://assets/workshop.png"), "pictures": 7, "blows": 2,
 		"base": BASE, "walled": 2, "solid_after": 0,
 		"walls": SHED_WALLS,
-		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood", &"oak"]},
+		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"wood", &"oak", &"yew"]},
 	STONEYARD: {"name": "cantería", "stages": STONEYARD_STAGES,
 		"sheet": preload("res://assets/stoneyard.png"), "pictures": 7, "blows": 2,
 		"base": 174.0, "walled": 2, "solid_after": 0,
 		"walls": STONEYARD_WALLS,
-		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone", &"obsidian"]},
+		"door": STONEYARD_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"stone", &"obsidian", &"resin"]},
 	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
 		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
@@ -323,8 +323,8 @@ var _built := 0
 ## takes its materials as you bring them, a bagful at a time, so a stage can ask
 ## for more than a bag holds; it is built once nothing is missing.
 var given := {}
-## The balloon over it saying what it still wants, and what it said last.
-var _asking: Speech
+## The board in front of it saying what it still wants, and what it said last.
+var _asking: Needs
 var _asked := {}
 ## How much of the next stage is up, while he is building it: 0 is none of it,
 ## and a quarter more with every blow.
@@ -372,7 +372,7 @@ func _ready() -> void:
 	_body.add_child(_site_shape)
 	add_child(_body)
 	_solidify()
-	_asking = Speech.new()
+	_asking = Needs.new()
 	add_child(_asking)
 	_place_asking()
 
@@ -472,18 +472,23 @@ func _place_asking() -> void:
 		_asking.above = row()["base"] - SIZE * Grid.TILE_SIZE.y * 0.5 + ASK_ABOVE
 
 
-## Says over itself what it still wants, or stops saying it. Pictures, like
-## everybody: a count and a glyph a material, then the building it makes.
-## Asked every frame, so it only speaks up when what it would say changes.
+## Shows on its board what it still wants, or takes the board down: every
+## material of the next stage, with what has been handed over of it (`Needs`).
+## Asked every frame, so it only changes when what it would show changes.
 func ask(on: bool) -> void:
 	var wanted := needs() if on else {}
 	if wanted == _asked:
 		return
 	_asked = wanted
 	if wanted.is_empty():
-		_asking.release()
-	else:
-		_asking.hold(Speech.signs(wanted) + [&"arrow", &"house"])
+		_asking.hide_needs()
+		return
+	var stage: Dictionary = stages()[next_stage()]
+	var rows := []
+	for resource: StringName in stage["costs"]:
+		rows.append([resource, mini(given.get(resource, 0), stage["costs"][resource]),
+			stage["costs"][resource]])
+	_asking.show_needs("%s: %s" % [(row()["name"] as String).capitalize(), stage["name"]], rows)
 
 
 ## Which stage comes next, or `DONE`.

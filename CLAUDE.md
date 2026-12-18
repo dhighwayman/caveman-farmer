@@ -50,11 +50,12 @@ python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png til
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
-# ^ carp_6w, cant_6w and inv_3w are the finished pictures widened (208, 224 and 192 px) and their
+# ^ carp_6w and inv_3w are the finished pictures widened (208 and 192 px) and their
 #   cut-off eaves, sign and rail inpainted (`inpaint_image_pro_flash`, the margins only); the stages
-#   before are still cut at the canvas
+#   before are still cut at the canvas. The stoneyard had one too (cant_6w, 224) and went back to
+#   cant_6: its inpainted eaves and lean-to looked wrong
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
-python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"  # Tarsa's stoneyard
+python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"  # the pictograms (then share_icons.gd)
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
@@ -176,7 +177,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-55, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-58, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -315,6 +316,8 @@ and `Folk.column` otherwise, so moving someone over is writing their `.yarn`
 and deleting their columns (`says` too). So far: Urko. The course adds it in
 lesson 38, and both course builds copy `addons/` in like the art.
 
+**Balloons write themselves in** (lesson 56): `Speech.say` types the words a letter every `TYPE` s (`_letters`), the pictures once they are all there; `SKIP_AFTER` later any key or click (consumed; not Esc, not a spotlit line's own key, `lets_through`) emits `_turn`, the next line, the reading-time timer still the fallback. `hold` shows a line whole. **A building's wants are a board, not a balloon**: `Needs` (drawn, a plank on two stakes) shows "Casa: Suelo" and a row per material of the stage, given/takes and a tick; `House.ask` feeds it. The first morning (`_wake`) hides the plot, says `mala_noche` and `casa` (`_muse` awaits each), then fades the plot in on the way to `_show_site`.
+**Oak waits for the carpentry** (lesson 57): `Streamer.oaks` (Urko `HOUSED`) gates `_look`: before it an oak look is its kind's first (broadleaf, or its stump); `_housed(ELDER)` calls `Streamer.relook`.
 **The mouse pointer** is a PixelLab flint arrowhead (`assets/ui/cursor.png`, `pixellab.py objects ... ui/cursor.png cursor`; `Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
 **Panels and buttons are PixelLab frames** (lesson 51): `theme.tres`'s `PanelContainer/panel` and `Button` styles are `StyleBoxTexture`s over `assets/ui/frame_panel.png` (grey wood, rope-lashed corners: `pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76`) and `frame_button.png` (a plain plank: `... sober_buttons.png ui/frame_button.png 10,10,111,23`), margins never stretched, sides tiled, the panel's rope ends drawn outside its box (`expand_margin`); hover and pressed are the same texture modulated; focus stays flat. Kept sober on purpose: the user found the first, orange-lined frames too colourful; the only colour is the rope, dyed ochre at crop time (`crop ... --rope 190,120,58`: warm pale pixels, `ROPE_WARMTH`/`ROPE_LIGHT`). Close/back buttons are the theme variation `CloseButton` (`frame_close.png`, a plank with a rope wrap at each end: `crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58`), set as `theme_type_variation` in their scenes. No script knows.
 **The HUD shows only what you carry** (lesson 52): `_show_stock` says "" for a material not carried and `Hud.show_amount` hides it (stores: 0 hidden too; the seed line only with a seed chosen). A click that walks drops a `ClickMark` (drawn, self-freeing) just before `Entities`.
@@ -511,7 +514,7 @@ included. A store's heap is drawn as full as it is (`Interior.fill`, from
 `heap_at`, the new level dropping in. A store of several things has a heap each
 (lesson 50): `heap` is the first of `stores`, `piles` the rest (material -> `art`, `at`;
 a patch of bare floor inpainted, its bare level the room; also in `blocks`), `Interior.heaps()`
-lists them, `fill` takes material -> amount (`main.gd`'s `_heap_of`).
+lists them, `fill` takes material -> amount (`main.gd`'s `_heap_of`); lesson 58 adds the yew to the carpentry and the resin to the stoneyard, a pile each.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it

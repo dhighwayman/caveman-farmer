@@ -350,6 +350,8 @@ func _ready() -> void:
 	_streamer.fires = func() -> Array: return _fires.values()
 	_streamer.moved = func() -> Dictionary: return _fished
 	_streamer.wire = _wire_prop
+	_streamer.oaks = func() -> bool:
+		return _village.state(Folk.ELDER) >= Folk.HOUSED
 	add_child(_streamer)
 	# Under the entities, so he is drawn over the floor.
 	_rooms = Interior.build_all()
@@ -434,6 +436,8 @@ const NEIGHBOUR_COMES := 6000
 ## dissolve and then pulls back and re-centres on him.
 func _wake() -> void:
 	_player.face(Vector2.RIGHT)
+	# The plot is not there yet: it is staked out when he decides where to live.
+	_house.modulate.a = 0.0
 	var intro := Intro.new()
 	add_child(intro)
 	# The place's music starts under the painting, not after it: the jukebox
@@ -455,12 +459,30 @@ func _wake() -> void:
 	tween.tween_property(camera, "zoom", Vector2.ONE, OPENING_OUT).set_delay(Intro.REVEAL)
 	tween.tween_property(camera, "offset", Vector2.ZERO, OPENING_OUT).set_delay(Intro.REVEAL)
 	await tween.finished
-	# Then the first thing there is to do: the camera goes in on the empty plot,
-	# and on the way back he says what it wants.
-	_show_site(_house, PLOT_ZOOM, &"casa")
+	# Then why he wants a house and where: two things said, standing still, and
+	# then the plot appears where he means as the camera goes in on it, and its
+	# board says what it wants. Nothing he says lists materials: that is the
+	# board's.
+	_handing = true
+	_player.still = true
+	await _muse(&"mala_noche")
+	await _muse(&"casa")
+	_handing = false
+	_player.still = false
+	create_tween().tween_property(_house, "modulate:a", 1.0, SHOW_GO)
+	_show_site(_house, PLOT_ZOOM)
+
+
+## Says a line of `Thought.HINTS` and waits until it has been said (or put
+## away); nothing to wait for if it had been said before.
+func _muse(id: StringName) -> void:
+	if _thought.think(id):
+		await _says.finished
 
 
 func _process(_delta: float) -> void:
+	# Spoken to, he listens: no walking and no keys until they are done.
+	_player.listening = _village.speaking()
 	if _crossing:
 		return
 	Cursor.point(_pointer())
@@ -572,7 +594,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Building is a walk the game takes for you, and nothing starts until it is
 	# over - not even the workshop, which would pause him halfway round.
-	if _building or _handing:
+	if _building or _handing or _player.listening:
 		return
 	if event is InputEventMouseButton and event.pressed \
 			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -616,7 +638,7 @@ const MIDDLE := Vector2(0, -20)
 ## being shown something.
 func _free() -> bool:
 	return not (_crossing or _building or _handing or _resting or _player.still
-		or _player.walking_to() or _player.acting())
+		or _player.listening or _player.walking_to() or _player.acting())
 
 
 ## What the action key would do if he were facing `point`, which must be beside
@@ -1122,14 +1144,20 @@ func _errand_waits(who: int) -> bool:
 	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
 
 
-## Who has something to send you off on, out of doors: an errand, Dako's bear,
-## Tarsa's mammoth. The same tests `_talk` makes, in its order, so the mark over
-## a head (`Villager.beckons`) and on the map never promises what talking to
-## them would not give.
+## Who has something for you, out of doors: a newcomer come to offer you their
+## trade (fetched to your door, `COMING`, or met and still asking, `ASKING`: a
+## teacher's tool, the cook's cantina), an errand, Dako's bear, Tarsa's mammoth.
+## The same tests `_talk` makes, in its order, so the mark over a head
+## (`Villager.beckons`) and on the map never promises what talking to them
+## would not give.
 func _beckoning() -> Array:
 	var out := []
 	for who: int in Folk.KINDS:
-		if (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
+		var row: Dictionary = Folk.KINDS[who]
+		var state := _village.state(who)
+		var comes := state == Folk.ASKING or state == Folk.COMING and _village.folk.has(who)
+		if ((row.has("teaches") or row.has("cooks")) and comes) \
+				or (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
 				or _errand_waits(who):
 			out.append(who)
 	return out
@@ -1372,6 +1400,8 @@ func _ask_for_a_house(who: int, person: Villager) -> void:
 ## have somewhere to be it.
 func _housed(who: int) -> void:
 	_village.lessons[who] = Folk.HOUSED
+	if who == Folk.ELDER:
+		_streamer.relook()
 	# They come over to say thank you, wherever they were: following him if he
 	# walks off meanwhile, for as long as `COME_FOR` lasts.
 	# Stood as near as they could get to where he was is near enough; only if
@@ -2616,8 +2646,12 @@ func _full(resource: StringName) -> bool:
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", Bag.CARRY, resource]])
-	# The count that says the part is full: the last of those sharing it.
-	_hud.deny_bag(_bag.sharing(resource)[-1])
+	# The count that says the part is full: the last of those sharing it that
+	# he carries, the one showing the part's load - not one at nought, which
+	# the HUD does not show.
+	var held := _bag.sharing(resource).filter(func(other: StringName) -> bool:
+		return _bag.carried[other] > 0)
+	_hud.deny_bag(held[-1] if not held.is_empty() else resource)
 	return true
 
 
@@ -3211,7 +3245,7 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Te marco en el mapa {map} dónde está el más cercano." % Statue.BONES),
+	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -3292,23 +3326,20 @@ func _give_bones() -> void:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 
 
-## The mammoth, as a mission: the bones still to find, then the plinth.
+## The mammoth, as a mission: the bones still to find, then the plinth. The
+## bones are not marked on the map - finding them is the errand - so it points
+## nowhere until they are all found, and then at the plinth.
 func _statue_mission(tracked: bool) -> Dictionary:
-	var at := _plinth.position
-	var step := "Lleva los huesos a la plaza"
-	var bones: Array = _statue["bones"]
-	if not bones.is_empty():
-		step = "Busca huesos de mamut"
-		var nearest: Vector2i = bones[0]
-		var here := _player_cell()
-		for cell: Vector2i in bones:
-			if Vector2(cell - here).length() < Vector2(nearest - here).length():
-				nearest = cell
-		at = Grid.cell_to_world(nearest)
-	return {"id": Statue.MISSION, "title": "El mamut de Tarsa", "step": step,
+	var mission := {"id": Statue.MISSION, "title": "El mamut de Tarsa",
+		"step": "Lleva los huesos a la plaza",
 		"needs": [{"icon": Statue.ICON, "name": "huesos",
 			"have": _statue["given"] + _statue["carried"], "want": Statue.BONES}],
-		"tracked": tracked, "at": at}
+		"tracked": tracked}
+	if (_statue["bones"] as Array).is_empty():
+		mission["at"] = _plinth.position
+	else:
+		mission["step"] = "Busca huesos de mamut"
+	return mission
 
 
 # --------------------------------------------------------------------------

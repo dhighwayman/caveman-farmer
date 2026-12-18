@@ -4,7 +4,7 @@ CUTS = {
     "scripts/interior.gd": [gone()],
     "scripts/thought.gd": [
         cut('''
-	&"casa_hecha": {"says": "¡Ya está construida! Ahora puedo entrar en ella.",
+	&"casa_hecha": {"says": "Esto ya sí que es una casa. Ahora podré descansar dentro.",
 		"draws": [&"house"]},
 	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
 		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},

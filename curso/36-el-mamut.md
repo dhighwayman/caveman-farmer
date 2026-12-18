@@ -185,8 +185,8 @@ static func make(cell: Vector2i) -> Sprite2D:
 
 - **Tarsa lo propone** (`_talk`, `_statue_due`, `_propose_statue`): con su
   cantería terminada, hablar con ella fuera reparte los huesos y pone el
-  pedestal (`_show_statue`). La misión queda seguida y el mapa marca el hueso
-  más cercano.
+  pedestal (`_show_statue`). La misión queda seguida, pero el mapa no marca los
+  huesos: encontrarlos es el encargo.
 - **Los huesos** no van a la bolsa, porque no son un material: se cuentan en
   `_statue["carried"]`. `_intent` ofrece «Recoger hueso» junto a uno
   (`_bone_at_hand`, `_pick_bone`) y «Poner huesos» junto al pedestal
@@ -194,7 +194,8 @@ static func make(cell: Vector2i) -> Sprite2D:
 - **Nadie lo atraviesa**: `_walkable` y `_blocked` dicen que no a sus
   casillas (`Statue.blocks`), y en ellas no crecen flores (`_ground.cover`).
 - **La misión** (`_statue_mission`) cuenta los huesos, los puestos más los que
-  llevas, y apunta al hueso más cercano o, si no queda ninguno, a la plaza.
+  llevas, y no apunta a ningún sitio (no lleva `at`) hasta que no queda hueso
+  por encontrar; entonces, a la plaza.
 - `_statue` se guarda con la partida.
 
 <!-- código: scripts/main.gd -->
@@ -613,7 +614,7 @@ func _propose_statue(person: Villager) -> bool:
 	_show_statue()
 	_tracking = Statue.MISSION
 	_refresh_craft()
-	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Te marco en el mapa {map} dónde está el más cercano." % Statue.BONES),
+	person.say([[KeyPad.keyed("Hay huesos de mamut por todas partes. Tráeme los %d y lo levantamos en la plaza, sobre una piedra mía. Tendrás que buscarlos tú: están desperdigados." % Statue.BONES),
 		Statue.BONES, Statue.ICON, &"arrow", &"house"]])
 	return true
 
@@ -694,23 +695,20 @@ func _give_bones() -> void:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 
 
-## The mammoth, as a mission: the bones still to find, then the plinth.
+## The mammoth, as a mission: the bones still to find, then the plinth. The
+## bones are not marked on the map - finding them is the errand - so it points
+## nowhere until they are all found, and then at the plinth.
 func _statue_mission(tracked: bool) -> Dictionary:
-	var at := _plinth.position
-	var step := "Lleva los huesos a la plaza"
-	var bones: Array = _statue["bones"]
-	if not bones.is_empty():
-		step = "Busca huesos de mamut"
-		var nearest: Vector2i = bones[0]
-		var here := _player_cell()
-		for cell: Vector2i in bones:
-			if Vector2(cell - here).length() < Vector2(nearest - here).length():
-				nearest = cell
-		at = Grid.cell_to_world(nearest)
-	return {"id": Statue.MISSION, "title": "El mamut de Tarsa", "step": step,
+	var mission := {"id": Statue.MISSION, "title": "El mamut de Tarsa",
+		"step": "Lleva los huesos a la plaza",
 		"needs": [{"icon": Statue.ICON, "name": "huesos",
 			"have": _statue["given"] + _statue["carried"], "want": Statue.BONES}],
-		"tracked": tracked, "at": at}
+		"tracked": tracked}
+	if (_statue["bones"] as Array).is_empty():
+		mission["at"] = _plinth.position
+	else:
+		mission["step"] = "Busca huesos de mamut"
+	return mission
 ```
 
 **`scripts/main.gd`** (cambios)
@@ -838,7 +836,7 @@ func _load(data: Dictionary) -> void:
 ## Pruébalo
 
 Pulsa **F5** y juega hasta que Tarsa tenga su cantería. Háblale fuera: aparece
-la piedra en la plaza y la misión «El mamut de Tarsa» con 0/10. Sigue la marca
-del mapa (**M**) hasta un hueso y recógelo con **E**. Con unos cuantos, vuelve
+la piedra en la plaza y la misión «El mamut de Tarsa» con 0/10. Busca un hueso
+por el mundo (el mapa no los marca) y recógelo con **E**. Con unos cuantos, vuelve
 y ponlos en la piedra: cada hueso se ve, las cuatro patas primero, luego la
 cadera, el lomo y las costillas, y con diez el mamut está entero.

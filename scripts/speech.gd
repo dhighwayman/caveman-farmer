@@ -24,8 +24,15 @@ extends Node2D
 ## `say` takes several lines - each a row of pictures - and shows them one after
 ## the other, each for as long as a row of pictures takes to read, which is how
 ## something longer than one idea stays a balloon and not a page.
+##
+## The words are written in a letter at a time (`TYPE`), the pictures arriving
+## once they are all there, and from `SKIP_AFTER` later any key or click puts
+## the line away - the next one, or the balloon - rather than waiting out its
+## reading time, which is still how long it stays if nobody presses anything.
 
 signal finished
+## A line said has had its time, or been put away by a key.
+signal _turn
 
 ## How far over the feet the tail ends: just above a 48-pixel head. A building
 ## sets its own `above`, over its roof.
@@ -50,6 +57,11 @@ const WRAP := 180.0
 const LINE := 11.0
 const UNDER := 5.0
 const PER_LETTER := 0.06
+## Writing the words in, a letter every `TYPE` seconds; a key puts the line away
+## only `SKIP_AFTER` after the last one, so a key pressed for something else as
+## it arrives does not throw away a line nobody has read.
+const TYPE := 0.03
+const SKIP_AFTER := 1.0
 
 ## The counts, painted the way the plus and the arrow are (colours read off
 ## `glyphs.png`) rather than written in the interface's font: "3x [wood]" is one
@@ -89,6 +101,14 @@ var above := ABOVE
 var _fade: Tween
 var _signs: Array = []
 var _run := 0
+## Letters of the words written in so far (`INF` for all: a held line is not
+## written in), and whether a key may put the line away yet.
+var _letters := INF
+var _typing: Tween
+var _skippable := false
+## The action key a spotlit line is about passes through to do it: pressing it
+## is the point of the line, not a way to put it away.
+var lets_through := &""
 ## Where the balloon was last drawn, in its own coordinates; see `on_screen`.
 var _box := Rect2()
 
@@ -130,11 +150,17 @@ func say(lines: Array) -> void:
 	var run := _run
 	for line: Array in lines:
 		_signs = line
-		queue_redraw()
+		_type_in(line)
 		create_tween().tween_property(self, "modulate:a", 1.0, FADE)
-		await get_tree().create_timer(_reading(line)).timeout
+		get_tree().create_timer(maxf(_reading(line), _typing_time(line) + SKIP_AFTER)) \
+			.timeout.connect(func() -> void:
+				if run == _run and _signs == line:
+					_turn.emit())
+		await _turn
 		if run != _run:
 			return
+	lets_through = &""
+	_skippable = false
 	var out := create_tween()
 	out.tween_property(self, "modulate:a", 0.0, FADE)
 	await out.finished
@@ -149,6 +175,7 @@ func say(lines: Array) -> void:
 ## smaller.
 func hold(line: Array) -> void:
 	_run += 1
+	_stop_typing()
 	_signs = line
 	queue_redraw()
 	if modulate.a < 1.0:
@@ -159,6 +186,7 @@ func release() -> void:
 	if _signs.is_empty():
 		return
 	_run += 1
+	_stop_typing()
 	var run := _run
 	await _fade_to(0.0).finished
 	if run == _run:
@@ -172,12 +200,64 @@ func hush() -> void:
 	if _signs.is_empty():
 		return
 	_run += 1
+	_stop_typing()
 	var run := _run
 	await _fade_to(0.0).finished
 	if run == _run:
 		_signs = []
 		queue_redraw()
 		finished.emit()
+
+
+## Any key or click, once the line is written and has been up `SKIP_AFTER`,
+## puts it away and is used up doing so - except Esc, which `Thought` answers,
+## and the key a spotlit line is about. Unhandled, so a screen over the game or
+## a button pressed hears it first.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _skippable or _signs.is_empty() or event.is_echo() or not event.is_pressed():
+		return
+	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
+		return
+	if event.is_action("ui_cancel"):
+		return
+	if lets_through != &"" and event.is_action(lets_through):
+		return
+	_skippable = false
+	get_viewport().set_input_as_handled()
+	_turn.emit()
+
+
+## Writes a line's words in from nothing, and once they are all there and have
+## been up a moment, lets a key put it away.
+func _type_in(line: Array) -> void:
+	_stop_typing()
+	var letters := _letter_count(line)
+	_letters = 0.0
+	queue_redraw()
+	_typing = create_tween()
+	_typing.tween_method(func(shown: float) -> void:
+		_letters = shown
+		queue_redraw(), 0.0, float(letters), letters * TYPE)
+	_typing.tween_interval(SKIP_AFTER)
+	_typing.tween_callback(func() -> void: _skippable = true)
+
+
+func _stop_typing() -> void:
+	if _typing:
+		_typing.kill()
+	_letters = INF
+	_skippable = false
+
+
+static func _letter_count(line: Array) -> int:
+	var count := 0
+	for row in _words(line):
+		count += row.length()
+	return count
+
+
+static func _typing_time(line: Array) -> float:
+	return _letter_count(line) * TYPE
 
 
 ## One fade at a time: a new one stops the last, so asking again while the
@@ -264,13 +344,22 @@ func _draw() -> void:
 	draw_line(foot + Vector2(-TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
 	draw_line(foot + Vector2(TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
 	var top := box.position.y + PAD.y
+	# Each row stays where it will be once whole, so the words write in from
+	# the left of their own row and nothing moves.
+	var left := _letters
 	for line in words:
 		var x := roundf(-_text_width(line) * 0.5)
-		draw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)), line,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)
+		if left > 0.0:
+			draw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)),
+				line.left(int(minf(left, line.length()))),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)
+		left -= line.length()
 		top += LINE
 	if text.y > 0.0:
 		top += UNDER
+	# The pictures come once the words are all written.
+	if left < 0.0:
+		return
 	var at := Vector2(-roundf(row.x * 0.5), top)
 	for item: Variant in pictures:
 		if item is int:

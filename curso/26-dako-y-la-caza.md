@@ -1452,8 +1452,8 @@ const SMOKEHOUSE := 5
 ## `solid_after` the stage after which its walls stop you; `walls` those walls,
 ## `door` the way in (an empty rect for none) and `inside` the room;
 ## `chimney` where smoke comes out, or nowhere; `stores` what its room keeps
-## (`Interior.ROOMS`' `store`): a material or two - the granary takes its
-## farmer's herbs with the seed - or nothing.
+## (`Interior.ROOMS`' `store`): its materials - the carpentry every wood, the
+## granary its farmer's herbs with the seed - or nothing.
 ##
 ## The sheds have no front wall, so their `door` is not a gap in one: it is
 ## their whole open front, under the roof, and walking in anywhere is going in.

@@ -58,6 +58,11 @@ var fires: Callable
 var moved: Callable
 ## Called with each prop brought in and its cell, to listen to it.
 var wire: Callable
+## Whether oak grows yet: not until Urko's carpentry is up. Oak shares the bag
+## with wood (`Bag.SHARES`), and a bag full of oak that nothing wants yet left a
+## new player with no room for the wood the first buildings ask for. Until
+## then an oak is drawn, felled and gathered as the broadleaf it would be.
+var oaks: Callable
 
 
 ## Lets go of what has left the square and brings in what has come into it, in
@@ -178,11 +183,32 @@ func _add_wall(from_x: int, to_x: int, y: int) -> void:
 func _add_prop(cell: Vector2i, kind: int) -> void:
 	var prop: Harvestable = PropScene.instantiate()
 	prop.kind = kind
-	prop.look = World.roll(cell, 6151)
+	prop.look = _look(cell, kind)
 	prop.position = Grid.cell_to_world(cell) + World.prop_offset(cell)
 	wire.call(prop, cell)
 	entities.add_child(prop)
 	props[cell] = prop
+
+
+## Which of its kind's looks a prop wears: the cell's roll, unless that is an
+## oak (`LOOKS`' `gives`) before oaks grow, which is then its kind's first look.
+func _look(cell: Vector2i, kind: int) -> int:
+	var look := World.roll(cell, 6151)
+	var looks: Array = Harvestable.KINDS[kind]["looks"]
+	var at := look % looks.size()
+	if Harvestable.LOOKS[looks[at]].get("gives", &"") == &"oak" and not oaks.call():
+		look -= at
+	return look
+
+
+## Gives every prop in the live square the look it should have now: when oaks
+## start growing, the broadleaves standing in for them become them in place.
+func relook() -> void:
+	for cell: Vector2i in props:
+		var prop: Harvestable = props[cell]
+		var look := _look(cell, prop.kind)
+		if look != prop.look:
+			prop.relook(look)
 
 
 ## An animal at home, a little off the middle of its cell, and its tree if it

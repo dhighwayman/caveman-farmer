@@ -74,6 +74,9 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [53](53-lino-y-resina.md) | Lino y resina | Dos hallazgos que pasan a ser materiales, compartiendo hueco en la bolsa |
 | [54](54-el-tejo.md) | El tejo | El último hallazgo que crece pasa a ser madera, en el hueco de la madera |
 | [55](55-la-admiracion.md) | La admiración | Quien tiene un encargo para ti lo lleva encima de la cabeza, y en el mapa |
+| [56](56-el-cartel-de-obra.md) | El cartel de obra | Los bocadillos se escriben letra a letra, la primera mañana dice por qué una casa, y cada edificio dice lo que le falta en un cartel |
+| [57](57-el-roble-espera.md) | El roble espera | No hay robles hasta que Urko tiene su carpintería |
+| [58](58-tejo-y-resina-al-almacen.md) | El tejo y la resina, al almacén | La carpintería guarda también el tejo y la cantería la resina |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

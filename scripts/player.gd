@@ -258,6 +258,10 @@ var _stuck := 0.0
 ## Whether the keys are off for a moment while the game shows him something -
 ## a tool changing hands, a new building site. He stands, breathing.
 var still := false
+## Whether somebody is talking to him: he stands and listens until they are
+## done, or a key puts the line away (`Speech`). Set every frame by `main.gd`,
+## so apart from `still`, which the game sets and clears around what it shows.
+var listening := false
 
 var _walk_time := 0.0
 var _breath_time := 0.0
@@ -294,7 +298,7 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
 	).normalized()
-	if still:
+	if still or listening:
 		input = Vector2.ZERO
 		_route.clear()
 	if input != Vector2.ZERO:
@@ -649,7 +653,7 @@ func _turn(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if walking_to() or still:
+	if walking_to() or still or listening:
 		return
 	if event.is_action_pressed("gather"):
 		gather_requested.emit()

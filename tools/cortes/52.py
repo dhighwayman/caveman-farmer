@@ -5,6 +5,8 @@
 CUTS = {
     "scripts/click_mark.gd": [gone()],
     "scripts/main.gd": [
+        cut("\t# The count that says the part is full: the last of those sharing it that\n\t# he carries, the one showing the part's load - not one at nought, which\n\t# the HUD does not show.\n\tvar held := _bag.sharing(resource).filter(func(other: StringName) -> bool:\n\t\treturn _bag.carried[other] > 0)\n\t_hud.deny_bag(held[-1] if not held.is_empty() else resource)",
+            '\t# The count that says the part is full: the last of those sharing it.\n\t_hud.deny_bag(_bag.sharing(resource)[-1])'),
         cut('''	_player.follow(_way_to(point))
 	# Where it sent him, on the floor under everyone (just before `Entities`,
 	# after the rooms, so it shows indoors too).
