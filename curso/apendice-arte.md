@@ -275,6 +275,23 @@ python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bon
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone
 ```
 
+La admiración de quien tiene un encargo para ti (lección 55) es un
+`create_image_pixen` de 16×16, «un signo de admiración grueso, ocre, con un
+lado más oscuro y contorno negro»:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_beckon.png icon_beckon
+```
+
+Los iconos de los botones del menú (lección 30) son cuatro `create_image_pixen`
+de 24×24: dos pedernales echando chispa (nueva partida), un bastón con un hatillo
+(continuar), una tablilla de piedra con signos (instrucciones) y la boca de una
+cueva tapada con una piel (salir):
+
+```
+for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done
+```
+
 Los iconos de las herramientas de maestro (lección 37) son cinco
 `create_image_pixen` de 24×24, uno por herramienta:
 

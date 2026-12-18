@@ -25,15 +25,25 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## The wheel is heard here, before the GUI: `Dim` stops the mouse so a click
+## cannot reach the game under the map, and so it would swallow the wheel too
+## before `_unhandled_input` ever saw it.
+func _input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventMouseButton and event.pressed):
+		return
+	var by: int = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
+	if by != 0:
+		_chart.zoom(by)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	# `Z` and the wheel up go closer, `X` and the wheel down further out.
+	# `Z` goes closer, `X` further out (and the wheel, in `_input`).
 	var by := 0
 	if event is InputEventKey and event.pressed and not event.echo:
 		by = {KEY_Z: 1, KEY_X: -1}.get(event.physical_keycode, 0)
-	elif event is InputEventMouseButton and event.pressed:
-		by = {MOUSE_BUTTON_WHEEL_UP: 1, MOUSE_BUTTON_WHEEL_DOWN: -1}.get(event.button_index, 0)
 	if by != 0:
 		_chart.zoom(by)
 		get_viewport().set_input_as_handled()
@@ -45,9 +55,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open(you: Vector2i, buildings: Array, fires: Array, decks: Array, people: Dictionary,
-		seen := PackedByteArray(), mission := {}) -> void:
+		seen := PackedByteArray(), mission := {}, beckoning := []) -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
-	_chart.show_world(you, buildings, fires, decks, people, seen, mission)
+	_chart.show_world(you, buildings, fires, decks, people, seen, mission, beckoning)
 	visible = true
 	get_tree().paused = true
 

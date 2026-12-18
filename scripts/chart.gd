@@ -146,6 +146,9 @@ var _decks := []
 ## Who -> the cell they are on (`Village.whereabouts`), and their sheets, loaded
 ## once, when the map is opened, rather than while it draws.
 var _people := {}
+## Who of them has something to send you off on (`main.gd`'s `_beckoning`):
+## the same mark over them as over their head in the world.
+var _beckoning := []
 var _sheets := {}
 ## What has been seen, a byte per `FOG` block (empty: everything): nobody is
 ## shown under the mist, or the map would give away where people live.
@@ -160,7 +163,7 @@ func _ready() -> void:
 ## Everything that is yours, handed over when the map is opened. Nothing is kept
 ## between openings, because `main.gd` is where all of it lives.
 func show_world(you: Vector2i, buildings: Array, fires: Array, decks: Array,
-		people: Dictionary, seen := PackedByteArray(), mission := {}) -> void:
+		people: Dictionary, seen := PackedByteArray(), mission := {}, beckoning := []) -> void:
 	_fog = _mist(seen, MAP.get_size()) if not seen.is_empty() else null
 	_fog_detail = _mist(seen, DETAIL_MAP.get_size()) if not seen.is_empty() else null
 	_you = you
@@ -171,6 +174,7 @@ func show_world(you: Vector2i, buildings: Array, fires: Array, decks: Array,
 	_fires = fires
 	_decks = decks
 	_people = people
+	_beckoning = beckoning
 	_seen = seen
 	for who: int in people:
 		if not _sheets.has(who):
@@ -349,6 +353,11 @@ func _mark_person(at: Vector2, who: int, cell: Vector2i) -> void:
 	box.y = maxf(box.y, at.y)
 	draw_texture_rect_region(sheet, Rect2(box, small),
 		Rect2(Vector2(Villager.STANDING, Player.SOUTH) * frame, frame))
+	if who in _beckoning:
+		# At its own size: a mark shrunk with the person would be a speck.
+		var mark := Villager.BECKON.get_size()
+		draw_texture(Villager.BECKON, (Vector2(middle.x - mark.x * 0.5,
+			maxf(box.y - mark.y - 1.0, at.y))).round())
 
 
 ## Where a point in the world lands on a map `scale` pixels a cell, from the

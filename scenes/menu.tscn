@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/quit_dialog.tscn" id="2_quit"]
@@ -7,6 +7,10 @@
 [ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="5_help"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="6_jukebox"]
 [ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="7_slots"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_play.png" id="8_play"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_continue.png" id="9_continue"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_help.png" id="10_help"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_quit.png" id="11_quit"]
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -58,25 +62,29 @@ theme_override_font_sizes/font_size = 18
 text = "Caveman Farmer"
 horizontal_alignment = 1
 
-[node name="Continue" type="Button" parent="Center/Box/Card/Inner"]
-custom_minimum_size = Vector2(96, 0)
-layout_mode = 2
-text = "Continuar"
-
 [node name="Play" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Jugar"
+icon = ExtResource("8_play")
+
+[node name="Continue" type="Button" parent="Center/Box/Card/Inner"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Continuar"
+icon = ExtResource("9_continue")
 
 [node name="Help" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Instrucciones"
+icon = ExtResource("10_help")
 
 [node name="Quit" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Salir"
+icon = ExtResource("11_quit")
 
 [node name="QuitDialog" parent="." instance=ExtResource("2_quit")]
 

@@ -1,6 +1,6 @@
 extends Control
 
-## Title screen: carry on, play, read what the keys do, or leave.
+## Title screen: play, carry on, read what the keys do, or leave.
 ##
 ## "Continuar" is only there when there is a saved game to continue, and then it
 ## is the button with the keyboard on it - coming back is the common case - while

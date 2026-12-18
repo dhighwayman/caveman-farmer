@@ -90,6 +90,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png ic
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_1&mammoth_2&mammoth_3&mammoth_legs&mammoth_5&mammoth_6&mammoth_7&mammoth_noskull&mammoth_9&mammoth_full"  # Tarsa's mammoth, a picture per bone (each state asked of the next with a bone off)
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
+for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done  # the title menu's buttons
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done  # the masters' tools
 python3 tools/pixellab.py objects art_src/pixellab/objects fish.png "fish_leap@wriggle"   # a trout mid-leap, wriggling (School, Rod)
 ```
@@ -175,7 +176,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-54, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-55, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -808,6 +809,14 @@ through Callables (`Hud.watch_map`); only the fog is handed over (`map_seen`).
 inventory has a tab of them (`CraftMenu`, `mission_tracked` picks one); the HUD
 shows the followed one (`Hud.show_mission`, `_tracked_mission`: the chosen one
 while it lasts, else the newest; `_tracking` is not saved).
+
+**Who has something for you** (lesson 55): `main.gd`'s `_beckoning` (the bear, the
+mammoth, `_errand_waits`: `_talk`'s own tests, so the mark never lies) sets
+`Villager.beckons` each frame outdoors, a bobbing PixelLab `!` (`icon_beckon.png`)
+over the head, hidden while they speak; the map gets the same list
+(`Chart._beckoning`) and draws it full-size over the person.
+The map's wheel zoom is heard in `MapScreen._input`: `Dim` stops the mouse,
+and with it the wheel, before `_unhandled_input`.
 
 **Errands.** A settled villager (`Village.works`) with an `errand`, talked to
 outdoors with none of theirs open and a `Clock.DAY` since the last

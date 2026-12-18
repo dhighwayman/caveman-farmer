@@ -1029,7 +1029,7 @@ text = "Volver"
 
 ## El menú
 
-El menú ofrece seguir, jugar, leer las instrucciones o salir. «Continuar» sólo
+El menú ofrece jugar, seguir, leer las instrucciones o salir. «Continuar» sólo
 aparece si hay alguna partida guardada, y entonces es el botón con el foco, porque
 volver es lo más común; «Jugar» pasa a llamarse «Nueva partida» para decir lo que
 hace a su lado. Empezar una partida nueva no borra ninguna: sólo se borra una
@@ -1052,7 +1052,7 @@ Crea `scripts/menu.gd`:
 ```gdscript
 extends Control
 
-## Title screen: carry on, play, read what the keys do, or leave.
+## Title screen: play, carry on, read what the keys do, or leave.
 ##
 ## "Continuar" is only there when there is a saved game to continue, and then it
 ## is the button with the keyboard on it - coming back is the common case - while
@@ -1121,7 +1121,9 @@ La escena `scenes/menu.tscn` es un `Control` **`Menu`** a pantalla completa con
 - Un `CenterContainer` **`Center`** con un `VBoxContainer` **`Box`**: un
   `TextureRect` **`Emblem`** con `assets/ui/emblem.png` y un `PanelContainer` **`Card`** con un
   `VBoxContainer` **`Inner`** que tiene el título y los cuatro botones,
-  **`Continue`**, **`Play`**, **`Help`** y **`Quit`**.
+  **`Play`**, **`Continue`**, **`Help`** y **`Quit`**, cada uno con su **Icon**
+  (`assets/ui/icon_menu_play.png`, `_continue`, `_help` y `_quit`: dos
+  pedernales echando chispa, el bastón y el hatillo, la tablilla y la cueva).
 - Las instancias de `quit_dialog.tscn` (sin **Leaves To**: desde el menú, «sí»
   cierra el juego) e `instructions.tscn`, un `Node` **`Jukebox`** con
   `jukebox.gd` y, el último, `slots.tscn`.
@@ -1130,7 +1132,7 @@ La escena `scenes/menu.tscn` es un `Control` **`Menu`** a pantalla completa con
 **`scenes/menu.tscn`**
 
 ```ini
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/quit_dialog.tscn" id="2_quit"]
@@ -1139,6 +1141,10 @@ La escena `scenes/menu.tscn` es un `Control` **`Menu`** a pantalla completa con
 [ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="5_help"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="6_jukebox"]
 [ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="7_slots"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_play.png" id="8_play"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_continue.png" id="9_continue"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_help.png" id="10_help"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_quit.png" id="11_quit"]
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -1190,25 +1196,29 @@ theme_override_font_sizes/font_size = 18
 text = "Caveman Farmer"
 horizontal_alignment = 1
 
-[node name="Continue" type="Button" parent="Center/Box/Card/Inner"]
-custom_minimum_size = Vector2(96, 0)
-layout_mode = 2
-text = "Continuar"
-
 [node name="Play" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Jugar"
+icon = ExtResource("8_play")
+
+[node name="Continue" type="Button" parent="Center/Box/Card/Inner"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Continuar"
+icon = ExtResource("9_continue")
 
 [node name="Help" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Instrucciones"
+icon = ExtResource("10_help")
 
 [node name="Quit" type="Button" parent="Center/Box/Card/Inner"]
 custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "Salir"
+icon = ExtResource("11_quit")
 
 [node name="QuitDialog" parent="." instance=ExtResource("2_quit")]
 

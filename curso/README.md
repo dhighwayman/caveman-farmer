@@ -73,6 +73,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [52](52-una-interfaz-mas-callada.md) | Una interfaz más callada | El HUD solo cuenta lo que llevas, y un clic deja una marca en el suelo |
 | [53](53-lino-y-resina.md) | Lino y resina | Dos hallazgos que pasan a ser materiales, compartiendo hueco en la bolsa |
 | [54](54-el-tejo.md) | El tejo | El último hallazgo que crece pasa a ser madera, en el hueco de la madera |
+| [55](55-la-admiracion.md) | La admiración | Quien tiene un encargo para ti lo lleva encima de la cabeza, y en el mapa |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

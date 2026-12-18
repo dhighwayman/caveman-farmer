@@ -146,6 +146,14 @@ const AWAY := [Player.NORTH_WEST, Player.NORTH, Player.NORTH_EAST]
 @onready var _sprite: Sprite2D = $Walk
 var _speech: Speech
 
+## A PixelLab exclamation mark over their head while they have something to send
+## you off on (`main.gd`'s `_beckoning`), bobbing so it is seen from afar.
+const BECKON := preload("res://assets/ui/icon_beckon.png")
+const BECKON_BOB := 2.0
+const BECKON_SPEED := 4.0
+var beckons := false
+var _beckon: Sprite2D
+
 var _cell := Vector2i.ZERO
 var _row := Player.SOUTH
 var _rest := 0.0
@@ -170,6 +178,11 @@ func _ready() -> void:
 	# it takes them to drift apart.
 	_walk_time = randf() * _sprite.hframes
 	_face(Player.SOUTH)
+	_beckon = Sprite2D.new()
+	_beckon.texture = BECKON
+	_beckon.centered = false
+	_beckon.visible = false
+	add_child(_beckon)
 	_speech = Speech.new()
 	_speech.finished.connect(finished_speaking.emit)
 	add_child(_speech)
@@ -180,6 +193,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_show_beckon()
 	var goal := Grid.cell_to_world(_cell)
 	if position.is_equal_approx(goal):
 		_stand(delta)
@@ -192,6 +206,17 @@ func _process(delta: float) -> void:
 		stepped.emit()
 	_last_step = step
 	_sprite.position.y = 0.0
+
+
+## The mark over the head: above the top of their cell, and out of the way
+## while they speak, since the balloon hangs in the same place.
+func _show_beckon() -> void:
+	_beckon.visible = beckons and not _speech.busy()
+	if not _beckon.visible:
+		return
+	var top := _sprite.offset.y * 2.0
+	var bob := roundf(sin(Time.get_ticks_msec() / 1000.0 * BECKON_SPEED) * BECKON_BOB)
+	_beckon.position = Vector2(-BECKON.get_width() / 2, top - BECKON.get_height() + bob).round()
 
 
 ## Standing still: breathe, and after a while decide where to go next.

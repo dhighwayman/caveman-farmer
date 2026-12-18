@@ -493,6 +493,9 @@ func _process(_delta: float) -> void:
 				return
 	_village.tend(_building)
 	_tend_bear()
+	var beckoning := _beckoning()
+	for who: int in _village.folk:
+		_village.folk[who].beckons = who in beckoning
 	if _hearth_due and not (_building or _handing or _resting or _player.walking_to()):
 		_hearth_due = false
 		if _thought.think(&"cansado"):
@@ -586,7 +589,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Everything the map shows belongs to this file, so it is handed over
 		# rather than looked up: the screen keeps nothing between openings.
 		_map.open(_player_cell(), _snapshots(), _fires.keys(), _decks.keys(),
-			_village.whereabouts(), _seen_map, _tracked_mission(_missions()))
+			_village.whereabouts(), _seen_map, _tracked_mission(_missions()), _beckoning())
 		get_viewport().set_input_as_handled()
 		return
 	# A key for each thing the hands can hold: `0` for nothing, a tool's number
@@ -1106,11 +1109,30 @@ func _commission(who: int, person: Villager) -> void:
 ## has gone by since the last. Only out of doors: at their bench they make
 ## things, and the first time in, they show you round.
 func _errand_due(who: int, person: Villager) -> bool:
-	if not Folk.KINDS[who].has("errand") or person == _village.host:
+	return person != _village.host and _errand_waits(who)
+
+
+## The same, wherever they are: whether talking to them out of doors would send
+## you on an errand now.
+func _errand_waits(who: int) -> bool:
+	if not Folk.KINDS[who].has("errand"):
 		return false
 	if not _village.works(who) or _errands.has(who):
 		return false
 	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
+
+
+## Who has something to send you off on, out of doors: an errand, Dako's bear,
+## Tarsa's mammoth. The same tests `_talk` makes, in its order, so the mark over
+## a head (`Villager.beckons`) and on the map never promises what talking to
+## them would not give.
+func _beckoning() -> Array:
+	var out := []
+	for who: int in Folk.KINDS:
+		if (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
+				or _errand_waits(who):
+			out.append(who)
+	return out
 
 
 ## Sends you off for their find: somewhere new each time, out in its zones,
