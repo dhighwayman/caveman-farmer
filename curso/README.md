@@ -18,74 +18,66 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 
 | # | Lección | Al terminar tienes |
 | --- | --- | --- |
-| [0](00-instalacion.md) | Instalar Godot y crear el proyecto | El proyecto, con todo el arte dentro |
-| [1](01-ajustes.md) | Ajustes y controles | Pixel art nítido, pantalla llena y todas las teclas |
-| [2](02-el-mundo-y-el-cavernicola.md) | La rejilla, el mundo y el cavernícola | Un mundo de dieciséis zonas que es una función, y él andando por él |
-| [3](03-fronteras.md) | Fronteras | Tierras de bordes torcidos que se mezclan |
-| [4](04-el-agua.md) | El agua | Orillas de arena y agua que no se puede pisar |
-| [5](05-caminos-y-el-claro.md) | Caminos, arroyos y el claro | Senderos, arroyos que se vadean y el claro del pueblo |
-| [6](06-el-reloj.md) | El reloj | Días de ocho momentos que tiñen el mundo |
-| [7](07-lo-que-crece.md) | Lo que crece | Árboles, rocas y arbustos que no se atraviesan |
-| [8](08-prados-y-abejas.md) | Prados y abejas | Flores que se mecen con el viento, y abejas |
-| [9](09-animales.md) | Animales | Conejos y ardillas que huyen |
-| [10](10-acciones.md) | Acciones | Golpear, coger, y lo que cae y vuelve a crecer |
-| [11](11-energia.md) | Energía y cansancio | Cada golpe cuesta |
-| [12](12-la-bolsa.md) | La bolsa | Diez de cada cosa, y sudar al no poder más |
-| [13](13-la-casa.md) | La casa | Una casa que pide sus materiales y se levanta dando vueltas |
-| [14](14-pensar-en-dibujos.md) | Pensar en dibujos | Lo que él cae en la cuenta, en pictogramas |
-| [15](15-fuego-y-sueno.md) | Fuego y sueño | La hoguera del claro, y dormir a su lado |
-| [16](16-la-habitacion.md) | La puerta y la habitación | Una casa que tiene dentro |
-| [17](17-la-primera-manana.md) | La primera mañana | La cinemática y el despertar |
-| [18](18-aldeanos.md) | Aldeanos | Gente con rutinas escritas en texto, y huellas |
-| [19](19-hablar-con-dibujos.md) | Hablar con dibujos | Bocadillos de pictogramas |
-| [20](20-herramientas.md) | Herramientas y el primer maestro | La barra rápida, el inventario y Urko, que te enseña el hacha |
-| [21](21-urko.md) | Urko y la carpintería | Su taller, su banco, y lo que cambia de manos a la vista |
-| [22](22-tarsa-y-los-almacenes.md) | Tarsa y los almacenes | La cantería, y dónde dejar lo que no cabe |
-| [23](23-pescar.md) | Pescar | Ameka, la caña y el pesquero |
-| [24](24-el-campo.md) | El campo | Bruk, la azada, cultivos que maduran por días y el granero |
-| [25](25-ruma.md) | Ruma y la hoguera que se lleva | Un fuego que se planta donde haga falta, se apaga y se reaviva |
-| [26](26-dako-y-la-caza.md) | Dako y la caza | La lanza, la carne y el ahumadero |
-| [27](27-puentes.md) | Puentes | Tablones sobre el agua |
-| [28](28-el-mapa.md) | El mapa | El mundo dibujado desde el mundo, con niebla |
-| [29](29-la-musica.md) | La música | Una pieza por clase de sitio |
-| [30](30-menus-y-guardar.md) | Menús y partida guardada | La portada, el menú, salir y volver mañana |
-| [31](31-la-cantina.md) | La cantina | Brak el cocinero, la cosecha y platos que devuelven las fuerzas |
-| [32](32-los-encargos.md) | Los encargos | Cosas que buscar por el mundo para cada aldeano, marcadas en el mapa |
-| [33](33-almacenes-que-se-llenan.md) | Almacenes que se llenan | El montón de cada almacén, vacío, a medias o lleno |
-| [34](34-ruma-el-inventor.md) | Ruma, el inventor | Un taller para Ruma, y vallas, carteles y bancos que pones tú |
-| [35](35-el-oso.md) | El oso | Un rastro que seguir, una trampa de Ruma y carne para Dako |
-| [36](36-el-mamut.md) | El mamut de Tarsa | Diez huesos por el mundo y una estatua en la plaza |
-| [37](37-herramientas-de-maestro.md) | Herramientas de maestro | Una herramienta mejor para cada maestro, pagada con lo que traen los encargos |
-| [38](38-dialogos-en-yarn.md) | Diálogos en Yarn | Las palabras de Urko, escritas en un guion de Yarn Spinner en vez de en su fila |
-| [39](39-peces-que-saltan.md) | Peces que saltan | Sombras bajo el agua, saltos con salpicón y una pesca con picadas y el pez en el sedal |
-| [40](40-la-presa.md) | La presa | Lo que cazas se queda en el suelo, y vas a recoger su carne |
-| [41](41-esc-para-cerrar.md) | Esc para cerrar | Las pistas se quitan con Esc en cuanto las has leído |
-| [42](42-el-oso-ataca.md) | El oso ataca | El oso pisa el suelo, carga si te acercas y cae en la trampa tras una noche |
-| [43](43-renombrar-partidas.md) | Renombrar partidas | Un botón junto a cada partida guardada para cambiarle el nombre |
-| [44](44-tejos-resina-lino-obsidiana.md) | Tejos, resina, lino y obsidiana | Cuatro hallazgos que crecen en el mundo, se trabajan y se acumulan |
-| [45](45-el-saco.md) | El saco a la espalda | Lo que llevas se ve: un saco de PixelLab, una capa sobre las siete caminatas |
-| [46](46-el-puntero.md) | El puntero | Una punta de flecha de PixelLab como puntero del ratón, a la escala de la ventana |
-| [47](47-almacenes-en-el-inventario.md) | Lo que hay en los almacenes | La mochila dice lo que llevas encima, y lo guardado aparte |
-| [48](48-el-raton.md) | El ratón | Un clic lleva al cavernícola allí, y junto a algo, el puntero dice qué hará el clic |
-| [49](49-roble-y-obsidiana.md) | Roble y obsidiana | Dos materiales nuevos que comparten hueco en la bolsa con la madera y la piedra |
-| [50](50-almacenes-de-varias-cosas.md) | Almacenes de varias cosas | Cada cosa que guarda un almacén tiene su propio montón |
-| [51](51-marcos-de-madera.md) | Marcos de madera | Los paneles y botones son marcos de PixelLab, solo cambiando el tema |
-| [52](52-una-interfaz-mas-callada.md) | Una interfaz más callada | El HUD solo cuenta lo que llevas, y un clic deja una marca en el suelo |
-| [53](53-lino-y-resina.md) | Lino y resina | Dos hallazgos que pasan a ser materiales, compartiendo hueco en la bolsa |
-| [54](54-el-tejo.md) | El tejo | El último hallazgo que crece pasa a ser madera, en el hueco de la madera |
-| [55](55-la-admiracion.md) | La admiración | Quien tiene un encargo para ti lo lleva encima de la cabeza, y en el mapa |
-| [56](56-el-cartel-de-obra.md) | El cartel de obra | Los bocadillos se escriben letra a letra, la primera mañana dice por qué una casa, y cada edificio dice lo que le falta en un cartel |
-| [57](57-el-roble-espera.md) | El roble espera | No hay robles hasta que Urko tiene su carpintería |
-| [58](58-tejo-y-resina-al-almacen.md) | El tejo y la resina, al almacén | La carpintería guarda también el tejo y la cantería la resina |
-| [59](59-un-guion-para-el-pueblo.md) | Un guion para el pueblo | Todos los maestros hablan desde Yarn, con una historia común |
-| [60](60-el-bocadillo-de-piedra.md) | El bocadillo de piedra | Los bocadillos y los pensamientos, sobre una losa de PixelLab |
-| [61](61-un-hud-mas-ligero.md) | Un HUD más ligero | La esquina solo cuenta la bolsa, la energía baja a la barra y los botones se quedan en dibujo y tecla |
-| [62](62-sacos-mas-grandes.md) | Sacos más grandes | Bruk cose sacos de lino para llevar quince y veinte de cada cosa |
-| [63](63-vallas-a-mano.md) | Vallas a mano | Las vallas se giran, se ve dónde irán y se ponen con el ratón |
-| [64](64-quien-habla-se-para.md) | Quien habla se para | Quien te habla se queda quieto mirándote; una tecla escribe la frase entera y Esc la disuelve |
-| [65](65-el-lino-al-granero.md) | El lino al granero | El lino se guarda con la hierba, en su propio montón |
-| [66](66-arar-el-rastrojo.md) | Arar el rastrojo | La azada abre surco donde quedaba el rastrojo de la hierba o el lino |
-| [67](67-instrucciones-a-mano.md) | Las instrucciones a mano | Un botón en el menú de Esc muestra las teclas sin salir de la partida |
+| [0](00-instalacion-y-ajustes.md) | Instalar Godot y ajustar el proyecto | Godot instalado, el arte dentro, pixel art nítido, pantalla llena y todas las teclas |
+| [1](01-el-mundo-y-el-cavernicola.md) | La rejilla, el mundo y el cavernícola | Un mundo de dieciséis zonas que es una función, y él andando por él |
+| [2](02-fronteras.md) | Fronteras | Tierras de bordes torcidos que se mezclan |
+| [3](03-el-agua.md) | El agua | Orillas de arena y agua que no se puede pisar |
+| [4](04-caminos-y-el-claro.md) | Caminos, arroyos y el claro | Senderos, arroyos que se vadean y el claro del pueblo |
+| [5](05-el-reloj.md) | El reloj | Días de ocho momentos que tiñen el mundo |
+| [6](06-lo-que-crece.md) | Lo que crece | Árboles, rocas y arbustos que no se atraviesan |
+| [7](07-prados-y-abejas.md) | Prados y abejas | Flores que se mecen con el viento, y abejas |
+| [8](08-animales.md) | Animales | Conejos y ardillas que huyen |
+| [9](09-acciones.md) | Acciones | Golpear, coger, y lo que cae y vuelve a crecer |
+| [10](10-energia.md) | Energía y cansancio | Cada golpe cuesta |
+| [11](11-la-bolsa.md) | La bolsa | Diez de cada cosa, y sudar al no poder más |
+| [12](12-la-casa.md) | La casa | Una casa que pide sus materiales y se levanta dando vueltas |
+| [13](13-pensar-en-dibujos.md) | Pensar en dibujos | Lo que él cae en la cuenta, en pictogramas |
+| [14](14-fuego-y-sueno.md) | Fuego y sueño | La hoguera del claro, y dormir a su lado |
+| [15](15-la-habitacion.md) | La puerta y la habitación | Una casa que tiene dentro |
+| [16](16-la-primera-manana.md) | La primera mañana | La cinemática y el despertar |
+| [17](17-aldeanos.md) | Aldeanos | Gente con rutinas escritas en texto, y huellas |
+| [18](18-hablar-con-dibujos.md) | Hablar con dibujos | Bocadillos de pictogramas |
+| [19](19-herramientas.md) | Herramientas y el primer maestro | La barra rápida, el inventario y Urko, que te enseña el hacha |
+| [20](20-urko.md) | Urko y la carpintería | Su taller, su banco, y lo que cambia de manos a la vista |
+| [21](21-tarsa-y-los-almacenes.md) | Tarsa y los almacenes | La cantería, y dónde dejar lo que no cabe |
+| [22](22-pescar.md) | Pescar | Ameka, la caña y el pesquero |
+| [23](23-el-campo.md) | El campo | Bruk, la azada, cultivos que maduran por días y el granero |
+| [24](24-ruma.md) | Ruma y la hoguera que se lleva | Un fuego que se planta donde haga falta, se apaga y se reaviva |
+| [25](25-dako-y-la-caza.md) | Dako y la caza | La lanza, la carne y el ahumadero |
+| [26](26-puentes.md) | Puentes | Tablones sobre el agua |
+| [27](27-el-mapa.md) | El mapa | El mundo dibujado desde el mundo, con niebla |
+| [28](28-la-musica.md) | La música | Una pieza por clase de sitio |
+| [29](29-menus-y-guardar.md) | Menús y partida guardada | La portada, el menú, salir y volver mañana |
+| [30](30-la-cantina.md) | La cantina | Brak el cocinero, la cosecha y platos que devuelven las fuerzas |
+| [31](31-los-encargos.md) | Los encargos | Cosas que buscar por el mundo para cada aldeano, marcadas en el mapa |
+| [32](32-almacenes-que-se-llenan.md) | Almacenes que se llenan | El montón de cada almacén, vacío, a medias o lleno |
+| [33](33-ruma-el-inventor.md) | Ruma, el inventor | Un taller para Ruma, y vallas, carteles y bancos que pones tú |
+| [34](34-el-oso.md) | El oso | Un rastro que seguir, una trampa de Ruma y carne para Dako |
+| [35](35-el-mamut.md) | El mamut de Tarsa | Diez huesos por el mundo y una estatua en la plaza |
+| [36](36-herramientas-de-maestro.md) | Herramientas de maestro | Una herramienta mejor para cada maestro, pagada con lo que traen los encargos |
+| [37](37-dialogos-en-yarn.md) | Diálogos en Yarn | Las palabras de Urko, escritas en un guion de Yarn Spinner en vez de en su fila |
+| [38](38-peces-que-saltan.md) | Peces que saltan | Sombras bajo el agua, saltos con salpicón y una pesca con picadas y el pez en el sedal |
+| [39](39-la-presa.md) | La presa | Lo que cazas se queda en el suelo, y vas a recoger su carne |
+| [40](40-esc-para-cerrar.md) | Esc para cerrar | Las pistas se quitan con Esc en cuanto las has leído |
+| [41](41-el-oso-ataca.md) | El oso ataca | El oso pisa el suelo, carga si te acercas y cae en la trampa tras una noche |
+| [42](42-renombrar-partidas.md) | Renombrar partidas | Un botón junto a cada partida guardada para cambiarle el nombre |
+| [43](43-tejos-resina-lino-obsidiana.md) | Tejos, resina, lino y obsidiana | Cuatro hallazgos que crecen en el mundo, se trabajan y se acumulan |
+| [44](44-el-saco-y-el-puntero.md) | El saco y el puntero | Lo que llevas se ve: un saco de PixelLab, una capa sobre las siete caminatas; una punta de flecha de PixelLab como puntero del ratón, a la escala de la ventana |
+| [45](45-almacenes-en-el-inventario.md) | Lo que hay en los almacenes | La mochila dice lo que llevas encima, y lo guardado aparte |
+| [46](46-el-raton.md) | El ratón | Un clic lleva al cavernícola allí, y junto a algo, el puntero dice qué hará el clic |
+| [47](47-roble-y-obsidiana.md) | Roble, obsidiana y sus montones | Dos materiales nuevos que comparten hueco en la bolsa con la madera y la piedra; cada cosa que guarda un almacén tiene su propio montón |
+| [48](48-una-interfaz-de-madera.md) | Una interfaz de madera, y más callada | Los paneles y botones son marcos de PixelLab, solo cambiando el tema; el HUD solo cuenta lo que llevas, y un clic deja una marca en el suelo |
+| [49](49-lino-resina-y-tejo.md) | Lino, resina y tejo | Dos hallazgos que pasan a ser materiales, compartiendo hueco en la bolsa; el último hallazgo que crece pasa a ser madera, en el hueco de la madera |
+| [50](50-la-admiracion.md) | La admiración | Quien tiene un encargo para ti lo lleva encima de la cabeza, y en el mapa |
+| [51](51-el-cartel-de-obra.md) | El cartel de obra | Los bocadillos se escriben letra a letra, la primera mañana dice por qué una casa, y cada edificio dice lo que le falta en un cartel |
+| [52](52-el-roble-espera.md) | El roble espera, y el tejo y la resina al almacén | No hay robles hasta que Urko tiene su carpintería; la carpintería guarda también el tejo y la cantería la resina |
+| [53](53-un-guion-para-el-pueblo.md) | Un guion para el pueblo, sobre piedra | Todos los maestros hablan desde Yarn, con una historia común; los bocadillos y los pensamientos, sobre una losa de PixelLab |
+| [54](54-un-hud-mas-ligero.md) | Un HUD más ligero | La esquina solo cuenta la bolsa, la energía baja a la barra y los botones se quedan en dibujo y tecla |
+| [55](55-sacos-mas-grandes.md) | Sacos más grandes | Bruk cose sacos de lino para llevar quince y veinte de cada cosa |
+| [56](56-vallas-a-mano.md) | Vallas a mano | Las vallas se giran, se ve dónde irán y se ponen con el ratón |
+| [57](57-quien-habla-se-para.md) | Quien habla se para | Quien te habla se queda quieto mirándote; una tecla escribe la frase entera y Esc la disuelve |
+| [58](58-el-lino-y-el-rastrojo.md) | El lino al granero y arar el rastrojo | El lino se guarda con la hierba, en su propio montón; la azada abre surco donde quedaba el rastrojo de la hierba o el lino |
+| [59](59-instrucciones-a-mano.md) | Las instrucciones a mano | Un botón en el menú de Esc muestra las teclas sin salir de la partida |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito
@@ -95,7 +87,7 @@ aprende la herramienta. Los scripts van como texto para copiar.
 
 Un fichero nuevo va **entero**. Uno que ya tenías va entero si cambia casi todo,
 y si no, como un bloque de **cambios**: sólo las funciones, variables y
-constantes que cambian o se añaden. La lección 3 explica cómo se aplica.
+constantes que cambian o se añaden. La lección 2 explica cómo se aplica.
 
 Los `.tscn` son escenas: normalmente no se escriben a mano, pero mirarlos es la
 forma más rápida de comprobar que tu árbol de nodos coincide con el del curso.

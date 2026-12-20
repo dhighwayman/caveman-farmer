@@ -1,31 +1,29 @@
-# 11 - Energía y cansancio: cada golpe cuesta, la barra se vacía y se pone
-# roja, y cansado anda más despacio y ya no golpea.
+# 11 - La bolsa: lo que recoges va a la bolsa, diez de cada cosa como mucho;
+# con la bolsa llena se dobla y suda. Arriba, lo que tienes; abajo, lo que
+# llevas encima.
 CUTS = {
-    "scripts/energy_bar.gd": [gone()],
-    "scenes/hud.tscn": [node("Panel"), ext("5_energy")],
-    "scripts/hud.gd": [drop("var _energy", "func show_energy", "func deny_energy")],
-    "scripts/player.gd": [
-        drop("var tired"),
-        cut('''## What is left of that pace once you are worn out.
-@export var tired_pace := 0.6
+    "scripts/bag.gd": [gone()],
+    "scripts/sweat.gd": [gone()],
+    "scenes/hud.tscn": [
+        node("Bag", "Panel/Box"),
+        cut('''
+[sub_resource type="AtlasTexture" id="AtlasTexture_bag"]
+atlas = ExtResource("13_glyphs")
+region = Rect2(532, 0, 28, 30)
 '''),
-        cut("	var pace := speed * (tired_pace if tired else 1.0)", "	var pace := speed"),
+        ext("13_glyphs"), ext("8_fish"), ext("2_wood"), ext("3_stone"), ext("4_herb"),
+    ],
+    "scripts/hud.gd": [
+        drop("const GAIN", "const SHORT", "var _bag", "func show_amount",
+             "func deny_bag", "func _flash"),
     ],
     "scripts/main.gd": [
-        drop("const MAX_ENERGY", "const TIRED_BELOW", "var _energy", "func _has_energy",
-             "func _spend", "func _tired"),
-        cut('''	# Too worn out to swing at anything. Picking things up, planting and fishing
-	# still work, which is what stops being tired from being a dead end.
-	if recipe["action"] == Player.SWING and _tired():
-		_hud.deny_energy()
-		return
-	var cost: int = recipe["energy"]
-	var action: int = recipe["action"]
-	if not _has_energy(cost) or not _player.act(action):
-		return
-	_spend(cost)
-''', '''	var action: int = recipe["action"]
-	if not _player.act(action):
+        drop("var _bag", "func _show_stock", "func _full", "func _sweat",
+             "func _on_gathered"),
+        lines("	prop.gathered.connect(_on_gathered)"),
+        cut('''	# A bag full of what this gives: he reaches for it and cannot. Before the
+	# energy, which a refusal must not cost.
+	if _full(recipe["gives"]):
 		return
 '''),
     ],

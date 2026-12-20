@@ -305,7 +305,7 @@ picked bush schedule its own regrowth: "turns into" and "turns into, later" are
 the same operation with a different delay.
 
 They carry no collider. The active tile is the one under the player's feet
-(lesson 4), so anything that pushed the player away would also be unreachable.
+(lesson 3), so anything that pushed the player away would also be unreachable.
 Walking through a tree is the price; `y_sort_enabled` at least makes it look
 deliberate.
 
@@ -429,7 +429,7 @@ Sleeping beside one gives 60% and under a roof gives everything, so "wake up who
 means the fire lit *inside* the hut, which is the picture that was wanted. Refusing
 does two things, because a dead key and a refusal look identical: the bar flashes
 and he says what is missing. In exchange, **dawn no longer restores anything**: the
-line lesson 9 marked as temporary is gone, because hours passing is not rest.
+line lesson 8 marked as temporary is gone, because hours passing is not rest.
 
 The floor is not drawn, it is a **tile swap**, the same way planting swaps in
 tilled soil — and `tile_rock.png` had been imported and unused since the border

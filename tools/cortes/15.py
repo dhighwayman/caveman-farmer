@@ -1,75 +1,74 @@
-# 15 - Fuego y sueño: la hoguera del claro, dormir junto al fuego o bajo techo,
-# y la pantalla que se funde a negro.
+# 15 - La puerta y la habitación: una casa terminada tiene dentro una
+# habitación de verdad, con su hogar, que se enciende con leña.
 CUTS = {
-    "scripts/campfire.gd": [gone()],
-    "scripts/night_light.gd": [gone()],
-    "scripts/speech.gd": [
-        cut('''
-	# Already undoing the night's tint; a fire's light on top would burn it white.
-	light_mask = 0'''),
-    ],
+    "scripts/interior.gd": [gone()],
     "scripts/thought.gd": [
-        drop("func learn"),
         cut('''
-	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",
-		"draws": [&"tired", &"arrow", &"fire", &"plus", &"sleep"]},
-	&"junto_al_fuego": {"draws": [&"fire", &"plus", &"sleep", &"arrow", &"full"],
-		"text": "Durmiendo junto al fuego las recupero todas."},'''),
+	&"casa_hecha": {"says": "Esto ya sí que es una casa. Ahora podré descansar dentro.",
+		"draws": [&"house"]},
+	&"dentro": {"says": "Aquí dentro estoy a cubierto. Si enciendo el hogar {gather}, podré descansar.",
+		"draws": [&"fire", &"plus", &"house", &"arrow", &"sleep"]},
+	&"hogar": {"says": "Con un poco de madera enciendo el fuego {gather}.",
+		"draws": [&"wood", &"arrow", &"fire"]},
+	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
+		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"]},'''),
     ],
-    "scripts/hud.gd": [drop("const BLINK", "var _fade", "func blink")],
-    "scenes/hud.tscn": [node("Fade")],
-    "scripts/streamer.gd": [
-        drop("var fires", "func add_fire_wall"),
-        cut('''## Whether a cell has something of yours on it that no prop can share: a fire,
-## a building.''', '''## Whether a cell has something of yours on it that no prop can share: a
-## building.'''),
-        cut('''	# Fires too, lit or cold: a ring of stones is something you walk round.
-	for fire: Campfire in fires.call():
-		if live.has_point(fire.cell):
-			add_fire_wall(fire)
-'''),
+    "scripts/house.gd": [
+        drop("const DOOR", "const OUTSIDE", "func at_door"),
+        cut('''## `door` the way in (an empty rect for none) and `inside` the room;
+## `chimney` where smoke comes out, or nowhere. `OUTSIDE` is where he comes out.''',
+            '''## `inside` the room; `chimney` where smoke comes out, or nowhere.'''),
+        cut(''' "door": DOOR,''', ""),
     ],
     "scripts/main.gd": [
-        cut('''	# A faint light of his own, for the night: see `NightLight`.
-	_player.add_child(NightLight.aura())
+        drop("var _rooms", "var _room", "var _inside_of", "var _indoors", "var _crossing",
+             "func _go_in", "func _go_out", "func _frame_camera", "func _light_hearth",
+             "const RELIGHT", "func _pay", "const FIRE_ENERGY",
+             "func _intent_indoors"),
+        cut('''	# Under the entities, so he is drawn over the floor.
+	_rooms = Interior.build_all()
+	for kind: int in _rooms:
+		add_child(_rooms[kind])
+		move_child(_rooms[kind], _entities.get_index())
 '''),
-        drop("const FIRE_ASKS",
-             "const FIRE_REACH", "var _left_fire", "var _fires", "var _resting",
-             "func _place_fire", "func _fire_near", "func _sleep", "func _around"),
-        cut('''	# The hearth is there before anything else, saved game or not: it is part of
-	# the place, not something you made. So is the plot the house goes on, staked
-	# out and waiting: a house with nothing built is that.
-	_place_fire(World.HEARTH)
-	_found_house(World.PLOT)''', '''	# The plot the house goes on is there before anything else, saved game or
-	# not, staked out and waiting: a house with nothing built is that.
-	_found_house(World.PLOT)'''),
-        cut('''		return _fires.has(cell) or _covered(cell)''', '''		return _covered(cell)'''),
-        cut('''		return not (_worked.has(cell) or _fires.has(cell) or _covered(cell))''',
-            '''		return not (_worked.has(cell) or _covered(cell))'''),
-        lines("	_streamer.fires = func() -> Array: return _fires.values()"),
-        cut('''	# A burning fire, the first time you come back to one, says over itself what
-	# a night beside it is worth - the fire's to explain, not his to think.
-	var beside: Campfire = null
-	for fire: Campfire in _fires.values():
-		if fire.position.distance_to(_player.position) < FIRE_ASKS:
-			beside = fire
-	if not beside:
-		_left_fire = true
-	elif _left_fire:
-		var line: Array = _thought.learn(&"junto_al_fuego")
-		if not line.is_empty():
-			beside.say(line)
+        cut('''	if _crossing:
+		return
+	if _indoors:
+		if _room.leaving(_player.position):
+			_go_out()
+			return
+		_room.ask(_room.near_hearth(_player.position), RELIGHT)
+		# At his own hearth for the first time: what lighting it is for, and,
+		# once it burns, what it lets him do.
+		if _room.kind == House.HOME and _room.at_hearth(_player.position):
+			_thought.think(&"dormir_casa" if _room.lit else &"hogar")
+		return
+	if not _building:
+		for building: House in _all:
+			if building.at_door(_player.position):
+				_go_in(building)
+				return
 '''),
-        cut('''	# Nothing to work, so where you are and what is in your hands decide what
-	# the key means. One key for all of it, because what he can do is always
-	# plain from where he is.
-	# Beside a burning fire, you lie down to sleep.
-	if _fire_near(cell):
-		return ["Dormir", _sleep]
+        cut('''func _on_stepped() -> void:
+	if _indoors:
+		_sound.play(&"paso_piedra")
+		return
+''', '''func _on_stepped() -> void:
 '''),
-        cut('''	_player.tired = _tired()
-	# The one place energy leaves is the one place that can notice you are spent.
-	if _tired():
-		_thought.think(&"cansado")''', '''	_player.tired = _tired()'''),
+        cut('''	if _indoors:
+		return _intent_indoors()
+'''),
+        cut('''	# Indoors the fire is the hearth, which whoever sent him to bed has
+	# already seen burning; the room with the roof over it is the whole of a
+	# night's sleep.
+	var fire: Campfire = null if _indoors else _fire_near(_player_cell())
+	if not fire and not _indoors:''', '''	var fire := _fire_near(_player_cell())
+	if not fire:'''),
+        cut('''
+	if site == _house and site.finished():
+		_thought.think(&"casa_hecha")'''),
+        cut('''	# The hearth burns through the night and is ash by morning.
+	_rooms[House.HOME].lit = false
+'''),
     ],
 }

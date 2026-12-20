@@ -1,17 +1,77 @@
-# 51 - Marcos de piedra: paneles y botones son marcos de PixelLab, en el tema
-# (que es un asset y viaja entero); y la mochila del inventario, a dos columnas,
-# para que quepa en la pantalla.
+# 51 - El cartel de obra: los bocadillos se escriben letra a letra, una tecla
+# los quita y mientras te hablan escuchas; al despertar dice por qué quiere una
+# casa, y cada edificio dice lo que le falta en un cartel de madera.
 
 CUTS = {
-    "scenes/craft_menu.tscn": [
-        cut('''[node name="Counters" type="GridContainer" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 3
-columns = 2
-''', '''[node name="Counters" type="VBoxContainer" parent="Center/Panel/Box/Columns/Bag"]
-layout_mode = 2
-theme_override_constants/separation = 3
-'''),
+    'scripts/needs.gd': [gone()],
+    'scripts/speech.gd': [
+        cut('## something longer than one idea stays a balloon and not a page.\n##\n## The words are written in a letter at a time (`TYPE`), the pictures arriving\n## once they are all there, and from `SKIP_AFTER` later any key or click puts\n## the line away - the next one, or the balloon - rather than waiting out its\n## reading time, which is still how long it stays if nobody presses anything.\n\n',
+            '## something longer than one idea stays a balloon and not a page.\n\n'),
+        cut('signal finished\n## A line said has had its time, or been put away by a key.\nsignal _turn\n\n',
+            'signal finished\n\n'),
+        cut('const PER_LETTER := 0.06\n## Writing the words in, a letter every `TYPE` seconds; a key puts the line away\n## only `SKIP_AFTER` after the last one, so a key pressed for something else as\n## it arrives does not throw away a line nobody has read.\nconst TYPE := 0.03\nconst SKIP_AFTER := 1.0\n\n',
+            'const PER_LETTER := 0.06\n\n'),
+        cut('var _run := 0\n## Letters of the words written in so far (`INF` for all: a held line is not\n## written in), and whether a key may put the line away yet.\nvar _letters := INF\nvar _typing: Tween\nvar _skippable := false\n## The action key a spotlit line is about passes through to do it: pressing it\n## is the point of the line, not a way to put it away.\nvar lets_through := &""\n## Where the balloon was last drawn, in its own coordinates; see `on_screen`.\n',
+            'var _run := 0\n## Where the balloon was last drawn, in its own coordinates; see `on_screen`.\n'),
+        cut('\t\t_signs = line\n\t\t_type_in(line)\n\t\tcreate_tween().tween_property(self, "modulate:a", 1.0, FADE)\n',
+            '\t\t_signs = line\n\t\tqueue_redraw()\n\t\tcreate_tween().tween_property(self, "modulate:a", 1.0, FADE)\n'),
+        cut('\t\tcreate_tween().tween_property(self, "modulate:a", 1.0, FADE)\n\t\tget_tree().create_timer(maxf(_reading(line), _typing_time(line) + SKIP_AFTER)) \\\n\t\t\t.timeout.connect(func() -> void:\n\t\t\t\tif run == _run and _signs == line:\n\t\t\t\t\t_turn.emit())\n\t\tawait _turn\n\t\tif run != _run:\n',
+            '\t\tcreate_tween().tween_property(self, "modulate:a", 1.0, FADE)\n\t\tawait get_tree().create_timer(_reading(line)).timeout\n\t\tif run != _run:\n'),
+        cut('\t\t\treturn\n\tlets_through = &""\n\t_skippable = false\n\tvar out := create_tween()\n',
+            '\t\t\treturn\n\tvar out := create_tween()\n'),
+        cut('\t_run += 1\n\t_stop_typing()\n\t_signs = line\n',
+            '\t_run += 1\n\t_signs = line\n'),
+        cut('func release() -> void:\n\tif _signs.is_empty():\n\t\treturn\n\t_run += 1\n\t_stop_typing()\n\tvar run := _run\n\tawait _fade_to(0.0).finished\n\tif run == _run:\n\t\t_signs = []\n',
+            'func release() -> void:\n\tif _signs.is_empty():\n\t\treturn\n\t_run += 1\n\tvar run := _run\n\tawait _fade_to(0.0).finished\n\tif run == _run:\n\t\t_signs = []\n'),
+        cut('func hush() -> void:\n\tif _signs.is_empty():\n\t\treturn\n\t_run += 1\n\t_stop_typing()\n\tvar run := _run\n\tawait _fade_to(0.0).finished\n\tif run == _run:\n\t\t_signs = []\n',
+            'func hush() -> void:\n\tif _signs.is_empty():\n\t\treturn\n\t_run += 1\n\tvar run := _run\n\tawait _fade_to(0.0).finished\n\tif run == _run:\n\t\t_signs = []\n'),
+        cut('\t\tfinished.emit()\n\n\n## Any key or click, once the line is written and has been up `SKIP_AFTER`,\n## puts it away and is used up doing so - except Esc, which `Thought` answers,\n## and the key a spotlit line is about. Unhandled, so a screen over the game or\n## a button pressed hears it first.\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif not _skippable or _signs.is_empty() or event.is_echo() or not event.is_pressed():\n\t\treturn\n\tif not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):\n\t\treturn\n\tif event.is_action("ui_cancel"):\n\t\treturn\n\tif lets_through != &"" and event.is_action(lets_through):\n\t\treturn\n\t_skippable = false\n\tget_viewport().set_input_as_handled()\n\t_turn.emit()\n\n\n## Writes a line\'s words in from nothing, and once they are all there and have\n## been up a moment, lets a key put it away.\nfunc _type_in(line: Array) -> void:\n\t_stop_typing()\n\tvar letters := _letter_count(line)\n\t_letters = 0.0\n\tqueue_redraw()\n\t_typing = create_tween()\n\t_typing.tween_method(func(shown: float) -> void:\n\t\t_letters = shown\n\t\tqueue_redraw(), 0.0, float(letters), letters * TYPE)\n\t_typing.tween_interval(SKIP_AFTER)\n\t_typing.tween_callback(func() -> void: _skippable = true)\n\n\nfunc _stop_typing() -> void:\n\tif _typing:\n\t\t_typing.kill()\n\t_letters = INF\n\t_skippable = false\n\n\nstatic func _letter_count(line: Array) -> int:\n\tvar count := 0\n\tfor row in _words(line):\n\t\tcount += row.length()\n\treturn count\n\n\nstatic func _typing_time(line: Array) -> float:\n\treturn _letter_count(line) * TYPE\n\n',
+            '\t\tfinished.emit()\n\n'),
+        cut('\tvar top := box.position.y + PAD.y\n\t# Each row stays where it will be once whole, so the words write in from\n\t# the left of their own row and nothing moves.\n\tvar left := _letters\n\tfor line in words:\n',
+            '\tvar top := box.position.y + PAD.y\n\tfor line in words:\n'),
+        cut('\t\tvar x := roundf(-_text_width(line) * 0.5)\n\t\tif left > 0.0:\n\t\t\tdraw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)),\n\t\t\t\tline.left(int(minf(left, line.length()))),\n\t\t\t\tHORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)\n\t\tleft -= line.length()\n\t\ttop += LINE\n',
+            '\t\tvar x := roundf(-_text_width(line) * 0.5)\n\t\tdraw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)), line,\n\t\t\tHORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)\n\t\ttop += LINE\n'),
+        cut('\t\ttop += UNDER\n\t# The pictures come once the words are all written.\n\tif left < 0.0:\n\t\treturn\n\tvar at := Vector2(-roundf(row.x * 0.5), top)\n',
+            '\t\ttop += UNDER\n\tvar at := Vector2(-roundf(row.x * 0.5), top)\n'),
+    ],
+    'scripts/house.gd': [
+        cut('var given := {}\n## The board in front of it saying what it still wants, and what it said last.\nvar _asking: Needs\nvar _asked := {}\n',
+            'var given := {}\n## The balloon over it saying what it still wants, and what it said last.\nvar _asking: Speech\nvar _asked := {}\n'),
+        cut('\t_solidify()\n\t_asking = Needs.new()\n\tadd_child(_asking)\n',
+            '\t_solidify()\n\t_asking = Speech.new()\n\tadd_child(_asking)\n'),
+        cut('\n## Shows on its board what it still wants, or takes the board down: every\n## material of the next stage, with what has been handed over of it (`Needs`).\n## Asked every frame, so it only changes when what it would show changes.\nfunc ask(on: bool) -> void:\n',
+            '\n## Says over itself what it still wants, or stops saying it. Pictures, like\n## everybody: a count and a glyph a material, then the building it makes.\n## Asked every frame, so it only speaks up when what it would say changes.\nfunc ask(on: bool) -> void:\n'),
+        cut('\tif wanted.is_empty():\n\t\t_asking.hide_needs()\n\t\treturn\n\tvar stage: Dictionary = stages()[next_stage()]\n\tvar rows := []\n\tfor resource: StringName in stage["costs"]:\n\t\trows.append([resource, mini(given.get(resource, 0), stage["costs"][resource]),\n\t\t\tstage["costs"][resource]])\n\t_asking.show_needs("%s: %s" % [(row()["name"] as String).capitalize(), stage["name"]], rows)\n\n',
+            '\tif wanted.is_empty():\n\t\t_asking.release()\n\telse:\n\t\t_asking.hold(Speech.signs(wanted) + [&"arrow", &"house"])\n\n'),
+    ],
+    'scripts/player.gd': [
+        cut('var still := false\n## Whether somebody is talking to him: he stands and listens until they are\n## done, or a key puts the line away (`Speech`). Set every frame by `main.gd`,\n## so apart from `still`, which the game sets and clears around what it shows.\nvar listening := false\n\n',
+            'var still := false\n\n'),
+        cut('\t).normalized()\n\tif still or listening:\n\t\tinput = Vector2.ZERO\n',
+            '\t).normalized()\n\tif still:\n\t\tinput = Vector2.ZERO\n'),
+        cut('func _unhandled_input(event: InputEvent) -> void:\n\tif walking_to() or still or listening:\n\t\treturn\n',
+            'func _unhandled_input(event: InputEvent) -> void:\n\tif walking_to() or still:\n\t\treturn\n'),
+    ],
+    'scripts/village.gd': [
+        cut('\n## Whether anybody is saying something to him right now - out of doors or\n## the host of the room he is in - which is when he stands and listens.\nfunc speaking() -> bool:\n\tfor person: Villager in folk.values():\n\t\tif person.voice().busy():\n\t\t\treturn true\n\treturn host != null and host.voice().busy()\n\n\n## Where everybody about is, for the map: whoever is streamed in where they\n',
+            '\n## Where everybody about is, for the map: whoever is streamed in where they\n'),
+    ],
+    'scripts/thought.gd': [
+        cut('const HINTS := {\n\t&"mala_noche": {"says": "Vaya noche he pasado... Tres días huyendo de la crecida que se llevó mi campamento, y otra noche al raso. Dormiría mejor en una casa.",\n\t\t"draws": [&"tired", &"arrow", &"house"]},\n\t&"casa": {"says": "Agua cerca, leña de sobra y un fuego que no se apaga. Creo que este es un buen lugar para asentarme y construir mi casa.",\n\t\t"draws": [&"plot", &"arrow", &"house"]},\n\t&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",\n',
+            'const HINTS := {\n\t&"casa": {"says": "Necesito materiales para hacerme una casa.",\n\t\t"draws": [&"wood", &"plus", &"stone", &"arrow", &"house"]},\n\t&"golpear_wood": {"says": "Si lo golpeo fuerte {gather}, seguro que me da madera.",\n'),
+        cut('\t_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])\n\t_voice.lets_through = row.get("key", &"")\n\tif row.has("key") and _spot.is_valid():\n',
+            '\t_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])\n\tif row.has("key") and _spot.is_valid():\n'),
+    ],
+    'scripts/main.gd': [
+        cut('\t_player.face(Vector2.RIGHT)\n\t# The plot is not there yet: it is staked out when he decides where to live.\n\t_house.modulate.a = 0.0\n\tvar intro := Intro.new()\n',
+            '\t_player.face(Vector2.RIGHT)\n\tvar intro := Intro.new()\n'),
+        cut('\tawait tween.finished\n\t# Then why he wants a house and where: two things said, standing still, and\n\t# then the plot appears where he means as the camera goes in on it, and its\n\t# board says what it wants. Nothing he says lists materials: that is the\n\t# board\'s.\n\t_handing = true\n\t_player.still = true\n\tawait _muse(&"mala_noche")\n\tawait _muse(&"casa")\n\t_handing = false\n\t_player.still = false\n\tcreate_tween().tween_property(_house, "modulate:a", 1.0, SHOW_GO)\n\t_show_site(_house, PLOT_ZOOM)\n\n\n## Says a line of `Thought.HINTS` and waits until it has been said (or put\n## away); nothing to wait for if it had been said before.\nfunc _muse(id: StringName) -> void:\n\tif _thought.think(id):\n\t\tawait _says.finished\n\n',
+            '\tawait tween.finished\n\t# Then the first thing there is to do: the camera goes in on the empty plot,\n\t# and on the way back he says what it wants.\n\t_show_site(_house, PLOT_ZOOM, &"casa")\n\n'),
+        cut('func _process(_delta: float) -> void:\n\t# Spoken to, he listens: no walking and no keys until they are done.\n\t_player.listening = _village.speaking()\n\tif _crossing:\n',
+            'func _process(_delta: float) -> void:\n\tif _crossing:\n'),
+        cut('\t# over - not even the workshop, which would pause him halfway round.\n\tif _building or _handing or _player.listening:\n\t\treturn\n',
+            '\t# over - not even the workshop, which would pause him halfway round.\n\tif _building or _handing:\n\t\treturn\n'),
+        cut('\treturn not (_crossing or _building or _handing or _resting or _player.still\n\t\tor _player.listening or _player.walking_to() or _player.acting())\n\n',
+            '\treturn not (_crossing or _building or _handing or _resting or _player.still\n\t\tor _player.walking_to() or _player.acting())\n\n'),
     ],
 }

@@ -1,78 +1,56 @@
-# 04 - El agua: orillas de arena donde la tierra toca el agua, y muros que no
-# dejan entrar en el río ni en el mar, levantados solo alrededor de él.
+# 04 - Caminos, arroyos y el claro: senderos de tierra que unen el pueblo con
+# todo, arroyos que se vadean, y el claro donde despiertas y donde irá el pueblo.
 CUTS = {
-    "scripts/streamer.gd": [gone()],
-    "scenes/main.tscn": [node("Walls")],
     "scripts/world.gd": [
-        drop("func _bank", "func _bits", "const BANKED"),
-        cut('''## Two things happen here. A cell with water against it is drawn as a piece of
-## sand bank cut to face the water, which is what gives the river its shore and
-## the sea its beach for free. Everywhere else, the cell is its quarter of its
-## patch's tile.''', '''## The cell is its quarter of its patch's tile.'''),
-        cut('''	if ZONES[zone]["walk"]:
-		var wet := _water_ring(cell)
-		if wet != 0:
-			return _bank(cell, wet)
+        cut('''
+	# The village is all grass: a square people live round is kept, not worn
+	# through to earth. Eased in over `KEPT` cells past the clearing rather than
+	# cut at it, so the bare ground outside thins away instead of stopping in a
+	# straight line.
+	var away := Vector2(patch * 2 + Vector2i.ONE - START).length() - CLEARING
+	sum *= clampf(away / KEPT, 0.0, 1.0)'''),
+        drop("const CLEARING", "const KEPT", "const HEARTH", "const PLOT", "const VILLAGE", "const ROADS",
+             "const ROAD_HALF", "const ROAD_WANDER", "const ROAD_BEND", "const ROAD_ON",
+             "const STREAMS", "const STREAM_HALF", "var _roads", "func on_road",
+             "func _near_road", "func _near_line", "func in_clearing", "const ROADED",
+             "const ROAD", "const ARROYO"),
+        cut('''
+	# A brook: shallow enough to wade, so a line of water across the plain is
+	# not a wall.
+	ARROYO: {
+		"name": "el arroyo", "ground": SHORE, "lush": 0, "walk": true,
+		"step": &"paso_arena",
+	},'''),
+        cut('''	if not in_clearing(cell) and _near_line(cell, STREAMS, STREAM_HALF):
+		return ARROYO
+
 '''),
-        cut('''static func look_of(cell: Vector2i) -> int:
-	var zone := zone_at(cell)
-	if ZONES[zone]["walk"] and _water_ring(cell) != 0:
-		return BANKED
-	return ground_zone(cell)''', '''## What a cell looks like, for the purpose of deciding where a frontier is
-## drawn: its zone.
-static func look_of(cell: Vector2i) -> int:
-	return ground_zone(cell)'''),
+        cut('''	if on_road(cell):
+		var quarter := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
+		return [ROAD, Rect2(Vector2(BARE % BLOB_ROW, BARE / BLOB_ROW) * BLOB_TILE
+			+ Vector2(quarter) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
+'''),
+        cut('''	if on_road(cell):
+		return ROADED
+'''),
     ],
     "scripts/ground.gd": [
-        drop("const PATH_LIP", "const BANK_LIP", "const LIP"),
-        cut('''## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
-## colour of the lip to draw along its ragged `line`, clear if it has none.''',
-            '''## `[texture, points, uvs]`, ready to draw.'''),
-        cut('''
-				if edge[3].a > 0.0 and edge[4].size() > 1:
-					draw_polyline(edge[4], edge[3], LIP)'''),
-        cut('''		var lip := Color.TRANSPARENT
-		if mine == World.BANKED:
-			lip = BANK_LIP
-		# Only where it has reached in: a lip run back onto the shared edge where
-		# the piece tapers away is a hook at the cell's corner.
-		var axis := Vector2(absi(side.x), absi(side.y))
-		var edge := points[0].dot(axis)
-		var line := PackedVector2Array()
-		for point in points:
-			if point.dot(axis) != edge:
-				line.append(point)
-		out.append([texture, points, uvs, lip, line])''', '''		out.append([texture, points, uvs])'''),
-        cut("		var reach := REACH * (0.5 if mine == World.BANKED else 1.0)",
-            "		var reach := REACH"),
-        cut('''## `mine`. Only land reaches, and never a bank: sand is drawn against the water
-## it faces and has nothing to say to the cell beside it.
-func _reaches(theirs: int, mine: int) -> bool:
-	if theirs == mine or theirs == World.BANKED:
+        cut('''		if theirs == World.ROADED:
+			lip = PATH_LIP
+		elif mine == World.BANKED:''', '''		if mine == World.BANKED:'''),
+        cut("	if theirs == mine or theirs == World.BANKED or mine == World.ROADED:",
+            "	if theirs == mine or theirs == World.BANKED:"),
+        cut('''	# A path is trodden into whatever it runs through, and nothing grows back
+	# over its edge: it reaches into the land beside it and nothing reaches into
+	# it.
+	if theirs == World.ROADED:
+		return mine != World.BANKED and World.ZONES[mine]["walk"]
+	# A brook is water you can wade, but it is still water: the banks reach
+	# into it, not it into them, or it would spread into a marsh.
+	if theirs == World.ARROYO:
 		return false
-	if not World.ZONES[theirs]["walk"]:
-		return false
-	if mine == World.BANKED or not World.ZONES[mine]["walk"]:''', '''## `mine`. Only land reaches.
-func _reaches(theirs: int, mine: int) -> bool:
-	if theirs == mine:
-		return false
-	if not World.ZONES[theirs]["walk"]:
-		return false
-	if not World.ZONES[mine]["walk"]:'''),
-    ],
-    "scripts/main.gd": [
-        drop("const CHUNK", "const CHUNKS", "const NOWHERE", "var _walls", "var _streamer",
-             "var _chunk", "var _cell", "func _process", "func _chunk_of", "func _stream",
-             "func _live", "func _player_cell"),
-        cut('''	_streamer.entities = _entities
-	_streamer.player = _player
-	_streamer.walls = _walls
-	add_child(_streamer)
-'''),
-        cut('''
-# --------------------------------------------------------------------------
-# The world round him
-# --------------------------------------------------------------------------
+	if mine == World.ARROYO:
+		return World.ZONES[theirs]["walk"]
 '''),
     ],
 }

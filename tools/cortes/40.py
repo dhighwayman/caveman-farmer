@@ -1,159 +1,123 @@
-# 40 - La presa: lo que cazas con la lanza se queda en el suelo, y hay que ir a
-# por ello y recogerlo con la tecla de acción para llevarte su carne.
+# 40 - Esc para cerrar: una pista (el pensamiento, lo que dice en voz alta y la
+# tecla iluminada) se quita con Esc en cuanto la has leído.
 
 CUTS = {
-    "scripts/critter.gd": [
-        cut('''## Struck by a spear thrown from `from`: a flash, a toss up and over away from
-## the blow, a thud onto its side in a puff of dust, and there it lies until you
-## come and pick it up (`taken`) - or, left long enough (`ROTS`), it sinks out
-## of sight on its own. Its cell stays empty for as long as a frightened one's
-## would (`fled`), so the next is not there the moment you look back.
-''',
-            '''## Struck by a spear thrown from `from`: a flash, a toss up and over away from
-## the blow, a thud onto its side in a puff of dust, a moment lying there, and it
-## sinks out of sight. Its cell stays empty for as long as a frightened one's
-## would (`fled`), so the next is not there the moment you look back.
-'''),
-        cut('''## animal deciding to lie down: what says *struck* is the flash and being
-## knocked off its feet, and what says *dead* is the stillness after. It used to
-## sink away by itself a moment later, too, with the meat already in the bag;
-## walking over to it is what makes it something you caught.
-func hunted(from := Vector2.INF) -> void:
-''',
-            '''## animal deciding to lie down: what says *struck* is the flash and being
-## knocked off its feet, and what says *dead* is the stillness before it goes.
-func hunted(from := Vector2.INF) -> void:
-'''),
-        cut('''	fall.tween_callback(_thud)
-	fall.tween_callback(func() -> void: dead = true)
-	fall.tween_interval(ROTS)
-	fall.tween_callback(taken)
-
-
-## Picked up, or left too long: it sinks out of sight and is gone.
-func taken() -> void:
-	if _going:
-		return
-	_going = true
-	dead = false
-	var sink := create_tween()
-	sink.tween_property(_sprite, "modulate:a", 0.0, SINK)
-	sink.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
-	await sink.finished
-	queue_free()
-''',
-            '''	fall.tween_callback(_thud)
-	fall.tween_interval(LIE)
-	fall.tween_property(_sprite, "modulate:a", 0.0, SINK)
-	fall.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
-	await fall.finished
-	queue_free()
-'''),
+    "scripts/hud.gd": [
         cut('''
-## Down and lying there, waiting to be picked up.
-var dead := false
-var _going := false
+## Ends the spotlight from outside: whatever it lit has gone, or Esc put it
+## away. Whether there was one to end.
+func unspot() -> bool:
+	if _spot_key == &"":
+		return false
+	_unspot()
+	return true
 
-## How it goes down: how long the flash takes to fade, how far it is knocked and
-## how high it is tossed, how long that takes, how long it lies before it goes
-## by itself (a few minutes: long enough to walk to, short enough that the
-## world is not strewn with them) and how long it takes to sink away; and the
-## dust it raises landing.
-const STRUCK := 0.25
 ''',
             '''
-## How it goes down: how long the flash takes to fade, how far it is knocked and
-## how high it is tossed, how long that takes, how long it lies still and how
-## long it takes to sink away; and the dust it raises landing.
-const STRUCK := 0.25
+## Ends the spotlight from outside: whatever it lit has gone.
+func unspot() -> void:
+	if _spot_key != &"":
+		_unspot()
+
 '''),
-        cut('''const TUMBLE := 0.32
-const ROTS := 180.0
-const SINK := 0.6
+    ],
+    "scripts/speech.gd": [
+        cut('''
+## Stops what is being said and fades it out now, as if it had run its
+## course: Esc on a line already read.
+func hush() -> void:
+	if _signs.is_empty():
+		return
+	_run += 1
+	var run := _run
+	await _fade_to(0.0).finished
+	if run == _run:
+		_signs = []
+		queue_redraw()
+		finished.emit()
+
+
+## One fade at a time: a new one stops the last, so asking again while the
 ''',
-            '''const TUMBLE := 0.32
-const LIE := 0.9
-const SINK := 0.6
+            '''
+## One fade at a time: a new one stops the last, so asking again while the
+'''),
+    ],
+    "scripts/thought.gd": [
+        cut('''var _spot := Callable()
+var _unspot := Callable()
+
+''',
+            '''var _spot := Callable()
+
+'''),
+        cut('''var _busy := false
+## The thought up now, and which one: Esc and its own time both end it through
+## `_over`, and a time left over from one put away must not end the next.
+var _showing := false
+var _run := 0
+
+signal _over
+
+''',
+            '''var _busy := false
+
+'''),
+        cut('''
+func use_voice(voice: Speech, spot: Callable, unspot: Callable) -> void:
+	_voice = voice
+	_spot = spot
+	_unspot = unspot
+
+
+## Esc on a hint puts it away. Only in play: a screen over the game (the map,
+## the workshop, the quit dialog) pauses the tree and closes on the same key;
+## and only when there is something to put away, or Esc is the quit dialog's.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel") or get_tree().paused:
+		return
+	var put_away: bool = _unspot.is_valid() and _unspot.call()
+	if _voice and _voice.busy():
+		_voice.hush()
+		put_away = true
+	if _showing:
+		_run += 1
+		_over.emit()
+		put_away = true
+	if put_away:
+		get_viewport().set_input_as_handled()
+
+''',
+            '''
+func use_voice(voice: Speech, spot: Callable) -> void:
+	_voice = voice
+	_spot = spot
+
+'''),
+        cut('''	# glyph.
+	_showing = true
+	var run := _run
+	_real(LINGER + signs.size() * PER_SIGN).timeout.connect(func() -> void:
+		if run == _run:
+			_over.emit())
+	await _over
+	_showing = false
+	up.kill()
+	var down := create_tween()
+''',
+            '''	# glyph.
+	await _real(LINGER + signs.size() * PER_SIGN).timeout
+	var down := create_tween()
 '''),
     ],
     "scripts/main.gd": [
-        cut('''var _bones := {}  # Vector2i -> Sprite2D
-## The animals you have speared and not yet picked up, lying where they fell.
-## Not saved: they go of themselves before long anyway (`Critter.ROTS`).
-var _carcasses: Array[Critter] = []
-## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
+        cut('''	_thought.use_voice(_says, func(key: StringName, word: String) -> void:
+		_hud.spotlight(key, word, _says), _hud.unspot)
+	# The flowers stand among everything else, sorted by their base; the ground
 ''',
-            '''var _bones := {}  # Vector2i -> Sprite2D
-## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
-'''),
-        cut('''		return ["Poner huesos", _give_bones]
-	var body := _carcass_at_hand()
-	if body:
-		return ["Recoger carne", _pick_meat.bind(body)]
-	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
-''',
-            '''		return ["Poner huesos", _give_bones]
-	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
-'''),
-        cut('''## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
-## with every throw, landed or not. A hit leaves the animal lying where it fell
-## (`_carcasses`), for you to go and pick up (`_pick_meat`), and a miss only
-## flashes the meat counter: the animal was already watching you, and runs or
-''',
-            '''## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
-## with every throw, landed or not. A hit gives its meat - asked of the bag
-## before anything is spent, like every other gathering - and a miss only
-## flashes the meat counter: the animal was already watching you, and runs or
-'''),
-        cut('''func _hunt(prey: Critter) -> void:
-	if not _has_energy(THROW_ENERGY):
-		return
-''',
-            '''func _hunt(prey: Critter) -> void:
-	if _full(&"meat") or not _has_energy(THROW_ENERGY):
-		return
-'''),
-        cut('''		_sound.play(&"golpe")
-		prey.hunted(_player.position)
-		_carcasses.append(prey)
-	else:
-		_hud.deny_catch(&"meat")
-
-
-## The animal you felled that is lying nearest, within reach, or nobody. The
-## ones gone of themselves (`Critter.ROTS`) are let go of here.
-func _carcass_at_hand() -> Critter:
-	_carcasses.assign(_carcasses.filter(is_instance_valid))
-	for body: Critter in _carcasses:
-		if body.dead and body.position.distance_to(_player.position) < Errand.REACH:
-			return body
-	return null
-
-
-## Picks up what you hunted: he bends for it, it goes, and its meat flies up into
-## his hands - asked of the bag first, like everything else you gather, so a full
-## bag of meat leaves it lying there for when you have room.
-func _pick_meat(body: Critter) -> void:
-	_player.face(body.position - _player.position)
-	if _full(&"meat") or not _player.act(Player.PICK):
-		return
-	await _player.action_hit
-	if not is_instance_valid(body) or not body.dead:
-		return
-	_carcasses.erase(body)
-	body.taken()
-	_sound.play(&"recoger")
-	Handover.throw(_entities, Handover.ICONS[&"meat"], body.position, _player.position)
-	_on_gathered(&"meat", Critter.KINDS[body.kind]["meat"])
-
-''',
-            '''		_sound.play(&"golpe")
-		var meat: int = Critter.KINDS[prey.kind]["meat"]
-		prey.hunted(_player.position)
-		_on_gathered(&"meat", meat)
-	else:
-		_hud.deny_catch(&"meat")
-
+            '''	_thought.use_voice(_says, func(key: StringName, word: String) -> void:
+		_hud.spotlight(key, word, _says))
+	# The flowers stand among everything else, sorted by their base; the ground
 '''),
     ],
 }

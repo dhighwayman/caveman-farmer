@@ -1,43 +1,38 @@
-# 28 - El mapa: el mundo dibujado desde el mundo, con relieve, detalle y niebla.
+# 28 - La música: una pieza por clase de sitio, con fundido cruzado.
 CUTS = {
-    "scripts/village.gd": [drop("func whereabouts")],
-    "scripts/villager.gd": [drop("const FRAMES")],
-    "scripts/chart.gd": [gone()],
-    "scripts/minimap.gd": [gone()],
-    "scenes/hud.tscn": [node("Mini"), ext("14_mini")],
-    "scripts/hud.gd": [
-        lines("@onready var _minimap: Minimap = $Mini/Map"),
-        drop("func watch_map", "func map_seen", "func show_minimap"),
-    ],
-    "scripts/house.gd": [drop("func snapshot")],
-    "scripts/thought.gd": [
-        cut('''
-	&"mapa": {"says": "Me estoy alejando mucho. Miraré el mapa {map} para no perderme.",
-		"draws": [preload("res://assets/ui/icon_map.png")]},'''),
-    ],
-    "scripts/map_screen.gd": [gone()],
-    "scenes/map_screen.tscn": [gone()],
-    "scenes/main.tscn": [node("MapScreen"), ext("11_map")],
+    "scripts/jukebox.gd": [gone()],
+    "scenes/main.tscn": [node("Jukebox"), ext("12_jukebox")],
     "scripts/main.gd": [
-        drop("var _map", "var _seen_map", "func _look_around", "func _snapshots", "const FAR"),
-        regex(r"\t# The corner map asks.*?_tracked_mission\(_missions\(\)\)\)\n", "", 1),
-        lines("	_hud.show_minimap(false)", "	_hud.show_minimap(true)"),
-        cut('''	# The first time he is a long way from home, the map.
-	if Vector2(cell - World.START).length() > FAR and _thought.think(&"mapa"):
-		return
+        drop("var _jukebox", "var _zone"),
+        cut('''	# The place's music starts under the painting, not after it: the jukebox
+	# plays through a pause, and the zone check that would start it waits for
+	# the game. Asking again then for the same piece changes nothing.
+	_jukebox.play(World.ZONES[World.zone_at(_player_cell())]["music"])
 '''),
-        cut('''	if cell != _cell:
-		_look_around(cell)
-'''),
-        cut('''	if event.is_action_pressed("map") and not _indoors:
-		# Everything the map shows belongs to this file, so it is handed over
-		# rather than looked up: the screen keeps nothing between openings.
-		_map.open(_player_cell(), _snapshots(), _fires.keys(), _decks.keys(),
-			_village.whereabouts(), _seen_map, _tracked_mission(_missions()))
-		get_viewport().set_input_as_handled()
-		return
+        cut('''	var zone := World.zone_at(cell)
+	# Somewhere too small to be a place - a brook - is the place either side.
+	if World.ZONES[zone].get("quiet", false) and _zone >= 0:
+		zone = _zone
+	if zone != _zone:
+		_zone = zone
+		# Asked rather than remembered, because the jukebox already ignores
+		# being asked for what it is playing.
+		_jukebox.play(World.ZONES[zone]["music"])
 '''),
     ],
     "scripts/world.gd": [
+        regex(r' "music": &"[a-z]+",$', "", 16),
+        cut('''##
+## `music` is which of the four beds plays there. Four for sixteen zones, because
+## sixteen pieces would be a record rather than a game: what a place sounds like
+## is coarser than what it is, and the quarry, the snowline, the badland and the crags
+## are all the same kind of empty.
+'''),
+        cut('''	# A brook: shallow enough to wade, so a line of water across the plain is
+	# not a wall, and `quiet` so that stepping over one does not change the
+	# music - the place is still the place on both sides.''', '''	# A brook: shallow enough to wade, so a line of water across the plain is
+	# not a wall.'''),
+        cut('''
+		"quiet": true,'''),
     ],
 }

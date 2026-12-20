@@ -1,165 +1,186 @@
-# 49 - Roble y obsidiana: dos materiales nuevos, cada uno en el mismo hueco de
-# la bolsa que el suyo (el roble con la madera, la obsidiana con la piedra).
+# 49 - Lino y resina: dos hallazgos que pasan a ser materiales, cada uno en el
+# hueco de la bolsa de otro (la resina con la piedra y la obsidiana, el lino con
+# la hierba).
+
+# 49 - El tejo: el último hallazgo que crece pasa a ser material, en el hueco de
+# la bolsa de la madera, y los maestros que lo pedían como hallazgo lo piden
+# como material.
 
 CUTS = {
     "scripts/bag.gd": [
-        cut('''	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}
+        cut('''	&"resin": "resina", &"flax": "lino", &"yew": "tejo"}''',
+            '''	&"resin": "resina", &"flax": "lino"}'''),
+        cut('''## `carry`: oak and yew with the wood, obsidian and resin with the stone, flax
+## with the herb. Ten logs is an armful whatever tree they came off, and the bag
+## is not a set of ten pockets.
+const SHARES := {&"oak": &"wood", &"yew": &"wood", &"obsidian": &"stone", &"resin": &"stone",
+	&"flax": &"herb"}''',
+            '''## `carry`: oak with the wood, obsidian and resin with the stone, flax with the
+## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
+## set of ten pockets.
+const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}'''),
+        cut('''var carried := {&"wood": 0, &"oak": 0, &"yew": 0, &"stone": 0, &"obsidian": 0,
+	&"resin": 0, &"herb": 0, &"flax": 0, &"fish": 0, &"meat": 0}''',
+            '''var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"resin": 0,
+	&"herb": 0, &"flax": 0, &"fish": 0, &"meat": 0}'''),
+        cut('''	# And obsidian, resin, flax and yew carried as finds are materials now, as
+	# much as fits.
+	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX, Errand.YEW]:''',
+            '''	# And obsidian, resin and flax carried as finds are materials now, as much
+	# as fits.
+	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX]:'''),
+        cut('''	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana",
+	&"resin": "resina", &"flax": "lino"}''',
+            '''	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}'''),
+        cut('''## `carry`: oak with the wood, obsidian and resin with the stone, flax with the
+## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
+## set of ten pockets.
+const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}''',
+            '''## `carry`: oak with the wood, obsidian with the stone. Ten logs is an armful
+## whatever tree they came off, and the bag is not a set of ten pockets.
+const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}'''),
+        cut('''var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"resin": 0,
+	&"herb": 0, &"flax": 0, &"fish": 0, &"meat": 0}''',
+            '''var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"herb": 0,
+	&"fish": 0, &"meat": 0}'''),
+        cut('''	# And obsidian, resin and flax carried as finds are materials now, as much
+	# as fits.
+	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX]:
+		if finds.has(find):
+			add(Errand.KINDS[find]["material"], finds[find])
+			finds.erase(find)
 ''',
-            '''	&"fish": "pescado", &"meat": "carne"}
-'''),
-        drop("const SHARES", "func room", "func load_of", "func sharing"),
-        cut('''## Material -> how many on your back. Always all of them, even at nought,
-## because the HUD shows all of them.
-var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"herb": 0,
-	&"fish": 0, &"meat": 0}''',
-            '''## Material -> how many on your back. Always all five, even at nought, because
-## the HUD shows all five.
-var carried := {&"wood": 0, &"stone": 0, &"herb": 0, &"fish": 0, &"meat": 0}'''),
-        cut('''	return resource != &"" and room(resource) <= 0''',
-            '''	return resource != &"" and carried.get(resource, 0) >= CARRY'''),
-        cut('''	carried[resource] += clampi(amount, 0, room(resource))''',
-            '''	carried[resource] = mini(carried[resource] + amount, CARRY)'''),
-        cut('''	# Games saved before oak and obsidian were materials have none of them: the
-	# saved bag goes over the noughts, not in place of them.
-	for resource: StringName in data["carried"]:
-		carried[resource] = data["carried"][resource]
-''',
-            '''	carried = data["carried"]
-'''),
-        cut('''	# And obsidian carried as a find is the material now, as much as fits.
+            '''	# And obsidian carried as a find is the material now, as much as fits.
 	if finds.has(Errand.OBSIDIAN):
 		add(&"obsidian", finds[Errand.OBSIDIAN])
 		finds.erase(Errand.OBSIDIAN)
-''', ""),
-    ],
-    "scripts/main.gd": [
-        cut('''## The corner's two counts of a material, the bag's and the stores', from the bag.
-## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
-## and after the last of them, how full the part is: "6", then "2 = 8/10".
-func _show_stock(resource: StringName) -> void:
-	var sharing := _bag.sharing(resource)
-	for other: StringName in sharing:
-		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
-		if sharing.size() > 1:
-			bag = str(_bag.carried[other]) if other != sharing[-1] \\
-				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
-		_hud.show_amount(other, bag, _bag.stored.get(other, 0))
-''',
-            '''## The corner's two counts of a material, the bag's and the stores', from the bag.
-func _show_stock(resource: StringName) -> void:
-	_hud.show_amount(resource, _bag.carried[resource], Bag.CARRY,
-		_bag.stored.get(resource, 0))
 '''),
-        cut('''	# The count that says the part is full: the last of those sharing it.
-	_hud.deny_bag(_bag.sharing(resource)[-1])''',
-            '''	_hud.deny_bag(resource)'''),
-        drop("func _have_of"),
-        cut('''		return _have_of(errand["find"]) >= errand["wants"]''',
-            '''		return _bag.finds.get(errand["find"], 0) >= errand["wants"]'''),
-        cut('''	var material: StringName = Errand.KINDS[kind].get("material", &"")
-	if material != &"":
-		_pay({material: many})
-	else:
-		_bag.finds[kind] -= many
-		if _bag.finds[kind] <= 0:
-			_bag.finds.erase(kind)
-''',
-            '''	_bag.finds[kind] -= many
-	if _bag.finds[kind] <= 0:
-		_bag.finds.erase(kind)
-'''),
-        cut('''"have": mini(_have_of(kind), wants)''',
-            '''"have": mini(_bag.finds.get(kind, 0), wants)'''),
-        cut('''else _full(prop.gives()):''', '''else _full(recipe["gives"]):'''),
-    ],
-    "scripts/hud.gd": [
-        lines('	&"oak": $Panel/Box/Bag/Oak/Count,', '	&"obsidian": $Panel/Box/Bag/Obsidian/Count,',
-              '	&"oak": $Panel/Box/Store/Oak/Count,', '	&"obsidian": $Panel/Box/Store/Obsidian/Count,'),
-        cut('''## How much of something is in the bag, as `main.gd` words it, and how much is stored.
-## Each flashes only when it changed, so putting wood in the store lights both.
-func show_amount(resource: StringName, bag: String, stored: int) -> void:
-	if _bag[resource].text != bag:''',
-            '''## How much of something is in the bag, out of `most`, and how much is stored.
-## Each flashes only when it changed, so putting wood in the store lights both.
-func show_amount(resource: StringName, carried: int, most: int, stored: int) -> void:
-	var bag := "%d/%d" % [carried, most]
-	if _bag[resource].text != bag:'''),
-    ],
-    "scripts/craft_menu.gd": [
-        lines('	&"oak": $Center/Panel/Box/Columns/Bag/Counters/Oak/Count,',
-              '	&"obsidian": $Center/Panel/Box/Columns/Bag/Counters/Obsidian/Count,'),
-        cut('''## What you carry of the errands' finds - the yew, resin and flax you
-## gather, and a shell or antlers on your way to whoever asked. Not obsidian,
-## which is a material and counted with them. Under him, three to a row: the
-## bag's column is already the height of the screen.
-func _build_finds() -> void:
-	var finds := {}
-	for kind: int in Errand.KINDS:
-		if not Errand.KINDS[kind].has("material"):
-			finds[kind] = Errand.KINDS[kind]
-	_find_slots = _shelf("Hallazgos", finds, Errand.icons(),''',
-            '''## What you carry of the errands' finds - the yew, resin, flax and obsidian
-## you gather, and a shell or antlers on your way to whoever asked. Under
-## him, three to a row: the bag's column is already the height of the screen.
-func _build_finds() -> void:
-	_find_slots = _shelf("Hallazgos", Errand.KINDS, Errand.icons(),'''),
-    ],
-    "scripts/handover.gd": [
-        lines('	&"oak": preload("res://assets/ui/icon_oak.png"),',
-              '	&"obsidian": preload("res://assets/ui/icon_obsidian.png"),'),
-    ],
-    "scripts/house.gd": [
-        cut('''"stores": [&"wood", &"oak"]},''', '''"stores": [&"wood"]},'''),
-        cut('''"stores": [&"stone", &"obsidian"]},''', '''"stores": [&"stone"]},'''),
-    ],
-    "scripts/harvestable.gd": [
-        cut('''## grows back), and an outcrop of obsidian worn away. The first three hand over
-## their find (`find`) instead of a material, a little at a time; obsidian is a
-## material, like the stone it shares the bag with (`Bag.SHARES`).''',
-            '''## grows back), and an outcrop of obsidian worn away. Each hands over its find
-## (`find`) instead of a material, a little at a time.'''),
-        cut('''		"gives": &"obsidian", "amount": 1, "becomes": GONE, "after": 0.0,''',
-            '''		"gives": &"", "find": Errand.OBSIDIAN, "amount": 1, "becomes": GONE, "after": 0.0,'''),
-        cut('''## `gives`, on a row, is what it hands over instead of its kind's `gives`: the
-## oak is a broadleaf to fell, but it is oak that comes off it, and off its stump.
-##
-''', ""),
-        cut('''	{"idle": 9, "hit": 9, "fall": 9, "gives": &"oak"},  # oak''',
-            '''	{"idle": 9, "hit": 9, "fall": 9},  # oak'''),
-        cut('''	{"idle": 1, "hit": 0, "fall": 0, "gives": &"oak"},  # oak stump''',
-            '''	{"idle": 1, "hit": 0, "fall": 0},  # oak stump'''),
-        cut('''		gathered.emit(gives(), recipe["amount"] * times)''',
-            '''		gathered.emit(recipe["gives"], recipe["amount"] * times)'''),
-        drop("func gives"),
     ],
     "scripts/errand.gd": [
-        cut('''## master's tool is paid for out of it and then out of the bag. One of them is
+        cut('''## master's tool is paid for out of it and then out of the bag. Four of them
+## are a `material` besides: obsidian and resin go into the bag like stone, flax
+## like herb and yew like wood, so their errands count and hand over the
+## material, not a find.''',
+            '''## master's tool is paid for out of it and then out of the bag. Three of them
+## are a `material` besides: obsidian and resin go into the bag like stone, and
+## flax like herb, so their errands count and hand over the material, not a find.'''),
+        lines('		"material": &"yew",'),
+        cut('''## master's tool is paid for out of it and then out of the bag. Three of them
+## are a `material` besides: obsidian and resin go into the bag like stone, and
+## flax like herb, so their errands count and hand over the material, not a find.''',
+            '''## master's tool is paid for out of it and then out of the bag. One of them is
 ## a `material` besides: obsidian is mined into the bag like stone, so its
-## errand counts and hands over the material, not a find.''',
-            '''## master's tool is paid for out of it and then out of the bag.'''),
-        lines('		"material": &"obsidian",'),
+## errand counts and hands over the material, not a find.'''),
+        lines('		"material": &"flax",', '		"material": &"resin",'),
+    ],
+    "scripts/harvestable.gd": [
+        cut('''## grows back), and an outcrop of obsidian worn away. All four are materials,
+## sharing the bag with the wood, the stone or the herb (`Bag.SHARES`).''',
+            '''## grows back), and an outcrop of obsidian worn away. The yew hands over its
+## find (`find`) instead of a material, a little at a time; the other three are
+## materials, sharing the bag with the stone or the herb (`Bag.SHARES`).'''),
+        cut('''		"gives": &"yew", "amount": 1, "becomes": STUMP,''',
+            '''		"gives": &"", "find": Errand.YEW, "amount": 1, "becomes": STUMP,'''),
+        cut('''## grows back), and an outcrop of obsidian worn away. The yew hands over its
+## find (`find`) instead of a material, a little at a time; the other three are
+## materials, sharing the bag with the stone or the herb (`Bag.SHARES`).''',
+            '''## grows back), and an outcrop of obsidian worn away. The first three hand over
+## their find (`find`) instead of a material, a little at a time; obsidian is a
+## material, like the stone it shares the bag with (`Bag.SHARES`).'''),
+        cut('''		"gives": &"resin", "amount": 1, "becomes": BLED,''',
+            '''		"gives": &"", "find": Errand.RESIN, "amount": 1, "becomes": BLED,'''),
+        cut('''		"gives": &"flax", "amount": 2, "becomes": PICKED_FLAX,''',
+            '''		"gives": &"", "find": Errand.FLAX, "amount": 2, "becomes": PICKED_FLAX,'''),
     ],
     "scripts/toolkit.gd": [
-        cut('''	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4, &"obsidian": 1},
-		"finds": {Errand.YEW: 1},''',
-            '''	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4},
-		"finds": {Errand.OBSIDIAN: 1, Errand.YEW: 1},'''),
-        cut('''	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2, &"obsidian": 1},
+        cut('''	AXE: {"name": "Hacha de obsidiana",
+		"costs": {&"wood": 4, &"stone": 4, &"obsidian": 1, &"yew": 1}, "finds": {},''',
+            '''	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4, &"obsidian": 1},
+		"finds": {Errand.YEW: 1},'''),
+        cut('''	PICK: {"name": "Pico de asta", "costs": {&"wood": 3, &"stone": 5, &"yew": 1},
 		"finds": {Errand.ANTLERS: 1},''',
-            '''	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2},
-		"finds": {Errand.OBSIDIAN: 1, Errand.ANTLERS: 1},'''),
+            '''	PICK: {"name": "Pico de asta", "costs": {&"wood": 3, &"stone": 5},
+		"finds": {Errand.ANTLERS: 1, Errand.YEW: 1},'''),
+        cut('''	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4, &"flax": 1, &"yew": 1},
+		"finds": {},''',
+            '''	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4, &"flax": 1},
+		"finds": {Errand.YEW: 1},'''),
+        cut('''	ROD: {"name": "Caña de lino", "costs": {&"wood": 3, &"herb": 3, &"flax": 1},
+		"finds": {Errand.SHELL: 1},''',
+            '''	ROD: {"name": "Caña de lino", "costs": {&"wood": 3, &"herb": 3},
+		"finds": {Errand.FLAX: 1, Errand.SHELL: 1},'''),
+        cut('''	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4, &"flax": 1},
+		"finds": {Errand.YEW: 1},''',
+            '''	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4},
+		"finds": {Errand.YEW: 1, Errand.FLAX: 1},'''),
+    ],
+    "scripts/handover.gd": [
+        lines('	&"yew": preload("res://assets/ui/icon_yew.png"),'),
+        lines('	&"resin": preload("res://assets/ui/icon_resin.png"),',
+              '	&"flax": preload("res://assets/ui/icon_flax.png"),'),
+    ],
+    "scripts/hud.gd": [
+        lines('	&"yew": $Panel/Box/Bag/Yew/Count,', '	&"yew": $Panel/Box/Store/Yew/Count,'),
+        lines('	&"resin": $Panel/Box/Bag/Resin/Count,', '	&"flax": $Panel/Box/Bag/Flax/Count,',
+              '	&"resin": $Panel/Box/Store/Resin/Count,', '	&"flax": $Panel/Box/Store/Flax/Count,'),
+    ],
+    "scripts/craft_menu.gd": [
+        lines('	&"yew": $Center/Panel/Box/Columns/Bag/Counters/Yew/Count,'),
+        cut('''## What you carry of the errands' finds - a shell or antlers on your way to
+## whoever asked. Not yew, obsidian, resin or flax, which are materials and
+## counted with them. Under him, three to a row: the bag's column is already
+## the height of the screen.''',
+            '''## What you carry of the errands' finds - the yew you fell, and a shell or
+## antlers on your way to whoever asked. Not obsidian, resin or flax, which are
+## materials and counted with them. Under him, three to a row: the bag's column
+## is already the height of the screen.'''),
+        lines('	&"resin": $Center/Panel/Box/Columns/Bag/Counters/Resin/Count,',
+              '	&"flax": $Center/Panel/Box/Columns/Bag/Counters/Flax/Count,'),
+        cut('''## What you carry of the errands' finds - the yew you fell, and a shell or
+## antlers on your way to whoever asked. Not obsidian, resin or flax, which are
+## materials and counted with them. Under him, three to a row: the bag's column
+## is already the height of the screen.''',
+            '''## What you carry of the errands' finds - the yew, resin and flax you
+## gather, and a shell or antlers on your way to whoever asked. Not obsidian,
+## which is a material and counted with them. Under him, three to a row: the
+## bag's column is already the height of the screen.'''),
     ],
     "scripts/bubble.gd": [
-        cut('''&"store", &"fist", &"oak", &"obsidian"]''', '''&"store", &"fist"]'''),
+        cut('''&"flax", &"resin",
+	&"yew"]''', '''&"flax", &"resin"]'''),
+        cut('''&"oak", &"obsidian", &"flax", &"resin"]''', '''&"oak", &"obsidian"]'''),
     ],
     "scenes/hud.tscn": [
-        node("Oak", "Panel/Box/Bag"), node("Obsidian", "Panel/Box/Bag"),
-        node("Oak", "Panel/Box/Store"), node("Obsidian", "Panel/Box/Store"),
-        ext("15_oak"), ext("16_obsidian"),
+        node("Yew", "Panel/Box/Bag"),
+        node("Yew", "Panel/Box/Store"),
+        ext("19_yew"),
+        node("Resin", "Panel/Box/Bag"),
+        node("Flax", "Panel/Box/Bag"),
+        node("Resin", "Panel/Box/Store"),
+        node("Flax", "Panel/Box/Store"),
+        ext("17_resin"),
+        ext("18_flax"),
     ],
     "scenes/craft_menu.tscn": [
-        node("Oak", "Center/Panel/Box/Columns/Bag/Counters"),
-        node("Obsidian", "Center/Panel/Box/Columns/Bag/Counters"),
-        ext("13_oak"), ext("14_obsidian"),
+        node("Yew", "Center/Panel/Box/Columns/Bag/Counters"),
+        ext("17_yew"),
+        cut('''theme_override_constants/v_separation = 3
+columns = 3
+''', '''theme_override_constants/v_separation = 3
+columns = 2
+'''),
+        node("Resin", "Center/Panel/Box/Columns/Bag/Counters"),
+        node("Flax", "Center/Panel/Box/Columns/Bag/Counters"),
+        ext("15_resin"),
+        ext("16_flax"),
+    ],
+    "scripts/bench.gd": [
+        cut('''			# Some are all materials now: no finds, and no " + " after them.
+			var bill := Bag.bill(master["costs"])
+			if not master["finds"].is_empty():
+				bill += " + " + Toolkit.finds_bill(master["finds"])
+''',
+            '''			var bill := "%s + %s" % [Bag.bill(master["costs"]), Toolkit.finds_bill(master["finds"])]
+'''),
     ],
 }

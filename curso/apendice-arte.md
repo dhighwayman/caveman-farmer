@@ -50,7 +50,7 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 \
 `--box 6` recorta la hoja con la caja de los seis primeros andares, para que añadir
 el séptimo no mueva ni un píxel de los anteriores.
 
-El saco que lleva a la espalda (lección 45) es **equipo** de PixelLab
+El saco que lleva a la espalda (lección 44) es **equipo** de PixelLab
 (`character_equipment`): tres sacos con `make_item` en la ranura `back` (medio,
 lleno, flojo) y cinco cosas asomando por la boca en `shoulders` (madera,
 piedra, hierba, pescado, carne), hechas con el saco medio puesto; cada uno
@@ -97,7 +97,7 @@ cambiarían).
 Cada tierra es un *tileset* de PixelLab en el formato de bloques de Godot (12×4
 baldosas de 64 píxeles): una cara pobre y una rica, y todas las formas en que la
 rica puede tocar a la pobre. Así es como el juego dibuja calvas, claros y manchas
-sin repetir nunca el mismo trozo (lección 2).
+sin repetir nunca el mismo trozo (lección 1).
 
 ```
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png
@@ -124,7 +124,7 @@ la fila; `@palabra` coge la animación cuyo nombre contiene esa palabra. El scri
 alinea cada pieza sobre su base y dice el `offset` que hay que poner al
 `Sprite2D` (o la `BASE` si el nodo se dibuja él solo).
 
-Los cuatro hallazgos que crecen (lección 44) son los mismos objetos que ya
+Los cuatro hallazgos que crecen (lección 43) son los mismos objetos que ya
 pintaban los encargos, animados como los árboles y la roca: el tejo con
 `swaying`, `shaking` y `tips`; el pino resinero con `sway` y `shaken`; el
 lino con `swaying`; y la obsidiana con `shakes` y tres estados de desgaste
@@ -153,7 +153,7 @@ Las habitaciones son `create_room` de PixelLab: una pintura de 256×256 con
 paredes, suelo y muebles. Como la pintura no sabe qué se puede atravesar, los pies
 de los muebles se marcan a mano en `Interior.ROOMS`.
 
-Los almacenes se ven vacíos, con un poco o llenos (lección 33). Los dibujos
+Los almacenes se ven vacíos, con un poco o llenos (lección 32). Los dibujos
 vacíos y a medias son el rincón del almacén repintado con
 `inpaint_image_pro_flash`, y `pixellab.py stores` los pone en fila con el
 lleno:
@@ -168,7 +168,7 @@ $P assets/interior/smokehouse.png interior/smokehouse_store.png 56,32,168,48 smo
 $P assets/interior/hut.png interior/cantina_store.png 128,28,72,56 room hut_half hut_full
 ```
 
-Los almacenes que guardan dos cosas tienen un segundo montón (lección 50): un
+Los almacenes que guardan dos cosas tienen un segundo montón (lección 47): un
 trozo de suelo vacío al lado, recortado con algo de margen (96x96) y repintado
 dentro del corte con un poco y con mucho; el vacío es la habitación:
 
@@ -219,7 +219,7 @@ python3 tools/pixellab.py crop art_src/pixellab/ui/sober_buttons.png ui/frame_bu
 python3 tools/pixellab.py crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58
 ```
 
-El bocadillo (lección 60) es otra hoja de `create_ui_asset`: una losa de
+El bocadillo (lección 53) es otra hoja de `create_ui_asset`: una losa de
 arenisca con el borde cincelado y un pico abajo, pedida con el panel como
 referencia de estilo. `balloon` la corta en dos: la losa, con el trozo de borde
 que rompe el pico arreglado (para estirarla sin estirar el pico), y el pico
@@ -243,7 +243,7 @@ Hay dibujos pequeños que es más fácil poner píxel a píxel que pedir y limpi
   hierba, de los iconos).
   Hay que repetirlo después de regenerar cualquiera de los dos.
 - **El mapa**: `godot --headless --script res://tools/draw_map.gd` lo dibuja desde el
-  propio mundo (lección 28). Hay que repetirlo cada vez que cambia la geografía.
+  propio mundo (lección 27). Hay que repetirlo cada vez que cambia la geografía.
 
 Y en el juego, mucho de lo pequeño no es imagen sino código que dibuja: las barras,
 el reloj, los bocadillos, los números de los bocadillos, el brillo del fuego.
@@ -270,7 +270,7 @@ Hay bibliotecas de arte libre con tilesets cenitales listos:
 [Kenney](https://kenney.nl/assets) (dominio público) y
 [OpenGameArt](https://opengameart.org/) son los sitios habituales.
 
-El taller de Ruma son estados del granero (lección 34), y sus obras,
+El taller de Ruma son estados del granero (lección 33), y sus obras,
 `create_map_object` de 48 píxeles con iconos de `create_image_pixen` a 24. El
 taller acabado se salía del lienzo por los lados: `inv_3w` es ese dibujo
 centrado en 192 píxeles con los márgenes repintados por
@@ -292,7 +292,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap
 ```
 
-El oso de Dako (lección 35) es un personaje cuadrúpedo de PixelLab (la
+El oso de Dako (lección 34) es un personaje cuadrúpedo de PixelLab (la
 plantilla del oso, a 64 píxeles), con sus ocho direcciones quieto y la
 animación de andar; la trampa es la quinta obra:
 
@@ -300,7 +300,7 @@ animación de andar; la trampa es la quinta obra:
 python3 tools/pixellab.py art_src/pixellab/bear64 rotations,walk critter_bear.png east south-east south south-west west north-west north north-east
 ```
 
-El mamut de Tarsa (lección 36) es un `create_map_object` de 144×128, el
+El mamut de Tarsa (lección 35) es un `create_map_object` de 144×128, el
 esqueleto entero, y `create_object_state` suyos, uno por hueso: cada uno
 pedido como el siguiente con un hueso menos (sin colmillos, sin cráneo, sin
 las costillas de delante, sin costillas, solo patas y cadera, las cuatro patas,
@@ -313,7 +313,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bon
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone
 ```
 
-La admiración de quien tiene un encargo para ti (lección 55) es un
+La admiración de quien tiene un encargo para ti (lección 50) es un
 `create_image_pixen` de 16×16, «un signo de admiración grueso, ocre, con un
 lado más oscuro y contorno negro»:
 
@@ -321,7 +321,7 @@ lado más oscuro y contorno negro»:
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_beckon.png icon_beckon
 ```
 
-Los iconos de los botones del menú (lección 30) son cuatro `create_image_pixen`
+Los iconos de los botones del menú (lección 29) son cuatro `create_image_pixen`
 de 24×24: dos pedernales echando chispa (nueva partida), un bastón con un hatillo
 (continuar), una tablilla de piedra con signos (instrucciones) y la boca de una
 cueva tapada con una piel (salir):
@@ -330,14 +330,14 @@ cueva tapada con una piel (salir):
 for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done
 ```
 
-Los iconos de las herramientas de maestro (lección 37) son cinco
+Los iconos de las herramientas de maestro (lección 36) son cinco
 `create_image_pixen` de 24×24, uno por herramienta:
 
 ```
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done
 ```
 
-Los sacos de Bruk (lección 62) son dos `create_image_pixen` de 24×24 sin fondo,
+Los sacos de Bruk (lección 55) son dos `create_image_pixen` de 24×24 sin fondo,
 de lado y con contorno negro: «un saco pequeño de lino tejido, atado al cuello
 con un cordel, medio lleno» y «un saco grande de lino abultado, lleno hasta
 arriba, atado con un cordel grueso y con un remiendo de cuero»:
@@ -346,7 +346,7 @@ arriba, atado con un cordel grueso y con un remiendo de cuero»:
 for n in 15 20; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_sack_$n.png icon_sack_$n; done
 ```
 
-El pez que salta (lección 39) es un `create_1_direction_object` de 32 píxeles,
+El pez que salta (lección 38) es un `create_1_direction_object` de 32 píxeles,
 «una trucha plateada de perfil, curvada como saltando fuera del agua», con una
 animación `v3` de ocho fotogramas coleteando en el sitio:
 

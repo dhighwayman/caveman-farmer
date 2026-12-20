@@ -53,7 +53,7 @@ BLOCK = re.compile(
     r'|\*\*Borra `([^`]+)`\*\*\s*$)', re.M | re.S)
 
 ## Lo que el curso construye y tiene que acabar igual que el repositorio. El arte
-## y `project.godot` no: llegan hechos en las lecciones 0 y 1.
+## y `project.godot` no: llegan hechos en la lección 0.
 CHECKED = ("scripts", "scenes", "data")
 
 ## Un miembro de GDScript empieza con una de estas palabras en la columna 0.
@@ -285,12 +285,12 @@ def main():
     upto = int(sys.argv[1]) if len(sys.argv) > 1 else None
     shutil.rmtree(BUILD, ignore_errors=True)
     os.makedirs(BUILD)
-    # Lesson 0 says to copy the art in, and lesson 1 to set everything through
+    # Lesson 0 says to copy the art in and to set everything through
     # the editor, so those two arrive ready-made rather than as blocks.
     shutil.copytree(os.path.join(REPO, "assets"), os.path.join(BUILD, "assets"),
                     ignore=shutil.ignore_patterns("*.import"))
     shutil.copy(os.path.join(REPO, "project.godot"), BUILD)
-    # The Yarn Spinner addon is somebody else's code: lesson 38 copies it in.
+    # The Yarn Spinner addon is somebody else's code: lesson 37 copies it in.
     shutil.copytree(os.path.join(REPO, "addons"), os.path.join(BUILD, "addons"))
 
     ok = True
@@ -304,7 +304,7 @@ def main():
             ok = False
             break
         problems = []
-        # Lessons 0 and 1 set the project up and write no code: nothing to run.
+        # Lesson 0 sets the project up and writes no code: nothing to run.
         if os.path.exists(os.path.join(BUILD, "scenes/main.tscn")):
             set_main_scene()
             subprocess.run(["godot", "--headless", "--path", BUILD, "--import"],

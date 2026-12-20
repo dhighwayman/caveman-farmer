@@ -1,240 +1,159 @@
-# 39 - Peces que saltan: las sombras de los peces bajo cada banco, los saltos
-# con su salpicón, y una pesca con picadas y el pez saliendo del agua en el sedal.
+# 39 - La presa: lo que cazas con la lanza se queda en el suelo, y hay que ir a
+# por ello y recogerlo con la tecla de acción para llevarte su carne.
 
 CUTS = {
-    "scripts/school.gd": [gone()],
-    "scripts/shoals.gd": [
-        cut('''var _reach: Array[Vector2] = []
-## The fish swimming to your float, if a line is out: see `School.draw`.
-var _lure := {}
-
+    "scripts/critter.gd": [
+        cut('''## Struck by a spear thrown from `from`: a flash, a toss up and over away from
+## the blow, a thud onto its side in a puff of dust, and there it lies until you
+## come and pick it up (`taken`) - or, left long enough (`ROTS`), it sinks out
+## of sight on its own. Its cell stays empty for as long as a frightened one's
+## would (`fled`), so the next is not there the moment you look back.
 ''',
-            '''var _reach: Array[Vector2] = []
-
+            '''## Struck by a spear thrown from `from`: a flash, a toss up and over away from
+## the blow, a thud onto its side in a puff of dust, a moment lying there, and it
+## sinks out of sight. Its cell stays empty for as long as a frightened one's
+## would (`fled`), so the next is not there the moment you look back.
 '''),
-        cut('''	_spots.assign(spots)
-	if not _lure.is_empty() and not _spots.has(_lure["at"]):
-		_lure = {}
-	set_process(not _spots.is_empty())
-	queue_redraw()
-
-
-## A line has gone out at the shoal at `at`, and its float will land on it:
-## one of its fish goes over to look.
-func lure(at: Vector2) -> void:
-	_lure = {"at": at, "since": _time, "fled": -1.0}
-
-
-## The hook came up empty: the fish that was at the float bolts.
-func scare() -> void:
-	if not _lure.is_empty():
-		_lure["fled"] = _time
-
+        cut('''## animal deciding to lie down: what says *struck* is the flash and being
+## knocked off its feet, and what says *dead* is the stillness after. It used to
+## sink away by itself a moment later, too, with the meat already in the bag;
+## walking over to it is what makes it something you caught.
+func hunted(from := Vector2.INF) -> void:
 ''',
-            '''	_spots.assign(spots)
-	set_process(not _spots.is_empty())
-	queue_redraw()
-
+            '''## animal deciding to lie down: what says *struck* is the flash and being
+## knocked off its feet, and what says *dead* is the stillness before it goes.
+func hunted(from := Vector2.INF) -> void:
 '''),
-        cut('''		_ring(at + Vector2(0.0, 4.0), Color(RING_TONE, 0.85 * breath))
-	School.draw(self, _spots, _time, _lure)
-	for i in _spots.size():
-''',
-            '''		_ring(at + Vector2(0.0, 4.0), Color(RING_TONE, 0.85 * breath))
-	for i in _spots.size():
-'''),
-    ],
-    "scripts/rod.gd": [
-        cut('''
-## Seconds after the float lands that something down there tries it: each one a
-## dip of the float and a ring on the water. The bite itself is the end of the
-## wait, when `main.gd` says how it went.
-const NIBBLES := [1.3, 1.9, 2.4]
-const NIBBLE := 0.16
-## How long a ring takes to spread and fade, and how wide it gets.
-const RIPPLE := 0.9
-const RIPPLE_SIZE := Vector2(9.0, 4.0)
-const RIPPLE_TONE := Color(0.90, 0.96, 1.0)
-## How long a fish takes to come up the line to his hands, and how high it swings.
-const REEL := 0.4
-const REEL_HIGH := 14.0
-
-var heading := Player.SOUTH
-''',
-            '''
-var heading := Player.SOUTH
-'''),
-        cut('''## 0 with the rod over his shoulder, 1 with it out and the float on the water.
-var cast := 0.0:
-	set(value):
-		cast = value
-		if cast < 1.0:
-			_wet = 0.0
-			_reeled = -1.0
-
-var _time := 0.0
-## How long the float has been on the water.
-var _wet := 0.0
-## How long since the wait ended, or -1 while it has not; and whether there was
-## a fish.
-var _reeled := -1.0
-var _caught := false
+        cut('''	fall.tween_callback(_thud)
+	fall.tween_callback(func() -> void: dead = true)
+	fall.tween_interval(ROTS)
+	fall.tween_callback(taken)
 
 
-## The wait is over: with `caught`, the fish comes up out of the water on the
-## line; without, the float bobs up on a slack line.
-func reel(caught: bool) -> void:
-	_reeled = 0.0
-	_caught = caught
-
-''',
-            '''## 0 with the rod over his shoulder, 1 with it out and the float on the water.
-var cast := 0.0
-
-var _time := 0.0
-
-'''),
-        cut('''		_time += delta
-		if cast >= 1.0:
-			_wet += delta
-		if _reeled >= 0.0:
-			_reeled += delta
-		queue_redraw()
-''',
-            '''		_time += delta
-		queue_redraw()
-'''),
-        cut('''	var aim := back.slerp(out, swing * swing)
-	# A fish on: the rod jerks up and back, bent with the weight, as it comes in.
-	var hooked := _caught and _reeled >= 0.0
-	if hooked:
-		aim = aim.slerp(back, 0.45 * sin(minf(_reeled / REEL, 1.0) * PI * 0.5))
-	var tip := (hand + aim * LENGTH).round()
-''',
-            '''	var aim := back.slerp(out, swing * swing)
-	var tip := (hand + aim * LENGTH).round()
-'''),
-        cut('''		return
-	if hooked:
-		_fish_on(tip, hand + toward * 8.0)
+## Picked up, or left too long: it sinks out of sight and is gone.
+func taken() -> void:
+	if _going:
 		return
-	# The float flies from the tip to the water on a little arc, then bobs; dips
-	# when something tries it, and bobs up high when the wait comes up empty.
-	var flight := clampf((cast - LET_GO) / (1.0 - LET_GO), 0.0, 1.0)
-	var bob := roundf(sin(_time * 3.0)) if flight >= 1.0 else 0.0
-	var dip := 0.0
-	for at: float in NIBBLES:
-		if _wet >= at and _wet < at + NIBBLE:
-			dip = 2.0
-	if _reeled >= 0.0:
-		dip = -2.0 * maxf(0.0, 1.0 - _reeled * 3.0)
-	var lands := target + Vector2(0.0, bob + dip)
-	var float_at := tip.lerp(lands, flight) + Vector2(0.0, -10.0 * sin(flight * PI))
-	if flight >= 1.0:
-		for at: float in [0.0] + NIBBLES:
-			_ripple(target, _wet - at)
-	_line(tip, float_at, SAG * flight * (2.0 if _reeled >= 0.0 else 1.0))
-	draw_rect(Rect2(float_at.round() + Vector2(-1, -2), Vector2(3, 2)), FLOAT_TOP)
-	draw_rect(Rect2(float_at.round() + Vector2(-1, 0), Vector2(3, 1)), FLOAT_BOTTOM)
-
-
-## The fish on the end of a tight line: up out of the water on an arc to `to`,
-## by his hands, wriggling all the way.
-func _fish_on(tip: Vector2, to: Vector2) -> void:
-	var part := minf(_reeled / REEL, 1.0)
-	var at := target.lerp(to, part) + Vector2(0.0, -REEL_HIGH * sin(part * PI))
-	_ripple(target, _reeled)
-	_line(tip, at, 0.0)
-	# Hung by the mouth, which is at the top of the picture.
-	School.draw_fish(self, at.round() + Vector2(0.0, 22.0), int(_time * School.FPS) % School.FRAMES,
-		to.x < target.x)
-
-
-## A ring spreading on the water round `at`, `age` seconds old.
-func _ripple(at: Vector2, age: float) -> void:
-	if age < 0.0 or age >= RIPPLE:
-		return
-	var part := age / RIPPLE
-	var size := RIPPLE_SIZE * (0.3 + 0.7 * part)
-	var points := PackedVector2Array()
-	for i in 17:
-		var a := TAU * i / 16.0
-		points.append((at + Vector2(0.0, 1.0) + Vector2(cos(a) * size.x, sin(a) * size.y)).round())
-	draw_polyline(points, Color(RIPPLE_TONE, 0.7 * (1.0 - part)), 1.0)
-
+	_going = true
+	dead = false
+	var sink := create_tween()
+	sink.tween_property(_sprite, "modulate:a", 0.0, SINK)
+	sink.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
+	await sink.finished
+	queue_free()
 ''',
-            '''		return
-	# The float flies from the tip to the water on a little arc, then bobs.
-	var flight := clampf((cast - LET_GO) / (1.0 - LET_GO), 0.0, 1.0)
-	var bob := roundf(sin(_time * 3.0)) if flight >= 1.0 else 0.0
-	var lands := target + Vector2(0.0, bob)
-	var float_at := tip.lerp(lands, flight) + Vector2(0.0, -10.0 * sin(flight * PI))
-	_line(tip, float_at, SAG * flight)
-	draw_rect(Rect2(float_at.round() + Vector2(-1, -2), Vector2(3, 2)), FLOAT_TOP)
-	draw_rect(Rect2(float_at.round() + Vector2(-1, 0), Vector2(3, 1)), FLOAT_BOTTOM)
-
-'''),
-    ],
-    "scripts/player.gd": [
-        cut('''## fourth frame, because the first three are him lifting the rod into place, and
-## repeating those would have him put it down and pick it up again; and it holds
-## its last frame after the bite, while the fish comes up on the line. Lying down to
-## sleep is nine frames of *going* to sleep, played once, and then the last one,
-''',
-            '''## fourth frame, because the first three are him lifting the rod into place, and
-## repeating those would have him put it down and pick it up again. Lying down to
-## sleep is nine frames of *going* to sleep, played once, and then the last one,
-'''),
-        cut('''		"lands": FRAMES, "then": -1},
-	WAIT: {"fps": 6.0, "from": 3, "loops": 3, "holds": 4,
-		"lands": FRAMES, "then": -1},
-''',
-            '''		"lands": FRAMES, "then": -1},
-	WAIT: {"fps": 6.0, "from": 3, "loops": 2, "holds": NO_HOLD,
-		"lands": FRAMES, "then": -1},
+            '''	fall.tween_callback(_thud)
+	fall.tween_interval(LIE)
+	fall.tween_property(_sprite, "modulate:a", 0.0, SINK)
+	fall.parallel().tween_property(_sprite, "position:y", 3.0, SINK)
+	await fall.finished
+	queue_free()
 '''),
         cut('''
-## How the wait for a bite ended, told when it does (`action_hit`): a fish on
-## the line comes up out of the water on it, an empty hook just goes slack. The
-## wait `holds` its last frame for as long as that takes to see.
-func reel(caught: bool) -> void:
-	_rod.reel(caught)
+## Down and lying there, waiting to be picked up.
+var dead := false
+var _going := false
 
-
-## How long a cast takes, from the key to the float on the water.
-static func cast_time() -> float:
-	return float(FRAMES) / ACTIONS[CAST]["fps"]
-
-
-## How far round from straight ahead something can be and still count as in
+## How it goes down: how long the flash takes to fade, how far it is knocked and
+## how high it is tossed, how long that takes, how long it lies before it goes
+## by itself (a few minutes: long enough to walk to, short enough that the
+## world is not strewn with them) and how long it takes to sink away; and the
+## dust it raises landing.
+const STRUCK := 0.25
 ''',
             '''
-## How far round from straight ahead something can be and still count as in
+## How it goes down: how long the flash takes to fade, how far it is knocked and
+## how high it is tossed, how long that takes, how long it lies still and how
+## long it takes to sink away; and the dust it raises landing.
+const STRUCK := 0.25
+'''),
+        cut('''const TUMBLE := 0.32
+const ROTS := 180.0
+const SINK := 0.6
+''',
+            '''const TUMBLE := 0.32
+const LIE := 0.9
+const SINK := 0.6
 '''),
     ],
     "scripts/main.gd": [
-        cut('''	_sound.play(&"lanzar")
-	# One of the shoal's fish comes over to the float once it is down.
-	_shoals.lure(Grid.cell_to_world(shoal))
+        cut('''var _bones := {}  # Vector2i -> Sprite2D
+## The animals you have speared and not yet picked up, lying where they fell.
+## Not saved: they go of themselves before long anyway (`Critter.ROTS`).
+var _carcasses: Array[Critter] = []
+## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
+''',
+            '''var _bones := {}  # Vector2i -> Sprite2D
+## The blocks of the map you have seen, one byte each (`Chart.FOG`); saved.
+'''),
+        cut('''		return ["Poner huesos", _give_bones]
+	var body := _carcass_at_hand()
+	if body:
+		return ["Recoger carne", _pick_meat.bind(body)]
+	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
+''',
+            '''		return ["Poner huesos", _give_bones]
+	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
+'''),
+        cut('''## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
+## with every throw, landed or not. A hit leaves the animal lying where it fell
+## (`_carcasses`), for you to go and pick up (`_pick_meat`), and a miss only
+## flashes the meat counter: the animal was already watching you, and runs or
+''',
+            '''## spear flies to where it was (`Handover`, the same arc a gift takes). It wears
+## with every throw, landed or not. A hit gives its meat - asked of the bag
+## before anything is spent, like every other gathering - and a miss only
+## flashes the meat counter: the animal was already watching you, and runs or
+'''),
+        cut('''func _hunt(prey: Critter) -> void:
+	if not _has_energy(THROW_ENERGY):
+		return
+''',
+            '''func _hunt(prey: Critter) -> void:
+	if _full(&"meat") or not _has_energy(THROW_ENERGY):
+		return
+'''),
+        cut('''		_sound.play(&"golpe")
+		prey.hunted(_player.position)
+		_carcasses.append(prey)
+	else:
+		_hud.deny_catch(&"meat")
+
+
+## The animal you felled that is lying nearest, within reach, or nobody. The
+## ones gone of themselves (`Critter.ROTS`) are let go of here.
+func _carcass_at_hand() -> Critter:
+	_carcasses.assign(_carcasses.filter(is_instance_valid))
+	for body: Critter in _carcasses:
+		if body.dead and body.position.distance_to(_player.position) < Errand.REACH:
+			return body
+	return null
+
+
+## Picks up what you hunted: he bends for it, it goes, and its meat flies up into
+## his hands - asked of the bag first, like everything else you gather, so a full
+## bag of meat leaves it lying there for when you have room.
+func _pick_meat(body: Critter) -> void:
+	_player.face(body.position - _player.position)
+	if _full(&"meat") or not _player.act(Player.PICK):
+		return
+	await _player.action_hit
+	if not is_instance_valid(body) or not body.dead:
+		return
+	_carcasses.erase(body)
+	body.taken()
+	_sound.play(&"recoger")
+	Handover.throw(_entities, Handover.ICONS[&"meat"], body.position, _player.position)
+	_on_gathered(&"meat", Critter.KINDS[body.kind]["meat"])
 
 ''',
-            '''	_sound.play(&"lanzar")
+            '''		_sound.play(&"golpe")
+		var meat: int = Critter.KINDS[prey.kind]["meat"]
+		prey.hunted(_player.position)
+		_on_gathered(&"meat", meat)
+	else:
+		_hud.deny_catch(&"meat")
 
-'''),
-        cut('''		_sound.play(&"pica")
-		_player.reel(true)
-		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1)
-''',
-            '''		_sound.play(&"pica")
-		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1)
-'''),
-        cut('''	else:
-		_player.reel(false)
-		_shoals.scare()
-		_hud.deny_catch()
-''',
-            '''	else:
-		_hud.deny_catch()
 '''),
     ],
 }

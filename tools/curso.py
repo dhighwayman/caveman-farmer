@@ -469,7 +469,7 @@ def build(files, root):
     shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(root, "assets"),
                     ignore=shutil.ignore_patterns("*.import"))
     shutil.copy(os.path.join(ROOT, "project.godot"), root)
-    # Third-party, never typed: copied in like the art (lesson 38 says how).
+    # Third-party, never typed: copied in like the art (lesson 37 says how).
     shutil.copytree(os.path.join(ROOT, "addons"), os.path.join(root, "addons"))
     for path, text in files.items():
         target = os.path.join(root, path)

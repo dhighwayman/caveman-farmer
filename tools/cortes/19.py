@@ -1,154 +1,206 @@
-# 19 - Hablar con dibujos: el que tienes delante se ilumina, la tecla de
-# acción le habla, y contesta con un bocadillo de pictogramas.
+# 19 - Herramientas y el primer maestro: la tabla de las herramientas, la barra
+# rápida, lo que lleva en las manos al andar, cuánto ahorra la buena y cómo se
+# gasta, el inventario, y Urko, que viene a buscarte y te enseña el hacha.
 CUTS = {
+    "data/rutinas/urko.txt": [gone()],
+    "data/lugares.txt": [
+        cut('''
+# Donde trabaja cada uno una vez tiene su casa (ver «trabajar» en
+# data/rutinas/ameka.txt): un sitio con lo suyo a menos de cinco pasos.
+arboleda     95,160     # árboles al norte de la carpintería, para Urko
+'''),
+    ],
     "scripts/folk.gd": [
-        cut(''', "says": [&"rod"],
-		"tells": "Vivo junto a la laguna. Algún día te enseñaré lo que sé del agua."},''', '''},'''),
+        cut('''
+	ELDER: {"name": "Urko", "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
+		"focus": &"herramientas", "roam": 3, "says": [&"wood", &"arrow", &"axe"],
+		"meets": "Soy Urko. He visto tu casa nueva. Con un hacha talarías árboles mucho más rápido, y yo sé hacerlas.",
+		"tells": "Con madera y piedra hago hachas. Si se te rompe la tuya, ven a verme.",
+		"teaches": Toolkit.AXE, "comes": &"casa"},'''),
+        drop("const ELDER", "const COMING", "const ASKING", "const TAUGHT", "func asking"),
         cut('''##
-## `says` is what they tell you when you go up to them and press the action
-## key: a row of pictograms (`Bubble.GLYPHS`) - what they are about, more or
-## less - under `tells`, the same in words.
+## `teaches` is the one column that makes a villager more than scenery: a tool
+## from `Toolkit.KINDS` that this person knows how to make and you do not. Such a
+## person is not about until they come to you (`Village.lessons`, which is
+## also where you can read when), and when you talk to them they draw what the
+## tool is made of. Talk to them again with that in your bag and you hand it
+## over; they make the tool in front of you, and after that you know how.
+##
+## `comes` says when a teacher sets off to find you: `&"casa"`, a little
+## while after your house is finished.
 ''', ""),
-        drop("func telling"),
+        cut(''' `meets` is how they introduce
+## themselves the first time, over the tool they have come to teach.'''),
     ],
     "scripts/village.gd": [
-        drop("const TALK", "func ahead", "const FORGET", "func tend"),
+        drop("const FETCH_NEAR", "const COME_FROM", "const HURRY_PACE", "const HURRY_FPS",
+             "const BESIDE_DOOR", "var lessons", "var due", "var open", "var door",
+             "func state", "func send_home", "func _spot_of", "func _fetch",
+             "func send_for", "func taught", "func _free_near", "func come_to"),
+        cut('''## Every frame you are outdoors. Somebody you said hello to forgets it once you
+## have walked off. A teacher sent for turns up once their time is due - never
+## while you are busy building, and only near your door, because that is where
+## they come to: they walk in and wait beside it for you to speak to them. They
+## used to follow you about until you did, which was a person with nothing
+## better to do than tread on your heels.
+func tend(busy: bool) -> void:
+	for person: Villager in folk.values():
+		if person.met and person.position.distance_to(player.position) > FORGET:
+			person.met = false
+	var here := Grid.world_to_cell(player.position)
+	if busy or Vector2(here - door).length() > FETCH_NEAR:
+		return
+	for who: int in lessons:
+		if lessons[who] == Folk.COMING and not folk.has(who) \\
+				and Time.get_ticks_msec() >= due.get(who, 0):
+			_fetch(who)''', '''## Every frame you are outdoors: somebody you said hello to forgets it once you
+## have walked off, so coming back to them is meeting them again.
+func tend() -> void:
+	for person: Villager in folk.values():
+		if person.met and person.position.distance_to(player.position) > FORGET:
+			person.met = false'''),
+        cut('''	for who: int in Folk.KINDS:
+		# A teacher is nowhere until they have come to you.
+		if Folk.KINDS[who].has("teaches") and state(who) < Folk.ASKING:
+			continue
+		var plan: Dictionary = _spot_of(who, phase)''', '''	for who: int in Folk.KINDS:
+		var plan: Dictionary = Routine.at(who, phase)'''),
+        cut('''	for who: int in folk:
+		if state(who) == Folk.COMING:
+			continue
+		folk[who].follow(_spot_of(who, phase))''', '''	for who: int in folk:
+		folk[who].follow(Routine.at(who, phase))'''),
     ],
-    "scripts/villager.gd": [
-        drop("signal finished_speaking", "var _speech", "func highlight", "func say",
-             "var met", "const GREETING", "const WAVE_HOP", "func greet"),
-        cut('''	_face(Player.SOUTH)
-	_speech = Speech.new()
-	_speech.finished.connect(finished_speaking.emit)
-	add_child(_speech)''', '''	_face(Player.SOUTH)'''),
+    "scripts/toolkit.gd": [gone()],
+    "scripts/bubble.gd": [drop("func draw_glyph")],
+    "scripts/tool_slot.gd": [gone()],
+    "scripts/tool_row.gd": [gone()],
+    "scripts/craft_menu.gd": [gone()],
+    "scenes/craft_menu.tscn": [gone()],
+    "scenes/main.tscn": [node("CraftMenu"), ext("7_craft")],
+    "scenes/hud.tscn": [node("Hotbar"), ext("7_row")],
+    "scripts/hud.gd": [
+        cut('''## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
+## without having to know the HUD's node names: a tool, or `Toolkit.NONE` for
+## the hands.
+signal tool_picked(kind: int)
+'''),
+        drop("var _hotbar", "var _hands", "func show_tools", "func _ready"),
+    ],
+    "scripts/bag.gd": [
+        drop("var tools", "var held", "func helping", "func make", "func wear"),
+    ],
+    "scripts/player.gd": [
+        drop("var holding"),
+        cut('''## Which row of the walk sheet: the block for what is in his hands, then the
+## heading.
+func _walk_row() -> int:
+	return (holding + 1) * HEADINGS + _heading''', '''## Which row of the walk sheet: the heading. The sheet stacks a walk for every
+## tool after this first one, bare-handed (`WALKS`).
+func _walk_row() -> int:
+	return _heading'''),
     ],
     "scripts/main.gd": [
-        drop("func _talk", "var _says"),
-        lines("	_says = Speech.new()", "	_player.add_child(_says)", "	_village.tend()"),
-        cut('''	# What he says out loud the first time.
-	_thought.use_voice(_says)
+        cut('''		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \\
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
 '''),
-        cut('''		# Quiet while he is talking: the two balloons hang in the same place.
-		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)''',
-            "		_room.ask(_room.near_hearth(_player.position), RELIGHT)"),
-        cut('''## Whether the bag has no room for any more of this, and if so, says so: he
-## strains under it, sweat flies, the bag's count flashes, and he says which -
-## the bag, ten of it - over his head, because the strain only says that
-## something is too much, and a full bag of logs is no reason not to pick up a
-## stone.''', '''## Whether the bag has no room for any more of this, and if so, says so: he
-## strains under it, sweat flies, and the bag's count flashes.'''),
-        cut('''	if not _says.busy():
-		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
-			&"bag", Bag.CARRY, resource]])
-'''),
-        cut('''
-# --------------------------------------------------------------------------
-# People
-# --------------------------------------------------------------------------
-'''),
-        cut('''	var prop: Harvestable = _streamer.props.get(_target(cell))
-	var person := _village.ahead(false)
-	if person:
-		aim = person
-	elif prop and prop.workable():''', '''	var prop: Harvestable = _streamer.props.get(_target(cell))
-	if prop and prop.workable():'''),
-        cut('''	var person := _village.ahead(false)
-	if person:
-		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
-'''),
-        cut('''## The action key in a room: whoever works here, if you are facing them, or the
-## hearth: cold, the key lights it; burning, in your own room, you lie down
-## beside it - the same rule as outside, a fire to sleep by.
-func _intent_indoors() -> Array:
-	var person := _village.ahead(true)
-	if person:
-		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
-''', '''## The action key in a room: the hearth. Cold, the key lights it; burning, in
-## your own room, you lie down beside it - the same rule as outside, a fire to
-## sleep by.
-func _intent_indoors() -> Array:
-'''),
-    ],
-    "scripts/key_pad.gd": [gone()],
-    "scripts/thought.gd": [
-        drop("var _voice", "func use_voice", "func _say"),
-        cut('''	var row: Dictionary = HINTS[id]
-	if row.has("says") and _voice:
-		_say(row)
-		return true
-	_queue.append(row)''', '''	_queue.append(HINTS[id])'''),
-    ],
-    "scripts/speech.gd": [
-        drop("const FONT", "const FONT_SIZE", "const INK", "const WRAP", "const LINE",
-             "const UNDER", "const PER_LETTER", "func _reading", "func _words", "func _text_width"),
-        cut("create_timer(_reading(line))", "create_timer(LINGER + line.size() * PER_SIGN)"),
-        cut('''func _draw() -> void:
-	if _signs.is_empty():
+        drop("var _craft", "func _hold", "func _wear", "func _show_tools",
+             "func _refresh_craft", "func _learn"),
+        lines("	_village.open = func(cell: Vector2i) -> bool: return _walkable(cell) and not _blocked(cell)",
+              "	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)",
+              "		_send_for_neighbours()"),
+        drop("const NEIGHBOUR_COMES", "func _send_for_neighbours"),
+        cut("		still.hit(Toolkit.YIELD if helping != Toolkit.NONE else 1)", "		still.hit()"),
+        cut('''	if prop and prop.workable() and Harvestable.KINDS[prop.kind]["action"] == Player.SWING \\
+			and _bag.helping(prop.kind) == Toolkit.NONE:''',
+            '''	if prop and prop.workable() and Harvestable.KINDS[prop.kind]["action"] == Player.SWING:'''),
+        cut("	_village.tend(_building)", "	_village.tend()"),
+        cut('''## The action key on a person: they turn to you, wave, and say their piece, in
+## pictures. A teacher says theirs: what they want, the first time; after that,
+## either what you are still short of or - with it in your bag - nothing, because
+## you hand it over and they get on with it.
+func _talk(person: Villager) -> void:
+	_player.face(person.position - _player.position)
+	person.look_at_cell(_player_cell())
+	# Hello first: nobody has words, so a conversation begins with a raised
+	# hand, and what they have to say comes after it.
+	if person.greet():
+		await get_tree().create_timer(Villager.GREETING).timeout
+		if not is_instance_valid(person):
+			return
+	var who := person.who
+	var row: Dictionary = Folk.KINDS[who]
+	var state := _village.state(who)
+	if not row.has("teaches") or state >= Folk.TAUGHT:
+		person.say([Folk.telling(who)])
 		return
-	var glyph := Bubble.GLYPH
-	var pictures := _signs.filter(func(item: Variant) -> bool: return not item is String)
-	var row := Vector2(-Bubble.GLYPH_GAP, glyph.y if not pictures.is_empty() else 0.0)
-	for item: Variant in pictures:
-		row.x += _width(item) + Bubble.GLYPH_GAP
-	row.x = maxf(row.x, 0.0)
-	var words := _words(_signs)
-	var text := Vector2.ZERO
-	for line in words:
-		text.x = maxf(text.x, ceilf(_text_width(line)))
-	text.y = words.size() * LINE
-	var inner := Vector2(maxf(row.x, text.x), text.y + row.y
-		+ (UNDER if text.y > 0.0 and row.y > 0.0 else 0.0))
-	var box := Rect2(Vector2(-roundf(inner.x * 0.5) - PAD.x,
-		-above - TAIL - inner.y - PAD.y * 2.0), inner + PAD * 2.0)
-	draw_rect(box.grow(1.0), FRAME)
-	draw_rect(box, Bubble.ROCK)
-	# The tail: a little triangle under the middle, pointing at the speaker.
-	var foot := Vector2(0.0, box.end.y)
-	draw_colored_polygon(PackedVector2Array([foot + Vector2(-TAIL, -1.0),
-		foot + Vector2(TAIL, -1.0), foot + Vector2(0.0, TAIL)]), Bubble.ROCK)
-	draw_line(foot + Vector2(-TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	draw_line(foot + Vector2(TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	var top := box.position.y + PAD.y
-	for line in words:
-		var x := roundf(-_text_width(line) * 0.5)
-		draw_string(FONT, Vector2(x, top + FONT.get_ascent(FONT_SIZE)), line,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)
-		top += LINE
-	if text.y > 0.0:
-		top += UNDER
-	var at := Vector2(-roundf(row.x * 0.5), top)
-	for item: Variant in pictures:
-		if item is int:
-			_paint(_count(item), at)
-		elif item is Texture2D:
-			draw_texture(item, at + ((glyph - (item as Texture2D).get_size()) * 0.5).round())
-		else:
-			draw_texture_rect_region(Bubble.SIGNS, Rect2(at, glyph),
-				Rect2(Vector2(Bubble.GLYPHS.find(item) * glyph.x, 0.0), glyph))
-		at.x += _width(item) + Bubble.GLYPH_GAP''', '''func _draw() -> void:
-	if _signs.is_empty():
+	var kind: int = row["teaches"]
+	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
+	if state == Folk.COMING:
+		_village.lessons[who] = Folk.ASKING
+		person.go(Grid.world_to_cell(person.position), 1)
+		person.say(Folk.asking(who))
 		return
-	var glyph := Bubble.GLYPH
-	var row := Vector2(-Bubble.GLYPH_GAP, glyph.y)
-	for item: Variant in _signs:
-		row.x += _width(item) + Bubble.GLYPH_GAP
-	var box := Rect2(Vector2(-roundf(row.x * 0.5) - PAD.x,
-		-above - TAIL - row.y - PAD.y * 2.0), row + PAD * 2.0)
-	draw_rect(box.grow(1.0), FRAME)
-	draw_rect(box, Bubble.ROCK)
-	# The tail: a little triangle under the middle, pointing at the speaker.
-	var foot := Vector2(0.0, box.end.y)
-	draw_colored_polygon(PackedVector2Array([foot + Vector2(-TAIL, -1.0),
-		foot + Vector2(TAIL, -1.0), foot + Vector2(0.0, TAIL)]), Bubble.ROCK)
-	draw_line(foot + Vector2(-TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	draw_line(foot + Vector2(TAIL, 0.0), foot + Vector2(0.0, TAIL), FRAME)
-	var at := box.position + PAD
-	for item: Variant in _signs:
-		if item is int:
-			_paint(_count(item), at)
-		else:
-			draw_texture_rect_region(Bubble.SIGNS, Rect2(at, glyph),
-				Rect2(Vector2(Bubble.GLYPHS.find(item) * glyph.x, 0.0), glyph))
-		at.x += _width(item) + Bubble.GLYPH_GAP'''),
+	if not _bag.can_pay(costs):
+		var missing := _bag.shortfall(costs)
+		_hud.deny_materials(missing)
+		person.say([[Bag.lacking(missing) + "."] + Speech.signs(missing)])
+		return
+	_learn(who, person, kind, costs)''', '''## The action key on a person: they turn to you, wave, and say their piece, in
+## pictures.
+func _talk(person: Villager) -> void:
+	_player.face(person.position - _player.position)
+	person.look_at_cell(_player_cell())
+	# Hello first: nobody has words, so a conversation begins with a raised
+	# hand, and what they have to say comes after it.
+	if person.greet():
+		await get_tree().create_timer(Villager.GREETING).timeout
+		if not is_instance_valid(person):
+			return
+	person.say([Folk.telling(person.who)])'''),
+        lines("	_hud.tool_picked.connect(_hold)", "	_craft.tool_picked.connect(_hold)",
+              "	_show_tools()"),
+        drop("func _unhandled_input"),
+        cut('''##
+## One thing is kept from the old rule. With a hoe, a fire or a rod in your hands,
+## the key means something about the ground you are on, so only what you could
+## not stand in (`Harvestable.reachable`) is reached for from beside it: a bush at
+## your elbow must not win over the furrow you meant to dig.
+'''),
+        lines("	var loose := _bag.held not in [Toolkit.HOE, Toolkit.FIRE, Toolkit.ROD]"),
+        cut('''		if not loose and not Harvestable.reachable(prop.kind):
+			continue
+'''),
+        cut('''	# Priced with whatever is in your hands, and the tool wears the moment the
+	# swing is paid for rather than when it lands - the same instant the energy
+	# goes, so one refusal covers both. The right tool also changes how he goes
+	# about it, so what you are holding is finally something you can see rather
+	# than a number you have to remember.
+	var helping := _bag.helping(prop.kind)
+	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if helping != Toolkit.NONE:
+		cost = maxi(1, roundi(cost * Toolkit.DISCOUNT))
+		action = Toolkit.KINDS[helping]["acts"]
+	if not _has_energy(cost) or not _player.act(action):
+		return
+	_spend(cost)
+	if helping != Toolkit.NONE:
+		_wear(helping)
+''', '''	var cost: int = recipe["energy"]
+	var action: int = recipe["action"]
+	if not _has_energy(cost) or not _player.act(action):
+		return
+	_spend(cost)
+'''),
+        cut('''	site.ask(false)
+	_refresh_craft()
+	_raise(site)''', '''	site.ask(false)
+	_raise(site)'''),
+        cut('''	_site = null
+	_refresh_craft()''', '''	_site = null'''),
     ],
 }
