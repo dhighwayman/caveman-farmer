@@ -10,8 +10,12 @@ extends CanvasLayer
 ## stops the game and asks you something: one more button, shown only there - on
 ## the title screen there is nothing to save. The dialog does not know what a game
 ## is; it asks, and `main.gd`, which owns every piece of state, answers with `say`.
+##
+## The keys are there too, for the same reason: the menu's list of them, opened
+## over the stopped game, so you need not leave it to look one up.
 
 signal save_requested
+signal help_requested
 
 ## Where "yes" goes. Empty closes the game; a scene path leaves for that scene.
 @export_file("*.tscn") var leaves_to := ""
@@ -23,6 +27,7 @@ const ASK_LEAVE := "¿Volver al menú?"
 @onready var _yes: Button = $Center/Panel/Box/Buttons/Yes
 @onready var _no: Button = $Center/Panel/Box/Buttons/No
 @onready var _save: Button = $Center/Panel/Box/Save
+@onready var _help: Button = $Center/Panel/Box/Help
 @onready var _said: Label = $Center/Panel/Box/Said
 
 var _was_focused: Control = null
@@ -35,6 +40,8 @@ func _ready() -> void:
 	_no.pressed.connect(close)
 	_save.visible = not leaves_to.is_empty()
 	_save.pressed.connect(save_requested.emit)
+	_help.visible = not leaves_to.is_empty()
+	_help.pressed.connect(help_requested.emit)
 	_said.visible = false
 
 

@@ -323,6 +323,7 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 			if row.has("site") else Grid.cell_to_world(World.HEARTH)
 	person.position = at
 	person.can_stand = can_stand
+	person.listener = player
 	if walks:
 		person.stepped.connect(footprint.bind(person))
 	entities.add_child(person)

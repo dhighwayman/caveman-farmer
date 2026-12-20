@@ -3,14 +3,13 @@ extends CanvasLayer
 ## Everything drawn over the world: what you have, what you carry, what you have
 ## left in you, where the day is, and what is in your hands.
 ##
-## Two counts of each material, because there are two answers, and they are two
-## rows in the corner, each behind the picture of where it is: the bag
-## (`Bubble.GLYPHS`' `bag`), what is on his back out of how much he can carry,
-## which decides whether he can pick up one more; and the stores (`store`), what
-## is put by in the buildings, a material at a time as its store is built. A
-## price is paid out of both. They used to be the sum of the two in the corner
-## and the bag over the quick bar, which said "you have twelve" and "you have
-## three" about the same logs, and left you to work out where the other nine were.
+## One count of each material in the corner, behind the picture of the bag
+## (`Bubble.GLYPHS`' `bag`): what is on his back out of how much he can carry,
+## which decides whether he can pick up one more. What is put by in the
+## buildings is told where it is - the heap in the room, the inventory - and a
+## price is paid out of both all the same; a second row of numbers in the
+## corner was one more thing to read while walking for something you only
+## need to know at a bench.
 
 ## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
 ## without having to know the HUD's node names: a tool, `Toolkit.NONE` for the
@@ -78,27 +77,11 @@ void fragment() {
 	&"fish": $Panel/Box/Bag/Fish/Count,
 	&"meat": $Panel/Box/Bag/Meat/Count,
 }
-@onready var _stored := {
-	&"wood": $Panel/Box/Store/Wood/Count,
-	&"oak": $Panel/Box/Store/Oak/Count,
-	&"yew": $Panel/Box/Store/Yew/Count,
-	&"stone": $Panel/Box/Store/Stone/Count,
-	&"obsidian": $Panel/Box/Store/Obsidian/Count,
-	&"resin": $Panel/Box/Store/Resin/Count,
-	&"herb": $Panel/Box/Store/Herb/Count,
-	&"flax": $Panel/Box/Store/Flax/Count,
-	&"fish": $Panel/Box/Store/Fish/Count,
-	&"meat": $Panel/Box/Store/Meat/Count,
-}
-@onready var _stores: Control = $Panel/Box/Store
-## Materials with a store built for them (`show_stores`).
-var _open := {}
 ## Material -> how many times its empty counter was put up for a refusal
 ## (`_flash_bag`): only the latest may take it down again.
 var _bared := {}
-@onready var _seed: Label = $Panel/Box/Seed
 @onready var _short: Label = $Panel/Box/Short
-@onready var _energy: EnergyBar = $Panel/Box/Energy
+@onready var _energy: EnergyBar = $Hotbar/Rows/Bar/Energy
 @onready var _dial: Control = $Clock/Box/Dial
 @onready var _day: Label = $Clock/Box/Text/Day
 @onready var _moment: Label = $Clock/Box/Text/Moment
@@ -108,7 +91,6 @@ var _bared := {}
 @onready var _fade: ColorRect = $Fade
 @onready var _do: KeyPad = $Do/Keys
 @onready var _minimap: Minimap = $Mini/Map
-@onready var _box: VBoxContainer = $Panel/Box
 
 ## Handed over by `main.gd` rather than looked up. The HUD is a sibling of the
 ## sound player, and a node that goes hunting through its parent for a cousin is
@@ -134,11 +116,6 @@ var _spot_place := Callable()
 ## The spotlight has gone, however it went: for a lesson in several steps to
 ## take the next.
 signal spot_ended
-## The mission followed, under the energy bar: its title, and what it still
-## wants in a row, icon and count. Built in code, because how many there are is
-## the mission's to say.
-var _mission: VBoxContainer
-var _shown_mission := {}
 
 ## The picture on the action button for each word the key can say
 ## (`main.gd`'s `_intent`): the pictograms people talk in, so the button and the
@@ -160,10 +137,6 @@ func _ready() -> void:
 	for resource: StringName in _bag:
 		_bag[resource].text = ""
 		_bag[resource].get_parent().hide()
-	_mission = VBoxContainer.new()
-	_mission.add_theme_constant_override("separation", 2)
-	_mission.hide()
-	_box.add_child(_mission)
 	_hotbar.tool_picked.connect(tool_picked.emit)
 	_hands.tool_picked.connect(tool_picked.emit)
 	_seedbar.tool_picked.connect(func(_crop: int) -> void: tool_picked.emit(Bag.GRAIN))
@@ -173,35 +146,14 @@ func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
-## How much of something is in the bag, as `main.gd` words it, and how much is stored.
-## Each flashes only when it changed, so putting wood in the store lights both.
-## A counter with nothing to say is hidden - "" in the bag, 0 in a store - so
-## the corner is only as wide as what you have.
-func show_amount(resource: StringName, bag: String, stored: int) -> void:
+## How much of something is in the bag, as `main.gd` words it. It flashes only
+## when it changed. A counter with nothing to say ("") is hidden, so the corner
+## is only as wide as what you carry.
+func show_amount(resource: StringName, bag: String) -> void:
 	if _bag[resource].text != bag:
 		_flash(_bag[resource], GAIN)
 	_bag[resource].text = bag
 	_bag[resource].get_parent().visible = bag != ""
-	if _stored[resource].text != str(stored):
-		_flash(_stored[resource], GAIN)
-	_stored[resource].text = str(stored)
-	_show_kept()
-
-
-## Which materials have a store built for them: only those show in the stores'
-## row, the ones with something in it, and the row only once one has.
-func show_stores(open: Dictionary) -> void:
-	_open = open
-	_show_kept()
-
-
-func _show_kept() -> void:
-	var any := false
-	for resource: StringName in _stored:
-		var shown: bool = _open.has(resource) and _stored[resource].text != "0"
-		_stored[resource].get_parent().visible = shown
-		any = any or shown
-	_stores.visible = any
 
 
 ## The bag is full of this: its count flashes, the same refusal noise as every
@@ -236,10 +188,8 @@ func deny_materials(missing := {}) -> void:
 	for resource in _bag:
 		if missing.has(resource):
 			_flash_bag(resource, SHORT)
-			_flash(_stored[resource], SHORT)
 		elif missing.is_empty():
 			_flash(_bag[resource], SHORT)
-			_flash(_stored[resource], SHORT)
 	if missing.is_empty():
 		return
 	_short.text = Bag.lacking(missing)
@@ -261,30 +211,19 @@ func deny_catch(resource := &"fish") -> void:
 	_flash_bag(resource, MISS)
 
 
-## Which seed you would sow and how much of it you have, said twice on purpose:
-## the seed slot in the quick bar, lit when it is in your hands, and its name in
-## the corner.
-##
-## Two places for one fact, which is usually the thing this codebase avoids - and
-## here it is right, because they answer different questions. The slot answers
-## "which key", and a crop shrunk into a 22 pixel box is a coloured heap you can
-## see but cannot *name*. The line answers "which one is that".
+## Which seed you would sow and how much of it you have: the seed slot in the
+## quick bar, lit when it is in your hands. Its name is the inventory's to say,
+## where it is chosen; a line in the corner saying it again was one more thing
+## to read while walking.
 func show_seeds(seeds: Dictionary, sowing: int, in_hand: bool) -> void:
 	_seedbar.show_seed(sowing, seeds.get(sowing, 0), in_hand)
-	# No seed, no line: the empty slot already says so.
-	_seed.visible = sowing != Crop.NONE
-	if sowing == Crop.NONE:
-		_seed.text = "Sin semillas"
-		return
-	_seed.text = "%s %d" % [Crop.KINDS[sowing]["name"], seeds.get(sowing, 0)]
 
 
-## Nothing in the bag to put in the furrow. The slot flashes as well as the line,
-## because the slot is where you would go to fix it.
+## Nothing in the bag to put in the furrow: the slot flashes, because the slot
+## is where you would go to fix it.
 func deny_seed() -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_seed, SHORT)
 	var tween := create_tween()
 	tween.tween_property(_seedbar, "modulate", Color.WHITE, 0.35) \
 		.from(Color(2.0, 0.6, 0.5))
@@ -321,44 +260,6 @@ func show_tools(tools: Dictionary, held: int, masters := {}) -> void:
 	_hotbar.show_tools(tools, held, masters)
 	_hands.show_tools({Toolkit.NONE: 1}, held)
 
-
-## The mission being followed (`main.gd`'s `_missions` row), or nothing. A
-## count that is enough goes green, like on the missions page.
-func show_mission(mission: Dictionary) -> void:
-	if mission == _shown_mission:
-		return
-	_shown_mission = mission
-	for child in _mission.get_children():
-		child.queue_free()
-	_mission.visible = not mission.is_empty()
-	if mission.is_empty():
-		return
-	var title := Label.new()
-	title.text = mission["title"]
-	title.add_theme_color_override("font_color", Color(1.00, 0.86, 0.55))
-	_mission.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	if mission["needs"].is_empty():
-		var ready := Label.new()
-		ready.text = "Lista para construir"
-		ready.add_theme_color_override("font_color", Color(0.62, 0.86, 0.45))
-		row.add_child(ready)
-	for need: Dictionary in mission["needs"]:
-		var pair := HBoxContainer.new()
-		pair.add_theme_constant_override("separation", 3)
-		var icon := TextureRect.new()
-		icon.texture = need["icon"]
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		pair.add_child(icon)
-		var count := Label.new()
-		count.text = "%d/%d" % [mini(need["have"], need["want"]), need["want"]]
-		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		if need["have"] >= need["want"]:
-			count.add_theme_color_override("font_color", Color(0.62, 0.86, 0.45))
-		pair.add_child(count)
-		row.add_child(pair)
-	_mission.add_child(row)
 
 
 ## Lights up `key`'s button - the action key's only while it says `word` - and

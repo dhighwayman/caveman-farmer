@@ -1875,7 +1875,7 @@ partida cargada sigue la de siempre.
 
 ```gdscript
 var _hearth_due := false
-## The mission followed on the HUD: a building's kind, or -1 for the default
+## The mission followed on the maps: a building's kind, or -1 for the default
 ## (`_tracked_mission`). Not saved: a loaded game follows the default again.
 var _tracking := -1
 
@@ -1894,7 +1894,7 @@ func _refresh_craft() -> void:
 	_hud.show_mission(_tracked_mission(missions))
 
 
-## The mission on the HUD: the one chosen, while it lasts, or else the newest -
+## The mission on the maps: the one chosen, while it lasts, or else the newest -
 ## the building most lately staked out, which is the one just asked for.
 func _tracked_mission(missions: Array) -> Dictionary:
 	for mission: Dictionary in missions:
@@ -1906,7 +1906,7 @@ func _tracked_mission(missions: Array) -> Dictionary:
 ## What he is in the middle of, for the inventory: every building staked out
 ## and not finished, yours first - what it is, the stage it is on, and what that
 ## stage still wants against what you have of it, bag and stores. `id` is the
-## building's kind, and `tracked` whether it is the one on the HUD.
+## building's kind, and `tracked` whether it is the one on the maps.
 func _missions() -> Array:
 	var out := []
 	var stock := _bag.stock()
@@ -1967,7 +1967,7 @@ extends CanvasLayer
 ## of - two tabs, `Mochila` and `Misiones`, switched with the mouse or `Tab`.
 ## What a building still wants it says itself, in a balloon over it, but only
 ## while you are near it; the missions tab is the list you take with you, and
-## the one you follow (`mission_tracked`) goes on the HUD.
+## the one you follow (`mission_tracked`) is marked on the maps.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made
@@ -1976,7 +1976,7 @@ extends CanvasLayer
 ## list is not something to do while the day turns.
 
 signal tool_picked(kind: int)
-## Which mission to follow on the HUD: its `id`.
+## Which mission to follow on the maps: its `id`.
 signal mission_tracked(id: int)
 
 @onready var _counts := {

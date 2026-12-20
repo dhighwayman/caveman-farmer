@@ -102,7 +102,7 @@ const KINDS := {
 		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
 		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
 	FARMER: {"name": "Bruk", "errand": Errand.FLAX, "home": World.VILLAGE[&"granero"] + DOORSTEP,
-		"focus": &"campo", "roam": 5, "teaches": Toolkit.HOE,
+		"focus": &"campo", "roam": 5, "teaches": Toolkit.HOE, "sacks": true,
 		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
 		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
 			"chips": Puff.LEAVES, "carries": &"herb"}},

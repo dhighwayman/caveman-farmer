@@ -13,7 +13,8 @@ extends Node2D
 ## `costs` is what making one takes, `solid` whether it stops you, `verb` what
 ## the action key says beside one (nothing for a fence, which only stands
 ## there), and `row` its picture. A fence has two: across, and running up the
-## screen, chosen by its neighbours (`across`), so a line of them is a line.
+## screen (`across`), chosen by whoever sets it down - turned in the hands with
+## `rotate` or the wheel, and shown where it would go by its shadow (`ghost`).
 
 const FENCE := 0
 const SIGN := 1
@@ -54,6 +55,9 @@ const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
 
 var kind := FENCE
 var cell := Vector2i.ZERO
+## A shadow of one, where the one in your hands would go: drawn, see-through,
+## and stopping nobody.
+var ghost := false
 ## For a fence: whether it runs across the screen (the default) or up it.
 var across := true:
 	set(value):
@@ -92,7 +96,7 @@ func _ready() -> void:
 		Critter.pin(_bear, Critter.BEAR)
 		add_child(_bear)
 		caught = caught
-	if KINDS[kind]["solid"]:
+	if KINDS[kind]["solid"] and not ghost:
 		var body := StaticBody2D.new()
 		body.add_child(Grid.box(FOOT))
 		add_child(body)
@@ -107,6 +111,14 @@ func _process(delta: float) -> void:
 		_bear.frame_coords = Vector2i(0, [Player.SOUTH, Player.SOUTH_WEST,
 			Player.SOUTH_EAST][randi() % 3])
 		Critter.pin(_bear, Critter.BEAR)
+
+
+## A shadow marks the cell it would take, under the work: tinted with the
+## rest of it, green or red, so where it goes reads on any ground.
+func _draw() -> void:
+	if ghost:
+		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - STANDS, Grid.TILE_SIZE),
+			Color(1.0, 1.0, 1.0, 0.45))
 
 
 func _region() -> Rect2:

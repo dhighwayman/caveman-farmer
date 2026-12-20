@@ -50,8 +50,8 @@ const WALLS := [
 ## sawhorse, the chopping stump and the log stack, which is its store. The
 ## stoneyard: the stone table, the water trough, a block to sit on, a boulder
 ## waiting to be split, and the stacked cut blocks, its store. The granary: its
-## jars and sacks of seed by the left wall (the store), baskets, a big pot and a
-## quern. The fishing hut: the baskets of fish (the store), the drying racks, the
+## jars and sacks of seed by the left wall (the store), the herbs and the flax on
+## the floor below them, baskets, a big pot and a quern. The fishing hut: the baskets of fish (the store), the drying racks, the
 ## fire pit, a pot, the nets, a stump and a bucket. The smokehouse: the racks of
 ## meat along the back wall (the store), the tripod, the fire ring, the hides,
 ## the spears and the baskets. The cantina is the hut's picture again, for
@@ -99,11 +99,13 @@ const ROOMS := {
 	House.GRANARY: {"picture": preload("res://assets/interior/granary.png"),
 		"blocks": [Rect2(18, 62, 52, 28), Rect2(16, 132, 54, 40), Rect2(108, 60, 54, 16),
 			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74),
-			Rect2(78, 168, 36, 30)],
+			Rect2(78, 168, 36, 30), Rect2(26, 188, 36, 30)],
 		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36),
 		"piles": {&"herb": {"art": preload("res://assets/interior/granary_herb.png"),
-			"at": Vector2(72, 156)}}},
+			"at": Vector2(72, 156)},
+			&"flax": {"art": preload("res://assets/interior/granary_flax.png"),
+			"at": Vector2(20, 176)}}},
 	House.FISHERY: {"picture": preload("res://assets/interior/fishery.png"),
 		"blocks": [Rect2(16, 110, 32, 84), Rect2(102, 140, 56, 26), Rect2(20, 80, 64, 10),
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),

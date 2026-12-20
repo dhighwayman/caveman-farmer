@@ -148,6 +148,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _sound: Sound = $Sound
 @onready var _quit: CanvasLayer = $QuitDialog
 @onready var _slots: Slots = $Slots
+@onready var _help: CanvasLayer = $Instructions
 ## The name this game is saved under and the slot it was loaded from or last
 ## saved to, so saving again offers both back: empty and `SaveGame.NEW` for a
 ## game that has never been saved.
@@ -223,6 +224,16 @@ var _fires := {}  # Vector2i -> Campfire
 ## What you have set down from Ruma's bench - fences, signs, benches. Few, and
 ## yours, so every one stays a node, like the fires; saved.
 var _placed := {}  # Vector2i -> Work
+## The work in your hands, drawn where it would go (`_show_ghost`), and which
+## way a fence would stand, turned with `rotate` or the wheel.
+var _ghost: Work = null
+var _fence_across := true
+## Whether that is where the pointer is (the mouse moved last) or the cell he
+## faces (a key was pressed last): the shadow follows whichever you are using.
+var _aim_mouse := false
+## A cell clicked too far off to reach with the work in your hands: it goes
+## down there once he has walked beside it (`NOWHERE` for none).
+var _set_at := NOWHERE
 ## Dako's bear hunt (`Bear`): `stage`, `den`, `trail`, and `set`, the clock time
 ## the trap went down. Empty until he asks; saved. The prints, and the bear at
 ## its den while it is free, and the clock time it keeps away until after it
@@ -258,7 +269,7 @@ var _showing: House = null
 ## goes to the village's hearth to show him where a night's sleep is. Not
 ## saved - `cansado` is, and it is what says this has happened.
 var _hearth_due := false
-## The mission followed on the HUD: a building's kind, or -1 for the default
+## The mission followed on the maps: a building's kind, or -1 for the default
 ## (`_tracked_mission`). Not saved: a loaded game follows the default again.
 var _tracking := -1
 ## Villager -> the errand they sent you on (`Errand`): `find` its kind, `cell`
@@ -306,6 +317,7 @@ func _ready() -> void:
 	_tracks = Tracks.new()
 	_ground.add_child(_tracks)
 	_says = Speech.new()
+	_says.hushed_by_escape = false
 	_player.add_child(_says)
 	# What he says out loud the first time, and the key it is about lit up.
 	_thought.use_voice(_says, func(key: StringName, word: String) -> void:
@@ -385,6 +397,7 @@ func _ready() -> void:
 	_show_seeds()
 	_refresh_craft()
 	_quit.save_requested.connect(func() -> void: _slots.open_to_save(_title, _slot))
+	_quit.help_requested.connect(_help.open)
 	_slots.chosen.connect(_save)
 	_slots.retitled.connect(func(slot: int, title: String) -> void:
 		if slot == _slot:
@@ -487,6 +500,14 @@ func _process(_delta: float) -> void:
 	if _crossing:
 		return
 	Cursor.point(_pointer())
+	_show_ghost()
+	# A work clicked down out of reach: set down once he is beside it, or
+	# forgotten if he went elsewhere.
+	if _set_at != NOWHERE and not _player.following() and _free():
+		var at := _set_at
+		_set_at = NOWHERE
+		if _beside(at) and _can_set(at):
+			_set_down(at)
 	if _indoors:
 		if _room.leaving(_player.position):
 			_go_out()
@@ -597,6 +618,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	# over - not even the workshop, which would pause him halfway round.
 	if _building or _handing or _player.listening:
 		return
+	if event is InputEventMouseMotion:
+		_aim_mouse = true
+	elif event is InputEventKey and event.pressed and not event.is_action("rotate"):
+		_aim_mouse = false
+	# A fence in your hands turns, with its key or the wheel.
+	var wheel: bool = event is InputEventMouseButton and event.pressed \
+		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	if (event.is_action_pressed("rotate") or wheel) and _bag.held == Bag.WORK \
+			and _bag.placing == Work.FENCE:
+		_fence_across = not _fence_across
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed \
 			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		_click((make_input_local(event) as InputEventMouseButton).position,
@@ -685,6 +718,12 @@ func _pointer() -> StringName:
 ## had you chopping a tree you only meant to walk past.
 func _click(point: Vector2, acts: bool) -> void:
 	if not _free():
+		return
+	# A work in your hands goes where you click, if it can: walked to first
+	# when it is out of reach.
+	var cell := Grid.world_to_cell(point)
+	if acts and not _indoors and _can_set(cell):
+		_set_from_afar(cell)
 		return
 	if acts:
 		var intent := _intent_at(point)
@@ -1642,10 +1681,11 @@ func _around(reach: int) -> Array:
 ## Seed only takes where the table says it does, which is the plain and the marsh:
 ## the world got fifty times bigger and the farm did not. The rest is things
 ## standing in the way, the house's floor included - a floor is a floor, and
-## nothing grows on it.
+## nothing grows on it. Stubble is not in the way: the hoe digs it under.
 func _sowable(cell: Vector2i) -> bool:
-	if not World.sowable(cell) or _crops.has(cell) or _streamer.props.has(cell) \
-			or _fires.has(cell):
+	var prop: Harvestable = _streamer.props.get(cell)
+	if not World.sowable(cell) or _crops.has(cell) or _fires.has(cell) \
+			or (prop and not Harvestable.ploughed(prop.kind)):
 		return false
 	return not _covered(cell)
 
@@ -1674,7 +1714,11 @@ func _till(cell: Vector2i) -> void:
 
 	await _player.action_hit
 
+	# The stubble may have grown back into a bush while the hoe was up.
+	if not _sowable(cell):
+		return
 	_sound.play(&"sembrar")
+	_plough_under(cell)
 	_ground.till(cell)
 	_tilled[cell] = true
 	# The plough opens the furrows either side too, across the way he faces.
@@ -1684,8 +1728,18 @@ func _till(cell: Vector2i) -> void:
 		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
 			for furrow: Vector2i in [cell + across * side, cell - across * side]:
 				if not _tilled.has(furrow) and _sowable(furrow):
+					_plough_under(furrow)
 					_ground.till(furrow)
 					_tilled[furrow] = true
+
+
+## The stubble on a cell the hoe has just opened goes under the furrow, and does
+## not grow back: `plough` empties it, which writes it down as gone.
+func _plough_under(cell: Vector2i) -> void:
+	var prop: Harvestable = _streamer.props.get(cell)
+	if prop and Harvestable.ploughed(prop.kind):
+		_regrows.erase(cell)
+		prop.plough()
 
 
 ## Drops a seed into the open furrow underfoot. Everything it needs has
@@ -1804,8 +1858,7 @@ func _intent() -> Array:
 	if _fire_near(cell):
 		return ["Dormir", _sleep]
 	# A work in your hands goes down on the cell you face.
-	if _bag.held == Bag.WORK and _bag.works.has(_bag.placing) and _open_ground(ahead) \
-			and (_bag.placing != Work.TRAP or _at_den(ahead)):
+	if _can_set(ahead):
 		return ["Poner %s" % Work.KINDS[_bag.placing]["name"].to_lower(), _set_down.bind(ahead)]
 	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
 	# The hoguera goes in the ground.
@@ -2203,6 +2256,78 @@ func _open_ground(cell: Vector2i) -> bool:
 		return Grid.world_to_cell(person.position) == cell)
 
 
+## Whether the work in your hands can go down on `cell`: open ground, and for
+## the trap, the den.
+func _can_set(cell: Vector2i) -> bool:
+	return _bag.held == Bag.WORK and _bag.works.has(_bag.placing) and _open_ground(cell) \
+		and (_bag.placing != Work.TRAP or _at_den(cell))
+
+
+## Whether `cell` is one of the eight round him: near enough to set a work on.
+func _beside(cell: Vector2i) -> bool:
+	var off := cell - _player_cell()
+	return off != Vector2i.ZERO and absi(off.x) <= 1 and absi(off.y) <= 1
+
+
+## A click with a work in your hands: down there now if it is beside him,
+## otherwise he walks to the nearest open cell beside it and `_process` sets it
+## down when he gets there (`_set_at`).
+func _set_from_afar(cell: Vector2i) -> void:
+	if _beside(cell):
+		_player.halt()
+		_set_down(cell)
+		return
+	var best := NOWHERE
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var spot := cell + Vector2i(dx, dy)
+			if spot == cell or not _walkable(spot) or _blocked(spot):
+				continue
+			if best == NOWHERE or Vector2(spot - _player_cell()).length() \
+					< Vector2(best - _player_cell()).length():
+				best = spot
+	if best == NOWHERE:
+		return
+	_player.follow(_way_to(Grid.cell_to_world(best)))
+	_set_at = cell
+
+
+## Where the work in your hands would go: under the pointer if the mouse moved
+## last, else the cell he faces, which is where the key puts it.
+func _aim_cell() -> Vector2i:
+	if _aim_mouse:
+		return Grid.world_to_cell(get_global_mouse_position())
+	return _player_cell() + _player.facing_step()
+
+
+## How the shadow of the work in your hands is tinted: where it would go down,
+## and where it would not.
+const GHOST_OK := Color(0.55, 1.00, 0.50, 0.75)
+const GHOST_NO := Color(1.00, 0.30, 0.25, 0.75)
+
+
+## The work in your hands, see-through, where it would go: green where it can,
+## red where it cannot, a fence turned the way it would stand.
+func _show_ghost() -> void:
+	if _indoors or _bag.held != Bag.WORK or not _bag.works.has(_bag.placing):
+		if _ghost:
+			_ghost.visible = false
+		return
+	if not _ghost or _ghost.kind != _bag.placing:
+		if _ghost:
+			_ghost.queue_free()
+		_ghost = Work.new()
+		_ghost.kind = _bag.placing
+		_ghost.ghost = true
+		_entities.add_child(_ghost)
+		_stand_in_front()
+	var cell := _aim_cell()
+	_ghost.visible = true
+	_ghost.across = _fence_across or _ghost.kind != Work.FENCE
+	_ghost.position = Grid.cell_to_world(cell) + Work.STANDS
+	_ghost.modulate = GHOST_OK if _can_set(cell) else GHOST_NO
+
+
 ## Sets the work in your hands down on `cell`: the same crouch as a seed or a
 ## fire, and it is out of the bag.
 func _set_down(cell: Vector2i) -> void:
@@ -2214,7 +2339,7 @@ func _set_down(cell: Vector2i) -> void:
 	if not _bag.works.has(kind) or not _open_ground(cell):
 		return
 	_bag.set_down(kind)
-	_place_work(kind, cell)
+	_place_work(kind, cell, _fence_across)
 	if kind == Work.TRAP:
 		_trap_set(cell)
 	_sound.play(&"craftear")
@@ -2222,17 +2347,18 @@ func _set_down(cell: Vector2i) -> void:
 	_refresh_craft()
 
 
-## A work standing on a cell. Shared by setting one down and by loading a game.
-func _place_work(kind: int, cell: Vector2i) -> Work:
+## A work standing on a cell, a fence across or up the screen. Shared by setting
+## one down and by loading a game.
+func _place_work(kind: int, cell: Vector2i, across := true) -> Work:
 	var work := Work.new()
 	work.kind = kind
 	work.cell = cell
+	work.across = across
 	work.position = Grid.cell_to_world(cell) + Work.STANDS
 	_entities.add_child(work)
 	_stand_in_front()
 	_placed[cell] = work
 	_ground.cover([cell])
-	_join_fences(cell)
 	return work
 
 
@@ -2250,24 +2376,8 @@ func _take_down(cell: Vector2i) -> void:
 	chips.position = work.position
 	_entities.add_child(chips)
 	work.queue_free()
-	_join_fences(cell)
 	_sound.play(&"recoger")
 	_refresh_craft()
-
-
-## A fence runs up the screen when it has a fence above or below it and none
-## either side; otherwise across. Asked of it and of its four neighbours,
-## whenever one goes up or comes down.
-func _join_fences(cell: Vector2i) -> void:
-	for at: Vector2i in [cell] + World.SIDES.map(func(side: Vector2i) -> Vector2i: return cell + side):
-		var fence: Work = _placed.get(at)
-		if not fence or fence.kind != Work.FENCE:
-			continue
-		var fenced := func(side: Vector2i) -> bool:
-			var other: Work = _placed.get(at + side)
-			return other != null and other.kind == Work.FENCE
-		fence.across = not ((fenced.call(Vector2i.UP) or fenced.call(Vector2i.DOWN))
-			and not (fenced.call(Vector2i.LEFT) or fenced.call(Vector2i.RIGHT)))
 
 
 ## What a work does: a sign says where you are and which way home is; a bench
@@ -2481,7 +2591,6 @@ func _raise(site: House) -> void:
 	_building = false
 	_site = null
 	_refresh_craft()
-	_show_stores()
 	var who := _owner_of(site)
 	if who >= 0 and site.finished():
 		_housed(who)
@@ -2597,7 +2706,7 @@ func _pay(costs: Dictionary) -> void:
 		_show_stock(resource)
 
 
-## The corner's two counts of a material, the bag's and the stores', from the bag.
+## The corner's count of a material in the bag.
 ## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
 ## and after the last of them, how full the part is: "6", then "2 = 8/10".
 ##
@@ -2613,23 +2722,10 @@ func _show_stock(resource: StringName) -> void:
 		if _bag.carried[other] > 0:
 			bag = str(_bag.carried[other])
 			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
-		_hud.show_amount(other, bag, _bag.stored.get(other, 0))
+				bag = "%d/%d" % [_bag.carried[other], _bag.carry] if held.size() == 1 \
+					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
+		_hud.show_amount(other, bag)
 	_player.carrying = _bag.carried
-	# What is carried is what a mission counts.
-	_hud.show_mission(_tracked_mission(_missions()))
-
-
-## Which materials there is somewhere to store, for the HUD's stores' row: those
-## a finished building `stores`.
-func _show_stores() -> void:
-	var open := {}
-	for building: House in _all:
-		for keeps: StringName in building.row()["stores"]:
-			if building.finished() and _bag.carried.has(keeps):
-				open[keeps] = true
-	_hud.show_stores(open)
 
 
 ## Whether the bag has no room for any more of this, and if so, says so: he
@@ -2644,7 +2740,7 @@ func _full(resource: StringName) -> bool:
 		_sweat()
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
-			&"bag", Bag.CARRY, resource]])
+			&"bag", _bag.carry, resource]])
 	# The count that says the part is full: the last of those sharing it that
 	# he carries, the one showing the part's load - not one at nought, which
 	# the HUD does not show.
@@ -2657,13 +2753,13 @@ func _full(resource: StringName) -> bool:
 ## The same refusal for one of the errands' finds, kept by kind in
 ## `Bag.finds` rather than as a material.
 func _full_of_find(find: int) -> bool:
-	if _bag.finds.get(find, 0) < Bag.CARRY:
+	if _bag.finds.get(find, 0) < _bag.carry:
 		return false
 	if _player.act(Player.STRAIN):
 		_sweat()
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Errand.KINDS[find]["name"],
-			&"bag", Bag.CARRY, Errand.icon(find)]])
+			&"bag", _bag.carry, Errand.icon(find)]])
 	return true
 
 
@@ -2804,6 +2900,9 @@ func _on_craft_requested(kind: int) -> void:
 	if _maker >= 0 and Folk.KINDS[_maker].has("cooks"):
 		_cook(kind)
 		return
+	if kind >= Bag.SACK_ROW:
+		_make_sack(kind - Bag.SACK_ROW)
+		return
 	if kind >= Toolkit.MASTER_ROW:
 		_make_master(kind - Toolkit.MASTER_ROW)
 		return
@@ -2884,6 +2983,25 @@ func _make_master(kind: int) -> void:
 	_says.say([[master["does"], master["icon"]]])
 
 
+## Buys Bruk's next sack (`Bag.SACKS`): only the next one, only from him, and
+## only if you can pay. Every count of the bag says the new size at once.
+func _make_sack(sack: int) -> void:
+	if _maker < 0 or not Folk.KINDS[_maker].get("sacks", false) or sack != _bag.sacks \
+			or sack >= Bag.SACKS.size() or not _bag.can_pay(Bag.SACKS[sack]["costs"]):
+		return
+	var row: Dictionary = Bag.SACKS[sack]
+	_pay(row["costs"])
+	_bag.sacks += 1
+	for resource: StringName in _bag.carried:
+		_show_stock(resource)
+	_refresh_craft()
+	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
+	_bench.close()
+	if maker:
+		await _exchange(maker, row["costs"], row["icon"])
+	_says.say([[row["does"], row["icon"]]])
+
+
 ## A work picked off the inventory's shelf: in your hands, to set down.
 func _take_up(kind: int) -> void:
 	_bag.held = Bag.WORK
@@ -2922,10 +3040,9 @@ func _refresh_craft() -> void:
 		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
 		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds,
 		_bag.stored)
-	_hud.show_mission(_tracked_mission(missions))
 
 
-## The mission on the HUD: the one chosen, while it lasts, or else the newest -
+## The mission on the maps: the one chosen, while it lasts, or else the newest -
 ## the building most lately staked out, which is the one just asked for.
 func _tracked_mission(missions: Array) -> Dictionary:
 	for mission: Dictionary in missions:
@@ -2937,7 +3054,7 @@ func _tracked_mission(missions: Array) -> Dictionary:
 ## What he is in the middle of, for the inventory: every building staked out
 ## and not finished, yours first - what it is, the stage it is on, and what that
 ## stage still wants against what you have of it, bag and stores. `id` is the
-## building's kind, and `tracked` whether it is the one on the HUD.
+## building's kind, and `tracked` whether it is the one on the maps.
 func _missions() -> Array:
 	var out := []
 	var stock := _bag.stock()
@@ -3002,7 +3119,7 @@ func _missions() -> Array:
 func _open_bench(who: int) -> void:
 	_maker = who
 	_bench.open(who, _bag.stock(), _bag.tools, _bag.all_harvest(), _offered_works(),
-		_bag.all_finds(), _bag.masters)
+		_bag.all_finds(), _bag.masters, _bag.sacks)
 
 
 ## A new day only turns the counter: energy comes back from sleeping, and where
@@ -3174,7 +3291,7 @@ func _bear_home(person: Villager) -> void:
 		_placed.erase(_bear["den"])
 		trap.queue_free()
 	_show_bear()
-	var room: int = Bag.CARRY - _bag.carried.get(&"meat", 0)
+	var room: int = _bag.carry - _bag.carried.get(&"meat", 0)
 	_bag.add(&"meat", Bear.MEAT)
 	if Bear.MEAT > room:
 		_bag.stored[&"meat"] = _bag.stored.get(&"meat", 0) + Bear.MEAT - room
@@ -3386,7 +3503,7 @@ func _save(slot: int, title: String) -> void:
 		"bear": _bear,
 		"statue": _statue,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
-			out[cell] = _placed[cell].kind
+			out[cell] = [_placed[cell].kind, _placed[cell].across]
 			return out, {}),
 	})
 	if not SaveGame.write(slot, data, title):
@@ -3449,8 +3566,14 @@ func _load(data: Dictionary) -> void:
 		_place_bridge(laid[0], laid[1])
 	# Games saved before Ruma's workshop have nothing of his set down.
 	var placed: Dictionary = data.get("placed", {})
+	# A work is `[kind, across]`; games saved before fences were turned by hand
+	# kept only the kind.
 	for cell: Vector2i in placed:
-		_place_work(placed[cell], cell)
+		var work: Variant = placed[cell]
+		if work is Array:
+			_place_work(work[0], cell, work[1])
+		else:
+			_place_work(work, cell)
 	# Games saved before Dako's bear have never heard of it.
 	_bear = data.get("bear", {})
 	_show_bear()
@@ -3480,7 +3603,6 @@ func _load(data: Dictionary) -> void:
 
 	for resource in _bag.carried:
 		_show_stock(resource)
-	_show_stores()
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_stand_in_front()

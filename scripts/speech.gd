@@ -26,9 +26,11 @@ extends Node2D
 ## something longer than one idea stays a balloon and not a page.
 ##
 ## The words are written in a letter at a time (`TYPE`), the pictures arriving
-## once they are all there, and from `SKIP_AFTER` later any key or click puts
-## the line away - the next one, or the balloon - rather than waiting out its
-## reading time, which is still how long it stays if nobody presses anything.
+## once they are all there; a key or click while they are being written writes
+## them all at once, and once they are, any key or click puts the line away -
+## the next one, or the balloon - rather than waiting out its reading time,
+## which is still how long it stays if nobody presses anything. Esc dissolves
+## the balloon there and then (`hush`).
 
 signal finished
 ## A line said has had its time, or been put away by a key.
@@ -72,9 +74,10 @@ const WRAP := 180.0
 const LINE := 11.0
 const UNDER := 5.0
 const PER_LETTER := 0.06
-## Writing the words in, a letter every `TYPE` seconds; a key puts the line away
-## only `SKIP_AFTER` after the last one, so a key pressed for something else as
-## it arrives does not throw away a line nobody has read.
+## Writing the words in, a letter every `TYPE` seconds; left to itself, a key
+## puts the line away only `SKIP_AFTER` after the last one, so a key pressed for
+## something else as it arrives does not throw away a line nobody has read - it
+## only writes it in whole.
 const TYPE := 0.03
 const SKIP_AFTER := 1.0
 
@@ -124,6 +127,11 @@ var _skippable := false
 ## The action key a spotlit line is about passes through to do it: pressing it
 ## is the point of the line, not a way to put it away.
 var lets_through := &""
+## Whether Esc dissolves what is being said. Off for the thought's voice, whose
+## Esc `Thought` answers, spotlight and all; and never for a held line, which
+## is a building asking for as long as you stand there.
+var hushed_by_escape := true
+var _holding := false
 ## Where the balloon was last drawn, in its own coordinates; see `on_screen`.
 var _box := Rect2()
 
@@ -162,6 +170,7 @@ static func signs(amounts: Dictionary) -> Array:
 ## off whatever was being said: the latest is the one that matters.
 func say(lines: Array) -> void:
 	_run += 1
+	_holding = false
 	var run := _run
 	for line: Array in lines:
 		_signs = line
@@ -190,6 +199,7 @@ func say(lines: Array) -> void:
 ## smaller.
 func hold(line: Array) -> void:
 	_run += 1
+	_holding = true
 	_stop_typing()
 	_signs = line
 	queue_redraw()
@@ -224,18 +234,39 @@ func hush() -> void:
 		finished.emit()
 
 
-## Any key or click, once the line is written and has been up `SKIP_AFTER`,
-## puts it away and is used up doing so - except Esc, which `Thought` answers,
-## and the key a spotlit line is about. Unhandled, so a screen over the game or
-## a button pressed hears it first.
+## Esc dissolves what is being said. Heard before anything else, in `_input`:
+## the quit dialog is further down the tree and would hear it first otherwise.
+## Only in play - a paused tree has a screen over it, and its Esc is that
+## screen's.
+func _input(event: InputEvent) -> void:
+	if not hushed_by_escape or _signs.is_empty() or _holding or get_tree().paused:
+		return
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		hush()
+
+
+## Any key or click while the words are being written writes them in whole;
+## once they are written, and have been up `SKIP_AFTER` or were written in by a
+## key, it puts the line away. Either way it is used up - except Esc (above, or
+## `Thought`'s) and the key a spotlit line is about, which does its job.
+## Unhandled, so a screen over the game or a button pressed hears it first.
 func _unhandled_input(event: InputEvent) -> void:
-	if not _skippable or _signs.is_empty() or event.is_echo() or not event.is_pressed():
+	if _signs.is_empty() or _holding or event.is_echo() or not event.is_pressed():
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 		return
 	if event.is_action("ui_cancel"):
 		return
 	if lets_through != &"" and event.is_action(lets_through):
+		return
+	if _letters < _letter_count(_signs):
+		get_viewport().set_input_as_handled()
+		_stop_typing()
+		_skippable = true
+		queue_redraw()
+		return
+	if not _skippable:
 		return
 	_skippable = false
 	get_viewport().set_input_as_handled()

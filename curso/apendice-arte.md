@@ -126,7 +126,7 @@ alinea cada pieza sobre su base y dice el `offset` que hay que poner al
 
 Los cuatro hallazgos que crecen (lección 44) son los mismos objetos que ya
 pintaban los encargos, animados como los árboles y la roca: el tejo con
-`swaying`, `shaking` y `tips`; el pino resinero con `swaying` y `shaking`; el
+`swaying`, `shaking` y `tips`; el pino resinero con `sway` y `shaken`; el
 lino con `swaying`; y la obsidiana con `shakes` y tres estados de desgaste
 (`create_object_state`: «agrietada», «partida», «un montón de esquirlas»). Son
 cuatro filas más al final de `props.png`, así que las once de antes salen
@@ -134,9 +134,16 @@ idénticas:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects props.png ... \
-    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@swaying+tree_resin@shaking" \
+    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@sway+tree_resin@shaken" \
     "flax@swaying" "obsidian+obsidian@shakes&obsidian_worn_1&obsidian_worn_2&obsidian_worn_3"
 ```
+
+El primer pino resinero tenía la resina en gotas claras y brillantes, y al
+animarlo PixelLab las hacía parpadear y saltar como chispas: parecía que el
+árbol ardía. El de ahora es un estado del mismo objeto (`create_object_state`:
+«vetas largas de resina ámbar, opacas, sin brillos ni gotas sueltas») animado
+de nuevo; las animaciones se llaman `sway` y `shaken` porque así las cortó
+PixelLab. El antiguo queda en `tree_resin_glowing`, como historia.
 
 La valla, el cartel y el banco de Ruma se pidieron otra vez en un lienzo de
 48 px, con cuerdas y sombreado como el resto. Un primer intento a 64 px
@@ -171,6 +178,7 @@ $P assets/interior/carpentry.png interior/carpentry_yew.png 140,128,56,56 room c
 $P assets/interior/stoneyard.png interior/stoneyard_obsidian.png 132,60,44,48 room stoneyard_obsidian_half stoneyard_obsidian_full
 $P assets/interior/stoneyard.png interior/stoneyard_resin.png 48,176,44,48 room stoneyard_resin_half stoneyard_resin_full
 $P assets/interior/granary.png interior/granary_herb.png 72,156,48,48 room granary_herb_half granary_herb_full
+$P assets/interior/granary.png interior/granary_flax.png 20,176,48,48 room granary_flax_half granary_flax_full
 ```
 
 Los pictogramas de los bocadillos son objetos pedidos con dos pictogramas ya hechos
@@ -267,9 +275,16 @@ El taller de Ruma son estados del granero (lección 34), y sus obras,
 taller acabado se salía del lienzo por los lados: `inv_3w` es ese dibujo
 centrado en 192 píxeles con los márgenes repintados por
 `inpaint_image_pro_flash` (el cartel y la barandilla). Con la cantería acabada
-se hizo lo mismo (`cant_6w`, a 224 con los aleros), pero los aleros repintados y
-el cobertizo que salió a un lado quedaban mal, y se volvió al dibujo del lienzo,
-`cant_6`, cortado por los lados como las etapas de antes:
+se hizo lo mismo (`cant_6w`, a 224). El primer intento dejaba los aleros
+deshilachados y el cobertizo cortado; el que vale pide en la descripción lo que
+falta, «el alero acaba limpio en una tabla, con un poste de esquina sobre el
+muro de piedra; el cobertizo de la derecha sigue y acaba en su propio poste», y
+repinta solo 36 píxeles a cada lado (los 4 del borde cortado incluidos):
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"
+```
+
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"
@@ -320,6 +335,15 @@ Los iconos de las herramientas de maestro (lección 37) son cinco
 
 ```
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done
+```
+
+Los sacos de Bruk (lección 62) son dos `create_image_pixen` de 24×24 sin fondo,
+de lado y con contorno negro: «un saco pequeño de lino tejido, atado al cuello
+con un cordel, medio lleno» y «un saco grande de lino abultado, lleno hasta
+arriba, atado con un cordel grueso y con un remiendo de cuero»:
+
+```
+for n in 15 20; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_sack_$n.png icon_sack_$n; done
 ```
 
 El pez que salta (lección 39) es un `create_1_direction_object` de 32 píxeles,

@@ -36,8 +36,10 @@ python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png ti
 python3 tools/pixellab.py objects art_src/pixellab/objects props.png "tree_broadleaf@swaying+tree_broadleaf@shaking+tree_broadleaf@tips" \
     "tree_pine@swaying+tree_pine@shaking+tree_pine@tips" "tree_oak@swaying+tree_oak@shaking+tree_oak@tips" stump_broadleaf logs \
     "boulder+boulder@shakes&boulder_worn_1&boulder_worn_2&boulder_worn_3" stones "grass@swaying" stubble stump_pine stump_oak \
-    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@swaying+tree_resin@shaking" "flax@swaying" \
+    "tree_yew@swaying+tree_yew@shaking+tree_yew@tips" "tree_resin@sway+tree_resin@shaken" "flax@swaying" \
     "obsidian+obsidian@shakes&obsidian_worn_1&obsidian_worn_2&obsidian_worn_3"  # the props (`&` = same canvas as the piece before; 15 rows, `prop.tscn`'s vframes)
+# ^ tree_resin is the `amber_streaks` state (matte streaks of resin): the first one's bright drops flickered
+#   like embers when animated, and the pine looked on fire; it is kept as tree_resin_glowing, as history
 P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_src/pixellab/objects decor.png \
     plain_cluster_of_small_white_daisies@swaying plain_cluster_of_small_white_daisies_2@swaying \
     plain_cluster_of_small_white_daisies_3@swaying plain_cluster_of_small_white_daisies_4@swaying \
@@ -50,12 +52,12 @@ python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png til
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
-# ^ carp_6w and inv_3w are the finished pictures widened (208 and 192 px) and their
-#   cut-off eaves, sign and rail inpainted (`inpaint_image_pro_flash`, the margins only); the stages
-#   before are still cut at the canvas. The stoneyard had one too (cant_6w, 224) and went back to
-#   cant_6: its inpainted eaves and lean-to looked wrong
+# ^ carp_6w, inv_3w and cant_6w are the finished pictures widened (208, 192 and 224 px) and their
+#   cut-off eaves, sign, rail and lean-to inpainted (`inpaint_image_pro_flash`, the margins only); the
+#   stages before are still cut at the canvas. cant_6w's first inpainting looked wrong; the second
+#   asked for each edge by name (eave ending in a board over a corner post, lean-to ending in its own post)
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
-python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6"  # Tarsa's stoneyard
+python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"  # the pictograms (then share_icons.gd)
 python3 tools/pixellab.py balloon art_src/pixellab/ui/speech_balloon.png ui/balloon.png ui/balloon_tail.png 84,72,90,55 123,123,13,11
@@ -95,6 +97,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bon
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
 for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done  # the title menu's buttons
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done  # the masters' tools
+for n in 15 20; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_sack_$n.png icon_sack_$n; done  # Bruk's sacks
 python3 tools/pixellab.py objects art_src/pixellab/objects fish.png "fish_leap@wriggle"   # a trout mid-leap, wriggling (School, Rod)
 ```
 
@@ -179,7 +182,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-60, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-67, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -263,7 +266,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
-| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence's look (`across`) follows its neighbours |
+| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence stands `across` or up the screen as you turned it (`rotate`/wheel, lesson 63) |
 | `Errand.KINDS` | the seven finds villagers send you for (four also `grows` as a `Harvestable` kind: their errand places nothing, wants `wants` from `Bag.finds` - `_errand_ready` - and `spot` points at one growing): name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
@@ -326,11 +329,11 @@ outside Yarn (`_learn`, `_ask_for_a_house`, the bear, the mammoth, errands'
 `asks`/`thanks`, the first morning's thoughts: `mala_noche`, `fuego`, `casa`)
 keep to it.
 
-**Balloons write themselves in** (lesson 56): `Speech.say` types the words a letter every `TYPE` s (`_letters`), the pictures once they are all there; `SKIP_AFTER` later any key or click (consumed; not Esc, not a spotlit line's own key, `lets_through`) emits `_turn`, the next line, the reading-time timer still the fallback. `hold` shows a line whole. **A building's wants are a board, not a balloon**: `Needs` (drawn, a plank on two stakes) shows "Casa: Suelo" and a row per material of the stage, given/takes and a tick; `House.ask` feeds it. The first morning (`_wake`) hides the plot, says `mala_noche` and `casa` (`_muse` awaits each), then fades the plot in on the way to `_show_site`.
+**Balloons write themselves in** (lesson 56): `Speech.say` types the words a letter every `TYPE` s (`_letters`), the pictures once they are all there; a key or click while typing writes the line whole, and once written (`SKIP_AFTER` later, or at once after that key) any key or click (consumed; not Esc, not a spotlit line's own key, `lets_through`) emits `_turn`, the next line, the reading-time timer still the fallback. Esc `hush`es a said line, heard in `_input` so the quit dialog does not open (`hushed_by_escape`, off for the thought's voice, which `Thought` hushes; never a `hold`, lesson 64). `hold` shows a line whole. A villager whose balloon is up finishes the step it is on and stands facing you (`Villager.listener`, `_listen`). **A building's wants are a board, not a balloon**: `Needs` (drawn, a plank on two stakes) shows "Casa: Suelo" and a row per material of the stage, given/takes and a tick; `House.ask` feeds it. The first morning (`_wake`) hides the plot, says `mala_noche` and `casa` (`_muse` awaits each), then fades the plot in on the way to `_show_site`.
 **Oak waits for the carpentry** (lesson 57): `Streamer.oaks` (Urko `HOUSED`) gates `_look`: before it an oak look is its kind's first (broadleaf, or its stump); `_housed(ELDER)` calls `Streamer.relook`.
 **The mouse pointer** is a PixelLab flint arrowhead (`assets/ui/cursor.png`, `pixellab.py objects ... ui/cursor.png cursor`; `Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
 **Panels and buttons are PixelLab frames** (lesson 51): `theme.tres`'s `PanelContainer/panel` and `Button` styles are `StyleBoxTexture`s over `assets/ui/frame_panel.png` (grey wood, rope-lashed corners: `pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76`) and `frame_button.png` (a plain plank: `... sober_buttons.png ui/frame_button.png 10,10,111,23`), margins never stretched, sides tiled, the panel's rope ends drawn outside its box (`expand_margin`); hover and pressed are the same texture modulated; focus stays flat. Kept sober on purpose: the user found the first, orange-lined frames too colourful; the only colour is the rope, dyed ochre at crop time (`crop ... --rope 190,120,58`: warm pale pixels, `ROPE_WARMTH`/`ROPE_LIGHT`). Close/back buttons are the theme variation `CloseButton` (`frame_close.png`, a plank with a rope wrap at each end: `crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58`), set as `theme_type_variation` in their scenes. No script knows.
-**The HUD shows only what you carry** (lesson 52): `_show_stock` says "" for a material not carried and `Hud.show_amount` hides it (stores: 0 hidden too; the seed line only with a seed chosen). A click that walks drops a `ClickMark` (drawn, self-freeing) just before `Entities`.
+**The HUD shows only what you carry** (lesson 52): `_show_stock` says "" for a material not carried and `Hud.show_amount` hides it. Since lesson 61 the corner counts only the bag (no stores' row, no seed line, no followed mission), the energy bar sits in the quick bar, left of the hands, and the clock's ring is strokes. A click that walks drops a `ClickMark` (drawn, self-freeing) just before `Entities`.
 **The mouse plays too** (lesson 48): a click `main.gd` hears in `_unhandled_input` (so HUD buttons keep theirs; position from the event, `make_input_local`): the left button only walks, the right one acts (`_click(point, acts)`; with nothing actable under the pointer it is the key, `_on_gather_requested`). Beside him (`CLICK_REACH` of his middle) it is `_intent_at`: `_intent` asked with him turned to the point and back (`Player.turned`/`turn_back`), so a click never does what the key could not; `_pointer` wears that action's pictogram (`POINTERS`, the helping tool, or `fist`) through `Cursor.point`, with a little mouse, right button lit, beside it (`Cursor.MOUSE`, `_with_mouse`). Otherwise `_way_to`: `Route.find` (bounded BFS, eight-way, no corner cutting, over `_walkable` minus `_blocked`; nearest reachable cell if not), `Route.points` (string-pulled), into a finished building's door; straight indoors. `Player.follow` walks it with `move_and_slide` (keys cancel; `STUCK` gives up), unlike `walk_to`, which is the game's walk and goes through things.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
@@ -366,7 +369,9 @@ screen rect, e.g. `Interior.store_rect`), pulses the button's frame, and ends on
 the key being pressed, the action button saying another word, or `SPOT_FOR`
 seconds, or Esc (`Thought._unhandled_input`, which also `Speech.hush`es the line and cuts the thought short; only unpaused, and only consuming Esc when something was up, so the quit dialog still opens otherwise); `spot_ended` lets a several-step showing (`_show_round`) take its next
 step. The on-screen buttons are one `KeyPad` column bottom right ("Inventario",
-"Mapa", "Actuar"); the bottom left is the corner map.
+"Mapa", "Actuar"), with no panel round it and a tighter plank (`KeyPad.PAD`),
+always the height a pictogram needs (lesson 61: the action button used to grow
+when it wore one); the bottom left is the corner map.
 
 **Overlays are self-contained `CanvasLayer` scenes** — `quit_dialog.tscn`,
 `slots.tscn`, `craft_menu.tscn`, `bench.tscn`, `map_screen.tscn`, `instructions.tscn` — each with `open()`/`close()`, and
@@ -502,8 +507,10 @@ ignored; and a
 save puts him at `_inside_of`'s `House.OUTSIDE`. Never ask `World` about his
 position while `_indoors`.
 
-**The bag and the stores.** `Bag.carried` is the bag, at most `Bag.CARRY` (10) of each
-material; `Bag.stored` is what was put on a finished building's heap - the
+**The bag and the stores.** `Bag.carried` is the bag, at most `Bag.carry` of each
+material (`CARRY`, 10, until Bruk sews you a bigger one: `Bag.SACKS`, 15 then 20, paid in flax
+and herb, a row on his bench at `Bag.SACK_ROW` past the master's tool, `Folk.KINDS`' `sacks`,
+`_make_sack`; lesson 62); `Bag.stored` is what was put on a finished building's heap - the
 carpentry's logs, the stoneyard's blocks, the fishing hut's fish, the smokehouse's
 meat, the granary's herbs - `House.KINDS`' `stores`, an Array (`[]` for none) so
 one store can take several things: `_storable` lists every one you carry some of
@@ -514,8 +521,7 @@ of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.S
 `v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes.
 `Player.GIVE` (PixelLab `offer`, rows 80-87; `THROW` is 11, PixelLab `throw`; `WAKE` is 12 and borrows `REST`)
 is both arms held out, for paying a teacher and taking the tool back. The HUD
-counters top-left are the stock; the bag row over the quick bar is `n/CARRY`;
-`_show_stock` updates both. Stores are filled with `E` beside the heap in the
+counters top-left are the bag, `n/carry`; `_show_stock` updates them. Stores are filled with `E` beside the heap in the
 finished room (`_act_indoors`, within `Interior.STORE_REACH`; `Player.GIVE`
 and the pieces flying to `Interior.store_spot`), which lights up
 (`Interior.store_lit`, its corner of the picture redrawn at `Harvestable.LIT`)
@@ -526,7 +532,7 @@ included. A store's heap is drawn as full as it is (`Interior.fill`, from
 `heap_at`, the new level dropping in. A store of several things has a heap each
 (lesson 50): `heap` is the first of `stores`, `piles` the rest (material -> `art`, `at`;
 a patch of bare floor inpainted, its bare level the room; also in `blocks`), `Interior.heaps()`
-lists them, `fill` takes material -> amount (`main.gd`'s `_heap_of`); lesson 58 adds the yew to the carpentry and the resin to the stoneyard, a pile each.
+lists them, `fill` takes material -> amount (`main.gd`'s `_heap_of`); lesson 58 adds the yew to the carpentry and the resin to the stoneyard, a pile each, and lesson 65 the flax to the granary.
 
 **The opening shot.** A new game's `_wake` adds an `Intro` (`scripts/intro.gd`, a
 `CanvasLayer` built in code, `PROCESS_MODE_ALWAYS`) and pauses the tree until it
@@ -791,6 +797,10 @@ on `main.gd`'s `_slot`, a second press to save over another game); it emits
 "Continuar" if nothing is left. It opens over the paused quit dialog and pauses
 nothing itself.
 
+**Stubble goes under the hoe** (lesson 66): `_sowable` lets through a prop `Harvestable.ploughed` (no `hits`, not solid: the bush's and flax's stubble), and `_till` buries it (`_plough_under`: `Harvestable.plough`, `_regrows` erased), so it never grows back.
+
+**The keys in the game** (lesson 67): the quit dialog's `Help` button (field only, like `Save`) emits `help_requested`; `main.tscn` instances `instructions.tscn` after `QuitDialog`, `process_mode` Always, so the first Esc closes it and the second the dialog.
+
 **Reach.** `_target` is underfoot first, else the nearest workable prop in
 `World.RING` within `REACH` px and not behind (`AHEAD`); with a hoe, fire or rod
 in hand only `Harvestable.reachable` kinds count from beside you.
@@ -821,9 +831,9 @@ through Callables (`Hud.watch_map`); only the fog is handed over (`map_seen`).
 
 **Missions** are every building staked out and not finished, yours first
 (`main.gd`'s `_missions`: stage, what it still wants against your stock). The
-inventory has a tab of them (`CraftMenu`, `mission_tracked` picks one); the HUD
-shows the followed one (`Hud.show_mission`, `_tracked_mission`: the chosen one
-while it lasts, else the newest; `_tracking` is not saved).
+inventory has a tab of them (`CraftMenu`, `mission_tracked` picks one); the two
+maps mark the followed one (`_tracked_mission`: the chosen one while it lasts,
+else the newest; `_tracking` is not saved).
 
 **Who has something for you** (lesson 55): `main.gd`'s `_beckoning` (the bear, the
 mammoth, `_errand_waits`: `_talk`'s own tests, so the mark never lies) sets
@@ -871,6 +881,8 @@ is what makes them read as a massif - the tileset alone looked like paving.
   decisions get a sentence, obvious code gets nothing.
 
 **Villagers work only at their trade**: `Village._works_at` (bound as `Villager.works_at`) is checked on arrival and before each blow; no spot near means a stroll (`STROLL`), `TRIES` misses give up till the next phase. The inventory's bag column is `Bag.carried`, with each material's store after it (`CraftMenu._kept`).
+
+**Setting works down** (lesson 63): with a work in hand, `_show_ghost` draws a see-through `Work` (`ghost`: no body, its cell drawn under it) where it would go - `_aim_cell`, under the pointer if the mouse moved last (`_aim_mouse`), else the cell faced - tinted `GHOST_OK`/`GHOST_NO` by `_can_set`; `R` or the wheel turns a fence (`_fence_across`); a right click on a settable cell is `_set_from_afar` (beside: set down; else walk beside it, `_set_at`, set down by `_process` once `Player.following` is over). Saved as `[kind, across]`.
 
 **Ruma's works.** Ruma builds a workshop (`House.INVENTOR`) after teaching the
 fire, and once it is up his bench (`Bench`, rows keyed `Work.ROW + kind` past

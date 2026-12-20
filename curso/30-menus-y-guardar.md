@@ -938,7 +938,7 @@ const KEYS := [
 	["E / F", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
 	["0 - 7", "Coger de la barra: manos vacías, una herramienta o el grano"],
 	["M", "Mirar el mapa del mundo y dónde estás"],
-	["I / C", "Abrir el inventario: personaje, mochila y semillas"],
+	["I", "Abrir el inventario: personaje, mochila y semillas"],
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
 ]
 

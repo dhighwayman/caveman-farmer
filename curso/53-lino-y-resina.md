@@ -48,7 +48,7 @@ const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
 
 
 ## Materials that go in the same part of the bag as another, and share its
-## `CARRY`: oak with the wood, obsidian and resin with the stone, flax with the
+## `carry`: oak with the wood, obsidian and resin with the stone, flax with the
 ## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
 ## set of ten pockets.
 const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}

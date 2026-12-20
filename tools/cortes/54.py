@@ -6,12 +6,12 @@ CUTS = {
     "scripts/bag.gd": [
         cut('''	&"resin": "resina", &"flax": "lino", &"yew": "tejo"}''',
             '''	&"resin": "resina", &"flax": "lino"}'''),
-        cut('''## `CARRY`: oak and yew with the wood, obsidian and resin with the stone, flax
+        cut('''## `carry`: oak and yew with the wood, obsidian and resin with the stone, flax
 ## with the herb. Ten logs is an armful whatever tree they came off, and the bag
 ## is not a set of ten pockets.
 const SHARES := {&"oak": &"wood", &"yew": &"wood", &"obsidian": &"stone", &"resin": &"stone",
 	&"flax": &"herb"}''',
-            '''## `CARRY`: oak with the wood, obsidian and resin with the stone, flax with the
+            '''## `carry`: oak with the wood, obsidian and resin with the stone, flax with the
 ## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
 ## set of ten pockets.
 const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}'''),

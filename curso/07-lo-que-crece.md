@@ -279,6 +279,7 @@ static func reachable(kind: int) -> bool:
 			return true
 	return false
 
+
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
 ##

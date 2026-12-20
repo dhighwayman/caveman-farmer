@@ -221,6 +221,20 @@ static func reachable(kind: int) -> bool:
 			return true
 	return false
 
+
+## Whether the hoe turns a kind under: what is left of a plant once it has been
+## picked - the bush's and the flax's stubble - which has nothing on it to work
+## and nothing that stands in the way. Read off the table, as `reachable` is:
+## no hits and not solid. A furrow dug through it takes it for good.
+static func ploughed(kind: int) -> bool:
+	return KINDS.has(kind) and KINDS[kind]["hits"] == 0 and not blocks(kind)
+
+
+## Dug under by the hoe: gone, as if it had been picked up, and `emptied` has
+## `main.gd` write it down so nothing grows back.
+func plough() -> void:
+	_become(GONE)
+
 ## What a thing looks like when the action key is aimed at it, at the top and the
 ## bottom of its pulse.
 ##

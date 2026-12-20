@@ -1,14 +1,18 @@
 extends Control
 
-## The eight moments drawn as a ring of stones, with the sun or the moon inside.
+## The eight moments drawn as a ring of strokes, like the hours on a dial, with
+## the sun or the moon inside; the moment it is now is longer and lit.
 ##
 ## Drawn rather than a sprite, for the same reason the energy bar is: it is
-## eight squares and two circles, and a script that draws them cannot go out of
+## eight lines and two circles, and a script that draws them cannot go out of
 ## step with `Clock.PHASES` the way a hand-made image would.
 
+## Each stroke runs out from `RADIUS` (its middle) along its own spoke: `TICK`
+## long, `TICK_NOW` for now, both `TICK_WIDE` thick.
 const RADIUS := 13.0
-const PIP := 3.0
-const PIP_NOW := 5.0
+const TICK := 4.0
+const TICK_NOW := 7.0
+const TICK_WIDE := 2.0
 const DISC := 5.0
 
 const STONE := Color(0.36, 0.31, 0.25)
@@ -33,12 +37,13 @@ func _draw() -> void:
 	for i in Clock.PHASES.size():
 		# Start at the top and run clockwise, so the ring reads like a dial.
 		var angle := TAU * i / Clock.PHASES.size() - PI * 0.5
-		var side := PIP_NOW if i == _phase else PIP
-		var at := middle + Vector2(cos(angle), sin(angle)) * RADIUS
-		# Round to whole pixels, or a 3-pixel stone lands on half a pixel and
-		# comes out grey and four wide.
-		draw_rect(Rect2((at - Vector2(side, side) * 0.5).round(), Vector2(side, side)),
-			STONE_NOW if i == _phase else STONE)
+		var half := (TICK_NOW if i == _phase else TICK) * 0.5
+		var spoke := Vector2(cos(angle), sin(angle))
+		# Whole pixels at both ends, or a stroke lands on half a pixel and
+		# comes out grey and blurred.
+		draw_line((middle + spoke * (RADIUS - half)).round(),
+			(middle + spoke * (RADIUS + half)).round(),
+			STONE_NOW if i == _phase else STONE, TICK_WIDE)
 
 	if _night:
 		draw_circle(middle, DISC, MOON)

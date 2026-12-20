@@ -861,7 +861,7 @@ var _showing: House = null
 ## goes to the village's hearth to show him where a night's sleep is. Not
 ## saved - `cansado` is, and it is what says this has happened.
 var _hearth_due := false
-## The mission followed on the HUD: a building's kind, or -1 for the default
+## The mission followed on the maps: a building's kind, or -1 for the default
 ## (`_tracked_mission`). Not saved: a loaded game follows the default again.
 var _tracking := -1
 ## Villager -> the errand they sent you on (`Errand`): `find` its kind, `cell`
@@ -3337,7 +3337,7 @@ func _refresh_craft() -> void:
 	_hud.show_mission(_tracked_mission(missions))
 
 
-## The mission on the HUD: the one chosen, while it lasts, or else the newest -
+## The mission on the maps: the one chosen, while it lasts, or else the newest -
 ## the building most lately staked out, which is the one just asked for.
 func _tracked_mission(missions: Array) -> Dictionary:
 	for mission: Dictionary in missions:
@@ -3349,7 +3349,7 @@ func _tracked_mission(missions: Array) -> Dictionary:
 ## What he is in the middle of, for the inventory: every building staked out
 ## and not finished, yours first - what it is, the stage it is on, and what that
 ## stage still wants against what you have of it, bag and stores. `id` is the
-## building's kind, and `tracked` whether it is the one on the HUD.
+## building's kind, and `tracked` whether it is the one on the maps.
 func _missions() -> Array:
 	var out := []
 	var stock := _bag.stock()

@@ -804,7 +804,7 @@ var held := Toolkit.NONE
 ## Seed in the hand, of whichever crop `sowing` says: the one thing held that is
 ## not a tool. Below `Toolkit.NONE` so it can never be a tool's number.
 const GRAIN := -2
-## Crop kind -> grains of it in the bag, at most `CARRY` of each like a
+## Crop kind -> grains of it in the bag, at most `carry` of each like a
 ## material, and which crop the hoe is set to put in the ground. The grain *is*
 ## the seed: sowing spends one and harvesting hands several back. What does not
 ## fit goes in the granary's jars, `seed_store`, which sowing takes from too.
@@ -812,7 +812,7 @@ var seeds := {}
 var seed_store := {}
 var sowing := Crop.NONE
 ## Crop kind -> how much of it harvested, the crop itself rather than its seed:
-## what the cook makes dishes of. At most `CARRY` of each in the bag, like seed;
+## what the cook makes dishes of. At most `carry` of each in the bag, like seed;
 ## the rest goes in the cantina's pots, `harvest_store`, which cooking takes from too.
 var harvest := {}
 var harvest_store := {}

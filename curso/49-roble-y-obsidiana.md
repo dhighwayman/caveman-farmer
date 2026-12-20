@@ -49,7 +49,7 @@ const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
 	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}
 
 ## Materials that go in the same part of the bag as another, and share its
-## `CARRY`: oak with the wood, obsidian with the stone. Ten logs is an armful
+## `carry`: oak with the wood, obsidian with the stone. Ten logs is an armful
 ## whatever tree they came off, and the bag is not a set of ten pockets.
 const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}
 
@@ -66,7 +66,7 @@ func full(resource: StringName) -> bool:
 	return resource != &"" and room(resource) <= 0
 
 
-## How many more of a material fit on your back: `CARRY` less everything
+## How many more of a material fit on your back: `carry` less everything
 ## carried that shares its part of the bag (`SHARES`).
 func room(resource: StringName) -> int:
 	return CARRY - load_of(resource)
@@ -1451,7 +1451,7 @@ func _full(resource: StringName) -> bool:
 ## What he is in the middle of, for the inventory: every building staked out
 ## and not finished, yours first - what it is, the stage it is on, and what that
 ## stage still wants against what you have of it, bag and stores. `id` is the
-## building's kind, and `tracked` whether it is the one on the HUD.
+## building's kind, and `tracked` whether it is the one on the maps.
 func _missions() -> Array:
 	var out := []
 	var stock := _bag.stock()

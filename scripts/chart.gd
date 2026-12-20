@@ -106,7 +106,7 @@ const FOOTER := 26.0
 const HEADER := 18.0
 
 ## The mission's mark: a ring that breathes round where it is, in the gold the
-## inventory and the HUD name missions in, or an arrow at the window's edge
+## inventory names missions in, or an arrow at the window's edge
 ## pointing the way when it is off it. The arrow has a shaft and a barbed head:
 ## a bare triangle is the same shape as half the map's relief and read as a
 ## mark, not a way.

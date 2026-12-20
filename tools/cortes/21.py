@@ -154,7 +154,7 @@ func follow(plan: Dictionary) -> void:
 	# opened to look at what you have.
 	_turn_to(0)
 '''),
-        cut('''## Which mission to follow on the HUD: its `id`.
+        cut('''## Which mission to follow on the maps: its `id`.
 signal mission_tracked(id: int)
 '''),
         lines("@onready var _columns: Control = $Center/Panel/Box/Columns",

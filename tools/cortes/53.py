@@ -7,11 +7,11 @@ CUTS = {
         cut('''	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana",
 	&"resin": "resina", &"flax": "lino"}''',
             '''	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana"}'''),
-        cut('''## `CARRY`: oak with the wood, obsidian and resin with the stone, flax with the
+        cut('''## `carry`: oak with the wood, obsidian and resin with the stone, flax with the
 ## herb. Ten logs is an armful whatever tree they came off, and the bag is not a
 ## set of ten pockets.
 const SHARES := {&"oak": &"wood", &"obsidian": &"stone", &"resin": &"stone", &"flax": &"herb"}''',
-            '''## `CARRY`: oak with the wood, obsidian with the stone. Ten logs is an armful
+            '''## `carry`: oak with the wood, obsidian with the stone. Ten logs is an armful
 ## whatever tree they came off, and the bag is not a set of ten pockets.
 const SHARES := {&"oak": &"wood", &"obsidian": &"stone"}'''),
         cut('''var carried := {&"wood": 0, &"oak": 0, &"stone": 0, &"obsidian": 0, &"resin": 0,

@@ -42,13 +42,17 @@ const PADS := {
 	],
 }
 
-## How big a button of each kind is. Both are 30 tall, because both carry a 24
-## pixel icon: the picture is what you aim at with a mouse and the word is what
-## tells you which one it is. Wide enough for the longest word the action key
-## says ("Hablar con Tarsa"), and never wider: a button that grew with its word
-## pushed the whole column about every time something came within reach.
-const WIDE := {&"do": 152.0}
-const TALL := {&"do": 30.0}
+## How wide a button of each kind is: enough for the longest word the action
+## key says ("Hablar con Tarsa"), and never wider - a button that grew with its
+## word pushed the whole column about every time something came within reach.
+## How tall is the same rule: always the height a pictogram needs (`say`'s
+## `sign`, `Bubble.GLYPH`, taller than the buttons' own 24-pixel icons), so the
+## action button does not grow when it has something to do.
+const WIDE := {&"do": 148.0}
+## The plank round each button's picture and words (`PAD`), tighter than the
+## theme's: the column sits on its own, with no panel round it, and the three
+## planks are the frame - a quarter of the corner was frame and margin.
+const PAD := Vector2(6.0, 3.0)
 
 ## Which of the two runs down the screen instead of across it.
 ##
@@ -69,11 +73,21 @@ var _keys := {}
 
 func _ready() -> void:
 	vertical = pad == DOWN
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 2)
 	for key in PADS[pad]:
 		_buttons[key["action"]] = _build(key)
 		_keys[key["action"]] = key
 		add_child(_buttons[key["action"]])
+		# Its frame is the theme's, known only once it is in the tree.
+		var button: Button = _buttons[key["action"]]
+		for look: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+			var plank: StyleBox = button.get_theme_stylebox(look).duplicate()
+			plank.content_margin_left = PAD.x
+			plank.content_margin_right = PAD.x
+			plank.content_margin_top = PAD.y
+			plank.content_margin_bottom = PAD.y
+			button.add_theme_stylebox_override(look, plank)
+		button.custom_minimum_size = Vector2(WIDE[pad], PAD.y * 2.0 + Bubble.GLYPH.y)
 
 
 ## Puts a word on a key's button, and a picture: what pressing it would do right
@@ -114,7 +128,6 @@ func _build(key: Dictionary) -> Button:
 	# Never scaled: the icons were imported at 24 and the button is built around
 	# them, which is the same deal the quick-bar slots get.
 	button.expand_icon = false
-	button.custom_minimum_size = Vector2(WIDE[pad], TALL[pad])
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# Never takes the keyboard. A button with focus would swallow the very key it

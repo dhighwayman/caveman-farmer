@@ -282,7 +282,7 @@ const KINDS := {
 	GRANARY: {"name": "granero", "stages": GRANARY_STAGES,
 		"sheet": preload("res://assets/granary.png"), "pictures": 4, "blows": 1,
 		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,
-		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb"]},
+		"door": DOOR, "inside": Rect2(), "chimney": null, "stores": [Bag.SEEDS, &"herb", &"flax"]},
 	FISHERY: {"name": "pesquero", "stages": FISHERY_STAGES,
 		"sheet": preload("res://assets/fishery.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,

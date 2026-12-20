@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/bench.tscn" id="15_bench"]
 [ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="16_slots"]
 [ext_resource type="Script" path="res://scripts/dialogue.gd" id="17_dialogue"]
+[ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="18_help"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -54,6 +55,9 @@ y_sort_enabled = true
 leaves_to = "res://scenes/menu.tscn"
 
 [node name="Slots" parent="." instance=ExtResource("16_slots")]
+
+[node name="Instructions" parent="." instance=ExtResource("18_help")]
+process_mode = 3
 
 [node name="CraftMenu" parent="." unique_id=2044189491 instance=ExtResource("7_craft")]
 

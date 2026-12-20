@@ -79,6 +79,13 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [58](58-tejo-y-resina-al-almacen.md) | El tejo y la resina, al almacén | La carpintería guarda también el tejo y la cantería la resina |
 | [59](59-un-guion-para-el-pueblo.md) | Un guion para el pueblo | Todos los maestros hablan desde Yarn, con una historia común |
 | [60](60-el-bocadillo-de-piedra.md) | El bocadillo de piedra | Los bocadillos y los pensamientos, sobre una losa de PixelLab |
+| [61](61-un-hud-mas-ligero.md) | Un HUD más ligero | La esquina solo cuenta la bolsa, la energía baja a la barra y los botones se quedan en dibujo y tecla |
+| [62](62-sacos-mas-grandes.md) | Sacos más grandes | Bruk cose sacos de lino para llevar quince y veinte de cada cosa |
+| [63](63-vallas-a-mano.md) | Vallas a mano | Las vallas se giran, se ve dónde irán y se ponen con el ratón |
+| [64](64-quien-habla-se-para.md) | Quien habla se para | Quien te habla se queda quieto mirándote; una tecla escribe la frase entera y Esc la disuelve |
+| [65](65-el-lino-al-granero.md) | El lino al granero | El lino se guarda con la hierba, en su propio montón |
+| [66](66-arar-el-rastrojo.md) | Arar el rastrojo | La azada abre surco donde quedaba el rastrojo de la hierba o el lino |
+| [67](67-instrucciones-a-mano.md) | Las instrucciones a mano | Un botón en el menú de Esc muestra las teclas sin salir de la partida |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

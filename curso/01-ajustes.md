@@ -83,8 +83,9 @@ para asignarle teclas (pulsa la tecla en el diálogo y acepta).
 | `move_up` | `W` y `↑` | andar |
 | `move_down` | `S` y `↓` | andar |
 | `gather` | `E` y `F` | la tecla de acción: golpear, coger, hablar, construir, sembrar, tender puentes, dormir |
-| `craft` | `I` y `C` | el inventario |
+| `craft` | `I` | el inventario |
 | `map` | `M` | el mapa |
+| `rotate` | `R` | girar la valla que vas a poner (la rueda del ratón también) |
 | `slot_1` … `slot_7` | `1` … `7` | la barra rápida: las herramientas y la semilla |
 | `slot_10` | `0` | las manos vacías, la primera casilla de la barra |
 

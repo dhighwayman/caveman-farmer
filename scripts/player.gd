@@ -385,6 +385,11 @@ func halt() -> void:
 	_route.clear()
 
 
+## Whether he is still on a click's way somewhere.
+func following() -> bool:
+	return not _route.is_empty()
+
+
 ## Drops the points of the route he has reached; whether any are left to go to.
 func _steer(step: float) -> bool:
 	while not _route.is_empty() and position.distance_to(_route[0]) <= maxf(ARRIVE, step):

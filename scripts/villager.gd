@@ -67,6 +67,10 @@ var home := Vector2i.ZERO
 ## cell can be stood in depends on what the player has done to it - the planks
 ## over the river, the tree he felled - and that is `main.gd`'s to know.
 var can_stand := Callable()
+## Whoever they talk to - you. While their balloon is up they stop where they
+## are, once the step they are on is over, and stand facing you: somebody who
+## talks to you while walking off reads as somebody who is not talking to you.
+var listener: Node2D = null
 
 ## Where they are spending this part of the day and how far they stray from it,
 ## from their `Routine`. Set before adding the node; home and their own `roam`
@@ -196,6 +200,9 @@ func _process(delta: float) -> void:
 	_show_beckon()
 	var goal := Grid.cell_to_world(_cell)
 	if position.is_equal_approx(goal):
+		if listener and _speech.busy():
+			_listen(delta)
+			return
 		_stand(delta)
 		return
 	position = position.move_toward(goal, pace * delta)
@@ -217,6 +224,16 @@ func _show_beckon() -> void:
 	var top := _sprite.offset.y * 2.0
 	var bob := roundf(sin(Time.get_ticks_msec() / 1000.0 * BECKON_SPEED) * BECKON_BOB)
 	_beckon.position = Vector2(-BECKON.get_width() / 2, top - BECKON.get_height() + bob).round()
+
+
+## Talking to you: standing where they are, turned to you, breathing - and
+## their plans waiting until they have finished, wherever they were going.
+func _listen(delta: float) -> void:
+	position = Grid.cell_to_world(_cell)
+	if listener.position.distance_to(position) > 1.0:
+		_face(Player.heading_of(listener.position - position))
+	_breath_time += delta
+	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 
 
 ## Standing still: breathe, and after a while decide where to go next.

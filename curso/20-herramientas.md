@@ -757,7 +757,7 @@ extends CanvasLayer
 ## of - two tabs, `Mochila` and `Misiones`, switched with the mouse or `Tab`.
 ## What a building still wants it says itself, in a balloon over it, but only
 ## while you are near it; the missions tab is the list you take with you, and
-## the one you follow (`mission_tracked`) goes on the HUD.
+## the one you follow (`mission_tracked`) is marked on the maps.
 ##
 ## One screen rather than two, because a character sheet and an inventory answer
 ## the same question — what have I got. Making things is not here: tools are made

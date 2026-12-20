@@ -1850,3 +1850,20 @@ The inventory's bag column used to show `Bag.stock()`, bag and stores summed,
 so twenty logs on the carpentry's heap read as twenty logs on your back. It
 shows `Bag.carried` now, and what is kept in a store after each count, dimmer
 and only when there is some ("+23 en almacén").
+
+**A lighter HUD.** The corner had grown a row of store counts, the followed
+mission with every count it still wanted, and the energy bar, on top of the bag;
+the bottom right was three buttons as wide as "Hablar con Tarsa". All of it was
+read while walking, and most of it only mattered at a bench. The corner now
+counts the bag alone - what is stored shows on its heap and in the inventory,
+the followed mission on both maps - the energy bar sits in the quick bar, and
+the buttons are a picture and a key, their word a tooltip. They are also always
+as tall as a pictogram: the action button wore its 24-pixel icon idle and a
+30-pixel glyph when it had something to do, and grew six pixels every time
+something came within reach, pushing the whole column.
+
+**A bigger bag is bought, not found.** `Bag.CARRY` was a constant read in a
+dozen places; Bruk's sacks made it the bag's own `carry`, the size of the sack
+you have, with `CARRY` left as the one you start with. Each sack costs a full
+part of the bag in his own flax and herbs, so buying one is swapping a full bag
+for a bigger one, and the next is only offered once you have the last.
