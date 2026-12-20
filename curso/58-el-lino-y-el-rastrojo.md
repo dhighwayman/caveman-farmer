@@ -1,6 +1,7 @@
-# 58. El lino al granero y arar el rastrojo
+# 58. El lino al granero, y la azada
 
-Dos arreglos del campo: el lino se guarda con la hierba, y la azada ara donde quedaba el rastrojo.
+Arreglos del campo: el lino se guarda con la hierba, la azada ara donde quedaba
+el rastrojo y allana un surco que no querías.
 
 ## El lino al granero
 
@@ -181,7 +182,7 @@ Con el granero de Bruk terminado, entra con lino en la bolsa y pulsa la tecla
 de acción junto al almacén: el lino se guarda con la hierba y aparece su
 montón. Las recetas que piden lino lo cogen de ahí como de la bolsa.
 
-## Arar el rastrojo
+## La azada: el rastrojo y los surcos de más
 
 Cuando recoges la hierba queda un rastrojo, un corro bajo de tallos cortados
 que vuelve a ser hierba al día siguiente. Hasta ahora la azada no podía con él:
@@ -190,7 +191,9 @@ algo. En medio de un prado lleno de hierba eso dejaba el campo lleno de huecos
 que no se podían arar.
 
 Ahora la azada abre surco también sobre el rastrojo, el de la hierba y el del
-lino, y lo entierra: esa casilla ya no vuelve a dar hierba.
+lino, y lo entierra: esa casilla ya no vuelve a dar hierba. Y al revés: con la
+azada encima de un surco vacío, el botón dice «Allanar», y el mismo golpe lo
+deja como estaba. Un surco abierto en mal sitio ya no es para siempre.
 
 ### Qué se puede enterrar
 
@@ -223,17 +226,27 @@ const LIT := Color(1.55, 1.45, 1.10)
 
 ### La azada
 
-`_sowable` deja pasar el rastrojo. `_till` lo entierra al caer el golpe, y
-también en los surcos de al lado si llevas la azada del maestro. Entre que
+`_sowable` deja pasar el rastrojo, y `_till` lo entierra al caer el golpe. Entre que
 levantas la azada y que cae, puede amanecer y el rastrojo volver a ser hierba:
 por eso, antes de abrir el surco, se pregunta otra vez si la casilla se puede
 arar. `_plough_under` borra además la espera de `_regrows`, porque si no la
-hierba volvería a salir en mitad del surco:
+hierba volvería a salir en mitad del surco.
+
+`_untill` es `_till` al revés: el mismo gesto y el mismo cansancio
+(`_hoe_effort`), y `Ground.untill` devuelve a la casilla su dibujo de siempre.
+Solo un surco vacío; uno con algo sembrado se vacía cosechándolo.
 
 <!-- código: scripts/main.gd -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
+## The pictogram the pointer wears over what a click there would act on: whose
+## voice, or what in his hands, or his fist; `&""` for the arrowhead.
+const POINTERS := {&"_talk": &"hello", &"_sleep": &"sleep", &"_relight": &"fire",
+	&"_light_fire": &"fire", &"_light_hearth": &"fire", &"_cast": &"rod", &"_till": &"hoe",
+	&"_untill": &"hoe", &"_hunt": &"spear", &"_build": &"house", &"_store": &"store"}
+
+
 ## Whether a seed could ever take in this cell, leaving aside whether the ground
 ## has been broken and whether you have a seed.
 ##
@@ -264,9 +277,9 @@ func _sowable(cell: Vector2i) -> bool:
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
-	_spend(TILL_ENERGY)
+	_spend(_hoe_effort())
 	# The hoe wears the moment the swing is paid for rather than when it lands,
 	# the same instant the energy goes, so one refusal covers both.
 	_wear(Toolkit.HOE)
@@ -280,16 +293,30 @@ func _till(cell: Vector2i) -> void:
 	_plough_under(cell)
 	_ground.till(cell)
 	_tilled[cell] = true
-	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_plough_under(furrow)
-					_ground.till(furrow)
-					_tilled[furrow] = true
+
+
+func _hoe_effort() -> int:
+	...
+
+
+## Smooths an empty furrow over again, with the same swing that broke it: a
+## field dug in the wrong place is not there for good. One with a crop in it is
+## left alone - that one is emptied by harvesting.
+func _untill(cell: Vector2i) -> void:
+	if not _tilled.has(cell) or _crops.has(cell):
+		return
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+		return
+	_spend(_hoe_effort())
+	_wear(Toolkit.HOE)
+
+	await _player.action_hit
+
+	if not _tilled.has(cell) or _crops.has(cell):
+		return
+	_sound.play(&"sembrar")
+	_ground.untill(cell)
+	_tilled.erase(cell)
 
 
 ## The stubble on a cell the hoe has just opened goes under the furrow, and does
@@ -299,6 +326,121 @@ func _plough_under(cell: Vector2i) -> void:
 	if prop and Harvestable.ploughed(prop.kind):
 		_regrows.erase(cell)
 		prop.plough()
+
+
+## What the action key would do right now, and the word for it: `[verb,
+## Callable]`, or empty for nothing. The one place that decides, read by the key
+## (`_on_gather_requested`) and by the button that names it (`_name_action`), so
+## the word on the button is never a guess at what the key will do - it is the
+## same answer, asked twice. The questions are asked in the order things win:
+## whoever is in front of you before anything on the ground, because you would
+## not pick a pebble up while somebody is talking to you.
+func _intent() -> Array:
+	if _indoors:
+		return _intent_indoors()
+	var person := _village.ahead(false)
+	if person:
+		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
+	var errand := _find_at_hand()
+	if errand >= 0:
+		return [Errand.KINDS[_errands[errand]["find"]]["verb"], _pick_find.bind(errand)]
+	var bone := _bone_at_hand()
+	if bone != Errand.NOWHERE:
+		return ["Recoger hueso", _pick_bone.bind(bone)]
+	if _plinth and _statue["carried"] > 0 \
+			and _plinth.position.distance_to(_player.position) < Statue.REACH:
+		return ["Poner huesos", _give_bones]
+	var body := _carcass_at_hand()
+	if body:
+		return ["Recoger carne", _pick_meat.bind(body)]
+	if _bag.held == Toolkit.SPEAR and _bag.tools.get(Toolkit.SPEAR, 0) > 0:
+		var prey := _prey()
+		if prey:
+			return [Toolkit.KINDS[Toolkit.SPEAR]["verb"], _hunt.bind(prey)]
+	var cell := _player_cell()
+	# A building at hand that still has something to put up: the same key that
+	# works the land builds on it - handing over what it wants, or, with
+	# nothing missing, putting it up.
+	var site := _site_at_hand()
+	if site:
+		var giving := site.needs().keys().any(func(resource: StringName) -> bool:
+			return _bag.stock().get(resource, 0) > 0)
+		return ["Entregar" if giving else "Construir", _build.bind(site)]
+	# A ripe plant: it is standing on a cell nothing else can be on, so there is
+	# nothing to be ambiguous about.
+	var crop: Crop = _crops.get(cell)
+	if crop and crop.ripe():
+		return ["Cosechar", _harvest.bind(cell, crop)]
+	# A cold hearth underfoot or just ahead. Before the props, because a fire sits
+	# on a cell nothing else can be on, and before the tool in your hands, because
+	# lighting a new fire beside a dead one is not what anybody means.
+	var cold := _cold_fire(cell)
+	if cold:
+		return ["Encender", _relight.bind(cold)]
+	# Something you set down, just ahead: the axe takes it down again, and
+	# otherwise it does what it is for - a sign is read, a bench sat on.
+	var ahead := cell + _player.facing_step()
+	var work: Work = _placed.get(ahead)
+	if work:
+		if _bag.held == Toolkit.AXE and _bag.tools.get(Toolkit.AXE, 0) > 0 \
+				and work.kind != Work.TRAP:
+			return ["Desmontar", _take_down.bind(ahead)]
+		if Work.KINDS[work.kind]["verb"] != "":
+			return [Work.KINDS[work.kind]["verb"], _use_work.bind(work)]
+	var at := _target(cell)
+	var prop: Harvestable = _streamer.props.get(at)
+	if prop and prop.workable():
+		# A tree or a rock without the tool for it is not felled or quarried but
+		# beaten at with your fists, and the key says so.
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	# Nothing to work, so where you are and what is in your hands decide what
+	# the key means. One key for all of it, because what he can do is always
+	# plain from where he is.
+	# Beside a burning fire, you lie down to sleep.
+	if _fire_near(cell):
+		return ["Dormir", _sleep]
+	# A work in your hands goes down on the cell you face.
+	if _can_set(ahead):
+		return ["Poner %s" % Work.KINDS[_bag.placing]["name"].to_lower(), _set_down.bind(ahead)]
+	var held := _bag.held if _bag.tools.get(_bag.held, 0) > 0 else Toolkit.NONE
+	# The hoguera goes in the ground.
+	if held == Toolkit.FIRE:
+		return [Toolkit.KINDS[held]["verb"], _light_fire.bind(cell)]
+	# The rod casts a line.
+	if held == Toolkit.ROD and _water_near(cell):
+		return [Toolkit.KINDS[held]["verb"], _cast.bind(cell)]
+	# An open furrow takes the seed in your hands, and the hoe breaks new ground.
+	if _bag.held == Bag.GRAIN and _tilled.has(cell) and not _crops.has(cell):
+		return ["Sembrar", _sow.bind(cell)]
+	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
+		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	# ...and smooths over a furrow with nothing in it.
+	if held == Toolkit.HOE and _tilled.has(cell) and not _crops.has(cell):
+		return ["Allanar", _untill.bind(cell)]
+	# On a bank, it lays a bridge.
+	if not _bridge_from(cell).is_empty():
+		return ["Puente", _lay_bridge.bind(cell)]
+	return []
+```
+<!-- /código -->
+
+Y el suelo sabe quitar un surco tanto como ponerlo:
+
+<!-- código: scripts/ground.gd -->
+**`scripts/ground.gd`** (cambios)
+
+```gdscript
+func till(cell: Vector2i) -> void:
+	...
+
+
+## A furrow smoothed over: the ground's own tile again.
+func untill(cell: Vector2i) -> void:
+	_changed.erase(cell)
+	queue_redraw()
 ```
 <!-- /código -->
 
@@ -306,4 +448,5 @@ func _plough_under(cell: Vector2i) -> void:
 
 Recoge una mata de hierba con las manos, coge la azada de la barra y ponte encima del
 rastrojo: el botón de acción dice «Arar». Ara, aléjate y vuelve otro día: el
-surco sigue allí y no ha vuelto a crecer nada.
+surco sigue allí y no ha vuelto a crecer nada. Ponte encima y pulsa la acción
+otra vez: «Allanar», y el surco desaparece.

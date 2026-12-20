@@ -376,8 +376,8 @@ arado ya no les queda ningún hallazgo que pedir: su `finds` está vacío.
 ## walking. A master tool replaces the plain one in its slot and never wears out
 ## (`Bag.masters`); what it does better is in the code that uses it, a line
 ## each: `MASTER_YIELD` for the axe and the pick, `MASTER_CATCH` fish for the
-## rod, `MASTER_AIM` more to hit for the spear, and a furrow `MASTER_FURROW`
-## wide for the plough.
+## rod, `MASTER_AIM` more to hit for the spear, and the plough's swing tiring you
+## `MASTER_EASE` times less.
 const MASTERS := {
 	AXE: {"name": "Hacha de obsidiana",
 		"costs": {&"wood": 4, &"stone": 4, &"obsidian": 1, &"yew": 1}, "finds": {},
@@ -393,7 +393,7 @@ const MASTERS := {
 		"icon": preload("res://assets/ui/icon_rod_master.png")},
 	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4, &"flax": 1, &"yew": 1},
 		"finds": {},
-		"does": "No se rompe nunca y abre tres surcos de una pasada.",
+		"does": "No se rompe nunca y cansa menos al arar.",
 		"icon": preload("res://assets/ui/icon_hoe_master.png")},
 	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2, &"obsidian": 1},
 		"finds": {Errand.ANTLERS: 1},

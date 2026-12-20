@@ -13,8 +13,10 @@ extends Node2D
 ## `costs` is what making one takes, `solid` whether it stops you, `verb` what
 ## the action key says beside one (nothing for a fence, which only stands
 ## there), and `row` its picture. A fence has two: across, and running up the
-## screen (`across`), chosen by whoever sets it down - turned in the hands with
-## `rotate` or the wheel, and shown where it would go by its shadow (`ghost`).
+## screen (`across`), and stands on any of its cell's four sides (`flip` is the
+## far one: north, or west), chosen by whoever sets it down - turned in the
+## hands with `rotate` or the wheel, and shown where it would go by its shadow
+## (`ghost`).
 
 const FENCE := 0
 const SIGN := 1
@@ -44,7 +46,7 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(44.0, 44.0)
+const CELL := Vector2(44.0, 46.0)
 const OFFSET := Vector2(0.0, -22.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
 const ICON_CELL := Vector2(20.0, 20.0)
@@ -52,6 +54,10 @@ const ICON_CELL := Vector2(20.0, 20.0)
 ## and how much of the cell a solid one stops: a low box along that foot.
 const STANDS := Vector2(0.0, 12.0)
 const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
+## A fence running up the screen stands along its cell's east or west edge,
+## its foot at the bottom of it and the box it stops along the whole edge.
+const UP_STANDS := Vector2(12.0, 14.0)
+const UP_FOOT := Rect2(-4.0, -30.0, 8.0, 32.0)
 
 var kind := FENCE
 var cell := Vector2i.ZERO
@@ -64,6 +70,10 @@ var across := true:
 		across = value
 		if _sprite:
 			_sprite.region_rect = _region()
+
+## For a fence: whether it stands on the far side of its cell - the north edge
+## if it runs across, the west one if it runs up - rather than the near one.
+var flip := false
 
 ## For a trap: whether the bear is in it, drawn standing in the ring of stakes
 ## and tugging at the noose.
@@ -98,7 +108,7 @@ func _ready() -> void:
 		caught = caught
 	if KINDS[kind]["solid"] and not ghost:
 		var body := StaticBody2D.new()
-		body.add_child(Grid.box(FOOT))
+		body.add_child(Grid.box(UP_FOOT if _up() else FOOT))
 		add_child(body)
 
 
@@ -117,12 +127,27 @@ func _process(delta: float) -> void:
 ## rest of it, green or red, so where it goes reads on any ground.
 func _draw() -> void:
 	if ghost:
-		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - STANDS, Grid.TILE_SIZE),
+		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - stands(), Grid.TILE_SIZE),
 			Color(1.0, 1.0, 1.0, 0.45))
 
 
+## Where it stands from the middle of its cell: low in it, the way a prop does,
+## or along the side of it a fence was turned to.
+func stands() -> Vector2:
+	if kind != FENCE:
+		return STANDS
+	if _up():
+		return Vector2(-UP_STANDS.x if flip else UP_STANDS.x, UP_STANDS.y)
+	return Vector2(0.0, -STANDS.y if flip else STANDS.y)
+
+
+## A fence running up the screen; nothing else ever does.
+func _up() -> bool:
+	return kind == FENCE and not across
+
+
 func _region() -> Rect2:
-	var row: int = KINDS[kind]["row"] + (0 if across else 1)
+	var row: int = KINDS[kind]["row"] + (1 if _up() else 0)
 	return Rect2(Vector2(0.0, row * CELL.y), CELL)
 
 

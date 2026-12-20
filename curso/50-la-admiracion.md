@@ -22,7 +22,15 @@ tu puerta está aún en `COMING` (por eso se mira también que esté en
 `_village.folk`, que es estar ya aquí), y en `ASKING` una vez que te ha
 saludado y hasta que le pagas.
 
-<!-- código: scripts/main.gd _errand_due _errand_waits _beckoning -->
+Y si la admiración va a estar ahí todo el rato, que no mienta sobre lo que
+importa: un encargo que ya hiciste se repetía cada día para siempre, aunque
+lo que te traías no sirviera ya para nada. Ahora el primero se pide siempre,
+pero los siguientes solo mientras alguna herramienta de maestro que aún no
+has hecho necesite más de ese hallazgo del que tienes (`_errand_wanted`):
+Dako te manda a por astas mientras te falten para el pico y la lanza, y Brak
+te pide miel una sola vez.
+
+<!-- código: scripts/main.gd _errand_due _errand_waits _errand_wanted _beckoning -->
 **`scripts/main.gd`** (cambios)
 
 ```gdscript
@@ -41,7 +49,23 @@ func _errand_waits(who: int) -> bool:
 		return false
 	if not _village.works(who) or _errands.has(who):
 		return false
-	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
+	if not _errand_done.has(who):
+		return true
+	# Once done, asked again only while it is still good for something - a
+	# master's tool not made yet that wants more of it than you have - and a
+	# day after the last: otherwise they would send you for what nobody needs.
+	return _errand_wanted(Folk.KINDS[who]["errand"]) \
+		and _clock.now() - _errand_done[who] >= Clock.DAY
+
+
+## Whether the masters' tools you have still to make want more of a find than
+## you have, kept by the villagers or carried.
+func _errand_wanted(find: int) -> bool:
+	var wanted := 0
+	for tool: int in Toolkit.MASTERS:
+		if not _bag.masters.has(tool):
+			wanted += Toolkit.MASTERS[tool]["finds"].get(find, 0)
+	return _bag.all_finds().get(find, 0) < wanted
 
 
 ## Who has something for you, out of doors: a newcomer come to offer you their
@@ -390,4 +414,5 @@ Termina tu casa: cuando Urko llega a tu puerta, ya lleva la admiración.
 
 Con la carpintería de Urko terminada, sal a la plaza: Urko lleva la admiración
 encima. Abre el mapa (`M`): también la lleva allí. Habla con él, te manda a por
-tejo, y la admiración desaparece hasta el día siguiente.
+tejo, y la admiración desaparece. Al día siguiente, Dako vuelve a llevarla si
+aún te faltan astas; Brak, después de la primera miel, ya no.

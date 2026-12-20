@@ -225,9 +225,10 @@ var _fires := {}  # Vector2i -> Campfire
 ## yours, so every one stays a node, like the fires; saved.
 var _placed := {}  # Vector2i -> Work
 ## The work in your hands, drawn where it would go (`_show_ghost`), and which
-## way a fence would stand, turned with `rotate` or the wheel.
+## side of its cell a fence would stand on - south, east, north, west - turned
+## with `rotate` or the wheel.
 var _ghost: Work = null
-var _fence_across := true
+var _fence_side := 0
 ## Whether that is where the pointer is (the mouse moved last) or the cell he
 ## faces (a key was pressed last): the shadow follows whichever you are using.
 var _aim_mouse := false
@@ -627,7 +628,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 	if (event.is_action_pressed("rotate") or wheel) and _bag.held == Bag.WORK \
 			and _bag.placing == Work.FENCE:
-		_fence_across = not _fence_across
+		var back: bool = event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_WHEEL_UP
+		_fence_side = posmod(_fence_side + (-1 if back else 1), 4)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed \
@@ -693,7 +696,7 @@ func _intent_at(point: Vector2) -> Array:
 ## voice, or what in his hands, or his fist; `&""` for the arrowhead.
 const POINTERS := {&"_talk": &"hello", &"_sleep": &"sleep", &"_relight": &"fire",
 	&"_light_fire": &"fire", &"_light_hearth": &"fire", &"_cast": &"rod", &"_till": &"hoe",
-	&"_hunt": &"spear", &"_build": &"house", &"_store": &"store"}
+	&"_untill": &"hoe", &"_hunt": &"spear", &"_build": &"house", &"_store": &"store"}
 
 
 func _pointer() -> StringName:
@@ -1179,7 +1182,23 @@ func _errand_waits(who: int) -> bool:
 		return false
 	if not _village.works(who) or _errands.has(who):
 		return false
-	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
+	if not _errand_done.has(who):
+		return true
+	# Once done, asked again only while it is still good for something - a
+	# master's tool not made yet that wants more of it than you have - and a
+	# day after the last: otherwise they would send you for what nobody needs.
+	return _errand_wanted(Folk.KINDS[who]["errand"]) \
+		and _clock.now() - _errand_done[who] >= Clock.DAY
+
+
+## Whether the masters' tools you have still to make want more of a find than
+## you have, kept by the villagers or carried.
+func _errand_wanted(find: int) -> bool:
+	var wanted := 0
+	for tool: int in Toolkit.MASTERS:
+		if not _bag.masters.has(tool):
+			wanted += Toolkit.MASTERS[tool]["finds"].get(find, 0)
+	return _bag.all_finds().get(find, 0) < wanted
 
 
 ## Who has something for you, out of doors: a newcomer come to offer you their
@@ -1705,9 +1724,9 @@ func _sowable(cell: Vector2i) -> bool:
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
-	_spend(TILL_ENERGY)
+	_spend(_hoe_effort())
 	# The hoe wears the moment the swing is paid for rather than when it lands,
 	# the same instant the energy goes, so one refusal covers both.
 	_wear(Toolkit.HOE)
@@ -1721,16 +1740,31 @@ func _till(cell: Vector2i) -> void:
 	_plough_under(cell)
 	_ground.till(cell)
 	_tilled[cell] = true
-	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_plough_under(furrow)
-					_ground.till(furrow)
-					_tilled[furrow] = true
+
+
+## What a swing of the hoe takes out of you: less with the plough.
+func _hoe_effort() -> int:
+	return TILL_ENERGY / Toolkit.MASTER_EASE if _bag.masters.has(Toolkit.HOE) else TILL_ENERGY
+
+
+## Smooths an empty furrow over again, with the same swing that broke it: a
+## field dug in the wrong place is not there for good. One with a crop in it is
+## left alone - that one is emptied by harvesting.
+func _untill(cell: Vector2i) -> void:
+	if not _tilled.has(cell) or _crops.has(cell):
+		return
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+		return
+	_spend(_hoe_effort())
+	_wear(Toolkit.HOE)
+
+	await _player.action_hit
+
+	if not _tilled.has(cell) or _crops.has(cell):
+		return
+	_sound.play(&"sembrar")
+	_ground.untill(cell)
+	_tilled.erase(cell)
 
 
 ## The stubble on a cell the hoe has just opened goes under the furrow, and does
@@ -1872,6 +1906,9 @@ func _intent() -> Array:
 		return ["Sembrar", _sow.bind(cell)]
 	if held == Toolkit.HOE and not _tilled.has(cell) and _sowable(cell):
 		return [Toolkit.KINDS[held]["verb"], _till.bind(cell)]
+	# ...and smooths over a furrow with nothing in it.
+	if held == Toolkit.HOE and _tilled.has(cell) and not _crops.has(cell):
+		return ["Allanar", _untill.bind(cell)]
 	# On a bank, it lays a bridge.
 	if not _bridge_from(cell).is_empty():
 		return ["Puente", _lay_bridge.bind(cell)]
@@ -2323,8 +2360,9 @@ func _show_ghost() -> void:
 		_stand_in_front()
 	var cell := _aim_cell()
 	_ghost.visible = true
-	_ghost.across = _fence_across or _ghost.kind != Work.FENCE
-	_ghost.position = Grid.cell_to_world(cell) + Work.STANDS
+	_ghost.across = _fence_side % 2 == 0
+	_ghost.flip = _fence_side >= 2
+	_ghost.position = Grid.cell_to_world(cell) + _ghost.stands()
 	_ghost.modulate = GHOST_OK if _can_set(cell) else GHOST_NO
 
 
@@ -2339,7 +2377,7 @@ func _set_down(cell: Vector2i) -> void:
 	if not _bag.works.has(kind) or not _open_ground(cell):
 		return
 	_bag.set_down(kind)
-	_place_work(kind, cell, _fence_across)
+	_place_work(kind, cell, _fence_side % 2 == 0, _fence_side >= 2)
 	if kind == Work.TRAP:
 		_trap_set(cell)
 	_sound.play(&"craftear")
@@ -2347,14 +2385,15 @@ func _set_down(cell: Vector2i) -> void:
 	_refresh_craft()
 
 
-## A work standing on a cell, a fence across or up the screen. Shared by setting
-## one down and by loading a game.
-func _place_work(kind: int, cell: Vector2i, across := true) -> Work:
+## A work standing on a cell, a fence on whichever side of it it was turned to.
+## Shared by setting one down and by loading a game.
+func _place_work(kind: int, cell: Vector2i, across := true, flip := false) -> Work:
 	var work := Work.new()
 	work.kind = kind
 	work.cell = cell
 	work.across = across
-	work.position = Grid.cell_to_world(cell) + Work.STANDS
+	work.flip = flip
+	work.position = Grid.cell_to_world(cell) + work.stands()
 	_entities.add_child(work)
 	_stand_in_front()
 	_placed[cell] = work
@@ -3503,7 +3542,7 @@ func _save(slot: int, title: String) -> void:
 		"bear": _bear,
 		"statue": _statue,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
-			out[cell] = [_placed[cell].kind, _placed[cell].across]
+			out[cell] = [_placed[cell].kind, _placed[cell].across, _placed[cell].flip]
 			return out, {}),
 	})
 	if not SaveGame.write(slot, data, title):
@@ -3566,12 +3605,12 @@ func _load(data: Dictionary) -> void:
 		_place_bridge(laid[0], laid[1])
 	# Games saved before Ruma's workshop have nothing of his set down.
 	var placed: Dictionary = data.get("placed", {})
-	# A work is `[kind, across]`; games saved before fences were turned by hand
-	# kept only the kind.
+	# A work is `[kind, across, flip]`; games saved before fences were turned by
+	# hand kept only the kind, and before they had four sides, not the flip.
 	for cell: Vector2i in placed:
 		var work: Variant = placed[cell]
 		if work is Array:
-			_place_work(work[0], cell, work[1])
+			_place_work(work[0], cell, work[1], work.size() > 2 and work[2])
 		else:
 			_place_work(work, cell)
 	# Games saved before Dako's bear have never heard of it.

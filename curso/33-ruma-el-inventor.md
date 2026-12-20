@@ -500,7 +500,7 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(44.0, 44.0)
+const CELL := Vector2(44.0, 46.0)
 const OFFSET := Vector2(0.0, -22.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
 const ICON_CELL := Vector2(20.0, 20.0)

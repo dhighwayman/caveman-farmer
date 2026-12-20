@@ -2101,9 +2101,9 @@ func _sowable(cell: Vector2i) -> bool:
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
-	_spend(TILL_ENERGY)
+	_spend(_hoe_effort())
 	# The hoe wears the moment the swing is paid for rather than when it lands,
 	# the same instant the energy goes, so one refusal covers both.
 	_wear(Toolkit.HOE)
@@ -2113,15 +2113,11 @@ func _till(cell: Vector2i) -> void:
 	_sound.play(&"sembrar")
 	_ground.till(cell)
 	_tilled[cell] = true
-	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_ground.till(furrow)
-					_tilled[furrow] = true
+
+
+## What a swing of the hoe takes out of you: less with the plough.
+func _hoe_effort() -> int:
+	return TILL_ENERGY / Toolkit.MASTER_EASE if _bag.masters.has(Toolkit.HOE) else TILL_ENERGY
 
 
 ## Drops a seed into the open furrow underfoot. Everything it needs has

@@ -5,8 +5,9 @@ decidía ella sola hacia dónde mirar según sus vecinas: si tenía otra arriba 
 abajo, de arriba abajo; si no, de través. Para hacer un corral eso daba
 sorpresas. En esta lección la valla la colocas tú:
 
-- **la giras** antes de ponerla, con `R` o con la rueda del ratón, y se queda
-  como la pusiste;
+- **la giras** antes de ponerla, con `R` o con la rueda del ratón, por los
+  cuatro lados de la casilla (sur, este, norte y oeste), y se queda como la
+  pusiste;
 - **ves dónde irá**: lo que llevas en las manos se dibuja transparente en la
   casilla donde caería, sobre un cuadro verde si cabe y rojo si no;
 - **la pones con el ratón**: botón derecho en una casilla libre, y si está
@@ -36,7 +37,14 @@ const KEYS := [
 ```
 <!-- /código -->
 
-## La sombra
+## Cuatro lados y la sombra
+
+Una valla de través va en el borde sur de su casilla o, con `flip`, en el
+norte; una de arriba abajo, en el este o, con `flip`, en el oeste. `stands`
+dice dónde queda su pie desde el centro de la casilla, y una valla de arriba
+abajo para el paso con una caja a lo largo de todo el borde (`UP_FOOT`) en vez
+de la caja baja de las demás. El dibujo de arriba abajo es nuevo: el de antes
+estaba en diagonal (ver el apéndice de arte).
 
 La sombra es un `Work` más, con `ghost`: sin cuerpo, para que no estorbe, y con
 un `_draw` que pinta la casilla debajo. El color lo pone `main.gd` con
@@ -61,8 +69,10 @@ extends Node2D
 ## `costs` is what making one takes, `solid` whether it stops you, `verb` what
 ## the action key says beside one (nothing for a fence, which only stands
 ## there), and `row` its picture. A fence has two: across, and running up the
-## screen (`across`), chosen by whoever sets it down - turned in the hands with
-## `rotate` or the wheel, and shown where it would go by its shadow (`ghost`).
+## screen (`across`), and stands on any of its cell's four sides (`flip` is the
+## far one: north, or west), chosen by whoever sets it down - turned in the
+## hands with `rotate` or the wheel, and shown where it would go by its shadow
+## (`ghost`).
 
 const FENCE := 0
 const SIGN := 1
@@ -92,7 +102,7 @@ const ROW := 100
 ## The pictures, every cell the same size and standing on the same base
 ## (`pixellab.py objects` prints the offset), and the icons.
 const SHEET := preload("res://assets/works.png")
-const CELL := Vector2(44.0, 44.0)
+const CELL := Vector2(44.0, 46.0)
 const OFFSET := Vector2(0.0, -22.0)
 const ICONS := preload("res://assets/ui/works_icons.png")
 const ICON_CELL := Vector2(20.0, 20.0)
@@ -100,6 +110,10 @@ const ICON_CELL := Vector2(20.0, 20.0)
 ## and how much of the cell a solid one stops: a low box along that foot.
 const STANDS := Vector2(0.0, 12.0)
 const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
+## A fence running up the screen stands along its cell's east or west edge,
+## its foot at the bottom of it and the box it stops along the whole edge.
+const UP_STANDS := Vector2(12.0, 14.0)
+const UP_FOOT := Rect2(-4.0, -30.0, 8.0, 32.0)
 
 var kind := FENCE
 var cell := Vector2i.ZERO
@@ -112,6 +126,10 @@ var across := true:
 		across = value
 		if _sprite:
 			_sprite.region_rect = _region()
+
+## For a fence: whether it stands on the far side of its cell - the north edge
+## if it runs across, the west one if it runs up - rather than the near one.
+var flip := false
 
 ## For a trap: whether the bear is in it, drawn standing in the ring of stakes
 ## and tugging at the noose.
@@ -146,7 +164,7 @@ func _ready() -> void:
 		caught = caught
 	if KINDS[kind]["solid"] and not ghost:
 		var body := StaticBody2D.new()
-		body.add_child(Grid.box(FOOT))
+		body.add_child(Grid.box(UP_FOOT if _up() else FOOT))
 		add_child(body)
 
 
@@ -165,12 +183,27 @@ func _process(delta: float) -> void:
 ## rest of it, green or red, so where it goes reads on any ground.
 func _draw() -> void:
 	if ghost:
-		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - STANDS, Grid.TILE_SIZE),
+		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - stands(), Grid.TILE_SIZE),
 			Color(1.0, 1.0, 1.0, 0.45))
 
 
+## Where it stands from the middle of its cell: low in it, the way a prop does,
+## or along the side of it a fence was turned to.
+func stands() -> Vector2:
+	if kind != FENCE:
+		return STANDS
+	if _up():
+		return Vector2(-UP_STANDS.x if flip else UP_STANDS.x, UP_STANDS.y)
+	return Vector2(0.0, -STANDS.y if flip else STANDS.y)
+
+
+## A fence running up the screen; nothing else ever does.
+func _up() -> bool:
+	return kind == FENCE and not across
+
+
 func _region() -> Rect2:
-	var row: int = KINDS[kind]["row"] + (0 if across else 1)
+	var row: int = KINDS[kind]["row"] + (1 if _up() else 0)
 	return Rect2(Vector2(0.0, row * CELL.y), CELL)
 
 
@@ -212,14 +245,15 @@ func following() -> bool:
 - `_aim_cell` dice dónde iría: bajo el ratón si lo último que se movió fue el
   ratón (`_aim_mouse`), o delante de él si fue una tecla.
 - `_show_ghost`, en cada `_process`, pone la sombra ahí con su color.
-- En `_unhandled_input`, `R` o la rueda giran la valla (`_fence_across`). En
+- En `_unhandled_input`, `R` o la rueda giran la valla al lado siguiente, o al
+  anterior con la rueda hacia arriba (`_fence_side`, de 0 a 3). En
   `_click`, el botón derecho sobre una casilla donde cabe va a
   `_set_from_afar`: si está al lado, la pone; si no, busca la casilla libre más
   cercana junto a ella, va andando (`_way_to`) y deja apuntado `_set_at`, que
   `_process` cumple cuando el jugador deja de andar.
-- `_place_work` recibe hacia dónde mira la valla, y la partida guarda cada obra
-  como `[tipo, de través]`. Las partidas de antes solo guardaban el tipo, y
-  sus vallas se cargan de través.
+- `_place_work` recibe hacia dónde mira la valla y en qué lado está, y la
+  partida guarda cada obra como `[tipo, de través, flip]`. Las partidas de
+  antes solo guardaban el tipo, y sus vallas se cargan de través.
 - `_join_fences` desaparece: cada valla queda como la pusiste.
 
 <!-- código: scripts/main.gd -->
@@ -452,9 +486,10 @@ var _fires := {}  # Vector2i -> Campfire
 ## yours, so every one stays a node, like the fires; saved.
 var _placed := {}  # Vector2i -> Work
 ## The work in your hands, drawn where it would go (`_show_ghost`), and which
-## way a fence would stand, turned with `rotate` or the wheel.
+## side of its cell a fence would stand on - south, east, north, west - turned
+## with `rotate` or the wheel.
 var _ghost: Work = null
-var _fence_across := true
+var _fence_side := 0
 ## Whether that is where the pointer is (the mouse moved last) or the cell he
 ## faces (a key was pressed last): the shadow follows whichever you are using.
 var _aim_mouse := false
@@ -852,7 +887,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 	if (event.is_action_pressed("rotate") or wheel) and _bag.held == Bag.WORK \
 			and _bag.placing == Work.FENCE:
-		_fence_across = not _fence_across
+		var back: bool = event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_WHEEL_UP
+		_fence_side = posmod(_fence_side + (-1 if back else 1), 4)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed \
@@ -1404,7 +1441,23 @@ func _errand_waits(who: int) -> bool:
 		return false
 	if not _village.works(who) or _errands.has(who):
 		return false
-	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
+	if not _errand_done.has(who):
+		return true
+	# Once done, asked again only while it is still good for something - a
+	# master's tool not made yet that wants more of it than you have - and a
+	# day after the last: otherwise they would send you for what nobody needs.
+	return _errand_wanted(Folk.KINDS[who]["errand"]) \
+		and _clock.now() - _errand_done[who] >= Clock.DAY
+
+
+## Whether the masters' tools you have still to make want more of a find than
+## you have, kept by the villagers or carried.
+func _errand_wanted(find: int) -> bool:
+	var wanted := 0
+	for tool: int in Toolkit.MASTERS:
+		if not _bag.masters.has(tool):
+			wanted += Toolkit.MASTERS[tool]["finds"].get(find, 0)
+	return _bag.all_finds().get(find, 0) < wanted
 
 
 ## Who has something for you, out of doors: a newcomer come to offer you their
@@ -1929,9 +1982,9 @@ func _sowable(cell: Vector2i) -> bool:
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
-	_spend(TILL_ENERGY)
+	_spend(_hoe_effort())
 	# The hoe wears the moment the swing is paid for rather than when it lands,
 	# the same instant the energy goes, so one refusal covers both.
 	_wear(Toolkit.HOE)
@@ -1941,15 +1994,11 @@ func _till(cell: Vector2i) -> void:
 	_sound.play(&"sembrar")
 	_ground.till(cell)
 	_tilled[cell] = true
-	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_ground.till(furrow)
-					_tilled[furrow] = true
+
+
+## What a swing of the hoe takes out of you: less with the plough.
+func _hoe_effort() -> int:
+	return TILL_ENERGY / Toolkit.MASTER_EASE if _bag.masters.has(Toolkit.HOE) else TILL_ENERGY
 
 
 ## Drops a seed into the open furrow underfoot. Everything it needs has
@@ -2533,8 +2582,9 @@ func _show_ghost() -> void:
 		_stand_in_front()
 	var cell := _aim_cell()
 	_ghost.visible = true
-	_ghost.across = _fence_across or _ghost.kind != Work.FENCE
-	_ghost.position = Grid.cell_to_world(cell) + Work.STANDS
+	_ghost.across = _fence_side % 2 == 0
+	_ghost.flip = _fence_side >= 2
+	_ghost.position = Grid.cell_to_world(cell) + _ghost.stands()
 	_ghost.modulate = GHOST_OK if _can_set(cell) else GHOST_NO
 
 
@@ -2549,7 +2599,7 @@ func _set_down(cell: Vector2i) -> void:
 	if not _bag.works.has(kind) or not _open_ground(cell):
 		return
 	_bag.set_down(kind)
-	_place_work(kind, cell, _fence_across)
+	_place_work(kind, cell, _fence_side % 2 == 0, _fence_side >= 2)
 	if kind == Work.TRAP:
 		_trap_set(cell)
 	_sound.play(&"craftear")
@@ -2557,14 +2607,15 @@ func _set_down(cell: Vector2i) -> void:
 	_refresh_craft()
 
 
-## A work standing on a cell, a fence across or up the screen. Shared by setting
-## one down and by loading a game.
-func _place_work(kind: int, cell: Vector2i, across := true) -> Work:
+## A work standing on a cell, a fence on whichever side of it it was turned to.
+## Shared by setting one down and by loading a game.
+func _place_work(kind: int, cell: Vector2i, across := true, flip := false) -> Work:
 	var work := Work.new()
 	work.kind = kind
 	work.cell = cell
 	work.across = across
-	work.position = Grid.cell_to_world(cell) + Work.STANDS
+	work.flip = flip
+	work.position = Grid.cell_to_world(cell) + work.stands()
 	_entities.add_child(work)
 	_stand_in_front()
 	_placed[cell] = work
@@ -3713,7 +3764,7 @@ func _save(slot: int, title: String) -> void:
 		"bear": _bear,
 		"statue": _statue,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
-			out[cell] = [_placed[cell].kind, _placed[cell].across]
+			out[cell] = [_placed[cell].kind, _placed[cell].across, _placed[cell].flip]
 			return out, {}),
 	})
 	if not SaveGame.write(slot, data, title):
@@ -3776,12 +3827,12 @@ func _load(data: Dictionary) -> void:
 		_place_bridge(laid[0], laid[1])
 	# Games saved before Ruma's workshop have nothing of his set down.
 	var placed: Dictionary = data.get("placed", {})
-	# A work is `[kind, across]`; games saved before fences were turned by hand
-	# kept only the kind.
+	# A work is `[kind, across, flip]`; games saved before fences were turned by
+	# hand kept only the kind, and before they had four sides, not the flip.
 	for cell: Vector2i in placed:
 		var work: Variant = placed[cell]
 		if work is Array:
-			_place_work(work[0], cell, work[1])
+			_place_work(work[0], cell, work[1], work.size() > 2 and work[2])
 		else:
 			_place_work(work, cell)
 	# Games saved before Dako's bear have never heard of it.
@@ -3826,5 +3877,5 @@ func _load(data: Dictionary) -> void:
 
 Haz unas vallas en el taller de Ruma y cógelas del inventario. Mueve el ratón:
 la valla transparente lo sigue, verde donde cabe y roja encima de ti o de un
-árbol. Gírala con `R` o con la rueda y pincha con el botón derecho lejos: irá
-andando y la pondrá.
+árbol. Gírala con `R` o con la rueda: da la vuelta a la casilla, lado a lado. Pincha
+con el botón derecho lejos: irá andando y la pondrá.

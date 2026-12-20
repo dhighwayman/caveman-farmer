@@ -148,6 +148,10 @@ PixelLab. El antiguo queda en `tree_resin_glowing`, como historia.
 La valla, el cartel y el banco de Ruma se pidieron otra vez en un lienzo de
 48 px, con cuerdas y sombreado como el resto. Un primer intento a 64 px
 quedaba bonito pero demasiado grande: un tramo de valla ocupaba dos celdas.
+La valla de arriba abajo es un estado de la de través (`create_object_state`:
+«girada 90 grados, un poste abajo, el otro justo encima, los travesaños en
+vertical»): la primera que se pidió iba en diagonal y no cerraba el lado de la
+casilla. La antigua queda en `work_fence_v_diagonal`, como historia.
 
 Las habitaciones son `create_room` de PixelLab: una pintura de 256×256 con
 paredes, suelo y muebles. Como la pintura no sabe qué se puede atravesar, los pies

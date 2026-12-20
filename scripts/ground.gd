@@ -154,6 +154,12 @@ func till(cell: Vector2i) -> void:
 	change(cell, TILLED)
 
 
+## A furrow smoothed over: the ground's own tile again.
+func untill(cell: Vector2i) -> void:
+	_changed.erase(cell)
+	queue_redraw()
+
+
 ## Which cells the camera can see, in cells. The canvas transform is what the
 ## camera does to the world, so undoing it turns the screen back into a rectangle
 ## of world - and this node sits at the world origin, so that is the whole sum.

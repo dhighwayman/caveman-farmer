@@ -2,7 +2,8 @@
 # hierba, se guarda con ella, en su propio montón del granero.
 
 # 58 - Arar el rastrojo: la azada abre surco también donde había hierba (o lino)
-# ya recogida, y el rastrojo queda enterrado para siempre.
+# ya recogida, y el rastrojo queda enterrado para siempre; y allana un surco
+# vacío, si te has equivocado de sitio.
 
 CUTS = {
     "scripts/house.gd": [
@@ -71,9 +72,14 @@ func _sowable(cell: Vector2i) -> bool:
 	_sound.play(&"sembrar")
 	_ground.till(cell)
 '''),
-        cut('''					_plough_under(furrow)
-					_ground.till(furrow)
-''', '''					_ground.till(furrow)
-'''),
+        drop("func _untill"),
+        cut('''	# ...and smooths over a furrow with nothing in it.
+	if held == Toolkit.HOE and _tilled.has(cell) and not _crops.has(cell):
+		return ["Allanar", _untill.bind(cell)]
+''', ""),
+        cut('''&"_till": &"hoe",
+	&"_untill": &"hoe", &"_hunt": &"spear",''', '''&"_till": &"hoe",
+	&"_hunt": &"spear",'''),
     ],
+    "scripts/ground.gd": [drop("func untill")],
 }

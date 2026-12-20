@@ -1,13 +1,36 @@
-# 56 - Vallas a mano: una valla se pone de través o de arriba abajo, como la
-# gires (`rotate`, R, o la rueda), y no según sus vecinas; lo que llevas en las
+# 56 - Vallas a mano: una valla se pone de través o de arriba abajo, en
+# cualquiera de los cuatro lados de su casilla, como la gires (`rotate`, R, o la
+# rueda), y no según sus vecinas; lo que llevas en las
 # manos se ve donde iría, en verde o en rojo, bajo el ratón o delante de ti; y
 # con el botón derecho se pone donde pinchas, andando hasta allí si hace falta.
 
 CUTS = {
     "scripts/work.gd": [
+        cut('''const STANDS := Vector2(0.0, 12.0)
+const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
+## A fence running up the screen stands along its cell's east or west edge,
+## its foot at the bottom of it and the box it stops along the whole edge.
+const UP_STANDS := Vector2(12.0, 14.0)
+const UP_FOOT := Rect2(-4.0, -30.0, 8.0, 32.0)
+''', '''const STANDS := Vector2(0.0, 12.0)
+const FOOT := Rect2(-14.0, -8.0, 28.0, 10.0)
+'''),
+        cut('''			_sprite.region_rect = _region()
+
+## For a fence: whether it stands on the far side of its cell - the north edge
+## if it runs across, the west one if it runs up - rather than the near one.
+var flip := false
+''', '''			_sprite.region_rect = _region()
+'''),
+        drop("func stands", "func _up"),
+        cut('''		body.add_child(Grid.box(UP_FOOT if _up() else FOOT))''', '''		body.add_child(Grid.box(FOOT))'''),
+        cut('''	var row: int = KINDS[kind]["row"] + (1 if _up() else 0)''',
+            '''	var row: int = KINDS[kind]["row"] + (0 if across else 1)'''),
         cut('''## there), and `row` its picture. A fence has two: across, and running up the
-## screen (`across`), chosen by whoever sets it down - turned in the hands with
-## `rotate` or the wheel, and shown where it would go by its shadow (`ghost`).
+## screen (`across`), and stands on any of its cell's four sides (`flip` is the
+## far one: north, or west), chosen by whoever sets it down - turned in the
+## hands with `rotate` or the wheel, and shown where it would go by its shadow
+## (`ghost`).
 
 ''', '''## there), and `row` its picture. A fence has two: across, and running up the
 ## screen, chosen by its neighbours (`across`), so a line of them is a line.
@@ -35,7 +58,7 @@ var ghost := false
 ## rest of it, green or red, so where it goes reads on any ground.
 func _draw() -> void:
 	if ghost:
-		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - STANDS, Grid.TILE_SIZE),
+		draw_rect(Rect2(-Grid.TILE_SIZE * 0.5 - stands(), Grid.TILE_SIZE),
 			Color(1.0, 1.0, 1.0, 0.45))
 
 ''', '''		Critter.pin(_bear, Critter.BEAR)
@@ -65,9 +88,10 @@ func following() -> bool:
     "scripts/main.gd": [
         cut('''var _placed := {}  # Vector2i -> Work
 ## The work in your hands, drawn where it would go (`_show_ghost`), and which
-## way a fence would stand, turned with `rotate` or the wheel.
+## side of its cell a fence would stand on - south, east, north, west - turned
+## with `rotate` or the wheel.
 var _ghost: Work = null
-var _fence_across := true
+var _fence_side := 0
 ## Whether that is where the pointer is (the mouse moved last) or the cell he
 ## faces (a key was pressed last): the shadow follows whichever you are using.
 var _aim_mouse := false
@@ -101,7 +125,9 @@ var _set_at := NOWHERE
 		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 	if (event.is_action_pressed("rotate") or wheel) and _bag.held == Bag.WORK \\
 			and _bag.placing == Work.FENCE:
-		_fence_across = not _fence_across
+		var back: bool = event is InputEventMouseButton \\
+			and event.button_index == MOUSE_BUTTON_WHEEL_UP
+		_fence_side = posmod(_fence_side + (-1 if back else 1), 4)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed \\
@@ -195,8 +221,9 @@ func _show_ghost() -> void:
 		_stand_in_front()
 	var cell := _aim_cell()
 	_ghost.visible = true
-	_ghost.across = _fence_across or _ghost.kind != Work.FENCE
-	_ghost.position = Grid.cell_to_world(cell) + Work.STANDS
+	_ghost.across = _fence_side % 2 == 0
+	_ghost.flip = _fence_side >= 2
+	_ghost.position = Grid.cell_to_world(cell) + _ghost.stands()
 	_ghost.modulate = GHOST_OK if _can_set(cell) else GHOST_NO
 
 
@@ -205,16 +232,16 @@ func _show_ghost() -> void:
 ## Sets the work in your hands down on `cell`: the same crouch as a seed or a
 '''),
         cut('''	_bag.set_down(kind)
-	_place_work(kind, cell, _fence_across)
+	_place_work(kind, cell, _fence_side % 2 == 0, _fence_side >= 2)
 	if kind == Work.TRAP:
 ''', '''	_bag.set_down(kind)
 	_place_work(kind, cell)
 	if kind == Work.TRAP:
 '''),
         cut('''
-## A work standing on a cell, a fence across or up the screen. Shared by setting
-## one down and by loading a game.
-func _place_work(kind: int, cell: Vector2i, across := true) -> Work:
+## A work standing on a cell, a fence on whichever side of it it was turned to.
+## Shared by setting one down and by loading a game.
+func _place_work(kind: int, cell: Vector2i, across := true, flip := false) -> Work:
 	var work := Work.new()
 ''', '''
 ## A work standing on a cell. Shared by setting one down and by loading a game.
@@ -223,7 +250,8 @@ func _place_work(kind: int, cell: Vector2i) -> Work:
 '''),
         cut('''	work.cell = cell
 	work.across = across
-	work.position = Grid.cell_to_world(cell) + Work.STANDS
+	work.flip = flip
+	work.position = Grid.cell_to_world(cell) + work.stands()
 ''', '''	work.cell = cell
 	work.position = Grid.cell_to_world(cell) + Work.STANDS
 '''),
@@ -263,19 +291,19 @@ func _join_fences(cell: Vector2i) -> void:
 ## What a work does: a sign says where you are and which way home is; a bench
 '''),
         cut('''		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
-			out[cell] = [_placed[cell].kind, _placed[cell].across]
+			out[cell] = [_placed[cell].kind, _placed[cell].across, _placed[cell].flip]
 			return out, {}),
 ''', '''		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
 			out[cell] = _placed[cell].kind
 			return out, {}),
 '''),
         cut('''	var placed: Dictionary = data.get("placed", {})
-	# A work is `[kind, across]`; games saved before fences were turned by hand
-	# kept only the kind.
+	# A work is `[kind, across, flip]`; games saved before fences were turned by
+	# hand kept only the kind, and before they had four sides, not the flip.
 	for cell: Vector2i in placed:
 		var work: Variant = placed[cell]
 		if work is Array:
-			_place_work(work[0], cell, work[1])
+			_place_work(work[0], cell, work[1], work.size() > 2 and work[2])
 		else:
 			_place_work(work, cell)
 	# Games saved before Dako's bear have never heard of it.

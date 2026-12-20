@@ -1,5 +1,6 @@
 # 50 - La admiración: quien tiene algo que encargarte lo lleva encima de la
-# cabeza, y en el mapa.
+# cabeza, y en el mapa; y un encargo hecho solo se repite mientras sirva para
+# alguna herramienta de maestro.
 
 CUTS = {
     "scripts/villager.gd": [
@@ -22,6 +23,16 @@ var _beckon: Sprite2D
         drop("func _show_beckon"),
     ],
     "scripts/main.gd": [
+        drop("func _errand_wanted"),
+        cut('''	if not _errand_done.has(who):
+		return true
+	# Once done, asked again only while it is still good for something - a
+	# master's tool not made yet that wants more of it than you have - and a
+	# day after the last: otherwise they would send you for what nobody needs.
+	return _errand_wanted(Folk.KINDS[who]["errand"]) \\
+		and _clock.now() - _errand_done[who] >= Clock.DAY
+''', '''	return not _errand_done.has(who) or _clock.now() - _errand_done[who] >= Clock.DAY
+'''),
         cut('''func _errand_due(who: int, person: Villager) -> bool:
 	return person != _village.host and _errand_waits(who)
 

@@ -15,7 +15,7 @@ icono y **no se rompe nunca**. Además hace mejor su trabajo:
 | Hacha de obsidiana | obsidiana + madera de tejo | tres troncos por golpe |
 | Pico de asta | astas de ciervo + madera de tejo | tres piedras por golpe |
 | Caña de lino | lino + caracola | dos peces de cada vez |
-| Arado | madera de tejo + lino | tres surcos de una pasada |
+| Arado | madera de tejo + lino | cansa la mitad al arar |
 | Lanza de obsidiana | obsidiana + astas de ciervo | acierta mucho más |
 
 Cada cosa sale de un encargo de alguien distinto, y cada aldeano manda uno al
@@ -28,7 +28,7 @@ fila por herramienta: nombre, precio en materiales (`costs`), precio en
 hallazgos (`finds`), qué hace mejor (`does`) e icono. Lo que hacen mejor no
 está en la tabla: es una línea en el sitio del código que ya hacía ese
 trabajo, con su número (`MASTER_YIELD`, `MASTER_CATCH`, `MASTER_AIM`,
-`MASTER_FURROW`). `icon_of` elige el dibujo, y `draw_icon` lo usa para la
+`MASTER_EASE`). `icon_of` elige el dibujo, y `draw_icon` lo usa para la
 barra rápida.
 
 <!-- código: scripts/toolkit.gd -->
@@ -43,8 +43,8 @@ barra rápida.
 ## walking. A master tool replaces the plain one in its slot and never wears out
 ## (`Bag.masters`); what it does better is in the code that uses it, a line
 ## each: `MASTER_YIELD` for the axe and the pick, `MASTER_CATCH` fish for the
-## rod, `MASTER_AIM` more to hit for the spear, and a furrow `MASTER_FURROW`
-## wide for the plough.
+## rod, `MASTER_AIM` more to hit for the spear, and the plough's swing tiring you
+## `MASTER_EASE` times less.
 const MASTERS := {
 	AXE: {"name": "Hacha de obsidiana", "costs": {&"wood": 4, &"stone": 4},
 		"finds": {Errand.OBSIDIAN: 1, Errand.YEW: 1},
@@ -60,7 +60,7 @@ const MASTERS := {
 		"icon": preload("res://assets/ui/icon_rod_master.png")},
 	HOE: {"name": "Arado", "costs": {&"wood": 5, &"stone": 4},
 		"finds": {Errand.YEW: 1, Errand.FLAX: 1},
-		"does": "No se rompe nunca y abre tres surcos de una pasada.",
+		"does": "No se rompe nunca y cansa menos al arar.",
 		"icon": preload("res://assets/ui/icon_hoe_master.png")},
 	SPEAR: {"name": "Lanza de obsidiana", "costs": {&"wood": 3, &"stone": 2},
 		"finds": {Errand.OBSIDIAN: 1, Errand.ANTLERS: 1},
@@ -70,7 +70,7 @@ const MASTERS := {
 const MASTER_YIELD := 3
 const MASTER_CATCH := 2
 const MASTER_AIM := 25
-const MASTER_FURROW := 3
+const MASTER_EASE := 2
 ## A master tool's row on a bench: past every tool and every work (`Work.ROW`).
 const MASTER_ROW := 200
 
@@ -524,9 +524,9 @@ mira.
 func _till(cell: Vector2i) -> void:
 	if _tilled.has(cell) or not _sowable(cell):
 		return
-	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
 		return
-	_spend(TILL_ENERGY)
+	_spend(_hoe_effort())
 	# The hoe wears the moment the swing is paid for rather than when it lands,
 	# the same instant the energy goes, so one refusal covers both.
 	_wear(Toolkit.HOE)
@@ -536,15 +536,11 @@ func _till(cell: Vector2i) -> void:
 	_sound.play(&"sembrar")
 	_ground.till(cell)
 	_tilled[cell] = true
-	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_ground.till(furrow)
-					_tilled[furrow] = true
+
+
+## What a swing of the hoe takes out of you: less with the plough.
+func _hoe_effort() -> int:
+	return TILL_ENERGY / Toolkit.MASTER_EASE if _bag.masters.has(Toolkit.HOE) else TILL_ENERGY
 
 
 ## Works the prop at `at`: a blow, a pull, a stoop, whatever it takes.
@@ -763,5 +759,5 @@ func _open_bench(who: int) -> void:
 Pulsa **F5** y haz los encargos de Urko y de Tarsa hasta entregarles madera de
 tejo y obsidiana. En el banco de Urko aparece el hacha de obsidiana: hazla, y
 tala un árbol. Salen tres troncos por golpe, y la barra de desgaste no baja.
-Con lino y madera de tejo, el arado de Bruk abre tres surcos de cada pasada.
+Con lino y madera de tejo, el arado de Bruk ara cansando la mitad.
 

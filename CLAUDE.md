@@ -90,7 +90,8 @@ python3 tools/pixellab.py art_src/pixellab/brak48 Walking villager_24.png east s
 D=art_src/pixellab/stores; python3 tools/pixellab.py stores $D assets/interior/carpentry.png interior/carpentry_store.png 8,76,72,96 carpentry_empty carpentry_half room
 # ^ a store's heap bare, a little and full (Interior.ROOMS' `heap`); the other five, and the `piles`, are in curso/apendice-arte.md
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"  # Ruma's workshop (states of the granary)
-python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works (fence, sign, bench redrawn at 48 with rope lashings, 2026-12)
+python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap  # Ruma's works (fence, sign, bench redrawn at 48 with rope lashings, 2026-12;
+#   work_fence_v is a `north_south` state of the across fence: the first one ran diagonally, kept as work_fence_v_diagonal)
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png icon_fence icon_sign icon_bench icon_trap  # ...and their icons
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_1&mammoth_2&mammoth_3&mammoth_legs&mammoth_5&mammoth_6&mammoth_7&mammoth_noskull&mammoth_9&mammoth_full"  # Tarsa's mammoth, a picture per bone (each state asked of the next with a bone off)
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
@@ -266,7 +267,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
-| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence stands `across` or up the screen as you turned it (`rotate`/wheel, lesson 56) |
+| `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence stands `across` or up the screen, on the near or (`flip`) far side of its cell, as you turned it (`rotate`/wheel, lesson 56; `Work.stands()`, `UP_STANDS`/`UP_FOOT`) |
 | `Errand.KINDS` | the seven finds villagers send you for (four also `grows` as a `Harvestable` kind: their errand places nothing, wants `wants` from `Bag.finds` - `_errand_ready` - and `spot` points at one growing): name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
 | `Thought.HINTS` | every thought, in the pictograms it is thought in (`draws`), with what they mean (`text`) for the reader |
 | `Sound.CLIPS` | the fifteen effects: the file, and how loud it is next to the others |
@@ -797,7 +798,7 @@ on `main.gd`'s `_slot`, a second press to save over another game); it emits
 "Continuar" if nothing is left. It opens over the paused quit dialog and pauses
 nothing itself.
 
-**Stubble goes under the hoe** (lesson 58): `_sowable` lets through a prop `Harvestable.ploughed` (no `hits`, not solid: the bush's and flax's stubble), and `_till` buries it (`_plough_under`: `Harvestable.plough`, `_regrows` erased), so it never grows back.
+**Stubble goes under the hoe** (lesson 58): `_sowable` lets through a prop `Harvestable.ploughed` (no `hits`, not solid: the bush's and flax's stubble), and `_till` buries it (`_plough_under`: `Harvestable.plough`, `_regrows` erased), so it never grows back. With the hoe on an empty furrow the key says "Allanar" (`_untill`, `Ground.untill`).
 
 **The keys in the game** (lesson 59): the quit dialog's `Help` button (field only, like `Save`) emits `help_requested`; `main.tscn` instances `instructions.tscn` after `QuitDialog`, `process_mode` Always, so the first Esc closes it and the second the dialog.
 
@@ -844,8 +845,10 @@ The map's wheel zoom is heard in `MapScreen._input`: `Dim` stops the mouse,
 and with it the wheel, before `_unhandled_input`.
 
 **Errands.** A settled villager (`Village.works`) with an `errand`, talked to
-outdoors with none of theirs open and a `Clock.DAY` since the last
-(`_errand_due`, `_errand_done`), sends you for a find (`_send_on_errand`):
+outdoors with none of theirs open, sends you for a find (`_send_on_errand`) - the
+first always, later ones only a `Clock.DAY` after the last and while an unmade
+master's tool wants more of that find than you have (`_errand_waits`,
+`_errand_wanted`, `_errand_done`; lesson 50):
 `Errand.spot` picks a random cell of its zones (`far` from `START`, walkable, no
 prop or path, open round it; `NOWHERE` after `TRIES`), `_place_find` stands an
 `Errand.make` sprite there (`_finds`, re-placed on load), and `_errands[who]`
@@ -882,7 +885,7 @@ is what makes them read as a massif - the tileset alone looked like paving.
 
 **Villagers work only at their trade**: `Village._works_at` (bound as `Villager.works_at`) is checked on arrival and before each blow; no spot near means a stroll (`STROLL`), `TRIES` misses give up till the next phase. The inventory's bag column is `Bag.carried`, with each material's store after it (`CraftMenu._kept`).
 
-**Setting works down** (lesson 56): with a work in hand, `_show_ghost` draws a see-through `Work` (`ghost`: no body, its cell drawn under it) where it would go - `_aim_cell`, under the pointer if the mouse moved last (`_aim_mouse`), else the cell faced - tinted `GHOST_OK`/`GHOST_NO` by `_can_set`; `R` or the wheel turns a fence (`_fence_across`); a right click on a settable cell is `_set_from_afar` (beside: set down; else walk beside it, `_set_at`, set down by `_process` once `Player.following` is over). Saved as `[kind, across]`.
+**Setting works down** (lesson 56): with a work in hand, `_show_ghost` draws a see-through `Work` (`ghost`: no body, its cell drawn under it) where it would go - `_aim_cell`, under the pointer if the mouse moved last (`_aim_mouse`), else the cell faced - tinted `GHOST_OK`/`GHOST_NO` by `_can_set`; `R` or the wheel turns a fence round its cell's four sides (`_fence_side`: south, east, north, west); a right click on a settable cell is `_set_from_afar` (beside: set down; else walk beside it, `_set_at`, set down by `_process` once `Player.following` is over). Saved as `[kind, across, flip]`.
 
 **Ruma's works.** Ruma builds a workshop (`House.INVENTOR`) after teaching the
 fire, and once it is up his bench (`Bench`, rows keyed `Work.ROW + kind` past
@@ -931,7 +934,7 @@ pick, rod, hoe and spear, offered at their teacher's bench (row
 tool, which then never wears (`Bag.wear`) and is drawn with its own icon
 (`Toolkit.icon_of`, `ToolSlot`'s `_master` through `Hud.show_tools`). Its edge
 is one line where the work is done: `MASTER_YIELD` in `_work`, `MASTER_CATCH`
-in `_cast`, `MASTER_AIM` in `_hunt`, `MASTER_FURROW` in `_till`. The walk
+in `_cast`, `MASTER_AIM` in `_hunt`, `MASTER_EASE` in `_hoe_effort` (the plough tills one cell, for half the energy). The walk
 still draws the plain tool in his hands.
 
 **Fish you can see.** `School` (static, drawn by `Shoals` with its `_time`)

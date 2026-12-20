@@ -4,7 +4,7 @@
 CUTS = {
     "scripts/toolkit.gd": [
         drop("const MASTERS", "const MASTER_YIELD", "const MASTER_CATCH", "const MASTER_AIM",
-             "const MASTER_FURROW", "const MASTER_ROW", "func icon_of", "func finds_bill"),
+             "const MASTER_EASE", "const MASTER_ROW", "func icon_of", "func finds_bill"),
         cut('''static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
 		alpha := 1.0, master := false) -> void:
 	var icon := icon_of(kind, master)''', '''static func draw_icon(canvas: CanvasItem, kind: int, box: Rect2,
@@ -83,15 +83,13 @@ func show_tool(uses: int, held: bool) -> void:
     ],
     "scripts/main.gd": [
         drop("func _make_master"),
-        cut('''	# The plough opens the furrows either side too, across the way he faces.
-	if _bag.masters.has(Toolkit.HOE):
-		var ahead := _player.facing_step()
-		var across := Vector2i(-ahead.y, ahead.x)
-		for side in range(1, (Toolkit.MASTER_FURROW - 1) / 2 + 1):
-			for furrow: Vector2i in [cell + across * side, cell - across * side]:
-				if not _tilled.has(furrow) and _sowable(furrow):
-					_ground.till(furrow)
-					_tilled[furrow] = true
+        drop("func _hoe_effort"),
+        cut('''	if not _has_energy(_hoe_effort()) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+		return
+	_spend(_hoe_effort())
+''', '''	if not _has_energy(TILL_ENERGY) or not _player.act(Toolkit.KINDS[Toolkit.HOE]["acts"]):
+		return
+	_spend(TILL_ENERGY)
 '''),
         cut('''		var gives := 1
 		if helping != Toolkit.NONE:
