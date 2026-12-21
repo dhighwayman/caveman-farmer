@@ -171,11 +171,10 @@ const ROAD_BEND := 9.0
 ## The zones a path is drawn on: the dry land. Not the fords - it is the water
 ## that says where to cross - nor the beach, where the sand is path enough.
 const ROAD_ON := [LLANADA, BOSQUE, CANTERA, CUMBRES, PARAMO, MARISMA, CIENAGA]
-```
 
-**`scripts/world.gd`** (cambios)
 
-```gdscript
+const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
 ## Whether a cell is path. Remembered, like the zones, because the streamed
 ## square asks it of every cell each time it moves.
 static var _roads := {}
@@ -193,8 +192,11 @@ static func on_road(cell: Vector2i) -> bool:
 
 static func _near_road(cell: Vector2i) -> bool:
 	return _near_line(cell, ROADS, ROAD_HALF)
+```
 
+**`scripts/world.gd`** (cambios)
 
+```gdscript
 ## Whether a cell is within `half` of any of `lines` (each a list of cells),
 ## measured from a point shoved about by smooth noise so the line bends.
 static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
@@ -280,6 +282,13 @@ vale `true`. Un arroyo que hubiera que puentear cada pocos minutos sería una
 valla. Se dibuja con el agua de `SHORE`, pero sin orilla de arena: `deep` no lo
 cuenta como agua honda. En `_zone_of` se decide después de la playa y antes de los
 riscos y los lagos, y nunca dentro del claro.
+
+Un cambio más en `_zone_of`: las pozas de la marisma ya no salen encima de un
+camino ni a su lado (`_by_road`). Como se sortean por parejas de casillas, una
+poza en mitad del camino lo cortaba en cuadros y el camino acababa contra el
+agua en línea recta. `_by_road` pregunta por la casilla de verdad (`here`), no
+por el punto torcido con el que se decide la tierra, porque el camino se mide
+en la casilla de verdad.
 
 <!-- código: scripts/world.gd -->
 **`scripts/world.gd`** (cambios)
@@ -407,6 +416,25 @@ const LAKES := [
 	...
 
 
+static func _near_road(cell: Vector2i) -> bool:
+	...
+
+
+## Whether a cell or one of its four sides is path, as far as the line goes
+## (`_near_road`, without asking the zone, which is what is being decided).
+static func _by_road(cell: Vector2i) -> bool:
+	if _near_road(cell):
+		return true
+	for side: Vector2i in SIDES:
+		if _near_road(cell + side):
+			return true
+	return false
+
+
+static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
+	...
+
+
 static func _zone_of(cell: Vector2i) -> int:
 	var coast := COAST_X + roundi(_wave(cell.y, 13, 46) * COAST_SWING)
 	if cell.x >= coast:
@@ -441,6 +469,7 @@ static func _zone_of(cell: Vector2i) -> int:
 	# spill over the water; where on that side, on the bent point.
 	var north := cell.y < centre
 	var bent := _bent(cell)
+	var here := cell
 	cell = Vector2i(bent.round())
 	if north:
 		if cell.y < SNOW_Y + roundi(_wave(cell.x, 23, 30) * SNOW_SWING):
@@ -455,8 +484,11 @@ static func _zone_of(cell: Vector2i) -> int:
 		# why it is decided here with the rest of the geography rather than being
 		# a column in the table: the marsh has ponds the way the north has snow.
 		# Rolled per pair of cells rather than per cell, so a pond is a pool of
-		# two or four and not a single tile of water in the mud.
-		return POZA if roll(cell / 2, 907) < POZA_CHANCE else MARISMA
+		# two or four and not a single tile of water in the mud. Never on a path
+		# or the cell beside it: a pool cut square across the way, the path
+		# stopping at its straight edge, looked like a hole in the map.
+		return POZA if roll(cell / 2, 907) < POZA_CHANCE and not _by_road(here) \
+			else MARISMA
 	if cell.y >= PARAMO_Y + roundi(_wave(cell.x, 47, 34) * PARAMO_SWING):
 		return PARAMO
 	return LLANADA

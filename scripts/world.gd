@@ -486,6 +486,17 @@ static func _near_road(cell: Vector2i) -> bool:
 	return _near_line(cell, ROADS, ROAD_HALF)
 
 
+## Whether a cell or one of its four sides is path, as far as the line goes
+## (`_near_road`, without asking the zone, which is what is being decided).
+static func _by_road(cell: Vector2i) -> bool:
+	if _near_road(cell):
+		return true
+	for side: Vector2i in SIDES:
+		if _near_road(cell + side):
+			return true
+	return false
+
+
 ## Whether a cell is within `half` of any of `lines` (each a list of cells),
 ## measured from a point shoved about by smooth noise so the line bends.
 static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
@@ -722,6 +733,7 @@ static func _zone_of(cell: Vector2i) -> int:
 	# spill over the water; where on that side, on the bent point.
 	var north := cell.y < centre
 	var bent := _bent(cell)
+	var here := cell
 	cell = Vector2i(bent.round())
 	if north:
 		if cell.y < SNOW_Y + roundi(_wave(cell.x, 23, 30) * SNOW_SWING):
@@ -736,8 +748,11 @@ static func _zone_of(cell: Vector2i) -> int:
 		# why it is decided here with the rest of the geography rather than being
 		# a column in the table: the marsh has ponds the way the north has snow.
 		# Rolled per pair of cells rather than per cell, so a pond is a pool of
-		# two or four and not a single tile of water in the mud.
-		return POZA if roll(cell / 2, 907) < POZA_CHANCE else MARISMA
+		# two or four and not a single tile of water in the mud. Never on a path
+		# or the cell beside it: a pool cut square across the way, the path
+		# stopping at its straight edge, looked like a hole in the map.
+		return POZA if roll(cell / 2, 907) < POZA_CHANCE and not _by_road(here) \
+			else MARISMA
 	if cell.y >= PARAMO_Y + roundi(_wave(cell.x, 47, 34) * PARAMO_SWING):
 		return PARAMO
 	return LLANADA

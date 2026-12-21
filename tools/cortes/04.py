@@ -2,6 +2,17 @@
 # todo, arroyos que se vadean, y el claro donde despiertas y donde irá el pueblo.
 CUTS = {
     "scripts/world.gd": [
+        cut('''		# two or four and not a single tile of water in the mud. Never on a path
+		# or the cell beside it: a pool cut square across the way, the path
+		# stopping at its straight edge, looked like a hole in the map.
+		return POZA if roll(cell / 2, 907) < POZA_CHANCE and not _by_road(here) \\
+			else MARISMA
+''', '''		# two or four and not a single tile of water in the mud.
+		return POZA if roll(cell / 2, 907) < POZA_CHANCE else MARISMA
+'''),
+        cut('''	var here := cell
+''', ""),
+        drop("func _by_road"),
         cut('''
 	# The village is all grass: a square people live round is kept, not worn
 	# through to earth. Eased in over `KEPT` cells past the clearing rather than
