@@ -186,21 +186,21 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
 '''),
     ],
     "scripts/main.gd": [
-        cut('''			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], _bag.carry] if held.size() == 1 \\
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
-		_hud.show_amount(other, bag)
-''', '''			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \\
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
-		_hud.show_amount(other, bag)
+        cut('''		var bag := "%d/%d" % [_bag.carried[other], _bag.carry]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \\
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
+''', '''		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \\
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
 '''),
         cut('''		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", _bag.carry, resource]])
-	# The count that says the part is full: the last of those sharing it that
+	# The count that says the part is full: the last of those sharing it.
 ''', '''		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", Bag.CARRY, resource]])
-	# The count that says the part is full: the last of those sharing it that
+	# The count that says the part is full: the last of those sharing it.
 '''),
         cut('''func _full_of_find(find: int) -> bool:
 	if _bag.finds.get(find, 0) < _bag.carry:

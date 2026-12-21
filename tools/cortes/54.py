@@ -2,10 +2,27 @@
 # almacenes, la misión seguida y la línea de la semilla), la barra de energía
 # baja a la barra rápida, los botones de abajo a la derecha pierden el marco de
 # alrededor y parte del margen y ya no crecen con un pictograma, y el reloj marca
-# los momentos con rayas.
+# los momentos con rayas. Y la bolsa enseña todos sus contadores, también a
+# cero, para que la esquina no cambie de tamaño.
 
 CUTS = {
     "scripts/hud.gd": [
+        cut("const SHORT_FOR := 2.6\nconst SHORT_FADE := 0.5\n\n## The spotlight on a key's button, the first time it is worth knowing\n",
+            'const SHORT_FOR := 2.6\nconst SHORT_FADE := 0.5\n## How long a counter hidden for being empty stays up when a refusal is about\n## it: long enough to read "0" once the flash has gone.\nconst BARE_FOR := 1.5\n\n## The spotlight on a key\'s button, the first time it is worth knowing\n'),
+        cut('\t&"meat": $Panel/Box/Bag/Meat/Count,\n}\n@onready var _short: Label = $Panel/Box/Short\n@onready var _energy: EnergyBar = $Hotbar/Rows/Bar/Energy\n',
+            '\t&"meat": $Panel/Box/Bag/Meat/Count,\n}\n## Material -> how many times its empty counter was put up for a refusal\n## (`_flash_bag`): only the latest may take it down again.\nvar _bared := {}\n@onready var _short: Label = $Panel/Box/Short\n@onready var _energy: EnergyBar = $Hotbar/Rows/Bar/Energy\n'),
+        cut('func _ready() -> void:\n\t_build_spot()\n\t_hotbar.tool_picked.connect(tool_picked.emit)\n\t_hands.tool_picked.connect(tool_picked.emit)\n',
+            'func _ready() -> void:\n\t_build_spot()\n\t# Empty-handed until `main.gd` says otherwise: a new game never shows the\n\t# scene\'s placeholder counts.\n\tfor resource: StringName in _bag:\n\t\t_bag[resource].text = ""\n\t\t_bag[resource].get_parent().hide()\n\t_hotbar.tool_picked.connect(tool_picked.emit)\n\t_hands.tool_picked.connect(tool_picked.emit)\n'),
+        cut('\n## How much of something is in the bag, as `main.gd` words it. It flashes only\n## when it changed.\nfunc show_amount(resource: StringName, bag: String) -> void:\n\tif _bag[resource].text != bag:\n\t\t_flash(_bag[resource], GAIN)\n\t_bag[resource].text = bag\n\n\n',
+            '\n## How much of something is in the bag, as `main.gd` words it. It flashes only\n## when it changed. A counter with nothing to say ("") is hidden, so the corner\n## is only as wide as what you carry.\nfunc show_amount(resource: StringName, bag: String) -> void:\n\tif _bag[resource].text != bag:\n\t\t_flash(_bag[resource], GAIN)\n\t_bag[resource].text = bag\n\t_bag[resource].get_parent().visible = bag != ""\n\n\n'),
+        cut('\tif _sound:\n\t\t_sound.play(&"negar")\n\t_flash(_bag[resource], SHORT)\n\n\n',
+            '\tif _sound:\n\t\t_sound.play(&"negar")\n\t_flash_bag(resource, SHORT)\n\n\n'),
+        cut('\t\t_sound.play(&"negar")\n\tfor resource in _bag:\n\t\tif missing.is_empty() or missing.has(resource):\n\t\t\t_flash(_bag[resource], SHORT)\n\tif missing.is_empty():\n',
+            '\t\t_sound.play(&"negar")\n\tfor resource in _bag:\n\t\tif missing.has(resource):\n\t\t\t_flash_bag(resource, SHORT)\n\t\telif missing.is_empty():\n\t\t\t_flash(_bag[resource], SHORT)\n\tif missing.is_empty():\n'),
+        cut('\tif _sound:\n\t\t_sound.play(&"negar")\n\t_flash(_bag[resource], MISS)\n\n\n',
+            '\tif _sound:\n\t\t_sound.play(&"negar")\n\t_flash_bag(resource, MISS)\n\n\n'),
+        cut('\n\n## Flashes a label back down from `tone`. A number ticking over in a corner is\n## easy to miss while you are looking at your feet.\n',
+            '\n\n## A refusal about a material: its bag counter flashes, and if it is hidden for\n## being empty it comes up as "0" for `BARE_FOR` first - a refusal about\n## something you have none of still has to point at something. "0" is never\n## what `show_amount` says (empty is ""), so it marks the counter as up for this.\nfunc _flash_bag(resource: StringName, tone: Color) -> void:\n\tvar count: Label = _bag[resource]\n\tif count.text == "" or count.text == "0":\n\t\tcount.text = "0"\n\t\tcount.get_parent().show()\n\t\t_bared[resource] = _bared.get(resource, 0) + 1\n\t\tvar mine: int = _bared[resource]\n\t\tget_tree().create_timer(BARE_FOR).timeout.connect(func() -> void:\n\t\t\tif count.text == "0" and _bared[resource] == mine:\n\t\t\t\tcount.text = ""\n\t\t\t\tcount.get_parent().hide())\n\t_flash(count, tone)\n\n\n## Flashes a label back down from `tone`. A number ticking over in a corner is\n## easy to miss while you are looking at your feet.\n'),
         cut('''##
 ## One count of each material in the corner, behind the picture of the bag
 ## (`Bubble.GLYPHS`' `bag`): what is on his back out of how much he can carry,
@@ -419,6 +436,12 @@ theme_override_styles/panel = SubResource("StyleBoxEmpty_do")
 '''),
     ],
     "scripts/main.gd": [
+        cut('\t\tif slot == _slot:\n\t\t\t_title = title)\n\tfor resource in _bag.carried:\n\t\t_show_stock(resource)\n\tif SaveGame.resume != SaveGame.NEW:\n\t\t_slot = SaveGame.resume\n',
+            '\t\tif slot == _slot:\n\t\t\t_title = title)\n\tif SaveGame.resume != SaveGame.NEW:\n\t\t_slot = SaveGame.resume\n'),
+        cut('## Materials that share their part of the bag (`Bag.SHARES`) show each their own,\n## and after the last of them, how full the part is: "6", then "2 = 8/10".\n## Alone it is just "6/10". Every counter is always up, nought included, so\n## the corner never changes size under you.\nfunc _show_stock(resource: StringName) -> void:\n\tvar sharing := _bag.sharing(resource)\n\tfor other: StringName in sharing:\n\t\tvar bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]\n\t\tif sharing.size() > 1:\n\t\t\tbag = str(_bag.carried[other]) if other != sharing[-1] \\\n\t\t\t\telse "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]\n\t\t_hud.show_amount(other, bag)\n\t_player.carrying = _bag.carried\n',
+            '## Materials that share their part of the bag (`Bag.SHARES`) show each their own,\n## and after the last of them, how full the part is: "6", then "2 = 8/10".\n##\n## Nothing is said of what he is not carrying - an empty string, and the HUD\n## hides that counter - so the corner is as small as the bag is light; the part\'s\n## load goes after the last member he does carry, alone it is just "6/10".\nfunc _show_stock(resource: StringName) -> void:\n\tvar sharing := _bag.sharing(resource)\n\tvar held := sharing.filter(func(other: StringName) -> bool:\n\t\treturn _bag.carried[other] > 0)\n\tfor other: StringName in sharing:\n\t\tvar bag := ""\n\t\tif _bag.carried[other] > 0:\n\t\t\tbag = str(_bag.carried[other])\n\t\t\tif other == held[-1]:\n\t\t\t\tbag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \\\n\t\t\t\t\telse "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]\n\t\t_hud.show_amount(other, bag)\n\t_player.carrying = _bag.carried\n'),
+        cut('\t\t_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],\n\t\t\t&"bag", Bag.CARRY, resource]])\n\t# The count that says the part is full: the last of those sharing it.\n\t_hud.deny_bag(_bag.sharing(resource)[-1])\n\treturn true\n\n',
+            '\t\t_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],\n\t\t\t&"bag", Bag.CARRY, resource]])\n\t# The count that says the part is full: the last of those sharing it that\n\t# he carries, the one showing the part\'s load - not one at nought, which\n\t# the HUD does not show.\n\tvar held := _bag.sharing(resource).filter(func(other: StringName) -> bool:\n\t\treturn _bag.carried[other] > 0)\n\t_hud.deny_bag(held[-1] if not held.is_empty() else resource)\n\treturn true\n\n'),
         cut('''	_refresh_craft()
 	var who := _owner_of(site)
 ''', '''	_refresh_craft()

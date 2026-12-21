@@ -447,21 +447,15 @@ ponía `Bag.CARRY` ahora pone `_bag.carry`.
 ## The corner's count of a material in the bag.
 ## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
 ## and after the last of them, how full the part is: "6", then "2 = 8/10".
-##
-## Nothing is said of what he is not carrying - an empty string, and the HUD
-## hides that counter - so the corner is as small as the bag is light; the part's
-## load goes after the last member he does carry, alone it is just "6/10".
+## Alone it is just "6/10". Every counter is always up, nought included, so
+## the corner never changes size under you.
 func _show_stock(resource: StringName) -> void:
 	var sharing := _bag.sharing(resource)
-	var held := sharing.filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
 	for other: StringName in sharing:
-		var bag := ""
-		if _bag.carried[other] > 0:
-			bag = str(_bag.carried[other])
-			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], _bag.carry] if held.size() == 1 \
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
+		var bag := "%d/%d" % [_bag.carried[other], _bag.carry]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
 		_hud.show_amount(other, bag)
 	_player.carrying = _bag.carried
 
@@ -479,12 +473,8 @@ func _full(resource: StringName) -> bool:
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", _bag.carry, resource]])
-	# The count that says the part is full: the last of those sharing it that
-	# he carries, the one showing the part's load - not one at nought, which
-	# the HUD does not show.
-	var held := _bag.sharing(resource).filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
-	_hud.deny_bag(held[-1] if not held.is_empty() else resource)
+	# The count that says the part is full: the last of those sharing it.
+	_hud.deny_bag(_bag.sharing(resource)[-1])
 	return true
 
 

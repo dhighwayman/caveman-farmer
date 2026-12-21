@@ -6,8 +6,10 @@ misión que sigues con todo lo que le falta, luego la barra de energía, y abajo
 la derecha una columna de botones dentro de un marco. Era mucho que leer
 mientras andas. En esta lección se queda en lo que hace falta mirar a cada paso:
 
-- la esquina cuenta **solo la bolsa**. Lo guardado se ve donde está, en su
-  montón dentro del edificio y en el inventario, y se gasta igual que antes;
+- la esquina cuenta **solo la bolsa**, y siempre con todos sus contadores,
+  también los que están a cero, para que no cambie de tamaño cada vez que
+  coges algo nuevo. Lo guardado se ve donde está, en su montón dentro del
+  edificio y en el inventario, y se gasta igual que antes;
 - la **semilla elegida** ya está en la casilla 7 de la barra rápida, con
   cuántas te quedan; su nombre se ve en el inventario, que es donde se elige;
 - la **misión seguida** sale del HUD. Sigue en la pestaña de Misiones del
@@ -24,6 +26,13 @@ En `hud.gd` desaparecen `_stored`, `_stores`, `_open`, `show_stores`,
 `show_mission`) y `_box`, que solo servía para colgarla. `show_amount` ya no
 recibe lo guardado, una negativa por materiales solo hace parpadear la bolsa, y
 una por falta de semilla solo la casilla.
+
+Desde la lección 48 la esquina escondía lo que no llevabas, y así crecía y
+encogía con cada material nuevo. Ahora no se esconde nada: `show_amount` ya no
+toca `visible`, `_ready` ya no oculta los contadores y sobra `_flash_bag`, que
+sacaba un "0" un momento para que una negativa tuviera algo que señalar. En
+`main.gd`, `_show_stock` escribe "0/10" (o "0" y "0 = 3/10" en los que
+comparten sitio) y se llama para todos al empezar, también en partida nueva.
 
 <!-- código: scripts/hud.gd -->
 **`scripts/hud.gd`**
@@ -59,9 +68,6 @@ const SHORT := Color(2.0, 0.6, 0.5)
 ## How long the line saying what is missing stays up, and how long it takes to go.
 const SHORT_FOR := 2.6
 const SHORT_FADE := 0.5
-## How long a counter hidden for being empty stays up when a refusal is about
-## it: long enough to read "0" once the flash has gone.
-const BARE_FOR := 1.5
 
 ## The spotlight on a key's button, the first time it is worth knowing
 ## (`Thought.HINTS`' `key`): everything else goes this dark but him and what he
@@ -108,9 +114,6 @@ void fragment() {
 	&"fish": $Panel/Box/Bag/Fish/Count,
 	&"meat": $Panel/Box/Bag/Meat/Count,
 }
-## Material -> how many times its empty counter was put up for a refusal
-## (`_flash_bag`): only the latest may take it down again.
-var _bared := {}
 @onready var _short: Label = $Panel/Box/Short
 @onready var _energy: EnergyBar = $Hotbar/Rows/Bar/Energy
 @onready var _dial: Control = $Clock/Box/Dial
@@ -163,11 +166,6 @@ const SIGNS := {
 
 func _ready() -> void:
 	_build_spot()
-	# Empty-handed until `main.gd` says otherwise: a new game never shows the
-	# scene's placeholder counts.
-	for resource: StringName in _bag:
-		_bag[resource].text = ""
-		_bag[resource].get_parent().hide()
 	_hotbar.tool_picked.connect(tool_picked.emit)
 	_hands.tool_picked.connect(tool_picked.emit)
 	_seedbar.tool_picked.connect(func(_crop: int) -> void: tool_picked.emit(Bag.GRAIN))
@@ -178,13 +176,11 @@ func use_sound(sound: Sound) -> void:
 
 
 ## How much of something is in the bag, as `main.gd` words it. It flashes only
-## when it changed. A counter with nothing to say ("") is hidden, so the corner
-## is only as wide as what you carry.
+## when it changed.
 func show_amount(resource: StringName, bag: String) -> void:
 	if _bag[resource].text != bag:
 		_flash(_bag[resource], GAIN)
 	_bag[resource].text = bag
-	_bag[resource].get_parent().visible = bag != ""
 
 
 ## The bag is full of this: its count flashes, the same refusal noise as every
@@ -192,7 +188,7 @@ func show_amount(resource: StringName, bag: String) -> void:
 func deny_bag(resource: StringName) -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash_bag(resource, SHORT)
+	_flash(_bag[resource], SHORT)
 
 
 func show_energy(amount: int, most: int) -> void:
@@ -217,9 +213,7 @@ func deny_materials(missing := {}) -> void:
 	if _sound:
 		_sound.play(&"negar")
 	for resource in _bag:
-		if missing.has(resource):
-			_flash_bag(resource, SHORT)
-		elif missing.is_empty():
+		if missing.is_empty() or missing.has(resource):
 			_flash(_bag[resource], SHORT)
 	if missing.is_empty():
 		return
@@ -239,7 +233,7 @@ func deny_materials(missing := {}) -> void:
 func deny_catch(resource := &"fish") -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash_bag(resource, MISS)
+	_flash(_bag[resource], MISS)
 
 
 ## Which seed you would sow and how much of it you have: the seed slot in the
@@ -426,24 +420,6 @@ func blink() -> void:
 	# The way back is not awaited: the world is already the next morning, and
 	# there is no reason to make you wait to walk around in it.
 	create_tween().tween_property(_fade, "color", Color(0.0, 0.0, 0.0, 0.0), BLINK)
-
-
-## A refusal about a material: its bag counter flashes, and if it is hidden for
-## being empty it comes up as "0" for `BARE_FOR` first - a refusal about
-## something you have none of still has to point at something. "0" is never
-## what `show_amount` says (empty is ""), so it marks the counter as up for this.
-func _flash_bag(resource: StringName, tone: Color) -> void:
-	var count: Label = _bag[resource]
-	if count.text == "" or count.text == "0":
-		count.text = "0"
-		count.get_parent().show()
-		_bared[resource] = _bared.get(resource, 0) + 1
-		var mine: int = _bared[resource]
-		get_tree().create_timer(BARE_FOR).timeout.connect(func() -> void:
-			if count.text == "0" and _bared[resource] == mine:
-				count.text = ""
-				count.get_parent().hide())
-	_flash(count, tone)
 
 
 ## Flashes a label back down from `tone`. A number ticking over in a corner is
@@ -873,6 +849,8 @@ func _ready() -> void:
 	_slots.retitled.connect(func(slot: int, title: String) -> void:
 		if slot == _slot:
 			_title = title)
+	for resource in _bag.carried:
+		_show_stock(resource)
 	if SaveGame.resume != SaveGame.NEW:
 		_slot = SaveGame.resume
 		SaveGame.resume = SaveGame.NEW
@@ -3095,21 +3073,15 @@ func _pay(costs: Dictionary) -> void:
 ## The corner's count of a material in the bag.
 ## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
 ## and after the last of them, how full the part is: "6", then "2 = 8/10".
-##
-## Nothing is said of what he is not carrying - an empty string, and the HUD
-## hides that counter - so the corner is as small as the bag is light; the part's
-## load goes after the last member he does carry, alone it is just "6/10".
+## Alone it is just "6/10". Every counter is always up, nought included, so
+## the corner never changes size under you.
 func _show_stock(resource: StringName) -> void:
 	var sharing := _bag.sharing(resource)
-	var held := sharing.filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
 	for other: StringName in sharing:
-		var bag := ""
-		if _bag.carried[other] > 0:
-			bag = str(_bag.carried[other])
-			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], Bag.CARRY] if held.size() == 1 \
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
+		var bag := "%d/%d" % [_bag.carried[other], Bag.CARRY]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), Bag.CARRY]
 		_hud.show_amount(other, bag)
 	_player.carrying = _bag.carried
 
@@ -3127,12 +3099,8 @@ func _full(resource: StringName) -> bool:
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", Bag.CARRY, resource]])
-	# The count that says the part is full: the last of those sharing it that
-	# he carries, the one showing the part's load - not one at nought, which
-	# the HUD does not show.
-	var held := _bag.sharing(resource).filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
-	_hud.deny_bag(held[-1] if not held.is_empty() else resource)
+	# The count that says the part is full: the last of those sharing it.
+	_hud.deny_bag(_bag.sharing(resource)[-1])
 	return true
 
 
@@ -4547,7 +4515,8 @@ func _draw() -> void:
 
 ## Pruébalo
 
-Recoge leña: en la esquina solo aparece lo que llevas. Guárdala en la
+Recoge leña: en la esquina solo cuenta lo que llevas, y lo que no llevas sale
+a cero. Guárdala en la
 carpintería y la esquina no cambia, pero el montón crece. La energía está junto
 a la barra rápida, y la columna de botones es más pequeña. Acércate al fuego: el
 botón de acción dice "Dormir" con la luna y no cambia de tamaño.

@@ -403,6 +403,8 @@ func _ready() -> void:
 	_slots.retitled.connect(func(slot: int, title: String) -> void:
 		if slot == _slot:
 			_title = title)
+	for resource in _bag.carried:
+		_show_stock(resource)
 	if SaveGame.resume != SaveGame.NEW:
 		_slot = SaveGame.resume
 		SaveGame.resume = SaveGame.NEW
@@ -2748,21 +2750,15 @@ func _pay(costs: Dictionary) -> void:
 ## The corner's count of a material in the bag.
 ## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
 ## and after the last of them, how full the part is: "6", then "2 = 8/10".
-##
-## Nothing is said of what he is not carrying - an empty string, and the HUD
-## hides that counter - so the corner is as small as the bag is light; the part's
-## load goes after the last member he does carry, alone it is just "6/10".
+## Alone it is just "6/10". Every counter is always up, nought included, so
+## the corner never changes size under you.
 func _show_stock(resource: StringName) -> void:
 	var sharing := _bag.sharing(resource)
-	var held := sharing.filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
 	for other: StringName in sharing:
-		var bag := ""
-		if _bag.carried[other] > 0:
-			bag = str(_bag.carried[other])
-			if other == held[-1]:
-				bag = "%d/%d" % [_bag.carried[other], _bag.carry] if held.size() == 1 \
-					else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
+		var bag := "%d/%d" % [_bag.carried[other], _bag.carry]
+		if sharing.size() > 1:
+			bag = str(_bag.carried[other]) if other != sharing[-1] \
+				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
 		_hud.show_amount(other, bag)
 	_player.carrying = _bag.carried
 
@@ -2780,12 +2776,8 @@ func _full(resource: StringName) -> bool:
 	if not _says.busy():
 		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
 			&"bag", _bag.carry, resource]])
-	# The count that says the part is full: the last of those sharing it that
-	# he carries, the one showing the part's load - not one at nought, which
-	# the HUD does not show.
-	var held := _bag.sharing(resource).filter(func(other: StringName) -> bool:
-		return _bag.carried[other] > 0)
-	_hud.deny_bag(held[-1] if not held.is_empty() else resource)
+	# The count that says the part is full: the last of those sharing it.
+	_hud.deny_bag(_bag.sharing(resource)[-1])
 	return true
 
 
@@ -2989,7 +2981,8 @@ func _cook(kind: int) -> void:
 ## into the bag (`Bag.works`) to be set down from the inventory.
 func _make_work(kind: int) -> void:
 	var costs: Dictionary = Work.KINDS[kind]["costs"]
-	if _maker < 0 or not Folk.KINDS[_maker].has("invents") or not _bag.can_pay(costs):
+	if _maker < 0 or not Folk.KINDS[_maker].has("invents") or not _bag.can_pay(costs) \
+			or _offered_works().has(kind):
 		return
 	_pay(costs)
 	_bag.make_work(kind)
@@ -3368,11 +3361,14 @@ func _bear_mission(tracked: bool) -> Dictionary:
 
 
 ## What Ruma's bench offers: every work, and the trap only while there is a
-## bear to set it for and you have none.
-func _offered_works() -> Array:
-	return Work.KINDS.keys().filter(func(kind: int) -> bool:
-		return kind != Work.TRAP or (_bear.get("stage", -1) == Bear.HUNTING
-			and not _bag.works.has(Work.TRAP)))
+## bear to set it for and you have none. Work -> why not, for the ones it
+## shows greyed; the rest are not in it.
+func _offered_works() -> Dictionary:
+	if _bag.works.has(Work.TRAP):
+		return {Work.TRAP: "ya tienes una"}
+	if _bear.get("stage", -1) != Bear.HUNTING:
+		return {Work.TRAP: "solo con un oso que cazar"}
+	return {}
 
 
 # --------------------------------------------------------------------------

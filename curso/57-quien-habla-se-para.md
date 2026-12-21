@@ -706,6 +706,8 @@ func _ready() -> void:
 	_slots.retitled.connect(func(slot: int, title: String) -> void:
 		if slot == _slot:
 			_title = title)
+	for resource in _bag.carried:
+		_show_stock(resource)
 	if SaveGame.resume != SaveGame.NEW:
 		_slot = SaveGame.resume
 		SaveGame.resume = SaveGame.NEW

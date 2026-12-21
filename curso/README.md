@@ -77,7 +77,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [56](56-vallas-a-mano.md) | Vallas a mano | Las vallas se giran, se ve dónde irán y se ponen con el ratón |
 | [57](57-quien-habla-se-para.md) | Quien habla se para | Quien te habla se queda quieto mirándote; una tecla escribe la frase entera y Esc la disuelve |
 | [58](58-el-lino-y-el-rastrojo.md) | El lino al granero y arar el rastrojo | El lino se guarda con la hierba, en su propio montón; la azada abre surco donde quedaba el rastrojo de la hierba o el lino |
-| [59](59-instrucciones-a-mano.md) | Las instrucciones a mano | Un botón en el menú de Esc muestra las teclas sin salir de la partida |
+| [59](59-instrucciones-a-mano.md) | Las instrucciones a mano, y bancos enteros | Un botón en el menú de Esc muestra las teclas sin salir de la partida; los artesanos enseñan todo lo que saben hacer |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

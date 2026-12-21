@@ -15,8 +15,10 @@ extends CanvasLayer
 ## The inventor's has his tool and, under it, the things you set down yourself
 ## (`invents`, `Work.KINDS`), each keyed past every tool (`Work.ROW`). Under
 ## a teacher's tool, the master's version of it (`Toolkit.MASTERS`), keyed past
-## those (`Toolkit.MASTER_ROW`); and at Bruk's, the next of his sacks
-## (`Bag.SACKS`), past those (`Bag.SACK_ROW`).
+## those (`Toolkit.MASTER_ROW`); and at Bruk's, his sacks (`Bag.SACKS`), past
+## those (`Bag.SACK_ROW`). Everything they can make is always there, greyed
+## with the reason when it cannot be made now - one you already have, a sack
+## that wants the one before - so a bench says all a person knows how to do.
 ##
 ## It stops the world while it is open, like the inventory, and closes itself on
 ## its own key or `Esc` for the same reason the inventory does: a paused node
@@ -38,6 +40,11 @@ var _cooks := false
 ## What the villagers keep of your errands (`Bag.finds_given`): what a master's
 ## tool is paid in besides materials.
 var _finds := {}
+## What you already have of their better things, and which works can be made
+## now (work -> "", or why not), as `open` was told.
+var _masters := {}
+var _sacks := 0
+var _works := {}
 var _was_focused: Control = null
 
 
@@ -59,12 +66,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Opens on `who`'s bench, with what you have (`stock`), the tools you carry
 ## and the crops you have (`harvest`), which are what the cook's prices are in;
-## an inventor offers the `works` asked for, not always all of them. A teacher
-## also offers the master's version of their tool (`Toolkit.MASTERS`) until you
-## have it (`masters`), priced partly in `finds`; one who `sacks` the next of
-## `Bag.SACKS`, past the `sacks` you have.
+## an inventor shows every work, and `works` says why one cannot be made now
+## (work -> reason; "" or missing, it can). A teacher also shows the master's
+## version of their tool (`Toolkit.MASTERS`), done once you have it (`masters`),
+## priced partly in `finds`; one who `sacks` every one of `Bag.SACKS`, the
+## `sacks` you have done and only the next one for sale.
 func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
-		works := Work.KINDS.keys(), finds := {}, masters := {}, sacks := 0) -> void:
+		works := {}, finds := {}, masters := {}, sacks := 0) -> void:
 	var row: Dictionary = Folk.KINDS[who]
 	_name.text = row["name"]
 	# Their own drawing, standing and facing you: frame 0 of the south row, on
@@ -81,13 +89,16 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
 	_cooks = row.has("cooks")
 	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
 	if row.has("invents"):
-		kinds += works.map(func(work: int) -> int: return Work.ROW + work)
-	if row.has("teaches") and Toolkit.MASTERS.has(row["teaches"]) \
-			and not masters.has(row["teaches"]):
+		kinds += Work.KINDS.keys().map(func(work: int) -> int: return Work.ROW + work)
+	if row.has("teaches") and Toolkit.MASTERS.has(row["teaches"]):
 		kinds.append(Toolkit.MASTER_ROW + row["teaches"])
-	if row.get("sacks", false) and sacks < Bag.SACKS.size():
-		kinds.append(Bag.SACK_ROW + sacks)
+	if row.get("sacks", false):
+		for sack: int in Bag.SACKS.size():
+			kinds.append(Bag.SACK_ROW + sack)
 	_finds = finds
+	_masters = masters
+	_sacks = sacks
+	_works = works
 	for kind: int in kinds:
 		_rows[kind] = _build_row(kind)
 	show_state(stock, tools, harvest)
@@ -121,7 +132,14 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 			_rows[kind][2].disabled = not short.is_empty()
 			continue
 		if kind >= Bag.SACK_ROW:
-			var cost: Dictionary = Bag.SACKS[kind - Bag.SACK_ROW]["costs"]
+			var sack := kind - Bag.SACK_ROW
+			var cost: Dictionary = Bag.SACKS[sack]["costs"]
+			if sack != _sacks:
+				_rows[kind][1].text = "Ya lo tienes" if sack < _sacks \
+					else "%s (antes, el %s)" % [Bag.bill(cost),
+						Bag.SACKS[sack - 1]["name"].to_lower()]
+				_rows[kind][2].disabled = true
+				continue
 			var lack := Bag.missing(stock, cost)
 			_rows[kind][1].text = Bag.bill(cost) if lack.is_empty() \
 				else "%s (%s)" % [Bag.bill(cost), Bag.lacking(lack).to_lower()]
@@ -129,6 +147,10 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 			continue
 		if kind >= Toolkit.MASTER_ROW:
 			var master: Dictionary = Toolkit.MASTERS[kind - Toolkit.MASTER_ROW]
+			if _masters.has(kind - Toolkit.MASTER_ROW):
+				_rows[kind][1].text = "Ya la tienes"
+				_rows[kind][2].disabled = true
+				continue
 			# Some are all materials now: no finds, and no " + " after them.
 			var bill := Bag.bill(master["costs"])
 			if not master["finds"].is_empty():
@@ -148,6 +170,11 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 			continue
 		if kind >= Work.ROW:
 			var price: Dictionary = Work.KINDS[kind - Work.ROW]["costs"]
+			var why: String = _works.get(kind - Work.ROW, "")
+			if why != "":
+				_rows[kind][1].text = "%s (%s)" % [Bag.bill(price), why]
+				_rows[kind][2].disabled = true
+				continue
 			var lacking := Bag.missing(stock, price)
 			_rows[kind][1].text = Bag.bill(price) if lacking.is_empty() \
 				else "%s (%s)" % [Bag.bill(price), Bag.lacking(lacking).to_lower()]
@@ -155,10 +182,11 @@ func show_state(stock: Dictionary, tools: Dictionary, harvest := {}) -> void:
 			continue
 		var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
 		var missing := Bag.missing(stock, costs)
-		_rows[kind][1].text = Bag.bill(costs) if missing.is_empty() \
+		var new: bool = tools.get(kind, 0) >= Toolkit.KINDS[kind]["uses"]
+		_rows[kind][1].text = "%s (la tuya está nueva)" % Bag.bill(costs) if new \
+			else Bag.bill(costs) if missing.is_empty() \
 			else "%s (%s)" % [Bag.bill(costs), Bag.lacking(missing).to_lower()]
-		_rows[kind][2].disabled = not missing.is_empty() \
-			or tools.get(kind, 0) >= Toolkit.KINDS[kind]["uses"]
+		_rows[kind][2].disabled = not missing.is_empty() or new
 
 
 func _build_row(kind: int) -> Array:
