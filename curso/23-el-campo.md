@@ -1306,7 +1306,9 @@ func _show_flowers() -> void:
 
 El surco va donde tienes los pies, y tus pies están debajo del cavernícola: es la
 única casilla de la pantalla que no ves. Así que con la azada en la mano esa casilla
-lleva un recuadro que respira, verde donde la semilla prendería y rojo donde no. Se
+lleva un recuadro que respira, verde donde la semilla prendería y rojo donde no.
+Con la semilla en la mano sale el mismo recuadro: verde sobre un surco vacío, si
+te queda grano, y rojo en cualquier otro sitio. Se
 dibuja, como el resto de la interfaz pequeña, porque el color es la respuesta y un
 recuadro dibujado no se desincroniza de la regla.
 
@@ -1460,7 +1462,8 @@ En `_ready` se conectan las señales `seed_picked` del HUD y del inventario a
 `_sow_with`, se le dice al `Streamer` que no ponga props donde hay un cultivo ni donde has labrado, y se
 pinta la fila de semillas. `_process` llama a `_mark_plot`, que pregunta lo mismo
 que preguntarán labrar y sembrar (`_sowable`), para que el color no prometa lo que
-la tecla niega. Y `_walkable` deja pasar por encima de un cultivo.
+la tecla niega. Con el grano en la mano (`Bag.GRAIN`) pregunta lo de sembrar: surco
+abierto, sin cultivo y con semilla. Y `_walkable` deja pasar por encima de un cultivo.
 
 <!-- código: scripts/main.gd CropScene TILL_ENERGY PLANT_ENERGY HARVEST_ENERGY SEED_CHANCE _plot _crops _tilled _ready _process _mark_plot _walkable -->
 **`scripts/main.gd`** (cambios)
@@ -1693,7 +1696,14 @@ func _aim(cell: Vector2i) -> void:
 ## With the hoe in your hands, says on the ground whether the cell under you would
 ## take a furrow - or, already broken, a seed. Asks `_sowable`, the same question
 ## `_till` and the seed key ask, so the colour cannot promise what the key refuses.
+## With seed in your hands, the same mark says whether it would go in here: an
+## open furrow, nothing growing in it, and a grain left to sow (`_intent`'s and
+## `_sow`'s questions).
 func _mark_plot(cell: Vector2i) -> void:
+	if _bag.held == Bag.GRAIN:
+		_plot.show_at(cell, _tilled.has(cell) and not _crops.has(cell)
+			and _bag.seeds_of(_bag.sowing) > 0)
+		return
 	if _bag.held != Toolkit.HOE or _bag.tools.get(Toolkit.HOE, 0) <= 0:
 		_plot.clear()
 		return

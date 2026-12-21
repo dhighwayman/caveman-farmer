@@ -896,7 +896,14 @@ func _aim(cell: Vector2i) -> void:
 ## With the hoe in your hands, says on the ground whether the cell under you would
 ## take a furrow - or, already broken, a seed. Asks `_sowable`, the same question
 ## `_till` and the seed key ask, so the colour cannot promise what the key refuses.
+## With seed in your hands, the same mark says whether it would go in here: an
+## open furrow, nothing growing in it, and a grain left to sow (`_intent`'s and
+## `_sow`'s questions).
 func _mark_plot(cell: Vector2i) -> void:
+	if _bag.held == Bag.GRAIN:
+		_plot.show_at(cell, _tilled.has(cell) and not _crops.has(cell)
+			and _bag.seeds_of(_bag.sowing) > 0)
+		return
 	if _bag.held != Toolkit.HOE or _bag.tools.get(Toolkit.HOE, 0) <= 0:
 		_plot.clear()
 		return
