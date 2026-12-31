@@ -105,6 +105,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [84](84-la-productora.md) | La productora | El emblema animado de Six-Seven Productions al arrancar |
 | [85](85-las-cuevas.md) | Las cuevas | Laberintos oscuros al pie de los riscos, con roca y obsidiana que picar |
 | [86](86-dormir-en-casa.md) | Dormir en casa | De noche los maestros duermen en su cuarto junto a su fuego |
+| [87](87-correr-y-agacharse.md) | Correr y agacharse | El aguante, correr, ir agachado y el homoterio, del que hay que huir |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

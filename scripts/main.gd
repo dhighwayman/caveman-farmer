@@ -89,6 +89,24 @@ const SEED_CHANCE := 50
 ## "cansado": you drag your feet, and you cannot swing at anything.
 const TIRED_BELOW := EnergyBar.WARN
 
+## Breath, for running (`Player.RUNNING`): `STAMINA` of it, `RUN_DRAIN` gone a
+## second of running, coming back at `CATCH_BREATH` a second once he has
+## stopped for `BREATHER`. Run dry, he cannot run again until it is back to
+## `BLOWN_UNTIL` of it, and below `WINDED_BELOW` even the walk drags
+## (`Player.winded_pace`). A run also wears on the day: a point of energy every
+## `RUN_COST` seconds of it, and none left to spare (tired) is no running at all.
+const STAMINA := 100.0
+const RUN_DRAIN := 22.0
+const CATCH_BREATH := 16.0
+const BREATHER := 0.8
+const BLOWN_UNTIL := 0.3
+const WINDED_BELOW := 0.25
+const RUN_COST := 4.0
+## How near its lair you come before the homotherium is there (in cells), and
+## how far off it is let go again, when it is not after you.
+const PROWLS := 26
+const PROWL_GONE := 40
+
 ## What a cast takes out of you, and how often the line comes back with something.
 const CAST_ENERGY := 2
 const CATCH_CHANCE := 70
@@ -254,6 +272,16 @@ var _bear := {}
 var _trail: Bear = null
 var _beast: Critter = null
 var _bear_shy := 0.0
+## The breath left for running, how long until it starts coming back, whether
+## he ran it dry, and how long he has run since the last point of energy it
+## cost. Not saved: a load finds him rested.
+var _stamina := STAMINA
+var _breather := 0.0
+var _blown := false
+var _run_spent := 0.0
+## The homotherium prowling round today's lair (`Critter.lair`), while you are
+## near it; nothing about it is saved, since the lair is the day's.
+var _prowler: Critter = null
 ## Tarsa's mammoth (`Statue`): `given`, the bones on the plinth, `carried`, the
 ## ones you have picked up, and `bones`, the cells where the rest still lie.
 ## Empty until she proposes it; saved. The plinth, and a picture per bone left.
@@ -552,6 +580,7 @@ func _muse(id: StringName) -> void:
 func _process(_delta: float) -> void:
 	# Spoken to, he listens: no walking and no keys until they are done.
 	_player.listening = _village.speaking()
+	_breathe()
 	# The village's panel says what the stores hold now, whatever emptied or
 	# filled them - a heap, a price, a building - not what they held at dawn.
 	# It rebuilds only when something changed.
@@ -608,6 +637,7 @@ func _process(_delta: float) -> void:
 	_village.tend(_building)
 	_watch_offer()
 	_tend_bear()
+	_tend_prowler()
 	var beckoning := _beckoning()
 	for who: int in _village.folk:
 		_village.folk[who].beckons = who in beckoning
@@ -2409,6 +2439,31 @@ func _tired() -> bool:
 	return float(_energy) / MAX_ENERGY <= TIRED_BELOW
 
 
+## Breath: spent running, back by itself a moment after he stops, and what it
+## lets him do next - run or not, walk at his pace or drag.
+func _breathe() -> void:
+	var delta := get_process_delta_time()
+	if _player.running():
+		_stamina = maxf(_stamina - RUN_DRAIN * delta, 0.0)
+		_breather = BREATHER
+		_run_spent += delta
+		if _run_spent >= RUN_COST:
+			_run_spent -= RUN_COST
+			_spend(mini(1, _energy))
+		if _stamina <= 0.0:
+			_blown = true
+			_thought.think(&"sin_aliento")
+	else:
+		_breather -= delta
+		if _breather <= 0.0:
+			_stamina = minf(_stamina + CATCH_BREATH * delta, STAMINA)
+	if _blown and _stamina >= STAMINA * BLOWN_UNTIL:
+		_blown = false
+	_player.may_run = not _blown and not _tired() and _stamina > 0.0
+	_player.winded = _stamina < STAMINA * WINDED_BELOW
+	_hud.show_stamina(_stamina / STAMINA)
+
+
 # --------------------------------------------------------------------------
 # Fishing
 # --------------------------------------------------------------------------
@@ -3839,25 +3894,51 @@ func _tend_bear() -> void:
 	_beast.fled.connect(func() -> void:
 		_beast = null
 		_bear_shy = _clock.now() + Bear.SHY)
-	_beast.mauled.connect(_mauled)
+	_beast.mauled.connect(_mauled.bind(_beast))
 	_entities.add_child(_beast)
 	_stand_in_front()
 
 
-## The bear has you: a blow that costs `Bear.MAUL` energy and throws you back
-## the way it came, as far as there is ground to land on.
-func _mauled() -> void:
-	if not is_instance_valid(_beast):
+## The homotherium round today's lair while you are near it: there when you
+## come within `PROWLS` cells, let go past `PROWL_GONE` unless it is after you,
+## and at a new lair at dawn. The first time it gives chase, he knows to run.
+func _tend_prowler() -> void:
+	var lair := Critter.lair(_day)
+	if _prowler and not is_instance_valid(_prowler):
+		_prowler = null
+	if _prowler:
+		if _prowler.chasing():
+			_thought.think(&"homoterio")
+		elif _prowler.home != lair \
+				or _player.position.distance_to(_prowler.position) > PROWL_GONE * Grid.TILE_SIZE.x:
+			_prowler.queue_free()
+			_prowler = null
 		return
-	var away := (_player.position - _beast.position).normalized()
+	if lair == Errand.NOWHERE or Vector2(_player_cell() - lair).length() > PROWLS:
+		return
+	_prowler = Critter.new()
+	_prowler.kind = Critter.HOMOTHERIUM
+	_prowler.home = lair
+	_prowler.watch = _player
+	_prowler.position = Grid.cell_to_world(lair)
+	_prowler.mauled.connect(_mauled.bind(_prowler))
+	_entities.add_child(_prowler)
+	_stand_in_front()
+
+
+## The bear or the homotherium has you: a blow that costs `Bear.MAUL` energy
+## and throws you back the way it came, as far as there is ground to land on.
+func _mauled(by: Critter) -> void:
+	if not is_instance_valid(by):
+		return
+	var away := (_player.position - by.position).normalized()
 	_spend(mini(Bear.MAUL, _energy))
 	_hud.deny_energy()
 	_sound.play(&"golpe")
 	_player.move_and_collide(away * Bear.THROWN)
 	var flash := _player.create_tween()
 	flash.tween_property(_player, "modulate", Color.WHITE, 0.4).from(Color(2.2, 0.6, 0.5))
-	_says.say([["¡Ay! Menudo zarpazo. Mejor no acercarme a su guarida mientras él esté dentro.",
-		&"energy"]])
+	_says.say([[KeyPad.keyed(Critter.KINDS[by.kind]["mauls"]), &"energy"]])
 
 
 ## The trap is down at the den: the bear is off, and it is a waiting game. The

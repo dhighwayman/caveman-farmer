@@ -44,7 +44,7 @@ const SIGNS := preload("res://assets/ui/glyphs.png")
 const GLYPHS := [&"house", &"wood", &"stone", &"herb", &"plot", &"arrow", &"plus",
 	&"axe", &"pick", &"hoe", &"rod", &"fire", &"sleep", &"energy", &"full", &"tired",
 	&"spear", &"meat", &"hello", &"bag", &"store", &"fist", &"oak", &"obsidian", &"flax", &"resin",
-	&"yew"]
+	&"yew", &"stamina", &"hunger", &"roast_meat", &"roast_fish", &"drowsy", &"paws"]
 const GLYPH := Vector2(28.0, 30.0)
 const GLYPH_GAP := 6.0
 

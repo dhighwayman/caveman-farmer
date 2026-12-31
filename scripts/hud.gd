@@ -65,7 +65,8 @@ void fragment() {
 """
 
 @onready var _short: Label = $Short
-@onready var _energy: EnergyBar = $Vigor/Energy
+@onready var _energy: EnergyBar = $Vigor/Bars/Energy
+@onready var _breath: EnergyBar = $Vigor/Bars/Breath
 @onready var _vigor: Control = $Vigor
 @onready var _bar: Control = $Hotbar
 @onready var _upkeep: VillagePanel = $Upkeep
@@ -181,6 +182,11 @@ func deny_bag() -> void:
 
 func show_energy(amount: int, most: int) -> void:
 	_energy.show_level(amount, most)
+
+
+## How much breath is left for running, 0 to 1 (`main.gd`'s stamina).
+func show_stamina(part: float) -> void:
+	_breath.show_level(roundi(part * 100.0), 100)
 
 
 func deny_energy() -> void:

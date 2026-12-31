@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/tool_row.gd" id="7_row"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="5_energy"]
 [ext_resource type="Script" path="res://scripts/clock_dial.gd" id="6_dial"]
 [ext_resource type="Script" path="res://scripts/village_panel.gd" id="20_village"]
+[ext_resource type="Texture2D" path="res://assets/ui/bar_energy.png" id="21_bar_energy"]
+[ext_resource type="Texture2D" path="res://assets/ui/bar_stamina.png" id="22_bar_stamina"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_do"]
 
@@ -89,10 +91,25 @@ holds = 2
 
 [node name="Vigor" type="PanelContainer" parent="."]
 
-[node name="Energy" type="Control" parent="Vigor"]
-custom_minimum_size = Vector2(96, 30)
+[node name="Bars" type="GridContainer" parent="Vigor"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 2
+columns = 1
+
+[node name="Energy" type="Control" parent="Vigor/Bars"]
+custom_minimum_size = Vector2(64, 16)
 layout_mode = 2
 script = ExtResource("5_energy")
+icon = ExtResource("21_bar_energy")
+
+[node name="Breath" type="Control" parent="Vigor/Bars"]
+custom_minimum_size = Vector2(64, 16)
+layout_mode = 2
+script = ExtResource("5_energy")
+icon = ExtResource("22_bar_stamina")
+fill = Color(0.42, 0.66, 0.86, 1)
 
 [node name="Do" type="PanelContainer" parent="."]
 anchors_preset = 3

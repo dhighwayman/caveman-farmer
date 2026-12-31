@@ -1948,3 +1948,16 @@ walked in at midnight to find them at the bench. Now the room asks the hour,
 and at night they are on its `bed` breathing three frames of a PixelLab
 sleep, by a fire that every room has - painted, or a campfire's ring set on
 the floor where the picture had none.
+
+**Breath is not energy.** Energy is the day's work and only sleep or food
+gives it back; stamina is the last few seconds and comes back by itself the
+moment you stop running. Two bars, because one bar doing both either made
+running ruinous or made it free. The run and the creep are each a row of
+`Player.GAITS` with its own PixelLab sheet, not a speed multiplier on the
+walk: a walk cycle played faster is a man scurrying, not running.
+
+**The homotherium's lair is the day's.** It is somewhere new every dawn,
+seeded by the day number, so a load finds it where it was and nothing is
+saved - the same trick as the caves. It is faster than your walk and slower
+than your run on purpose: the run exists so that you can get away from it,
+and creeping (`SNEAK_SIGHT`) is the other way past.

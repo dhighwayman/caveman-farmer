@@ -48,7 +48,7 @@ P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_s
     plain_small_purple_wildflowers_2@swaying plain_small_purple_wildflowers_3@swaying \
     grass_blades_1@swaying grass_blades_2@swaying grass_blades_3@swaying grass_blades_4@swaying  # the flowers, a row each, swaying (`!` = specks cleared; frame 4 had one stuck to a blade), then the grass (lesson 75)
 python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit.png \
-    east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running; bear64: rotations,walk -> critter_bear.png)
+    east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running; bear64: rotations,walk -> critter_bear.png; homotherium92: rotations,walk,run -> critter_homotherium.png, three blocks)
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
 python3 tools/pixellab.py face art_src/pixellab/tilesets/tileset_road_rock_wang.png 0,192 tileset_road_rock.png  # the path through rock (World.ROCKY): one Wang tile on every tile
 python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up  # stones where a path crosses a brook (World.stones_at)
@@ -69,7 +69,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00
 python3 tools/pixellab.py art_src/pixellab/urko48 Walking villager_20.png east south-east south south-west west north-west north north-east  # Urko
 python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_00&cant_1&cant_2&cant_3&cant_4&cant_5&cant_6w"  # Tarsa's stoneyard
 python3 tools/pixellab.py art_src/pixellab/tarsa48 Walking villager_21.png east south-east south south-west west north-west north north-east  # Tarsa
-python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"  # the pictograms (then share_icons.gd)
+python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew&stamina&hunger&roast_meat&roast_fish&drowsy&paws"  # the pictograms (then share_icons.gd)
 python3 tools/pixellab.py balloon art_src/pixellab/ui/speech_balloon.png ui/balloon.png ui/balloon_tail.png 84,72,90,55 123,123,13,11
 # ^ the balloon's stone slab (Speech.stone, also under Bubble's thoughts) and its tail apart, the border the tail breaks mended
 python3 tools/pixellab.py objects art_src/pixellab/objects hearth.png "hearth_flames@burning"  # the flames in the hut's hearth
@@ -94,6 +94,8 @@ python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_sack.png --box 6 \
     --layer <the eight item folders, in Player's block order; the full line is in curso/apendice-arte.md> east south-east south south-west west north-west north north-east
 # ^ the sack (`Player.carrying`): PixelLab equipment layers (`character_equipment` on caveman48: three sacks in `back`, five materials poking out in `shoulders`, dressed on walk_v3 only), cut with the walks' box
+python3 tools/pixellab.py art_src/pixellab/caveman48 run_v3 player_run.png east south-east south south-west west north-west north north-east   # the run (sneak_v3 -> player_sneak.png the same): Player.GAITS
+for n in energy stamina hunger sleep; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/bar_$n.png bar_$n; done   # the bars' 16-px icons (EnergyBar.icon)
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
@@ -201,7 +203,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-86, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-87, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -282,7 +284,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
 | `Folk.KINDS` | the villagers: home, roam (their words are Yarn nodes, `data/dialogos/`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`), what the village eats once they are housed (`upkeep`: `takes`, `per` house or head, `says`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
-| `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
+| `Critter.KINDS` | the four animals (the bear lives nowhere: `main.gd` puts it at its den; the homotherium `stalks` round `Critter.lair(day)`): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
 | `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence stands `across` or up the screen, on the near or (`flip`) far side of its cell, as you turned it (`rotate`/wheel, lesson 56; `Work.stands()`, `UP_STANDS`/`UP_FOOT`) |
@@ -919,6 +921,7 @@ to each `Villager` for chats): hails, chats and tales wait their turn.
 
 **Caves** (lesson 85): `Cave.MOUTHS` (a cell at the foot of each `World.CRAGS` massif; `Cave.mouth` is its picture and rock boxes, `World.prop_at` grows nothing `by_mouth`). Walking to `mouth_spot` is `main.gd`'s `_enter_cave` (`_cave` set, `_indoors` too, `_room` null - anything that means "a room" asks `_room`); `Cave.dig(n)` is a seeded depth-first maze of `MAZE` cells, each a `BLOCK` of 2x2 cells, `LOOPS` walls knocked through, exit through the south wall, rock in dead ends (`OBSIDIAN`, else ORE) and now and then a passage, at `AT + SPACING * n`; drawn on a dual grid with the 16-tile Wang sheet (`WANG`: rock corners NW 1, NE 2, SW 4, SE 8), a darkened rock `FACE` under walls facing south, walls a box per run down to the face's foot. Dark by `Cave.shade` in `Clock`'s colour, so `NightLight`s show: `lamp` round him (`SEES`) and daylight at the exit. Its rocks are `Streamer.place`d (no sweep reaches them) and let go by `_stream` on `_leave_cave`; `_prop_kind` asks `Cave.holding` cells of the cave; quarried ones come back after `REGROWS` (`_regrow` erases `_worked`); `_intent_in_cave` quarries and eats; `_way_to` routes through `walkable`; a save is at `_outside()`.
 **Asleep at home** (lesson 86): at night (`Clock.PHASES[moment()[1]]["night"]`) a master not awake in the street is `Village.welcome`d onto the room's `bed` (`Interior.bed_spot`) and `Villager.lie_down`s: `Folk.sleep_of` (three PixelLab frames, there and back, `SLEEP_FPS`) and a rising `sleep` glyph; `sleeping` hosts are not lit or talked to, and there is no `_show_round`. Rooms with no painted fire have a `fire` with `ring` (the campfire sheet's ring, `OUT` by day, `BURNING` at night via `burns_at_night`, blocked by `Campfire.FOOTPRINT`).
+**Running, creeping and the homotherium** (lesson 87): `Player.GAITS` (walk, `RUNNING` with `run` held while `may_run`, `SNEAKING` toggled by `sneak`): `pace`, `cycle`, and a `sheet` of its own (`player_run.png`, `player_sneak.png`, PixelLab v3, bare-handed, no sack) swapped in by `_go_as`. `main.gd`'s `_breathe` owns the stamina (`STAMINA`, `RUN_DRAIN`, `CATCH_BREATH` after `BREATHER`, `_blown` until `BLOWN_UNTIL`, `winded` below `WINDED_BELOW` slows the walk, a point of energy per `RUN_COST` s; not saved) and shows it in `Vigor/Bars` (a grid of `EnergyBar`s with 16-px `icon`s and a `fill`). Creeping, every critter sees you at `SNEAK_SIGHT` of its range (`Critter._sees`). `Critter.HOMOTHERIUM` `stalks` (`_stalk`: prowls `ROAM` round its lair, chases at `CHASE` within `SIGHT` - your run beats it, your walk does not - loses you past `LOSES`, `SATED` after a maul); its lair is `Critter.lair(day)`, seeded by the day, so nothing is saved; `_tend_prowler` puts it there within `PROWLS` cells. `_mauled(by)` serves both beasts, their line in `KINDS`' `mauls`.
 **Stores show** (lesson 83): `_store` throws crops (`Dish.CROP_ICONS`) and grain (`Handover.throw` with a crop number draws `Crop.draw_seeds`; `pay` with `icons` null) as well as materials; `VillagePanel`'s needs read "-n ( [store glyph] m)" (`STORE`, cut from `Bubble.SIGNS`).
 
 **Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the

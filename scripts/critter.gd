@@ -31,6 +31,9 @@ const SQUIRREL := 1
 ## The bear lives nowhere the world says: it is put at the end of its trail
 ## (`Bear`) while Dako's hunt is on, and is never hunted with a spear.
 const BEAR := 2
+## The homotherium lives nowhere the world says either: `main.gd` keeps its lair
+## (`_prowler`), somewhere new every dawn, and it is never hunted at all.
+const HOMOTHERIUM := 3
 
 ## Everything the kinds differ in. `zones` is where they live and `share` how many
 ## cells in ten thousand there have one; `speed` how fast it runs, in pixels a
@@ -53,7 +56,12 @@ const KINDS := {
 		"lift": 4.0, "meat": 1, "sheet": preload("res://assets/critter_squirrel.png")},
 	BEAR: {"name": "oso", "zones": [], "share": 0, "speed": 70.0, "climbs": false,
 		"air": Vector2(0.0, 1.0), "lift": 1.0, "meat": 0, "shadow": Vector2(22.0, 7.0),
-		"charges": true, "sheet": preload("res://assets/critter_bear.png")},
+		"charges": true, "sheet": preload("res://assets/critter_bear.png"),
+		"mauls": "¡Ay! Menudo zarpazo. Mejor no acercarme a su guarida mientras él esté dentro."},
+	HOMOTHERIUM: {"name": "homoterio", "zones": [], "share": 0, "speed": PROWL, "climbs": false,
+		"air": Vector2(0.0, 1.0), "lift": 1.0, "meat": 0, "shadow": Vector2(24.0, 7.0),
+		"stalks": true, "moves": 2, "sheet": preload("res://assets/critter_homotherium.png"),
+		"mauls": "¡Ay! Ese colmillo... Si lo veo otra vez, a correr {run}, o agachado {sneak} para que no me vea."},
 }
 
 ## How long the move is: the sheets' width, in frames, and how fast it plays.
@@ -100,6 +108,24 @@ const WIND_UP := 0.6
 const RUSH := 190.0
 const RUSH_FOR := 1.2
 const HIT := 22.0
+## Creeping (`Player.sneaking`), you are seen this much closer: everything here
+## that runs from you or goes for you looks with its eyes, and a crouched man
+## among the grass is not much to look at.
+const SNEAK_SIGHT := 0.3
+## The homotherium (`stalks`): it pads about its lair at `PROWL`, within `ROAM`
+## cells of it, resting `LOUNGE` between walks; within `SIGHT` of you it gives
+## chase at `CHASE` - faster than your walk, slower than your run
+## (`Player.GAITS`) - turning after you as you go, and past `LOSES` it has lost
+## you and goes back. Once it has had you it leaves you be for `SATED`.
+const PROWL := 42.0
+const ROAM := 5
+const LOUNGE := Vector2(2.0, 6.0)
+const SIGHT := 210.0
+const CHASE := 165.0
+const LOSES := 380.0
+const SATED := 30.0
+const WALK_FPS := 9.0
+const LAIR_FAR := 45.0
 
 var kind := RABBIT
 ## Where it lives, and the trunk it runs up, if it has one (`Vector2.INF` if not).
@@ -122,6 +148,14 @@ var _stride := 0.0
 ## Where a charge is in it: below zero for none, else the seconds since it
 ## turned on you (the wind-up, then the rush).
 var _charge := -1.0
+## The homotherium's: where it is walking to (`Vector2.INF` for resting there),
+## how long it rests yet, whether it is after you, how long it lets you be, and
+## how far through its stride.
+var _goal := Vector2.INF
+var _lounge := 0.0
+var _chasing := false
+var _sated := 0.0
+var _pad := 0.0
 
 ## How many clear rows there are under each row's feet, per sheet: PixelLab
 ## leaves a margin under some drawings (the bear's is up to nine pixels), and a
@@ -133,7 +167,7 @@ func _ready() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.texture = KINDS[kind]["sheet"]
 	_sprite.hframes = FRAMES
-	_sprite.vframes = Player.HEADINGS * 2
+	_sprite.vframes = Player.HEADINGS * (1 + KINDS[kind].get("moves", 1))
 	add_child(_sprite)
 	_heading = World.roll(home, 4001) % Player.HEADINGS
 	_fidget = randf_range(FIDGET.x, FIDGET.y)
@@ -141,6 +175,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if KINDS[kind].get("stalks", false):
+		_stalk(delta)
+		return
 	if _charge >= 0.0:
 		_charging(delta)
 		return
@@ -148,7 +185,7 @@ func _process(delta: float) -> void:
 		_run(delta)
 		return
 	var near: bool = watch and watch.position.distance_to(position) \
-		< (CHARGE if KINDS[kind].get("charges", false) else SCARE)
+		< _sees(CHARGE if KINDS[kind].get("charges", false) else SCARE)
 	if near and KINDS[kind].get("charges", false):
 		_charge = 0.0
 		_head((watch.position - position).normalized())
@@ -188,6 +225,85 @@ func _charging(delta: float) -> void:
 	position = next
 
 
+## How far it sees you from: `reach`, or much less while you creep.
+func _sees(reach: float) -> float:
+	return reach * (SNEAK_SIGHT if watch is Player and watch.sneaking() else 1.0)
+
+
+## The homotherium's day: padding about its lair and resting, until it sees
+## you; then after you, until it has you, or you have got away.
+func _stalk(delta: float) -> void:
+	_sated -= delta
+	var to_you: Vector2 = watch.position - position if watch else Vector2.INF
+	if _chasing:
+		if to_you.length() > LOSES:
+			_chasing = false
+			_goal = Grid.cell_to_world(home)
+		else:
+			_head(to_you.normalized())
+			if to_you.length() < HIT:
+				_chasing = false
+				_sated = SATED
+				_goal = Grid.cell_to_world(home)
+				mauled.emit()
+				return
+			_pace(CHASE, 2, RUN_FPS, delta)
+			return
+	if _sated <= 0.0 and to_you.length() < _sees(SIGHT):
+		_chasing = true
+		_goal = Vector2.INF
+		return
+	if _goal == Vector2.INF:
+		_sprite.frame_coords = Vector2i(0, _heading)
+		_stand()
+		_lounge -= delta
+		if _lounge <= 0.0:
+			var cell := home + Vector2i(randi_range(-ROAM, ROAM), randi_range(-ROAM, ROAM))
+			if World.walkable(cell):
+				_goal = Grid.cell_to_world(cell)
+		return
+	var way := _goal - position
+	if way.length() < 4.0:
+		_goal = Vector2.INF
+		_lounge = randf_range(LOUNGE.x, LOUNGE.y)
+		return
+	_head(way.normalized())
+	_pace(PROWL, 1, WALK_FPS, delta)
+
+
+## A step of `speed` along its heading, its legs in block `block` of the sheet:
+## nowhere it cannot stand, where a walk gives up and a chase waits at the edge.
+func _pace(speed: float, block: int, fps: float, delta: float) -> void:
+	_pad += delta * fps
+	_sprite.frame_coords = Vector2i(int(_pad) % FRAMES, Player.HEADINGS * block + _heading)
+	_stand()
+	var next := position + _away * speed * delta
+	if World.walkable(Grid.world_to_cell(next)):
+		position = next
+	elif not _chasing:
+		_goal = Vector2.INF
+
+
+## Where the homotherium has its lair on `day`: somewhere new every dawn,
+## anywhere you can walk at least `LAIR_FAR` cells from the hearth, worked out
+## from the day alone - asking again, after a load, finds it in the same place.
+static func lair(day: int) -> Vector2i:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([day, &"homoterio"])
+	for i in Errand.TRIES:
+		var cell := Vector2i(rng.randi_range(World.BORDER, World.SIZE.x - World.BORDER),
+			rng.randi_range(World.BORDER, World.SIZE.y - World.BORDER))
+		if Vector2(cell - World.START).length() >= LAIR_FAR and World.walkable(cell) \
+				and World.prop_at(cell) == Harvestable.GONE and not World.on_road(cell):
+			return cell
+	return Errand.NOWHERE
+
+
+## Whether it is after you: what the game plays its warning on.
+func chasing() -> bool:
+	return _chasing
+
+
 ## Off it goes: up its tree if it has one still standing, or else on the first
 ## hop away from you.
 func _bolt() -> void:
@@ -220,7 +336,7 @@ func _run(delta: float) -> void:
 	if _spurt <= 0.0:
 		# Sitting between spurts, looking. You coming closer cuts it short.
 		if _spurt <= -_sit \
-				or (watch and watch.position.distance_to(position) < SCARE * 0.5):
+				or (watch and watch.position.distance_to(position) < _sees(SCARE) * 0.5):
 			_hop()
 		_sprite.frame_coords = Vector2i(0, _heading)
 		_stand()
@@ -407,7 +523,7 @@ func _stand() -> void:
 
 ## The same for any sprite showing a kind's sheet - the bear in a trap too.
 static func pin(sprite: Sprite2D, of: int) -> void:
-	var rows := Player.HEADINGS * 2
+	var rows := sprite.vframes
 	var height := sprite.texture.get_height() / rows
 	if not _feet.has(of):
 		var sheet := sprite.texture.get_image()

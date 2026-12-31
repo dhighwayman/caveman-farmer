@@ -27,6 +27,8 @@ signal stepped
 @export var speed := 105.0
 ## What is left of that pace once you are worn out.
 @export var tired_pace := 0.6
+## And once you are out of breath (`winded`): the walk drags until it is back.
+@export var winded_pace := 0.8
 ## Walk cycle frames per second.
 @export var walk_fps := 13.75
 ## Seconds per eighth of a turn. Turning round is four of them, so he comes about
@@ -203,6 +205,38 @@ var holding := -1
 ## How many walks that sheet stacks: bare hands and the six tools.
 const WALKS := 7
 
+## The three ways he goes, a row each: the walk, a run (`run` held, while
+## `may_run`) and creeping along crouched (`sneak`, pressed to start and to
+## stop), which animals see from much closer (`Critter.SNEAK_SIGHT`). `pace` is
+## times his `speed`, `cycle` times the walk's `walk_fps` on top of the pace -
+## a run's stride is longer, so its legs turn over slower than the pace alone
+## says. A gait with a `sheet` walks in it, eight headings of PixelLab `v3`
+## (`run_v3`, `sneak_v3`), bare-handed and with no sack: whatever he carries
+## comes back in his hands when he walks again. `offset` stands it on its feet.
+const WALKING := 0
+const RUNNING := 1
+const SNEAKING := 2
+const GAITS := {
+	WALKING: {"pace": 1.0, "cycle": 1.0},
+	RUNNING: {"pace": 1.9, "cycle": 0.75, "offset": -27.0,
+		"sheet": preload("res://assets/player_run.png")},
+	SNEAKING: {"pace": 0.55, "cycle": 1.0, "offset": -25.0,
+		"sheet": preload("res://assets/player_sneak.png")},
+}
+## How he is going now, moving or not.
+var gait := WALKING
+## Set from `main.gd`, which keeps the stamina: whether he has the breath and
+## the strength left to run, and whether he is so out of breath the walk drags.
+var may_run := true
+var winded := false
+## Whether he has crouched down to creep (`sneak`): he stays down until the
+## key again, or a run.
+var _crouched := false
+## The walk sheet as the scene has it, for going back to it after a run.
+var _plain: Texture2D
+var _plain_rows := 0
+var _plain_offset := 0.0
+
 ## Up and down the steps in the land: a scramble and a hop (`Climb`), its
 ## `ground` handed in by `main.gd`, which knows when he is indoors.
 var climb := Climb.new()
@@ -285,6 +319,9 @@ var _facing_left := false
 
 
 func _ready() -> void:
+	_plain = _walk.texture
+	_plain_rows = _walk.vframes
+	_plain_offset = _walk.offset.y
 	_walk.frame_changed.connect(_wear_sack)
 	_pack()
 
@@ -308,7 +345,10 @@ func _physics_process(delta: float) -> void:
 	if input != Vector2.ZERO:
 		_route.clear()
 
-	var pace := speed * (tired_pace if tired else 1.0)
+	_go_as(_gait_for(input))
+	var pace: float = speed * GAITS[gait]["pace"]
+	if gait == WALKING:
+		pace *= (tired_pace if tired else 1.0) * (winded_pace if winded else 1.0)
 	var got_there := false
 	var routed := _goal == NOWHERE and _steer(pace * delta)
 	if routed:
@@ -360,7 +400,7 @@ func _physics_process(delta: float) -> void:
 		_walk.position.y = -lift
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
-		_walk_time += delta * walk_fps * (pace / speed)
+		_walk_time += delta * walk_fps * (pace / speed) * GAITS[gait]["cycle"]
 		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
 		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
@@ -482,7 +522,7 @@ func _begin(action: int) -> void:
 func _wear_sack() -> void:
 	for i in _sacks.size():
 		var sack := _sacks[i]
-		sack.visible = _blocks[i] != NONE
+		sack.visible = _blocks[i] != NONE and gait == WALKING
 		if sack.visible:
 			sack.frame = (_blocks[i] * HEADINGS + _heading) * sack.hframes \
 				+ _walk.frame % _walk.hframes
@@ -511,9 +551,49 @@ func _pack() -> void:
 
 
 ## Which row of the walk sheet: the block for what is in his hands, then the
-## heading.
+## heading. A run or a creep has a sheet of its own, one block.
 func _walk_row() -> int:
+	if gait != WALKING:
+		return _heading
 	return (holding + 1) * HEADINGS + _heading
+
+
+## The gait the keys ask for: a run while `run` is held and he may, the
+## creep while crouched, else the walk. A walk the game takes him on is a walk.
+func _gait_for(input: Vector2) -> int:
+	if Input.is_action_just_pressed("sneak") and not still and not listening:
+		_crouched = not _crouched
+	if _goal != NOWHERE:
+		return WALKING
+	if Input.is_action_pressed("run") and may_run and input != Vector2.ZERO:
+		_crouched = false
+		return RUNNING
+	return SNEAKING if _crouched else WALKING
+
+
+## Whether he is running right now: what spends the stamina, in `main.gd`.
+func running() -> bool:
+	return gait == RUNNING
+
+
+## Whether he is creeping: what animals ask before they see him.
+func sneaking() -> bool:
+	return gait == SNEAKING
+
+
+## Into a gait's sheet, or back to the walks.
+func _go_as(next: int) -> void:
+	if next == gait:
+		return
+	gait = next
+	var sheet: Texture2D = GAITS[gait].get("sheet", _plain)
+	# Back to the first frame before the rows change, or it points past the
+	# end of a shorter sheet.
+	_walk.frame = 0
+	_walk.texture = sheet
+	_walk.vframes = HEADINGS if GAITS[gait].has("sheet") else _plain_rows
+	_walk.offset.y = GAITS[gait].get("offset", _plain_offset)
+	_wear_sack()
 
 
 ## Where an action starts on the sheet: its block of eight - or the block of the

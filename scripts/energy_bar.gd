@@ -20,13 +20,25 @@ const WARN := 0.12
 ## The bar's own height, centred beside the glyph, and the gap between them.
 const BAR := 7.0
 const GAP := 4.0
+## The width of a small icon's column.
+const ICON := 14.0
+
+## A small picture to draw beside it instead of the bolt, and the colour it
+## fills with: since the stamina came (lesson 87) every bar is one of a row of
+## these, each with its own 16-pixel icon (`assets/ui/bar_*.png`), the energy's
+## the bolt again, so they fit together under one panel.
+@export var icon: Texture2D
+@export var fill := FULL
 
 var _level := 1.0
 
 
 func show_level(amount: int, most: int) -> void:
-	_level = 0.0 if most <= 0 else clampf(float(amount) / most, 0.0, 1.0)
-	queue_redraw()
+	var level := 0.0 if most <= 0 else clampf(float(amount) / most, 0.0, 1.0)
+	# Asked every frame for the stamina: drawn again only when it moved.
+	if level != _level:
+		_level = level
+		queue_redraw()
 
 
 ## Flashes red for "not enough". Nothing else on screen can explain why the axe
@@ -38,13 +50,20 @@ func deny() -> void:
 
 func _draw() -> void:
 	var glyph := Bubble.GLYPH
-	draw_texture_rect_region(Bubble.SIGNS, Rect2(Vector2(0.0, roundf((size.y - glyph.y) * 0.5)), glyph),
-		Rect2(Vector2(Bubble.GLYPHS.find(&"energy") * glyph.x, 0.0), glyph))
-	var bar := Rect2(glyph.x + GAP, roundf((size.y - BAR) * 0.5),
-		size.x - glyph.x - GAP, BAR)
+	if icon:
+		# A column of its own, as wide as the widest icon, so the bars in a
+		# column start together whatever the picture beside them.
+		glyph = Vector2(ICON, icon.get_height())
+		draw_texture(icon, ((Vector2(ICON, size.y) - icon.get_size()) * 0.5).round())
+	else:
+		draw_texture_rect_region(Bubble.SIGNS, Rect2(Vector2(0.0, roundf((size.y - glyph.y) * 0.5)), glyph),
+			Rect2(Vector2(Bubble.GLYPHS.find(&"energy") * glyph.x, 0.0), glyph))
+	var gap := GAP * (0.5 if icon else 1.0)
+	var bar := Rect2(glyph.x + gap, roundf((size.y - BAR) * 0.5),
+		size.x - glyph.x - gap, BAR)
 	draw_rect(bar, BACK)
 	# Floor the width so a nearly-full bar never spills over its own border.
 	var inner := bar.size - Vector2(2.0, 2.0)
 	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(floorf(inner.x * _level), inner.y)),
-		LOW if _level <= WARN else FULL)
+		LOW if _level <= WARN else fill)
 	draw_rect(bar, BORDER, false, 1.0)

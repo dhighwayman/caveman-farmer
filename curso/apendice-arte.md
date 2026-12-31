@@ -284,7 +284,7 @@ como referencia de estilo, para que todos parezcan pintados en la misma pared:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
-    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew"
+    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew&stamina&hunger&roast_meat&roast_fish&drowsy&paws"
 ```
 
 El roble se pidió igual (un objeto de una dirección a 32 px, con la madera y la
@@ -292,7 +292,10 @@ piedra como referencia, eligiendo un candidato más oscuro que la madera). La
 obsidiana, el lino, la resina y el tejo son el dibujo de su icono de encargo, copiado a
 `art_src/pixellab/glyphs/<nombre>/rotations/<nombre>.png`. La cara de cansado
 (`tired`) es otro objeto de una dirección a 32 px, con dormir y madera como
-referencia: una cara ocre despeinada, con ojeras y una gota de sudor.
+referencia: una cara ocre despeinada, con ojeras y una gota de sudor. Los seis
+últimos (lección 87) se pidieron juntos, con la energía y dormir como
+referencia: el pie que corre, el cuenco vacío, la carne y el pescado al fuego,
+el ojo con sueño y las huellas.
 
 ## El puntero
 
@@ -406,6 +409,26 @@ animación de andar; la trampa es la quinta obra:
 
 ```
 python3 tools/pixellab.py art_src/pixellab/bear64 rotations,walk critter_bear.png east south-east south south-west west north-west north north-east
+```
+
+El homoterio (lección 87) es otro cuadrúpedo, en modo *pro*: la plantilla del
+león a 92 píxeles, con el oso como `style_character_id` ("a prehistoric
+scimitar-toothed cat... two long flat sabre fangs"). Su hoja tiene tres
+bloques: quieto, `walk-8-frames` y `running-8-frames`. Las carreras y el
+andar agachado del cavernícola son animaciones v3 suyas (`run_v3`, `sneak_v3`),
+añadidas a mano a la exportación local `caveman48`:
+
+```
+python3 tools/pixellab.py art_src/pixellab/homotherium92 rotations,walk,run critter_homotherium.png east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py art_src/pixellab/caveman48 run_v3 player_run.png east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py art_src/pixellab/caveman48 sneak_v3 player_sneak.png east south-east south south-west west north-west north north-east
+```
+
+Los iconos de las barras son objetos de una dirección a 16 px, sin
+referencia de estilo, elegidos entre los candidatos:
+
+```
+for n in energy stamina hunger sleep; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/bar_$n.png bar_$n; done
 ```
 
 El mamut de Tarsa (lección 35) es un `create_map_object` de 144×128, el

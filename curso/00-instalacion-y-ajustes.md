@@ -151,6 +151,8 @@ para asignarle teclas (pulsa la tecla en el diálogo y acepta).
 | `craft` | `I` | el inventario |
 | `map` | `M` | el mapa |
 | `rotate` | `R` | girar la valla que vas a poner (la rueda del ratón también) |
+| `run` | `Mayús` | correr, mientras la tengas pulsada |
+| `sneak` | `C` | agacharse y andar a hurtadillas, o volver a andar |
 | `slot_1` … `slot_7` | `1` … `7` | la barra rápida: las herramientas y lo que llevas (semilla, plato u obra) |
 | `slot_10` | `0` | las manos vacías, la primera casilla de la barra |
 

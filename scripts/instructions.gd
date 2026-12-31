@@ -12,6 +12,8 @@ extends CanvasLayer
 ## Every key and what it does, in the order you meet them.
 const KEYS := [
 	["WASD / flechas", "Andar por el mundo"],
+	["Mayús", "Correr, mientras la tengas pulsada (gasta aguante)"],
+	["C", "Agacharse y andar a hurtadillas, o volver a andar"],
 	["Clic izquierdo", "Ir hasta allí"],
 	["Clic derecho", "Actuar, como la E, sobre lo que tengas al lado"],
 	["E", "Actuar: lo que diga el botón de acción, abajo a la derecha"],
@@ -59,6 +61,10 @@ const FAQ := [
 		"Por los vados, donde el agua cubre poco, o tendiendo un puente con la E desde la orilla: cada casilla cuesta madera."],
 	["¿Dónde está cada vecino?",
 		"En el minimapa son puntos ocres, y en el mapa (M) se ven enteros. De noche duermen en casa."],
+	["¿Cómo corro y para qué sirve ir agachado?",
+		"Con Mayús pulsada corres casi el doble de rápido, pero gastas aguante (la barra azul del pie) y algo de energía. Se recupera solo poco después de parar; si la vacías, no puedes correr hasta que vuelva un poco, y andas más despacio. Cansado no se puede correr. Con la C te agachas y andas despacio: los animales, el oso y el homoterio no te ven hasta tenerte muy cerca."],
+	["¿Qué es el homoterio?",
+		"Un gran felino de colmillos de sable que cada día ronda un sitio distinto, lejos del pueblo. No se puede cazar: si te ve, te persigue, más rápido de lo que andas pero más despacio de lo que corres. Corre o pásale agachado. Si te alcanza, el zarpazo cuesta energía."],
 	["¿Hay cuevas?",
 		"Tres, al pie de los riscos grandes: entras andando por la boca. Dentro está oscuro y los pasillos son un laberinto; en los fondos sin salida hay rocas y obsidiana que picar (mejor con el pico). Lo que picas vuelve a estar a los tres días. Para salir, vuelve al pasillo por el que entraste, donde entra la luz del día."],
 	["¿Llueve?",
