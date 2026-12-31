@@ -17,6 +17,11 @@ Si sales antes de que llegue, no debe entrar a una sala vacía. Para eso,
 `dismiss` cuenta las visitas (`_visit`), y el que llega tarde comprueba que
 sigue siendo la misma.
 
+La puerta por la que entra es la misma en la que tú sigues de pie, así que su
+cuerpo caería encima del tuyo y te arrastraría por la sala. Por eso entra
+atravesándote (`Villager.solid(false)`) y solo vuelve a ser sólido cuando ya
+está en su sitio y tú estás a más de `CLEAR_OF` píxeles.
+
 `_show_round`, que enseña la sala la primera vez, espera a que el anfitrión
 esté en su sitio antes de hablar.
 
@@ -267,6 +272,16 @@ func _at_bench(on: bool) -> void:
 	_sprite.frame = STANDING if on else _row * FRAMES + STANDING
 
 
+func _indoors(on: bool) -> void:
+	...
+
+
+## Whether you bump into them, or walk through them: off while they come in
+## through a door you are standing in (`Village.welcome`).
+func solid(on: bool) -> void:
+	$Body/CollisionShape2D.set_deferred("disabled", not on)
+
+
 func _face(row: int) -> void:
 	# Turning to anything is leaving the bench: its sheet has the one way.
 	_at_bench(false)
@@ -284,6 +299,9 @@ var host: Villager = null
 ## this is, so a host still on the way is not let in after you left.
 const FOLLOWS_IN := 1.0
 var _visit := 0
+## How far from him one walking in through him must be before they are solid
+## again: their disc and his, apart.
+const CLEAR_OF := 22.0
 
 
 ## Somebody at home: stood at `at`, in a room, with nowhere to wander - one
@@ -310,6 +328,17 @@ func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF) -> void:
 	host.pace = LEAD_PACE
 	host.walk_fps = LEAD_FPS
 	host.go(host.home, 0)
+	# They come in through the door he has just come through and is still
+	# standing in: solid, their disc lands on his and shoves him across the
+	# room. So they walk through him, and are only solid again at their place
+	# with him out of the way.
+	var walking := host
+	walking.solid(false)
+	while is_instance_valid(walking) and walking == host and (not walking.settled()
+			or walking.global_position.distance_to(player.global_position) < CLEAR_OF):
+		await get_tree().process_frame
+	if is_instance_valid(walking) and walking == host:
+		walking.solid(true)
 
 
 func dismiss() -> void:

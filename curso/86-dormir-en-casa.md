@@ -343,6 +343,17 @@ func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF,
 	host.pace = LEAD_PACE
 	host.walk_fps = LEAD_FPS
 	host.go(host.home, 0)
+	# They come in through the door he has just come through and is still
+	# standing in: solid, their disc lands on his and shoves him across the
+	# room. So they walk through him, and are only solid again at their place
+	# with him out of the way.
+	var walking := host
+	walking.solid(false)
+	while is_instance_valid(walking) and walking == host and (not walking.settled()
+			or walking.global_position.distance_to(player.global_position) < CLEAR_OF):
+		await get_tree().process_frame
+	if is_instance_valid(walking) and walking == host:
+		walking.solid(true)
 ```
 <!-- /código -->
 

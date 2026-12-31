@@ -113,6 +113,9 @@ var host: Villager = null
 ## this is, so a host still on the way is not let in after you left.
 const FOLLOWS_IN := 1.0
 var _visit := 0
+## How far from him one walking in through him must be before they are solid
+## again: their disc and his, apart.
+const CLEAR_OF := 22.0
 ## How the village feels (`main.gd`'s `_feed_village`): content, unhappy after
 ## a dawn that went short, angry after two in a row; the first dawn paid in full
 ## makes it content again. Unhappy or angry they still work, only slower and
@@ -742,6 +745,17 @@ func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF,
 	host.pace = LEAD_PACE
 	host.walk_fps = LEAD_FPS
 	host.go(host.home, 0)
+	# They come in through the door he has just come through and is still
+	# standing in: solid, their disc lands on his and shoves him across the
+	# room. So they walk through him, and are only solid again at their place
+	# with him out of the way.
+	var walking := host
+	walking.solid(false)
+	while is_instance_valid(walking) and walking == host and (not walking.settled()
+			or walking.global_position.distance_to(player.global_position) < CLEAR_OF):
+		await get_tree().process_frame
+	if is_instance_valid(walking) and walking == host:
+		walking.solid(true)
 
 
 func dismiss() -> void:

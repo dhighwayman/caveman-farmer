@@ -512,6 +512,12 @@ func _indoors(on: bool) -> void:
 	$Body/CollisionShape2D.set_deferred("disabled", on)
 
 
+## Whether you bump into them, or walk through them: off while they come in
+## through a door you are standing in (`Village.welcome`).
+func solid(on: bool) -> void:
+	$Body/CollisionShape2D.set_deferred("disabled", not on)
+
+
 ## Whether they are in bed, out of sight: nobody to talk to.
 func asleep() -> bool:
 	return not visible
