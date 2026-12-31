@@ -1133,6 +1133,44 @@ static func in_clearing(cell: Vector2i) -> bool:
 	return false
 
 
+## How many steps up the land stands, from 0 (the clearing's level) to
+## `TIERS`: value noise every `HILLS` cells cut into steps `STEP` apart from
+## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing),
+## so the hills start out in the country and the square is flat. Only drawn:
+## a step is a cliff's face (`ground.gd`'s `_cliffs`) and where a brook steps
+## down, a waterfall, but every cell is exactly as walkable as before, since
+## every path, errand and villager's walk was laid out over this map.
+const TIERS := 3
+const HILLS := 13.0
+const STEP_FROM := 0.36
+const STEP := 0.13
+const LOWLAND := 22.0
+## And a finer octave, so a step wanders like a hillside instead of running
+## as straight as a wall.
+const CRUMPLE := 2.5
+const CRUMPLE_BY := 0.10
+static var _heights := {}
+
+
+static func height(cell: Vector2i) -> int:
+	if _heights.has(cell):
+		return _heights[cell]
+	var steps := tier_at(Vector2(cell))
+	_heights[cell] = steps
+	return steps
+
+
+## The step the land is on at any point, in cells (a cell's centre is the cell
+## itself): what draws a step as a line that curves across cells instead of
+## round them, since a cell's height alone made every slope a staircase.
+static func tier_at(at: Vector2) -> int:
+	var rise := _smooth_at(at / HILLS, 40127) \
+		+ (_smooth_at(at / CRUMPLE, 52361) - 0.5) * CRUMPLE_BY
+	var away := (at - Vector2(START)).length() - CLEARING
+	rise -= (1.0 - clampf(away / LOWLAND, 0.0, 1.0)) * 0.5
+	return clampi(floori((rise - STEP_FROM) / STEP) + 1, 0, TIERS)
+
+
 ## How far off its cell centre a prop is shoved, so a stand of trees does not
 ## line up on the grid and read as an orchard. Half a tile at most: any more and
 ## a trunk ends up in the cell next door, where nobody would think to stand.
@@ -1365,7 +1403,11 @@ static func _bareness(patch: Vector2i) -> float:
 
 ## Value noise: a roll at every `size` patches, eased between in both directions.
 static func _smooth(patch: Vector2i, size: float, salt: int) -> float:
-	var at := Vector2(patch) / size
+	return _smooth_at(Vector2(patch) / size, salt)
+
+
+## The same at any point, in rolls.
+static func _smooth_at(at: Vector2, salt: int) -> float:
 	var low := Vector2i(floori(at.x), floori(at.y))
 	var t := at - Vector2(low)
 	t = t * t * (Vector2(3.0, 3.0) - 2.0 * t)

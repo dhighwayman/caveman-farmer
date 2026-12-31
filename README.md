@@ -1899,6 +1899,16 @@ stopping at the water. The marsh's pools used the same water and looked
 wadeable, so they are tinted murky. And nothing grows on the cell beside
 water, where a canopy or a boulder stood out over it.
 
+**The land has heights, but only to look at.** A map where every meadow
+was level read as a floor. The land now rises in terraces: a height that is
+noise, like everything else in `World`, cut into steps and held flat round the
+village. A step is drawn as a face of rock hung from where it crosses each
+cell, found to the pixel, because a height per cell turned every slope into a
+staircase of one-cell faces. Where a brook drops a step there is a PixelLab
+waterfall. Nothing about it blocks you: making heights change where you can
+walk would have been a different map, and every path, errand and villager's
+route was laid over this one.
+
 **A frontier fades.** The ragged polygon of the neighbour's ground ended in a
 line, so two lands met at a cut however ragged it was. Past that line the
 neighbour's ground now carries on as a polygon whose vertex alpha runs to

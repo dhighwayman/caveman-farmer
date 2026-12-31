@@ -149,6 +149,36 @@ const RIPPLE_OUT := 6.0
 const RIPPLE_SHARE := 40
 
 
+## A step up in the land (`World.height`), drawn in the lower cell under it:
+## a face of the quarry's rock `FACE` pixels tall a step (at most `FACE_MOST`),
+## its foot wandering by `FACE_WOBBLE`, lit at the top and in shadow at the
+## foot (`FACE_TOP`, `FACE_FOOT`), the turf's lip along its top, a dark foot
+## and the shadow it casts (`CAST`, `CAST_WIDTH`). A step seen from the side
+## is only a shadow `SIDE_SHADE` wide. Nothing about it is in the
+## way: you walk up a face as you walk over a frontier.
+const FACE := 12.0
+const FACE_MOST := 24.0
+const FACE_WOBBLE := Vector2(-2.0, 3.0)
+const FACE_TOP := Color(0.92, 0.90, 0.86)
+const FACE_FOOT := Color(0.50, 0.48, 0.50)
+const FOOT := Color(0.07, 0.06, 0.05, 0.70)
+const CAST := Color(0.02, 0.04, 0.02, 0.22)
+const CAST_WIDTH := 5.0
+const SIDE_SHADE := 7.0
+const SIDE_DARK := Color(0.02, 0.04, 0.02, 0.30)
+## Cell -> what `_cliffs` draws there, like `_edges`.
+var _steps := {}
+## Where a brook steps down: a PixelLab waterfall (`waterfall.png`, nine frames
+## of water falling, `FALL_FPS`), a sprite each, made and freed with the view
+## like the flowers, and over the ground but under everyone, as a frontier is.
+const FALLS := preload("res://assets/waterfall.png")
+const FALL_FRAMES := 9
+const FALL_FPS := 9.0
+const FALL_ABOVE := 10.0
+var _falls := {}
+var _fall_time := 0.0
+
+
 ## How many cells the caches may hold before the ones far from the view are
 ## dropped, and how far is far, in cells. A screen is about six hundred cells,
 ## and the caches are only worth having for the ones you might walk back over;
@@ -163,17 +193,19 @@ func _process(delta: float) -> void:
 		_shown = wanted
 		queue_redraw()
 		_show_flowers()
+		_show_falls()
 		if _tiles.size() > KEEP:
 			_forget_far()
 	_breeze(delta)
 	_sway_back(delta)
+	_pour(delta)
 
 
 ## Lets go of what the caches hold for cells well out of view. Asking again gives
 ## the same answer, which is what makes them caches.
 func _forget_far() -> void:
 	var near := _shown.grow(KEEP_NEAR)
-	for cache: Dictionary in [_tiles, _adorns, _edges]:
+	for cache: Dictionary in [_tiles, _adorns, _edges, _steps]:
 		for cell: Vector2i in cache.keys():
 			if not near.has_point(cell):
 				cache.erase(cell)
@@ -325,6 +357,20 @@ func _draw() -> void:
 					Rect2((Grid.cell_to_world(cell) - World.FORD_CELL * 0.5).round(), World.FORD_CELL),
 					Rect2(Vector2(0.0, stones * World.FORD_CELL.y), World.FORD_CELL))
 
+	# The steps, last: a face is drawn over the frontiers of the cell it is in.
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			var steps: Array = _steps.get(cell, [])
+			if not _steps.has(cell):
+				steps = _cliffs(cell)
+				_steps[cell] = steps
+			for piece: Array in steps:
+				if piece.size() == 4:
+					draw_polygon(piece[0], piece[1], piece[2], piece[3])
+				else:
+					draw_polyline_colors(piece[0], piece[1], piece[2])
+
 
 ## Brings the flowers in view into being and lets the ones out of view go.
 func _show_flowers() -> void:
@@ -363,6 +409,196 @@ func _show_flowers() -> void:
 				bloom.add_child(bees)
 			flowers.add_child(bloom)
 			_blooms[cell] = bloom
+
+
+## Whether a cell shows a step in the land: open land that is none of water,
+## bank, brook or path. A path is how you would walk up a hill, so it is the
+## ramp the faces stop at.
+func _terraced(cell: Vector2i) -> bool:
+	var look := World.look_of(cell)
+	return World.walkable(cell) and look >= 0 and look != World.ARROYO
+
+
+## A brook's level on a row: the highest step under the cells of its run
+## across that row (`cell` is any of them), each cell of the run as well. A
+## brook runs across the steps at a slant, so its own cells straddle one; the
+## water on a row is one level, and it falls where that level drops.
+func _brook_row(cell: Vector2i) -> Array:
+	while World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
+		cell += Vector2i.LEFT
+	var run: Array[Vector2i] = []
+	var level := 0
+	while World.zone_at(cell) == World.ARROYO and run.size() < 5:
+		run.append(cell)
+		level = maxi(level, World.height(cell))
+		cell += Vector2i.RIGHT
+	return [run, level]
+
+
+## Whether the brook falls into the run of brook that starts at `cell`, from
+## the row above, and so a waterfall stands over it.
+func _falls_into(cell: Vector2i) -> bool:
+	if World.zone_at(cell) != World.ARROYO or World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
+		return false
+	var row := _brook_row(cell)
+	for under: Vector2i in row[0]:
+		if World.zone_at(under + Vector2i.UP) == World.ARROYO:
+			return _brook_row(under + Vector2i.UP)[1] > row[1]
+	return false
+
+
+## The step the land is on at a point of the world, in pixels.
+func _tier(at: Vector2) -> int:
+	return World.tier_at(at / Grid.TILE_SIZE.x)
+
+
+## Where between `from` and `to` (a step up or down lies between them) the
+## step is, to the pixel.
+func _crossing(from: Vector2, to: Vector2) -> Vector2:
+	var start := _tier(from)
+	for i in 5:
+		var middle := (from + to) * 0.5
+		if _tier(middle) == start:
+			from = middle
+		else:
+			to = middle
+	return to.round()
+
+
+## What a cell draws of the steps in it, each a polygon `[points, colours, uvs,
+## texture]` or a line `[points, colours, width]`. Every `STEP` pixels across,
+## where the land steps down going south there is a face, hung from the step
+## (`_crossing`) and drawn with the quarry's rock; down every `STEP` pixels,
+## where it steps down going east or west, the lower side is in shadow. A cell
+## the step does not cross - most of them - costs five looks at the noise.
+func _cliffs(cell: Vector2i) -> Array:
+	var out := []
+	if not _terraced(cell):
+		return out
+	var size := Grid.TILE_SIZE.x
+	var corner := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5
+	var level := _tier(corner)
+	var flat := true
+	for at: Vector2 in [Vector2(size, 0.0), Vector2(0.0, size), Vector2(size, size),
+			Vector2(size, size) * 0.5]:
+		if _tier(corner + at) != level:
+			flat = false
+	if flat:
+		return out
+	var own: Array = World.ground_of(cell)
+	var rock: Array = World.ground_as(cell, World.CANTERA)
+	var faces := [[]]
+	for t in range(0, int(size) + 1, STEP):
+		var top := corner + Vector2(t, 0.0)
+		var bottom := top + Vector2(0.0, size)
+		var up := _tier(top)
+		var down := _tier(bottom)
+		var run: Array = faces[faces.size() - 1]
+		if up <= down:
+			if not run.is_empty():
+				faces.append([])
+			continue
+		var edge := _crossing(top, bottom)
+		# Only over land that shows it: a step meeting water or a path stops.
+		if not _terraced(Grid.world_to_cell(edge - Vector2(0.0, 1.0))):
+			if not run.is_empty():
+				faces.append([])
+			continue
+		var tall := minf(FACE * (up - down), FACE_MOST)
+		run.append([edge, roundf(tall + _depth(edge.x, cell.y, FACE_WOBBLE))])
+	for run: Array in faces:
+		if run.size() > 1:
+			_face(run, corner, own, rock, out)
+	var shades := [[]]
+	for t in range(0, int(size) + 1, STEP):
+		var left := corner + Vector2(0.0, t)
+		var right := left + Vector2(size, 0.0)
+		var west := _tier(left)
+		var east := _tier(right)
+		var run: Array = shades[shades.size() - 1]
+		if west == east:
+			if not run.is_empty():
+				shades.append([])
+			continue
+		run.append([_crossing(left, right), 1.0 if west > east else -1.0])
+	for run: Array in shades:
+		if run.size() > 1:
+			var line := PackedVector2Array()
+			var shade := PackedVector2Array()
+			for point: Array in run:
+				line.append(point[0])
+				shade.append(point[0] + Vector2(point[1] * SIDE_SHADE, 0.0))
+			var points := line.duplicate()
+			var colours := _all(SIDE_DARK, line.size())
+			for i in range(shade.size() - 1, -1, -1):
+				points.append(shade[i])
+				colours.append(Color(SIDE_DARK, 0.0))
+			out.append([points, colours, PackedVector2Array(), null])
+	return out
+
+
+## One run of face: `[edge, tall]` per point, the rock hung from the edge, lit
+## at the top and dark at the foot, the shadow it casts, its foot, and the
+## turf's lip along the edge.
+func _face(run: Array, corner: Vector2, own: Array, rock: Array, out: Array) -> void:
+	var top := PackedVector2Array()
+	var foot := PackedVector2Array()
+	var cast := PackedVector2Array()
+	for point: Array in run:
+		top.append(point[0])
+		foot.append(point[0] + Vector2(0.0, maxf(point[1], 1.0)))
+		cast.append(foot[foot.size() - 1] + Vector2(0.0, CAST_WIDTH * 0.5))
+	var points := top.duplicate()
+	var colours := _all(FACE_TOP, top.size())
+	for i in range(foot.size() - 1, -1, -1):
+		points.append(foot[i])
+		colours.append(FACE_FOOT)
+	var uvs := PackedVector2Array()
+	for point in points:
+		var at := point - corner
+		uvs.append((rock[1].position + Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO,
+			rock[1].size)) / rock[0].get_size())
+	out.append([cast, _all(CAST, cast.size()), CAST_WIDTH])
+	out.append([points, colours, uvs, rock[0]])
+	out.append([foot, _all(FOOT, foot.size()), 1.0])
+	out.append([top, _lip_along(top, own[0], own[1], corner), LIP])
+
+
+## Brings the waterfalls in view into being and lets the ones out of view go:
+## one where a brook's row is a step below the row above (`_falls_into`),
+## centred on the row's run of brook and hung from the top of its cells.
+func _show_falls() -> void:
+	for cell: Vector2i in _falls.keys():
+		if not _shown.has_point(cell):
+			_falls[cell].queue_free()
+			_falls.erase(cell)
+	for y in range(_shown.position.y, _shown.end.y):
+		for x in range(_shown.position.x, _shown.end.x):
+			var cell := Vector2i(x, y)
+			if _falls.has(cell) or not _falls_into(cell):
+				continue
+			var run: int = _brook_row(cell)[0].size()
+			var fall := Sprite2D.new()
+			fall.texture = FALLS
+			fall.hframes = FALL_FRAMES
+			fall.centered = false
+			var width := FALLS.get_width() / float(FALL_FRAMES)
+			var left := Grid.cell_to_world(cell).x - Grid.TILE_SIZE.x * 0.5 \
+				+ (Grid.TILE_SIZE.x * run - width) * 0.5
+			fall.position = Vector2(left, Grid.cell_to_world(cell).y
+				- Grid.TILE_SIZE.y * 0.5 - FALL_ABOVE).round()
+			add_child(fall)
+			_falls[cell] = fall
+
+
+## Keeps the waterfalls falling, all on one clock.
+func _pour(delta: float) -> void:
+	if _falls.is_empty():
+		return
+	_fall_time += delta
+	var frame := int(_fall_time * FALL_FPS) % FALL_FRAMES
+	for fall: Sprite2D in _falls.values():
+		fall.frame = frame
 
 
 ## Takes away the flower on a cell, if there is one: it has just been dug up or

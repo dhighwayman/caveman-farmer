@@ -52,6 +52,7 @@ python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
 python3 tools/pixellab.py face art_src/pixellab/tilesets/tileset_road_rock_wang.png 0,192 tileset_road_rock.png  # the path through rock (World.ROCKY): one Wang tile on every tile
 python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up  # stones where a path crosses a brook (World.stones_at)
+python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall@flowing"  # where a brook steps down (Ground._show_falls)
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
@@ -194,7 +195,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-80, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-81, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -904,6 +905,8 @@ arrow; errands come last in `ids`. **One voice at a time** near him
 to each `Villager` for chats): hails, chats and tales wait their turn.
 
 **Water's edges** (lesson 79): nothing grows on a cell beside water (`World._by_water`); brooks get `ground.gd`'s `_brook_edge` (shade, lip, ripple) and, where a path crosses, a row of stepping stones (`World.stones_at`, `fords.png`, on the cell nearest the path's middle, `_road_off`); paths through `ROCKY` zones draw `ROCK_ROAD`; bog pools (`POZA`) are tinted `POOL` (not against the sea); the beach is `BEACH` 10 wide at `lush` 88 and the coast jags (`COAST_JAGS`); past the world's edge is crag beside `ROCKBOUND` zones, else `FRONDA`; land-land frontiers fade on past their ragged line (`_fade`, `FADE`, `FADE_FROM`), and `BLEND`/`MINGLE` are 6.
+
+**Heights are only drawn** (lesson 81): `World.tier_at` (any point, in cells: `HILLS` noise plus a `CRUMPLE` octave, cut in `STEP`s up to `TIERS`, held down within `LOWLAND` of the clearing) and `height(cell)` (its centre, memoised). `ground.gd`'s `_cliffs` (cached in `_steps`, a third pass) finds the step inside a cell (`_crossing`) every `STEP` px: going down south it hangs a `_face` of the quarry's rock (`FACE` a step), east or west only a `SIDE_SHADE`; never on water, banks, brooks or paths (`_terraced`). A brook row's level is its highest cell (`_brook_row`); where it drops a PixelLab `waterfall.png` sprite (`_show_falls`, `_pour`) stands over the row. Walkability is untouched (the user's choice): every path and errand was laid over this map.
 
 **Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the
 bog, decided in `_zone_of`, kept off the clearing and the paths. A lake (`LAGO`)

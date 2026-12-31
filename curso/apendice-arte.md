@@ -135,6 +135,15 @@ atravesada y otra a lo largo.
 python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up
 ```
 
+La cascada (lección 81) es uno de los 16 candidatos de un objeto de 48 píxeles
+("small waterfall pouring over a low grey rock ledge into a shallow stream"),
+animado con v3 ("water flowing continuously down over the ledge... rocks
+completely still"), nueve fotogramas.
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall@flowing"
+```
+
 ## Los objetos
 
 Árboles, rocas, arbustos, flores, la hoguera, los puentes, los cultivos y las
