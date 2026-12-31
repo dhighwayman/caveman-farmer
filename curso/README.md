@@ -104,6 +104,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [83](83-el-almacen-se-ve.md) | El almacén se ve | La cosecha y el grano vuelan al almacén, y el panel del pueblo marca lo guardado |
 | [84](84-la-productora.md) | La productora | El emblema animado de Six-Seven Productions al arrancar |
 | [85](85-las-cuevas.md) | Las cuevas | Laberintos oscuros al pie de los riscos, con roca y obsidiana que picar |
+| [86](86-dormir-en-casa.md) | Dormir en casa | De noche los maestros duermen en su cuarto junto a su fuego |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

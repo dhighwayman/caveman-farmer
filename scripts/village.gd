@@ -717,7 +717,13 @@ func ahead(indoors: bool) -> Villager:
 ## out in the street (`door` given) follows you in: `FOLLOWS_IN` seconds later
 ## they come through the door and walk to their place, instead of being there
 ## already as you step in, which had them in two places at once.
-func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF) -> void:
+func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF,
+		bed := Vector2.INF) -> void:
+	# At night they are in already, asleep where they sleep.
+	if bed != Vector2.INF:
+		host = _spawn(who, bed, func(_cell: Vector2i) -> bool: return true, false)
+		host.lie_down()
+		return
 	var visit := _visit
 	var outside := door != Vector2.INF
 	if outside:

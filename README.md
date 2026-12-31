@@ -1941,3 +1941,10 @@ Wang tile where four blocks meet, because a corner-based tileset answers
 exactly "which of these four corners is rock". The dark is `Clock`'s own
 tint multiplied down, which is what makes the existing `NightLight`s light
 the way without being told they are underground.
+
+**Night is seen indoors too.** A master's routine sends them home at dusk
+and hides them, which was true in the street and false in their room: you
+walked in at midnight to find them at the bench. Now the room asks the hour,
+and at night they are on its `bed` breathing three frames of a PixelLab
+sleep, by a fire that every room has - painted, or a campfire's ring set on
+the floor where the picture had none.

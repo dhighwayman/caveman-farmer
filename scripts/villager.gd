@@ -41,6 +41,14 @@ var bench := -1
 const WORK_FPS := 8.0
 var _work_time := 0.0
 var _working := false
+## Asleep in their room at night (`lie_down`): the last frames of their
+## PixelLab sleep (`Folk.sleep_of`) breathing there and back at `SLEEP_FPS`,
+## and the `sleep` pictogram rising off them every `DREAM_FOR` seconds.
+var sleeping := false
+const SLEEP_FPS := 1.6
+const DREAM_FOR := 2.4
+const DREAM_RISE := 14.0
+var _dream: Sprite2D
 
 ## A foot has come down: frames 2 and 6 of PixelLab's eight-frame walking
 ## template, which every villager is drawn with - the widest stride, half a
@@ -256,6 +264,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if sleeping:
+		_breathe(delta)
+		return
 	_show_beckon()
 	_spare -= delta
 	var goal := Grid.cell_to_world(_cell)
@@ -355,6 +366,36 @@ func _at_bench(on: bool) -> void:
 	_sprite.vframes = 1 if on else Player.HEADINGS
 	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
 	_sprite.frame = STANDING if on else _row * FRAMES + STANDING
+
+
+## Lies down where they stand, asleep until they are freed: nothing to say,
+## nowhere to go, no bench.
+func lie_down() -> void:
+	sleeping = true
+	bench = -1
+	_beckon.visible = false
+	_sprite.texture = Folk.sleep_of(who)
+	_sprite.hframes = Folk.SLEEP_FRAMES
+	_sprite.vframes = 1
+	_sprite.offset.y = -_sprite.texture.get_height() / 2.0
+	_sprite.frame = 0
+	_dream = Sprite2D.new()
+	var sign := AtlasTexture.new()
+	sign.atlas = Bubble.SIGNS
+	sign.region = Rect2(Vector2(Bubble.GLYPHS.find(&"sleep") * Bubble.GLYPH.x, 0.0), Bubble.GLYPH)
+	_dream.texture = sign
+	_dream.scale = Vector2(0.5, 0.5)
+	add_child(_dream)
+
+
+func _breathe(delta: float) -> void:
+	_work_time += delta
+	var beats := Folk.SLEEP_FRAMES * 2 - 2
+	var beat := int(_work_time * SLEEP_FPS) % beats
+	_sprite.frame = beat if beat < Folk.SLEEP_FRAMES else beats - beat
+	var t := fmod(_work_time, DREAM_FOR) / DREAM_FOR
+	_dream.position = Vector2(8.0, _sprite.offset.y - 4.0 - DREAM_RISE * t)
+	_dream.modulate.a = sin(t * PI)
 
 
 ## Leading him to an errand's find (`Village.lead`): a leg of the way at a

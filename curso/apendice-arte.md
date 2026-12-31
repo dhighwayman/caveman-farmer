@@ -174,8 +174,27 @@ descrita por su oficio ("sawing wood with a long saw held in both hands...",
 "raising a stone hammer high above the head...", etc.). Las de espaldas se
 pidieron con golpes grandes, porque los gestos pequeños no se veían.
 
+La de Urko se rehízo: la primera no parecía de carpintero. La nueva,
+`work_adze` ("a carpenter shaping wood... gripping a short wooden adze with a
+stone blade, he raises it to shoulder height and chops down hard"), empieza
+con cinco fotogramas de pie; `--pick` se queda con el de reposo, la azuela
+alzándose y el golpe, este repetido al final para que, de ida y vuelta, el
+golpe se sostenga.
+
 ```
-python3 tools/pixellab.py art_src/pixellab/urko48_work work villager_20_work.png east
+python3 tools/pixellab.py art_src/pixellab/urko48_work work_adze villager_20_work.png east --pick 0,4,5,5,6,7,8,8,8
+python3 tools/pixellab.py art_src/pixellab/tarsa48_work work villager_21_work.png north
+```
+
+Dormidos en su cuarto (lección 86): otra animación v3 de cada uno, hacia el
+este, "lies down on his side on the ground and falls asleep"; Urko, Ameka y
+Ruma se quedaban agachados y se pidieron otra vez como `sleep_flat` ("lies
+completely flat on the floor on his side, body fully horizontal"). Se usan
+los tres últimos fotogramas.
+
+```
+python3 tools/pixellab.py art_src/pixellab/urko48_work sleep_flat villager_20_sleep.png east --pick 6,7,8
+python3 tools/pixellab.py art_src/pixellab/tarsa48_work sleep villager_21_sleep.png east --pick 6,7,8
 ```
 
 ## Los objetos

@@ -46,6 +46,9 @@ const WALLS := [
 ## them; `store` the heap you put things in, or an empty rect; `master` where
 ## the one who works there stands (a whole cell, so they do not walk off to the
 ## middle of one), beside what they work at, and `works` the way they face it.
+## The rooms with no fire painted in them have one all the same, a campfire's
+## ring of stones set on the floor (`fire` with `ring`), and every room a `bed`,
+## where whoever lives there sleeps at night, by the fire.
 ## The doorway and where you appear are PixelLab's own (its
 ## door's `trigger` and `arrive`), and the same in every room.
 ##
@@ -85,7 +88,7 @@ const ROOMS := {
 			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(70, 130, 46, 28),
 			Rect2(148, 144, 40, 28)],
 		"store": Rect2(16, 88, 40, 78), "master": Vector2(160, 128), "works": Player.EAST,
-		"hearth": Vector2.INF,
+		"hearth": Vector2.INF, "fire": Vector2(84, 188), "ring": true, "bed": Vector2(168, 196),
 		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76),
 		"piles": {&"oak": {"art": preload("res://assets/interior/carpentry_oak.png"),
 			"at": Vector2(60, 112)},
@@ -96,7 +99,7 @@ const ROOMS := {
 			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22),
 			Rect2(138, 72, 32, 28), Rect2(54, 188, 32, 28)],
 		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "works": Player.NORTH,
-		"hearth": Vector2.INF,
+		"hearth": Vector2.INF, "fire": Vector2(176, 192), "ring": true, "bed": Vector2(84, 166),
 		"heap": preload("res://assets/interior/stoneyard_store.png"), "heap_at": Vector2(160, 36),
 		"piles": {&"obsidian": {"art": preload("res://assets/interior/stoneyard_obsidian.png"),
 			"at": Vector2(132, 60)},
@@ -107,7 +110,7 @@ const ROOMS := {
 			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74),
 			Rect2(78, 168, 36, 30), Rect2(26, 188, 36, 30)],
 		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 128), "works": Player.WEST,
-		"hearth": Vector2.INF,
+		"hearth": Vector2.INF, "fire": Vector2(156, 188), "ring": true, "bed": Vector2(184, 136),
 		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36),
 		"piles": {&"herb": {"art": preload("res://assets/interior/granary_herb.png"),
 			"at": Vector2(72, 156)},
@@ -118,27 +121,27 @@ const ROOMS := {
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
 			Rect2(44, 200, 32, 24), Rect2(78, 210, 20, 14)],
 		"store": Rect2(16, 96, 34, 98), "master": Vector2(160, 192), "works": Player.EAST,
-		"hearth": Vector2.INF,
+		"hearth": Vector2.INF, "bed": Vector2(188, 128),
 		"heap": preload("res://assets/interior/fishery_store.png"), "heap_at": Vector2(8, 92),
 		"fire": Vector2(128, 166)},
 	House.SMOKEHOUSE: {"picture": preload("res://assets/interior/smokehouse.png"),
 		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
 			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
 		"store": Rect2(64, 40, 152, 32), "master": Vector2(192, 128), "works": Player.EAST,
-		"hearth": Vector2.INF,
+		"hearth": Vector2.INF, "bed": Vector2(112, 150),
 		"heap": preload("res://assets/interior/smokehouse_store.png"), "heap_at": Vector2(56, 32),
 		"fire": Vector2(181, 163)},
 	House.CANTINA: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
 		"store": Rect2(140, 36, 48, 40), "master": Vector2(192, 128), "works": Player.WEST,
-		"hearth": Vector2(128, 145),
+		"hearth": Vector2(128, 145), "bed": Vector2(60, 76),
 		"heap": preload("res://assets/interior/cantina_store.png"), "heap_at": Vector2(128, 28)},
 	House.INVENTOR: {"picture": preload("res://assets/interior/inventor.png"),
 		"blocks": [Rect2(88, 52, 64, 22), Rect2(20, 60, 52, 38), Rect2(198, 56, 42, 22),
 			Rect2(218, 84, 20, 12), Rect2(22, 124, 24, 46), Rect2(218, 118, 22, 40)],
 		"store": Rect2(), "master": Vector2(128, 96), "works": Player.NORTH,
-		"hearth": Vector2.INF},
+		"hearth": Vector2.INF, "fire": Vector2(176, 176), "ring": true, "bed": Vector2(88, 180)},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
@@ -180,7 +183,9 @@ var lit := false:
 	set(value):
 		lit = value
 		if _flames:
-			_flames.visible = lit
+			_flames.visible = lit or ROOMS[kind].get("ring", false)
+			if not lit and ROOMS[kind].get("ring", false):
+				_flames.frame = Campfire.OUT * Campfire.FRAMES
 		set_process(lit)
 		queue_redraw()
 
@@ -225,8 +230,21 @@ func _ready() -> void:
 	var body := StaticBody2D.new()
 	for block: Rect2 in WALLS + ROOMS[kind]["blocks"]:
 		body.add_child(Grid.box(block))
+	if ROOMS[kind].get("ring", false):
+		var ring := Campfire.FOOTPRINT
+		body.add_child(Grid.box(Rect2(_flame_at() + ring.position, ring.size)))
 	add_child(body)
-	if _flame_at() != Vector2.INF:
+	if ROOMS[kind].get("ring", false):
+		# No fire painted in this room: a campfire's own ring of stones, cold
+		# by day, its burning row at night.
+		_flames = Sprite2D.new()
+		_flames.texture = Campfire.SHEET
+		_flames.hframes = Campfire.FRAMES
+		_flames.vframes = Campfire.ROWS
+		_flames.offset.y = Campfire.SHEET.get_height() / float(Campfire.ROWS) * 0.5 - Campfire.BASE
+		_flames.position = _flame_at()
+		add_child(_flames)
+	elif _flame_at() != Vector2.INF:
 		_flames = Sprite2D.new()
 		_flames.texture = FLAMES
 		_flames.hframes = FLAME_FRAMES
@@ -243,7 +261,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_flames.frame = int(_time * FLAME_FPS) % FLAME_FRAMES
+	if ROOMS[kind].get("ring", false):
+		_flames.frame = Campfire.BURNING * Campfire.FRAMES + int(_time * Campfire.FPS) % Campfire.FRAMES
+	else:
+		_flames.frame = int(_time * FLAME_FPS) % FLAME_FRAMES
 
 
 ## Where he appears, coming in.
@@ -259,6 +280,12 @@ func leaving(at: Vector2) -> bool:
 ## Where whoever works here stands, in the world.
 func master_spot() -> Vector2:
 	return position + ROOMS[kind]["master"]
+
+
+## Where whoever works here sleeps, in the world: by their fire, or on the
+## cantina's straw bed.
+func bed_spot() -> Vector2:
+	return position + ROOMS[kind]["bed"]
 
 
 ## The way the master faces at work: their bench, the sawhorse, the quern,

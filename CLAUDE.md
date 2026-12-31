@@ -56,7 +56,9 @@ python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterf
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/sixseven.png "sixseven_emblem@alternately"  # the studio's emblem on the splash (lesson 84)
 python3 tools/pixellab.py crop art_src/pixellab/tilesets/tileset_cave_wang.png tileset_cave.png 0,0,256,256  # the caves' Wang sheet as PixelLab gives it (16 tiles; its Godot layout comes resampled at 2x)
 python3 tools/pixellab.py objects art_src/pixellab/objects cave_mouth.png cave_mouth   # a cave's mouth  # where a brook steps down (Ground._show_falls; the 48-px `waterfall` was too narrow)
-python3 tools/pixellab.py art_src/pixellab/urko48_work work villager_20_work.png east   # a master at their bench (Folk.work_of): tarsa48_work 21 north, ameka48_work 00 east, bruk48_work 01 west, ruma48_work 22 north, dako48_work 23 east, brak48_work 24 west
+python3 tools/pixellab.py art_src/pixellab/urko48_work work_adze villager_20_work.png east --pick 0,4,5,5,6,7,8,8,8   # a master at their bench (Folk.work_of): Urko's adze, standing frames dropped, the strike held (`--pick`)
+python3 tools/pixellab.py art_src/pixellab/tarsa48_work work villager_21_work.png north   # ...ameka48_work 00 east, bruk48_work 01 west, ruma48_work 22 north, dako48_work 23 east, brak48_work 24 west
+python3 tools/pixellab.py art_src/pixellab/urko48_work sleep_flat villager_20_sleep.png east --pick 6,7,8   # asleep in their room (Folk.sleep_of): ameka 00 and ruma 22 sleep_flat too; tarsa 21, bruk 01, dako 23, brak 24 `sleep`
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
@@ -199,7 +201,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-85, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-86, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -916,6 +918,7 @@ to each `Villager` for chats): hails, chats and tales wait their turn.
 **Masters at home** (lesson 82): one left in the street follows you in (`Village.welcome`'s `door`, `FOLLOWS_IN`, `_visit` so a late one does not enter an empty room; `_show_round` waits for them settled); indoors `Villager.bench` (`Interior.ROOMS`' `works`, `works_facing`, `master` beside the bench) plays their one-row PixelLab `work` sheet (`Folk.work_of`, `WORK_FRAMES` 9) there and back (`_toil`, `_at_bench`); any `_face` leaves the bench.
 
 **Caves** (lesson 85): `Cave.MOUTHS` (a cell at the foot of each `World.CRAGS` massif; `Cave.mouth` is its picture and rock boxes, `World.prop_at` grows nothing `by_mouth`). Walking to `mouth_spot` is `main.gd`'s `_enter_cave` (`_cave` set, `_indoors` too, `_room` null - anything that means "a room" asks `_room`); `Cave.dig(n)` is a seeded depth-first maze of `MAZE` cells, each a `BLOCK` of 2x2 cells, `LOOPS` walls knocked through, exit through the south wall, rock in dead ends (`OBSIDIAN`, else ORE) and now and then a passage, at `AT + SPACING * n`; drawn on a dual grid with the 16-tile Wang sheet (`WANG`: rock corners NW 1, NE 2, SW 4, SE 8), a darkened rock `FACE` under walls facing south, walls a box per run down to the face's foot. Dark by `Cave.shade` in `Clock`'s colour, so `NightLight`s show: `lamp` round him (`SEES`) and daylight at the exit. Its rocks are `Streamer.place`d (no sweep reaches them) and let go by `_stream` on `_leave_cave`; `_prop_kind` asks `Cave.holding` cells of the cave; quarried ones come back after `REGROWS` (`_regrow` erases `_worked`); `_intent_in_cave` quarries and eats; `_way_to` routes through `walkable`; a save is at `_outside()`.
+**Asleep at home** (lesson 86): at night (`Clock.PHASES[moment()[1]]["night"]`) a master not awake in the street is `Village.welcome`d onto the room's `bed` (`Interior.bed_spot`) and `Villager.lie_down`s: `Folk.sleep_of` (three PixelLab frames, there and back, `SLEEP_FPS`) and a rising `sleep` glyph; `sleeping` hosts are not lit or talked to, and there is no `_show_round`. Rooms with no painted fire have a `fire` with `ring` (the campfire sheet's ring, `OUT` by day, `BURNING` at night via `burns_at_night`, blocked by `Campfire.FOOTPRINT`).
 **Stores show** (lesson 83): `_store` throws crops (`Dish.CROP_ICONS`) and grain (`Handover.throw` with a crop number draws `Crop.draw_seeds`; `pay` with `icons` null) as well as materials; `VillagePanel`'s needs read "-n ( [store glyph] m)" (`STORE`, cut from `Bubble.SIGNS`).
 
 **Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the

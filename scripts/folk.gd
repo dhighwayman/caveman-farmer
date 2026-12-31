@@ -234,3 +234,12 @@ const WORK_FRAMES := 9
 
 static func work_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d_work.png" % who)
+
+
+## Their sleep: one row of `SLEEP_FRAMES`, the last of a PixelLab "lies down
+## and sleeps" clip, played there and back as breathing (`Villager.lie_down`).
+const SLEEP_FRAMES := 3
+
+
+static func sleep_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_sleep.png" % who)

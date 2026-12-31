@@ -630,6 +630,15 @@ def main(argv):
         at = argv.index("--frames")
         keep = int(argv[at + 1])
         argv = argv[:at] + argv[at + 2:]
+    # `--pick a,b,c...`: these frames of each, in this order, repeats allowed.
+    # A v3 clip of a gesture often stands still for its first frames; a bench
+    # loop wants only the gesture, and played there and back it wants the
+    # strike held at the far end.
+    pick = None
+    if "--pick" in argv:
+        at = argv.index("--pick")
+        pick = [int(n) for n in argv[at + 1].split(",")]
+        argv = argv[:at] + argv[at + 2:]
     # `--layer FOLDER`: not the walks, but what is worn over the first of them,
     # cut so that it sits on the sheet the walks make (see `layer`).
     worn = None
@@ -650,7 +659,10 @@ def main(argv):
 
     rows, written = [], []
     for name, d in [(n, d) for n in names for d in directions]:
-        frames, dropped = frames_of(folder, anims[name][d][:keep])
+        paths = anims[name][d][:keep]
+        if pick:
+            paths = [paths[n] for n in pick]
+        frames, dropped = frames_of(folder, paths)
         specks = sum(despeck(f) for f in frames)
         print("%s %s: %d fotogramas, %d px de sombra y %d de motas quitados"
               % (name, d, len(frames), dropped, specks))

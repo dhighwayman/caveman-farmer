@@ -587,7 +587,7 @@ func _process(_delta: float) -> void:
 		# And it is as full as it is: spending what is in it, anywhere, empties it.
 		_room.fill(_heap_of(_inside_of))
 		if host:
-			host.highlight(not _room.store_lit and _village.ahead(true) == host)
+			host.highlight(not (_room.store_lit or host.sleeping) and _village.ahead(true) == host)
 		# Quiet while he is talking: the two balloons hang in the same place.
 		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
 		_name_action()
@@ -880,9 +880,14 @@ func _go_in(building: House) -> void:
 	var who := _owner_of(building)
 	if who >= 0 and _village.state(who) >= Folk.HOUSED:
 		var out: Villager = _village.folk.get(who)
+		# At night they are in bed - out of sight in the street, or not about.
+		var night: bool = Clock.PHASES[_clock.moment()[1]]["night"]
+		var sleeping := night and (out == null or out.asleep())
 		_village.welcome(who, _room.master_spot(), _room.works_facing(),
-			_room.arrival() if out and not out.asleep() else Vector2.INF)
-		_show_round(building, who)
+			_room.arrival() if out and not out.asleep() else Vector2.INF,
+			_room.bed_spot() if sleeping else Vector2.INF)
+		if not sleeping:
+			_show_round(building, who)
 	_crossing = false
 
 
@@ -3211,7 +3216,7 @@ func _intent_indoors() -> Array:
 	if not keeps.is_empty():
 		return ["Guardar", _store.bind(keeps)]
 	var person := _village.ahead(true)
-	if person:
+	if person and not person.sleeping:
 		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
 	if _room.at_hearth(_player.position):
 		if not _room.lit:
