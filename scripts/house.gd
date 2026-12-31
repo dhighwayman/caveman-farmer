@@ -61,16 +61,16 @@ const DONE := 3
 ## no stage fits in a single tired afternoon.
 ##
 ## `acts` is the gesture he works it with and `chips` what flies off each time -
-## stones are set down crouching, logs are knocked in with both fists, and thatch
-## is bent over and tucked - so that walking round the plot raising a stage looks
+## stones are set down kneeling, logs are pounded in with a mallet, and thatch
+## is pushed up overhead - so that walking round the plot raising a stage looks
 ## like the stage it is.
 const STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 2}, "energy": 10,
-		"acts": Player.PLANT, "chips": Puff.STONE},
+		"acts": Player.LAY, "chips": Puff.STONE},
 	{"name": "Paredes", "costs": {&"wood": 14}, "energy": 14,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 12,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 
 ## Where the house actually stands, in pixels from its node: the floor and its
@@ -153,11 +153,11 @@ const SMOKE := Color(0.86, 0.85, 0.82)
 ## way as the house, because PixelLab drew it on the house's own canvas.
 const WORKSHOP_STAGES := [
 	{"name": "Armazón", "costs": {&"wood": 12}, "energy": 12,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Techo", "costs": {&"herb": 8, &"wood": 4}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 	{"name": "Taller", "costs": {&"wood": 8, &"stone": 4}, "energy": 8,
-		"acts": Player.PLANT, "chips": Puff.WOOD},
+		"acts": Player.LAY, "chips": Puff.WOOD},
 ]
 
 ## Tarsa's stoneyard: dry-stone walls first, then a roof of stone slabs on
@@ -165,11 +165,11 @@ const WORKSHOP_STAGES := [
 ## blocks - a store as much as a workshop. Mostly stone, as it should be.
 const STONEYARD_STAGES := [
 	{"name": "Muros", "costs": {&"stone": 12, &"wood": 2}, "energy": 12,
-		"acts": Player.PLANT, "chips": Puff.STONE},
+		"acts": Player.LAY, "chips": Puff.STONE},
 	{"name": "Techo", "costs": {&"stone": 6, &"wood": 6}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Taller", "costs": {&"stone": 10, &"wood": 2}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.STONE},
+		"acts": Player.POUND, "chips": Puff.STONE},
 ]
 
 ## The three stores the later teachers want, a picture a stage (`blows` 1): the
@@ -182,27 +182,27 @@ const STONEYARD_STAGES := [
 ## they are for, not what they are made of.
 const GRANARY_STAGES := [
 	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 2}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Paredes", "costs": {&"wood": 6, &"herb": 6}, "energy": 10,
-		"acts": Player.PLANT, "chips": Puff.LEAVES},
+		"acts": Player.LAY, "chips": Puff.LEAVES},
 	{"name": "Techo", "costs": {&"herb": 10, &"wood": 2}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 const FISHERY_STAGES := [
 	{"name": "Postes", "costs": {&"wood": 8}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Armazón", "costs": {&"wood": 8, &"herb": 2}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Techo", "costs": {&"herb": 10, &"wood": 2}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 const SMOKEHOUSE_STAGES := [
 	{"name": "Postes", "costs": {&"wood": 10}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Armazón", "costs": {&"wood": 8, &"stone": 2}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Techo", "costs": {&"herb": 8, &"wood": 2}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 
 ## The cantina: the cook's kitchen and the pots for what you grow. It stands on
@@ -212,22 +212,22 @@ const SMOKEHOUSE_STAGES := [
 ## being the house's own.
 const CANTINA_STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 4}, "energy": 10,
-		"acts": Player.PLANT, "chips": Puff.STONE},
+		"acts": Player.LAY, "chips": Puff.STONE},
 	{"name": "Paredes", "costs": {&"wood": 12, &"stone": 2}, "energy": 12,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Tejado", "costs": {&"herb": 10, &"wood": 4}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 
 ## Ruma's workshop, where the inventor makes what is not a tool: a hut on
 ## stilts like the granary, a picture a stage.
 const INVENTOR_STAGES := [
 	{"name": "Plataforma", "costs": {&"wood": 10, &"stone": 4}, "energy": 10,
-		"acts": Player.SWING, "chips": Puff.WOOD},
+		"acts": Player.POUND, "chips": Puff.WOOD},
 	{"name": "Paredes", "costs": {&"wood": 8, &"herb": 6}, "energy": 10,
-		"acts": Player.PLANT, "chips": Puff.LEAVES},
+		"acts": Player.LAY, "chips": Puff.LEAVES},
 	{"name": "Techo", "costs": {&"herb": 10, &"wood": 4}, "energy": 10,
-		"acts": Player.PICK, "chips": Puff.LEAVES},
+		"acts": Player.THATCH, "chips": Puff.LEAVES},
 ]
 
 ## A shed's walls: the house's back and sides (`WALLED_IN`), and no front.

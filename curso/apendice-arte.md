@@ -93,18 +93,25 @@ un saco gris y su correa dibujados alrededor: en sus nueve fotogramas queda solo
 la roca, siete filas desde su píxel más alto y hasta tres columnas a su derecha.
 
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no
-poder más, entregar, lanzar) van en otra hoja, ocho filas por acción:
+poder más, entregar, lanzar, y los tres gestos de construir de la lección 90:
+poner piedra, dar mazazos, subir paja) van en otra hoja, ocho filas por acción:
 
 ```
 python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png \
-    raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw \
+    raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw,build_floor,build_wall,build_roof \
     east south-east south south-west west north-west north north-east
 ```
 
 La exportación local del cavernícola está retocada a mano: cuando se añade una
 animación se copia su carpeta y su entrada de `metadata.json` a la exportación
 que ya hay, en vez de descargarla entera otra vez (los fotogramas de las demás
-cambiarían).
+cambiarían). Los de construir son animaciones v3 (`build_floor`: "kneels down
+on one knee, lifts a heavy flat grey stone... sets it down firmly", con un
+`direction_prompts` propio para el sur, que se quedaba de pie; `build_wall`:
+"grips a heavy stone mallet in both hands... pounds it straight down";
+`build_roof`: "holds a bundle of golden straw... lifts it high above his head",
+con el este pedido otra vez porque la paja apenas se veía). Con el mazo y la
+paja en alto la celda creció a 66x66; las filas de antes no cambiaron.
 
 ## El suelo
 

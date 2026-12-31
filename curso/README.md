@@ -108,6 +108,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [87](87-correr-y-agacharse.md) | Correr y agacharse | El aguante, correr, ir agachado y el homoterio, del que hay que huir |
 | [88](88-hambre-y-sueno.md) | Hambre y sueño | Comer crudo o asado en un fuego, caer rendido sin dormir, y las cuatro barras juntas |
 | [89](89-el-mercado.md) | El mercado | Un poblado lejano en la costa, fósiles como moneda y cosas raras que se compran una vez |
+| [90](90-construir.md) | Construir con gestos propios | Poner la piedra de rodillas, clavar postes a mazazos y subir la paja |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

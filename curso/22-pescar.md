@@ -663,7 +663,7 @@ offset = Vector2(0, -26)
 visible = false
 texture = ExtResource("3_player_actions")
 hframes = 9
-vframes = 96
+vframes = 120
 offset = Vector2(0, -21)
 
 [node name="Rod" type="Node2D" parent="."]

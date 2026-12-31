@@ -46,6 +46,7 @@ const ACTION_SOUNDS := {
 	Player.PICK: &"recoger",
 	Player.PLANT: &"sembrar",
 	Player.TILL: &"sembrar",
+	Player.THATCH: &"recoger",
 }
 
 ## A day's worth of work. Everything else is priced against this number: with a

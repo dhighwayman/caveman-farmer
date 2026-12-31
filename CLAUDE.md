@@ -100,7 +100,7 @@ python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_dish_4.png ic
 python3 tools/pixellab.py objects art_src/pixellab/objects market.png stall_shells stall_amber stall_hides   # the market's stalls (lesson 89)
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/market_goods.png "fossil&good_waterskin&good_fang&good_firestone&good_sandals"   # the fossil and the goods
 python3 tools/pixellab.py art_src/pixellab/trader_shells48 rotations trader_0.png east south-east south south-west west north-west north north-east  # a trader standing (amber48 -> trader_1, hills48 -> trader_2)
-python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py actions art_src/pixellab/caveman48 player_actions.png raises,bends,crouches,chop_tool,mine_tool,grip_cast,kneels,grip_wait,hoe_tool,strain,offer,throw,build_floor,build_wall,build_roof east south-east south south-west west north-west north north-east
 # ^ the local caveman48 export is hand-fixed: never replace it with a fresh PixelLab download (its frames differ,
 #   and it has stray chop_tool_b/mine_tool_b); add a new animation's folder and its metadata entry to it instead
 godot --headless --script res://tools/draw_map.gd   # redraw assets/ui/map.png and map_detail.png from the world (after changing geography)
@@ -207,7 +207,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-89, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-90, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -289,7 +289,7 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
 | `Folk.KINDS` | the villagers: home, roam (their words are Yarn nodes, `data/dialogos/`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`), what the village eats once they are housed (`upkeep`: `takes`, `per` house or head, `says`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
 | `Critter.KINDS` | the four animals (the bear lives nowhere: `main.gd` puts it at its den; the homotherium `stalks` round `Critter.lair(day)`): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
-| `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
+| `Player.ACTIONS` | the fifteen actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes and the two you roast at a fire (`roasts`, left off his bench; `Dish.RAW` is fish and meat eaten raw): their price in crops, the energy eating one gives back, the hunger it `fills`, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
 | `Work.KINDS` | what Ruma makes and you set down (fence, sign, bench, and Dako's trap): price, `solid`, the action key's `verb` beside one, its row of `works.png`; a fence stands `across` or up the screen, on the near or (`flip`) far side of its cell, as you turned it (`rotate`/wheel, lesson 56; `Work.stands()`, `UP_STANDS`/`UP_FOOT`) |
 | `Errand.KINDS` | the seven finds villagers send you for (four also `grows` as a `Harvestable` kind: their errand places nothing, wants `wants` from `Bag.finds` - `_errand_ready` - and `spot` points at one growing): name, zones, how `far` from `START`, the gesture (`acts`) and button `verb`, what is said asking (`asks`) and thanking (`thanks`); a kind is its row of `finds.png` and `ui/finds_icons.png` |
@@ -306,7 +306,7 @@ hears a click on it as `item_picked`, lesson 60); one `ToolSlot`/`ToolRow` that 
 `holds` says (`TOOL`, `HANDS`, `SEED`, or `PICTURE` - any `picture` with a count, for the crops and dishes on the inventory's shelves and the cook's bench). What is in your hands is `Bag.held`: a
 tool, `Toolkit.NONE`, or `Bag.GRAIN` (seed), and sowing needs the grain in hand
 just as tilling needs the hoe. Working a `SWING` prop without its tool is
-"Golpear" on the action button. `Player.ACTIONS` follows it again: all nine drawn actions are on one PixelLab sheet (`WAKE` borrows `REST`'s rows, backwards)
+"Golpear" on the action button. `Player.ACTIONS` follows it again: all the drawn actions are on one PixelLab sheet (`WAKE` borrows `REST`'s rows, backwards)
 (`player_actions.png`, from `pixellab.py actions`), eight rows each in heading
 order, so an action's row is its number times eight plus the heading and nothing
 is mirrored. Its columns are what the two slow actions needed (`fps`, `from`,
@@ -552,7 +552,7 @@ against `Bag.stock()` (bag + stores) and paid by `_pay` (`Bag.take`: bag first, 
 stored wood is spendable anywhere. Reaching for more of something the bag is full
 of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.STRAIN` (PixelLab
 `v3`, rows 72-79), a few `Sweat` drops, and the HUD's counts flash (`_bag_is_full`).
-`Player.GIVE` (PixelLab `offer`, rows 80-87; `THROW` is 11, PixelLab `throw`; `WAKE` is 12 and borrows `REST`)
+`Player.GIVE` (PixelLab `offer`, rows 80-87; `THROW` is 11, PixelLab `throw`; `LAY`, `POUND`, `THATCH` are 12-14, PixelLab `build_floor`/`build_wall`/`build_roof`, the building gestures `House` stages' `acts` name (lesson 90); `WAKE` is 15 and borrows `REST`)
 is both arms held out, for paying a teacher and taking the tool back. `_show_stock` dresses the sack on his back (`Player.carrying`). Stores are filled with `E` beside the heap in the
 finished room (`_act_indoors`, within `Interior.STORE_REACH`; `Player.GIVE`
 and the pieces flying to `Interior.store_spot`), which lights up

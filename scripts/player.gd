@@ -103,9 +103,17 @@ const STRAIN := 9
 const GIVE := 10
 ## Throwing the spear: drawn back over the shoulder and hurled.
 const THROW := 11
+## Building, a gesture a kind of stage (`House.STAGES`' `acts`): kneeling to
+## set a flat stone down for a floor, pounding a post in with a stone mallet
+## for walls and frames, and pushing a bundle of straw up overhead for a roof.
+## They used to borrow sowing, the bare-handed blow and the gathering bend,
+## and a house going up looked like a man weeding round it.
+const LAY := 12
+const POUND := 13
+const THATCH := 14
 ## Getting up off the ground on the first morning. It has no rows of its own:
 ## see `plays`.
-const WAKE := 12
+const WAKE := 15
 
 ## The sheet every action is drawn on, from PixelLab through `pixellab.py
 ## actions`: nine frames across, and down it eight rows per action, one per
@@ -182,6 +190,12 @@ const ACTIONS := {
 		"lands": 4, "then": -1},
 	THROW: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": 6, "then": -1},
+	LAY: {"fps": 12.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
+	POUND: {"fps": 14.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 7, "then": -1},
+	THATCH: {"fps": 12.0, "from": 0, "loops": 1, "holds": NO_HOLD,
+		"lands": 5, "then": -1},
 	WAKE: {"fps": 6.0, "from": 0, "loops": 1, "holds": NO_HOLD,
 		"lands": FRAMES, "then": -1, "plays": REST, "backwards": true, "lead": 9},
 }

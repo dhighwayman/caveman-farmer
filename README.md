@@ -1980,3 +1980,13 @@ that number is used (`CATCH_BREATH`, `_relight_cost`, `Critter.charm`,
 `Player.shod`) rather than adding a buff system. The market is one fixed
 place, like the statue, so it is a node made in `_ready`, never streamed, and
 it is far down the south road so that getting there is the point.
+
+**Building looks like building.** The three gestures a stage is raised with
+used to be borrowed from sowing, the bare-handed blow and gathering, and a
+house going up read as someone weeding round it. They are now their own
+PixelLab rows - a stone pressed down kneeling, a mallet driving a post, straw
+pushed up overhead - and the only code that changed is the `acts` column of
+the stages: `_raise` already did whatever a stage named. The sheet's cell grew
+to fit arms raised overhead, and because each row stands on its own base the
+offset did not move and the old rows are pixel-identical inside the bigger
+cell.
