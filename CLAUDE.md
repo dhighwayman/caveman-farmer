@@ -50,6 +50,8 @@ P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_s
 python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit.png \
     east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running; bear64: rotations,walk -> critter_bear.png)
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
+python3 tools/pixellab.py face art_src/pixellab/tilesets/tileset_road_rock_wang.png 0,192 tileset_road_rock.png  # the path through rock (World.ROCKY): one Wang tile on every tile
+python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up  # stones where a path crosses a brook (World.stones_at)
 python3 tools/pixellab.py objects art_src/pixellab/objects bridge.png "bridge_a+bridge_b"  # two pieces of deck
 python3 tools/pixellab.py objects art_src/pixellab/objects house.png "home_00&home_01&home_02&home_03&home_04&home_05&home_06&home_07&home_08&home_09&home_10&home_11&home_12"  # the house, a picture per blow
 python3 tools/pixellab.py objects art_src/pixellab/objects workshop.png "home_00&carp_1&carp_2&carp_3&carp_4&carp_5&carp_6w"  # Urko's workshop, two pictures a stage
@@ -192,7 +194,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-78, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-79, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -900,6 +902,8 @@ still a mission (id `Errand.MISSION + who`) but with no `at`, so no map
 arrow; errands come last in `ids`. **One voice at a time** near him
 (`Village._someone_speaking`, `_quiet_until`/`TURN_GAP`, `may_speak` handed
 to each `Villager` for chats): hails, chats and tales wait their turn.
+
+**Water's edges** (lesson 79): nothing grows on a cell beside water (`World._by_water`); brooks get `ground.gd`'s `_brook_edge` (shade, lip, ripple) and, where a path crosses, a row of stepping stones (`World.stones_at`, `fords.png`, on the cell nearest the path's middle, `_road_off`); paths through `ROCKY` zones draw `ROCK_ROAD`; bog pools (`POZA`) are tinted `POOL` (not against the sea); the beach is `BEACH` 10 wide at `lush` 88 and the coast jags (`COAST_JAGS`); past the world's edge is crag beside `ROCKBOUND` zones, else `FRONDA`; land-land frontiers fade on past their ragged line (`_fade`, `FADE`, `FADE_FROM`), and `BLEND`/`MINGLE` are 6.
 
 **Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the
 bog, decided in `_zone_of`, kept off the clearing and the paths. A lake (`LAGO`)

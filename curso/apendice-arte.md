@@ -117,6 +117,24 @@ sin repetir nunca el mismo trozo (lección 1).
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_plain.png tileset_plain.png
 ```
 
+El camino de piedra de la cantera (lección 79) es un tileset Wang de PixelLab
+(`create_topdown_tileset`, modo `pro`, de 64 píxeles). Sus dos tierras son
+grava pálida (abajo) y losas oscuras (arriba), y sólo se usan las losas. Como
+el juego sólo dibuja una cara, `pixellab.py face` repite la baldosa de las
+cuatro esquinas de losa en todas las casillas de la disposición de Godot:
+
+```
+python3 tools/pixellab.py face art_src/pixellab/tilesets/tileset_road_rock_wang.png 0,192 tileset_road_rock.png
+```
+
+Las piedras para cruzar los riachuelos son dos de los 64 candidatos de un
+objeto de 32 píxeles ("a few flat wet stepping stones in a row"): una fila
+atravesada y otra a lo largo.
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up
+```
+
 ## Los objetos
 
 Árboles, rocas, arbustos, flores, la hoguera, los puentes, los cultivos y las

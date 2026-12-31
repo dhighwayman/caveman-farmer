@@ -132,6 +132,21 @@ const WET := Color(0.45, 0.30, 0.15, 0.30)
 const WET_WIDTH := 4.0
 const WET_BEHIND := 2.0
 const WOBBLE := 6
+## How far past a frontier's ragged line between two lands the neighbour's
+## ground fades out, in pixels, and how strong it is at the line (`_fade`).
+const FADE := 14.0
+const FADE_FROM := 0.55
+## A bog's pools are the river's water, and they looked like the brooks you
+## can wade - and cannot be waded. Still water is murky: this tint on them
+## (not on one against the sea, which is the sea's).
+const POOL := Color(0.62, 0.70, 0.45)
+## A brook's edge (`_brook_edge`): the bank's shadow on the water, and the
+## ripple further out, in pixels from the land.
+const BROOK_SHADE := Color(0.03, 0.10, 0.16, 0.45)
+const BROOK_SHADE_WIDTH := 4.0
+const RIPPLE := Color(0.80, 0.92, 0.96, 0.45)
+const RIPPLE_OUT := 6.0
+const RIPPLE_SHARE := 40
 
 
 ## How many cells the caches may hold before the ones far from the view are
@@ -275,10 +290,12 @@ func _draw() -> void:
 				continue
 			var ground: Array = _tiles.get(cell, [])
 			if ground.is_empty():
-				ground = World.ground_of(cell)
+				ground = World.ground_of(cell) \
+					+ [POOL if World.zone_at(cell) == World.POZA and World._water_ring(cell) == 0
+						else Color.WHITE]
 				_tiles[cell] = ground
 			draw_texture_rect_region(ground[0],
-				Rect2(at, Grid.TILE_SIZE), ground[1])
+				Rect2(at, Grid.TILE_SIZE), ground[1], ground[2])
 
 	# The frontiers, in a pass of their own for the same reason as the flowers:
 	# a neighbour's ground reaching into this cell would be drawn over by the
@@ -293,11 +310,20 @@ func _draw() -> void:
 				edges = _frontier(cell)
 				_edges[cell] = edges
 			for edge: Array in edges:
+				if not edge[5].is_empty():
+					draw_polygon(edge[5][0], edge[5][1], edge[5][2], edge[0])
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
 				for lip: Array in edge[3]:
 					draw_polyline_colors(lip[0], lip[1], lip[2])
 				for speck: Array in edge[4]:
 					draw_rect(speck[0], speck[1])
+			# A path over a brook: its stepping stones, on top of the water and
+			# its edges.
+			var stones := World.stones_at(cell)
+			if stones >= 0:
+				draw_texture_rect_region(World.FORDS_SHEET,
+					Rect2((Grid.cell_to_world(cell) - World.FORD_CELL * 0.5).round(), World.FORD_CELL),
+					Rect2(Vector2(0.0, stones * World.FORD_CELL.y), World.FORD_CELL))
 
 
 ## Brings the flowers in view into being and lets the ones out of view go.
@@ -428,11 +454,43 @@ func _frontier(cell: Vector2i) -> Array:
 				lips.append([line, shade, LIP])
 			elif mine == World.BANKED:
 				lips.append([line, _lip_along(line, texture, region, corner), LIP])
+			elif mine == World.ARROYO:
+				lips.append_array(_brook_edge(line, side, texture, region, corner))
 		var specks := []
 		if theirs == World.ROADED and line.size() > 1:
 			specks = _fray(cell, side, line, texture, region, corner)
-		out.append([texture, points, uvs, lips, specks])
+		var fade := []
+		if line.size() > 1 and mine in World.BLENDS and theirs in World.BLENDS:
+			fade = _fade(line, side, edge, axis, texture, region, corner)
+		out.append([texture, points, uvs, lips, specks, fade])
 	return out
+
+
+## Between two lands, the neighbour's ground does not stop at the ragged
+## line: it carries on `FADE` pixels further, thinning out to nothing
+## (`FADE_FROM` opaque at the line), so one ground goes over into the other
+## instead of meeting it at a cut. `[points, colours, uvs]` for `draw_polygon`;
+## where the line tapers back to the edge, so does the fade.
+func _fade(line: PackedVector2Array, side: Vector2i, edge: float, axis: Vector2,
+		texture: Texture2D, region: Rect2, corner: Vector2) -> Array:
+	var inward := -Vector2(side)
+	var inner := PackedVector2Array()
+	for point in line:
+		var depth := absf(point.dot(axis) - edge)
+		inner.append(point + inward * roundf(FADE * clampf(depth / REACH.x, 0.0, 1.0)))
+	var points := line.duplicate()
+	var colours := PackedColorArray()
+	for point in line:
+		colours.append(Color(1.0, 1.0, 1.0, FADE_FROM))
+	for i in range(inner.size() - 1, -1, -1):
+		points.append(inner[i])
+		colours.append(Color(1.0, 1.0, 1.0, 0.0))
+	var uvs := PackedVector2Array()
+	for point in points:
+		var at := point - corner
+		uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO,
+			region.size)) / texture.get_size())
+	return [points, colours, uvs]
 
 
 ## The loose bits along a path's edge, each `[rect, colour]`: crumbs of the
@@ -505,6 +563,29 @@ func _lip_along(line: PackedVector2Array, texture: Texture2D, region: Rect2,
 			+ Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO, region.size - Vector2.ONE)))
 		colours.append(BANK_LIP if pixel.g > pixel.r else EARTH_LIP)
 	return colours
+
+
+## A brook's edge, as lines: the shadow the bank casts on the water
+## (`BROOK_SHADE`, `BROOK_SHADE_WIDTH` wide just off the land), the turf's
+## lip over it as on a bank, and a broken ripple a little further out
+## (`RIPPLE`, on `RIPPLE_SHARE` percent of every `FOAM_RUN` pixels), where the
+## water runs past the stones. Without them a brook was a strip of blue
+## pasted between two meadows, with nothing to say which was higher.
+func _brook_edge(line: PackedVector2Array, side: Vector2i, texture: Texture2D,
+		region: Rect2, corner: Vector2) -> Array:
+	var shade := PackedVector2Array()
+	var ripple := PackedVector2Array()
+	var ripples := PackedColorArray()
+	for point in line:
+		shade.append(point - Vector2(side) * (BROOK_SHADE_WIDTH * 0.5 + 1.0))
+		ripple.append(point - Vector2(side) * RIPPLE_OUT)
+		var run := Vector2i((point / FOAM_RUN).floor())
+		ripples.append(RIPPLE if World.roll(run, 7243) < RIPPLE_SHARE else Color.TRANSPARENT)
+	var shades := PackedColorArray()
+	shades.resize(line.size())
+	shades.fill(BROOK_SHADE)
+	return [[shade, shades, BROOK_SHADE_WIDTH], [ripple, ripples, 1.0],
+		[line, _lip_along(line, texture, region, corner), LIP]]
 
 
 ## Whether ground that looks like `theirs` reaches into a cell that looks like

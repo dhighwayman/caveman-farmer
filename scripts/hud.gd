@@ -146,9 +146,11 @@ func _beside_bar() -> void:
 	_vigor.position = Vector2(_bar.position.x - width - BESIDE, _bar.position.y)
 
 
-## Puts the village's panel just left of the clock, level with its top.
+## Puts the village's panel just left of the clock, level with its top and
+## at least as tall, so the two read as one strip; unfolded, it grows down.
 func _beside_clock() -> void:
 	var size := _upkeep.get_combined_minimum_size()
+	size.y = maxf(size.y, _clock.size.y)
 	_upkeep.size = size
 	_upkeep.position = Vector2(_clock.position.x - size.x - APART, _clock.position.y)
 

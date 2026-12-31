@@ -144,7 +144,7 @@ const ZONES := {
 		"step": &"paso_hierba", "music": &"bosque",
 	},
 	PLAYA: {
-		"name": "la playa", "ground": BEACH_SAND, "lush": 60, "walk": true, "sow": false,
+		"name": "la playa", "ground": BEACH_SAND, "lush": 88, "walk": true, "sow": false,
 		"fish": 0, "finds": {Harvestable.STONE: 1},
 		"step": &"paso_arena", "music": &"agua",
 	},
@@ -193,21 +193,27 @@ const SIZE := Vector2i(280, 280)
 
 ## How far beyond the world the scenery goes on. Only wide enough to fill the
 ## view once the camera stops at its limits, exactly as before - what is out
-## there is deep forest to the north, west and south, and open sea to the east.
+## there is open sea to the east and, everywhere else, deep forest or crags,
+## whichever the land beside it is (`ROCKBOUND`).
 const BORDER := 8
+const ROCKBOUND := [CUMBRES, CANTERA, PARAMO, PLAYA, RISCOS]
 
 ## The geography, as the few numbers the map is actually made of.
 ##
-## The coast runs down the east side and wanders by `COAST_SWING`; the beach is
-## the last `BEACH` cells of land before it. The river runs west to east and
+## The coast runs down the east side and wanders by `COAST_SWING`, and in and
+## out by `COAST_JAGS` over a few cells, or it was a ruled line; the beach is
+## the last `BEACH` cells of land before it - wide enough to be seen, since a
+## frontier draws a cell with its neighbour's ground up to `BLEND` cells off,
+## and four cells of sand were drawn as the meadow behind them. The river runs west to east and
 ## empties into the sea, wandering by `RIVER_SWING` about `RIVER_Y` and widening
 ## from `RIVER_HALF` to `MOUTH_HALF` on the way down. The snowline caps the north,
 ## the dry páramo floors the south, and `BOSQUE_X` is where the woods give way to
 ## the quarry.
 const COAST_X := 248
 const COAST_SWING := 9
-const BEACH := 4
-const BEACH_SWING := 3
+const COAST_JAGS := 2
+const BEACH := 10
+const BEACH_SWING := 4
 const RIVER_Y := 118
 const RIVER_SWING := 13
 const RIVER_HALF := 2
@@ -240,9 +246,9 @@ const RAGGED_SIZE := 6.0
 ## before the forest does and thin out after it. `BLENDS` are the lands that
 ## take part: open ground you can walk on. Water, crags, the deep border forest
 ## and the paths keep their own edges.
-const BLEND := 4.0
+const BLEND := 6.0
 const BLEND_SIZE := 2.5
-const MINGLE := 4
+const MINGLE := 6
 const BLENDS := [LLANADA, BOSQUE, CANTERA, CUMBRES, PARAMO, MARISMA, CIENAGA, PLAYA]
 
 ## Where the river is shallow enough to walk. Each entry is a stretch of `x`, and
@@ -496,8 +502,23 @@ static func on_road(cell: Vector2i) -> bool:
 ## about on its own, as the brooks do (`_near_line`), stretched a path in one
 ## place and pinched it in the next, which a trodden way does not do.
 static func _near_road(cell: Vector2i) -> bool:
+	return _road_through(cell) != Vector2.ZERO
+
+
+## Which way the path runs through a cell - its segment's direction - or zero
+## if no path does: `_near_road`, and the way the stones lie across a brook.
+static func _road_through(cell: Vector2i, half := ROAD_HALF) -> Vector2:
+	var near: Array = _road_off(cell)
+	return near[0] if near[1] <= half else Vector2.ZERO
+
+
+## The path nearest a cell: its direction there and how far the cell is from
+## its middle, in cells (`INF` with no path near). The bend is a shift of the
+## whole line across itself by noise read at the nearest point.
+static func _road_off(cell: Vector2i) -> Array:
 	var at := Vector2(cell)
 	var reach := ROAD_HALF + ROAD_WANDER
+	var best := [Vector2.ZERO, INF]
 	for road: Array in ROADS:
 		for i in road.size() - 1:
 			var a := Vector2(road[i])
@@ -513,13 +534,37 @@ static func _near_road(cell: Vector2i) -> bool:
 			# Off the end of a segment its nearest point is the end: round it,
 			# about the end shifted as the rest is, so two segments meeting at an
 			# angle are joined rather than notched.
-			if absf(off.dot((b - a).normalized())) > 0.01:
-				if (off - across * shift).length() <= ROAD_HALF:
-					return true
-				continue
-			if absf(off.dot(across) - shift) <= ROAD_HALF:
-				return true
-	return false
+			var apart := (off - across * shift).length() \
+				if absf(off.dot((b - a).normalized())) > 0.01 \
+				else absf(off.dot(across) - shift)
+			if apart < best[1]:
+				best = [(b - a).normalized(), apart]
+	return best
+
+
+## Where a path crosses a brook it carries on over stepping stones, so the
+## water does not cut it in two: the row of `FORDS` laid on this cell - the
+## stones in a row across the screen or up it, whichever the path runs nearer
+## - or -1 for none. Memoised like `on_road`.
+const FORDS_SHEET := preload("res://assets/fords.png")
+const FORD_CELL := Vector2(30.0, 30.0)
+static var _stones := {}
+static func stones_at(cell: Vector2i) -> int:
+	var known: int = _stones.get(cell, -2)
+	if known != -2:
+		return known
+	var row := -1
+	if zone_at(cell) == ARROYO and not in_clearing(cell):
+		# The middle of the path only, a row of stones and not a paving: the
+		# cell nearer its middle than the cells either side of it across it.
+		var near: Array = _road_off(cell)
+		var way: Vector2 = near[0]
+		if near[1] <= ROAD_HALF:
+			var step := Vector2i(0, 1) if absf(way.x) >= absf(way.y) else Vector2i(1, 0)
+			if _road_off(cell + step)[1] > near[1] and _road_off(cell - step)[1] >= near[1]:
+				row = 0 if step == Vector2i(0, 1) else 1
+	_stones[cell] = row
+	return row
 
 
 ## Whether a cell or one of its four sides is path, as far as the line goes
@@ -772,11 +817,16 @@ static func zone_at(cell: Vector2i) -> int:
 
 
 static func _zone_of(cell: Vector2i) -> int:
-	var coast := COAST_X + roundi(_wave(cell.y, 13, 46) * COAST_SWING)
+	var coast := COAST_X + roundi(_wave(cell.y, 13, 46) * COAST_SWING
+		+ _wave(cell.y, 41, 7) * COAST_JAGS)
 	if cell.x >= coast:
 		return MAR
 	if not inside(cell):
-		return FRONDA
+		# Past the edge, what the land beside it would grow into: crags above
+		# snow, quarry, moor and beach - deep forest behind them read as a
+		# hedge round the map - and deep forest everywhere else.
+		var edge := _zone_of(cell.clamp(Vector2i.ZERO, SIZE - Vector2i.ONE))
+		return RISCOS if edge in ROCKBOUND else FRONDA
 
 	# The river, taken before the beach so that it runs through it and out.
 	var centre := RIVER_Y + roundi(_wave(cell.x, 7, 38) * RIVER_SWING)
@@ -1004,8 +1054,20 @@ static func prop_at(cell: Vector2i) -> int:
 	for kind in finds:
 		edge += finds[kind]
 		if noise < edge:
-			return kind
+			# Nothing on a bank: a tree or a rock on the cell beside the water
+			# stood out over it, its foot past the turf's ragged edge.
+			return Harvestable.GONE if _by_water(cell) else kind
 	return Harvestable.GONE
+
+
+## Whether any of a cell's eight neighbours is water - river, sea, lake or a
+## brook - which is where no prop stands.
+static func _by_water(cell: Vector2i) -> bool:
+	for step: Vector2i in RING:
+		var zone := zone_at(cell + step)
+		if deep(zone) or zone == ARROYO:
+			return true
+	return false
 
 
 ## Which animal has its home on a cell, or `Critter.NONE`: a roll in ten
@@ -1102,7 +1164,8 @@ static func ground_of(cell: Vector2i) -> Array:
 			return _bank(cell, wet)
 	if on_road(cell):
 		var quarter := Vector2i(posmod(cell.x, 2), posmod(cell.y, 2))
-		return [ROAD, Rect2(Vector2(BARE % BLOB_ROW, BARE / BLOB_ROW) * BLOB_TILE
+		return [ROCK_ROAD if zone_at(cell) in ROCKY else ROAD,
+			Rect2(Vector2(BARE % BLOB_ROW, BARE / BLOB_ROW) * BLOB_TILE
 			+ Vector2(quarter) * Grid.TILE_SIZE, Grid.TILE_SIZE)]
 	return ground_as(cell, ground_zone(cell))
 
@@ -1177,6 +1240,12 @@ const ROADED := -2
 ## pale earth and pebbles - because it used to be the plain's bare face, and a
 ## path through the plain was then only a patch of the plain with no grass on it.
 const ROAD := preload("res://assets/tileset_road.png")
+## And through rock, a path of stones: the quarry's ground is grey and cracked,
+## and a strip of the plain's pale earth across it was a path from somewhere
+## else. Only the one face (`pixellab.py face`, a PixelLab Wang set's all-stone
+## tile on every tile of the layout).
+const ROCK_ROAD := preload("res://assets/tileset_road_rock.png")
+const ROCKY := [CANTERA]
 
 
 static func look_of(cell: Vector2i) -> int:

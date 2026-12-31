@@ -5,6 +5,7 @@
     python3 tools/pixellab.py <export dir> <animation> <out.png> <dir> ... # a sheet, as drawn
     python3 tools/pixellab.py <export dir> <animation> <dir> ...           # strips to import
     python3 tools/pixellab.py tileset <godot png> <out.png>                # a ground tileset
+    python3 tools/pixellab.py face <wang png> x,y <out.png>                 # one face as a whole set
     python3 tools/pixellab.py objects <dir> <out.png> <row> ...            # objects, one row each
     python3 tools/pixellab.py actions <export dir> <out.png> <word,...> <dir> ... # actions, a row per direction
     python3 tools/pixellab.py stores <dir> <room.png> <out.png> x,y,w,h <level> ... # a store, empty to full
@@ -370,6 +371,20 @@ def tileset(source, target):
     write_png(os.path.join(ASSETS, target), rows)
 
 
+def face(source, at, target):
+    """A blob-layout sheet with one terrain on every tile: the 64-pixel tile at
+    `at` of a PixelLab Wang sheet (the one whose four corners are that
+    terrain), repeated. For a ground of which only one face is ever drawn - the
+    rocky path, whose edges are `ground.gd`'s - and whose Wang set is not in
+    the blob layout the game's tilesets are."""
+    _, _, rows = decode_png(source)
+    x, y = (int(n) for n in at.split(","))
+    tile = [line[x:x + BLOB_TILE] for line in rows[y:y + BLOB_TILE]]
+    out = [[p for _ in range(BLOB_GRID[0]) for p in tile[r % BLOB_TILE]]
+           for r in range(BLOB_GRID[1] * BLOB_TILE)]
+    write_png(os.path.join(ASSETS, target), out)
+
+
 def piece(folder, spec):
     """The frames one piece of a row names: `name`, `name@word` or `name@word#k`,
     any of them with a `!` to clear its specks."""
@@ -573,6 +588,9 @@ def main(argv):
         raise SystemExit(__doc__)
     if argv[0] == "tileset":
         tileset(argv[1], argv[2])
+        return
+    if argv[0] == "face":
+        face(argv[1], argv[2], argv[3])
         return
     if argv[0] == "objects":
         objects(argv[1], argv[2], argv[3:])

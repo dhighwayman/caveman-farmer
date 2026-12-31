@@ -1890,3 +1890,18 @@ walking through the village got a hello from each of five people in five
 consecutive frames. Whether anyone near you may speak is now one question
 (`Village.may_speak`): hellos, chats and tales all ask it, so near you there is
 never more than one balloon up, with a pause after each.
+
+**Water's edges are drawn, not just tiled.** A brook was a strip of the
+river's water with the land reaching ragged into it, and nothing to say which
+side was higher. Now it has the bank's shadow, the turf's lip and a ripple.
+Where a path crosses one, it carries on over stepping stones instead of
+stopping at the water. The marsh's pools used the same water and looked
+wadeable, so they are tinted murky. And nothing grows on the cell beside
+water, where a canopy or a boulder stood out over it.
+
+**A frontier fades.** The ragged polygon of the neighbour's ground ended in a
+line, so two lands met at a cut however ragged it was. Past that line the
+neighbour's ground now carries on as a polygon whose vertex alpha runs to
+zero, and the ground blending reaches six cells instead of four. The beach
+grew from four cells to ten for the same reason: blending drew four cells of
+sand with the meadow behind them.
