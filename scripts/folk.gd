@@ -224,3 +224,13 @@ static func sheet_of(who: int) -> Texture2D:
 ## same template, in the same rows.
 static func laden_of(who: int) -> Texture2D:
 	return load("res://assets/villager_%02d_carry.png" % who)
+
+
+## At work at their bench indoors (`Villager.bench`): one row, the way their
+## room's bench is, `WORK_FRAMES` frames - standing, then eight of their trade
+## (PixelLab `work`, v3, one direction each).
+const WORK_FRAMES := 9
+
+
+static func work_of(who: int) -> Texture2D:
+	return load("res://assets/villager_%02d_work.png" % who)

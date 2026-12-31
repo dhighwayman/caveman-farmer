@@ -45,7 +45,8 @@ const WALLS := [
 ## feet of the furniture - only their feet, so you can stand a little behind
 ## them; `store` the heap you put things in, or an empty rect; `master` where
 ## the one who works there stands (a whole cell, so they do not walk off to the
-## middle of one). The doorway and where you appear are PixelLab's own (its
+## middle of one), beside what they work at, and `works` the way they face it.
+## The doorway and where you appear are PixelLab's own (its
 ## door's `trigger` and `arrive`), and the same in every room.
 ##
 ## The hut: the pots, the baskets, the ring of stones and the woodpile; the
@@ -83,7 +84,8 @@ const ROOMS := {
 		"blocks": [Rect2(90, 64, 76, 24), Rect2(16, 96, 40, 68),
 			Rect2(188, 100, 46, 26), Rect2(26, 204, 46, 22), Rect2(70, 130, 46, 28),
 			Rect2(148, 144, 40, 28)],
-		"store": Rect2(16, 88, 40, 78), "master": Vector2(128, 96), "hearth": Vector2.INF,
+		"store": Rect2(16, 88, 40, 78), "master": Vector2(160, 128), "works": Player.EAST,
+		"hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/carpentry_store.png"), "heap_at": Vector2(8, 76),
 		"piles": {&"oak": {"art": preload("res://assets/interior/carpentry_oak.png"),
 			"at": Vector2(60, 112)},
@@ -93,7 +95,8 @@ const ROOMS := {
 		"blocks": [Rect2(178, 48, 62, 80), Rect2(112, 128, 64, 25),
 			Rect2(16, 98, 28, 76), Rect2(66, 124, 28, 20), Rect2(212, 190, 26, 22),
 			Rect2(138, 72, 32, 28), Rect2(54, 188, 32, 28)],
-		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "hearth": Vector2.INF,
+		"store": Rect2(178, 40, 62, 88), "master": Vector2(128, 160), "works": Player.NORTH,
+		"hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/stoneyard_store.png"), "heap_at": Vector2(160, 36),
 		"piles": {&"obsidian": {"art": preload("res://assets/interior/stoneyard_obsidian.png"),
 			"at": Vector2(132, 60)},
@@ -103,7 +106,8 @@ const ROOMS := {
 		"blocks": [Rect2(18, 62, 52, 28), Rect2(16, 132, 54, 40), Rect2(108, 60, 54, 16),
 			Rect2(198, 72, 44, 26), Rect2(114, 132, 28, 18), Rect2(204, 160, 38, 74),
 			Rect2(78, 168, 36, 30), Rect2(26, 188, 36, 30)],
-		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 112), "hearth": Vector2.INF,
+		"store": Rect2(16, 40, 56, 132), "master": Vector2(160, 128), "works": Player.WEST,
+		"hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/granary_store.png"), "heap_at": Vector2(8, 36),
 		"piles": {&"herb": {"art": preload("res://assets/interior/granary_herb.png"),
 			"at": Vector2(72, 156)},
@@ -113,24 +117,28 @@ const ROOMS := {
 		"blocks": [Rect2(16, 110, 32, 84), Rect2(102, 140, 56, 26), Rect2(20, 80, 64, 10),
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
 			Rect2(44, 200, 32, 24), Rect2(78, 210, 20, 14)],
-		"store": Rect2(16, 96, 34, 98), "master": Vector2(176, 112), "hearth": Vector2.INF,
+		"store": Rect2(16, 96, 34, 98), "master": Vector2(160, 192), "works": Player.EAST,
+		"hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/fishery_store.png"), "heap_at": Vector2(8, 92),
 		"fire": Vector2(128, 166)},
 	House.SMOKEHOUSE: {"picture": preload("res://assets/interior/smokehouse.png"),
 		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
 			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
-		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF,
+		"store": Rect2(64, 40, 152, 32), "master": Vector2(192, 128), "works": Player.EAST,
+		"hearth": Vector2.INF,
 		"heap": preload("res://assets/interior/smokehouse_store.png"), "heap_at": Vector2(56, 32),
 		"fire": Vector2(181, 163)},
 	House.CANTINA: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
-		"store": Rect2(140, 36, 48, 40), "master": Vector2(176, 104), "hearth": Vector2(128, 145),
+		"store": Rect2(140, 36, 48, 40), "master": Vector2(192, 128), "works": Player.WEST,
+		"hearth": Vector2(128, 145),
 		"heap": preload("res://assets/interior/cantina_store.png"), "heap_at": Vector2(128, 28)},
 	House.INVENTOR: {"picture": preload("res://assets/interior/inventor.png"),
 		"blocks": [Rect2(88, 52, 64, 22), Rect2(20, 60, 52, 38), Rect2(198, 56, 42, 22),
 			Rect2(218, 84, 20, 12), Rect2(22, 124, 24, 46), Rect2(218, 118, 22, 40)],
-		"store": Rect2(), "master": Vector2(120, 96), "hearth": Vector2.INF},
+		"store": Rect2(), "master": Vector2(128, 96), "works": Player.NORTH,
+		"hearth": Vector2.INF},
 }
 
 const DOOR := Rect2(112, 242, 32, 14)
@@ -251,6 +259,13 @@ func leaving(at: Vector2) -> bool:
 ## Where whoever works here stands, in the world.
 func master_spot() -> Vector2:
 	return position + ROOMS[kind]["master"]
+
+
+## The way the master faces at work: their bench, the sawhorse, the quern,
+## the nets, the hides or the pot - beside it, side on where there is room, so
+## what their hands do shows.
+func works_facing() -> int:
+	return ROOMS[kind].get("works", Player.SOUTH)
 
 
 ## The middle of the store's heap, in the world: where what is put away goes.

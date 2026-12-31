@@ -99,7 +99,9 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [78](78-un-vecino-que-te-lleva.md) | Un vecino que te lleva | Los vecinos hablan de uno en uno, y quien te pide algo te ofrece llevarte, en lugar de una flecha en el mapa |
 | [79](79-agua-orillas-y-caminos.md) | Agua, orillas y caminos | Orillas despejadas, riachuelos con borde y piedras para cruzar, camino de piedra, playa ancha, bordes del mapa y fronteras que se funden |
 | [80](80-caras-en-el-minimapa.md) | Caras en el minimapa | Tú y los vecinos sois fichas con vuestra cara en el minimapa |
-| [81](81-alturas-y-cascadas.md) | Alturas y cascadas | La tierra sube en bancales con caras de roca, y los arroyos caen en cascada |
+| [81](81-alturas-y-cascadas.md) | Alturas y cascadas | La tierra sube en bancales con caras de roca, los arroyos caen en cascada y quien cruza un escalón trepa o salta |
+| [82](82-los-maestros-en-casa.md) | Los maestros en casa | Quien estaba en la calle entra detrás de ti, y en casa cada maestro trabaja en su banco |
+| [83](83-el-almacen-se-ve.md) | El almacén se ve | La cosecha y el grano vuelan al almacén, y el panel del pueblo marca lo guardado |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

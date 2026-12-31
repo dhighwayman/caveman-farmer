@@ -171,10 +171,15 @@ var _steps := {}
 ## Where a brook steps down: a PixelLab waterfall (`waterfall.png`, nine frames
 ## of water falling, `FALL_FPS`), a sprite each, made and freed with the view
 ## like the flowers, and over the ground but under everyone, as a frontier is.
+## One broad fall, as wide as a brook is drawn (the first, PixelLab's 48-pixel
+## one, left water showing either side of it), standing on `FALL_BASE`, the
+## foot of its pool, which goes on the bottom of the cells it falls into.
 const FALLS := preload("res://assets/waterfall.png")
 const FALL_FRAMES := 9
 const FALL_FPS := 9.0
-const FALL_ABOVE := 10.0
+const FALL_BASE := 55.0
+## A touch darker than drawn: PixelLab's water is brighter than the brooks'.
+const FALL_TINT := Color(0.82, 0.88, 0.92)
 var _falls := {}
 var _fall_time := 0.0
 
@@ -447,6 +452,12 @@ func _falls_into(cell: Vector2i) -> bool:
 	return false
 
 
+## The step under a point of the world, for a walk's hop (`Climb`), or -1
+## where none shows: a path is the ramp, and water and banks have none.
+func step_at(at: Vector2) -> int:
+	return _tier(at) if _terraced(Grid.world_to_cell(at)) else -1
+
+
 ## The step the land is on at a point of the world, in pixels.
 func _tier(at: Vector2) -> int:
 	return World.tier_at(at / Grid.TILE_SIZE.x)
@@ -566,7 +577,7 @@ func _face(run: Array, corner: Vector2, own: Array, rock: Array, out: Array) -> 
 
 ## Brings the waterfalls in view into being and lets the ones out of view go:
 ## one where a brook's row is a step below the row above (`_falls_into`),
-## centred on the row's run of brook and hung from the top of its cells.
+## centred on the row's run of brook, its pool on the bottom of its cells.
 func _show_falls() -> void:
 	for cell: Vector2i in _falls.keys():
 		if not _shown.has_point(cell):
@@ -582,11 +593,11 @@ func _show_falls() -> void:
 			fall.texture = FALLS
 			fall.hframes = FALL_FRAMES
 			fall.centered = false
-			var width := FALLS.get_width() / float(FALL_FRAMES)
-			var left := Grid.cell_to_world(cell).x - Grid.TILE_SIZE.x * 0.5 \
-				+ (Grid.TILE_SIZE.x * run - width) * 0.5
-			fall.position = Vector2(left, Grid.cell_to_world(cell).y
-				- Grid.TILE_SIZE.y * 0.5 - FALL_ABOVE).round()
+			fall.modulate = FALL_TINT
+			var cell_size := FALLS.get_size() / Vector2(FALL_FRAMES, 1)
+			var middle := Grid.cell_to_world(cell).x + Grid.TILE_SIZE.x * (run - 1) * 0.5
+			fall.position = Vector2(middle - cell_size.x * 0.5,
+				Grid.cell_to_world(cell).y + Grid.TILE_SIZE.y * 0.5 - FALL_BASE).round()
 			add_child(fall)
 			_falls[cell] = fall
 

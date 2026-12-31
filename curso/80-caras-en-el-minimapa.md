@@ -10,11 +10,13 @@ cara del propio dibujo, a su tamaño:
 - baja `FACE_DOWN` píxeles y corta `HEAD` píxeles centrados en lo que haya
   pintado a esa altura.
 
-El resultado se guarda en `_heads`, así que cada hoja se mide una sola vez.
+Luego borra las esquinas que quedan fuera de un círculo, para que la cara
+llene su disco. El resultado, una textura nueva, se guarda en `_heads`, así
+que cada hoja se recorta una sola vez.
 
-`_token` pinta el disco con su borde oscuro y la cara encima. El recorte es lo
-bastante pequeño para caber dentro del disco con esquinas y todo:
-- **Tú:** el disco es dorado y un poco mayor (`YOU`).
+`_token` pinta el disco con su borde oscuro y la cara encima. El disco apenas
+es mayor que la cara: un píxel de color alrededor y otro de borde.
+- **Tú:** el disco es dorado (`YOU`).
 - **Los vecinos:** el disco es ocre (`FOLK`), y la admiración sigue saliendo
   encima de quien tiene algo para ti.
 
@@ -53,16 +55,17 @@ const SIDE := Vector2(150.0, 100.0)
 
 ## Everybody is a token: their own head, cut from the front row of their
 ## sheet standing and drawn at its own size (`HEAD` pixels, never scaled, which
-## would smear it), on a disc ringed dark so it reads on grass and sand alike -
-## a pale gold one for you (`YOU`), a smaller ochre one for them (`FOLK`), so
-## you are never one of them. They were dots, a white one and ochre ones.
-const HEAD := Vector2(9.0, 9.0)
-## How far below the crown the cut starts, so it is a face and not hair; the
-## cut is small enough to sit inside the disc, corners and all.
-const FACE_DOWN := 5
-const YOU := 7.5
+## would smear it), cut round and set in a disc hardly bigger than it, ringed
+## dark so it reads on grass and sand alike - a pale gold one for you (`YOU`),
+## an ochre one for them (`FOLK`), so you are never one of them. They were
+## dots, a white one and ochre ones; then square faces in discs wide enough to
+## hold their corners, which were mostly disc.
+const HEAD := Vector2(10.0, 10.0)
+## How far below the crown the cut starts, so it is a face with a little hair.
+const FACE_DOWN := 4
+const YOU := 6.0
 const YOU_TONE := Color(0.95, 0.80, 0.42)
-const FOLK := 6.5
+const FOLK := 5.5
 const FOLK_TONE := Color(0.62, 0.42, 0.24)
 
 var you := Callable()
@@ -75,7 +78,7 @@ var beckoning := Callable()
 var _fog: ImageTexture = null
 var _blocks := PackedByteArray()
 var _time := 0.0
-## Sheet -> the rect of its head (`_head`), found once.
+## Sheet -> its head cut round (`_head`), made once.
 var _heads := {}
 
 
@@ -126,13 +129,14 @@ func _draw() -> void:
 func _token(at: Vector2, sheet: Texture2D, grid: Vector2, radius: float, tone: Color) -> void:
 	draw_circle(at, radius + 1.0, Chart.OUTLINE)
 	draw_circle(at, radius, tone)
-	draw_texture_rect_region(sheet, Rect2((at - HEAD * 0.5).round(), HEAD), _head(sheet, grid))
+	draw_texture(_head(sheet, grid), (at - HEAD * 0.5).round())
 
 
-## Where the head is on a sheet of `grid` frames: the frame standing, facing
-## us, from its first row with anything in it, `HEAD` wide about the middle of
-## that row's pixels - the hair's crown is roughly over the face.
-func _head(sheet: Texture2D, grid: Vector2) -> Rect2:
+## The head on a sheet of `grid` frames: the frame standing, facing us, from
+## its first row with anything in it, `HEAD` wide about the middle of that
+## row's pixels - the hair's crown is roughly over the face - with the corners
+## outside a circle cleared, so it fills its disc.
+func _head(sheet: Texture2D, grid: Vector2) -> Texture2D:
 	if _heads.has(sheet):
 		return _heads[sheet]
 	var cell := (sheet.get_size() / grid).floor()
@@ -159,8 +163,15 @@ func _head(sheet: Texture2D, grid: Vector2) -> Rect2:
 				right = maxf(right, x)
 	var middle := (left + right) * 0.5
 	var rect := Rect2(origin + Vector2(roundf(middle - HEAD.x * 0.5), top + FACE_DOWN), HEAD)
-	_heads[sheet] = rect
-	return rect
+	var face := image.get_region(Rect2i(rect))
+	var centre := (HEAD - Vector2.ONE) * 0.5
+	for y in int(HEAD.y):
+		for x in int(HEAD.x):
+			if Vector2(x, y).distance_to(centre) > HEAD.x * 0.5:
+				face.set_pixel(x, y, Color.TRANSPARENT)
+	var cut := ImageTexture.create_from_image(face)
+	_heads[sheet] = cut
+	return cut
 
 
 ## Everybody about, under him so he is never lost among them.

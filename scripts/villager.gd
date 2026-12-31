@@ -32,6 +32,16 @@ const STANDING := Player.STANDING
 ## scene's `hframes` says. The map reads it to cut one out.
 const FRAMES := 8
 
+## At their bench, indoors: the heading they work facing (`Interior.ROOMS`'
+## `works`), or -1. They work a PixelLab loop of their trade there
+## (`Folk.work_of`: one row, frame 0 standing, then eight of the work), played
+## there and back so it needs no seam, `WORK_FPS`; spoken to, they turn to
+## you on their walking sheet and go back to it after.
+var bench := -1
+const WORK_FPS := 8.0
+var _work_time := 0.0
+var _working := false
+
 ## A foot has come down: frames 2 and 6 of PixelLab's eight-frame walking
 ## template, which every villager is drawn with - the widest stride, half a
 ## cycle apart.
@@ -161,6 +171,8 @@ const DOOR_PAUSE := 2.5
 const AWAY := [Player.NORTH_WEST, Player.NORTH, Player.NORTH_EAST]
 
 @onready var _sprite: Sprite2D = $Walk
+## Up and down the steps in the land, as he does (`Climb`).
+var climb := Climb.new()
 var _speech: Speech
 
 ## A PixelLab exclamation mark over their head while they have something to send
@@ -253,14 +265,15 @@ func _process(delta: float) -> void:
 			return
 		_stand(delta)
 		return
-	position = position.move_toward(goal, pace * delta)
-	_walk_time += delta * walk_fps
+	var climbing := climb.step(position, goal - position, delta)
+	position = position.move_toward(goal, pace * climbing.x * delta)
+	_walk_time += delta * walk_fps * climbing.x
 	var step := int(_walk_time) % _sprite.hframes
 	_sprite.frame = _row * _sprite.hframes + step
 	if step != _last_step and step in FOOTFALLS:
 		stepped.emit()
 	_last_step = step
-	_sprite.position.y = 0.0
+	_sprite.position.y = -climbing.y
 
 
 ## The mark over the head: above the top of their cell, and out of the way
@@ -281,6 +294,7 @@ func _show_beckon() -> void:
 ## their plans waiting until they have finished, wherever they were going.
 ## Chatting, it is the one they chat with they turn to.
 func _listen(delta: float) -> void:
+	_at_bench(false)
 	position = Grid.cell_to_world(_cell)
 	var to: Node2D = _partner if _speech.aside and is_instance_valid(_partner) else listener
 	if to and to.position.distance_to(position) > 1.0:
@@ -289,9 +303,13 @@ func _listen(delta: float) -> void:
 	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 
 
-## Standing still: breathe, and after a while decide where to go next.
+## Standing still: breathe, and after a while decide where to go next - or,
+## at their bench, work.
 func _stand(delta: float) -> void:
 	position = Grid.cell_to_world(_cell)
+	if bench >= 0 and _path.is_empty():
+		_toil(delta)
+		return
 	_sprite.frame = _row * _sprite.hframes + STANDING
 	_breath_time += delta
 	# A whole pixel or none, for the same reason the player's breath is: at this
@@ -313,6 +331,30 @@ func _stand(delta: float) -> void:
 	_rest -= delta
 	if _rest <= 0.0:
 		_next()
+
+
+## A frame of work at the bench: their loop, out and back.
+func _toil(delta: float) -> void:
+	if not _working:
+		_face(bench)
+		_at_bench(true)
+	_work_time += delta * WORK_FPS
+	var beat := int(_work_time) % ((_sprite.hframes - 2) * 2)
+	_sprite.frame = 1 + beat if beat < _sprite.hframes - 1 else (_sprite.hframes - 1) * 2 - 1 - beat
+	_sprite.position.y = 0.0
+
+
+## Puts on their sheet of work (one row, facing the bench), or back to their
+## walk.
+func _at_bench(on: bool) -> void:
+	if on == _working:
+		return
+	_working = on
+	_sprite.texture = Folk.work_of(who) if on else Folk.sheet_of(who)
+	_sprite.hframes = Folk.WORK_FRAMES if on else FRAMES
+	_sprite.vframes = 1 if on else Player.HEADINGS
+	_sprite.offset.y = -_sprite.texture.get_height() / float(_sprite.vframes) / 2.0
+	_sprite.frame = STANDING if on else _row * FRAMES + STANDING
 
 
 ## Leading him to an errand's find (`Village.lead`): a leg of the way at a
@@ -787,5 +829,7 @@ func look_at_cell(cell: Vector2i) -> void:
 
 
 func _face(row: int) -> void:
+	# Turning to anything is leaving the bench: its sheet has the one way.
+	_at_bench(false)
 	_row = row
 	_sprite.frame = _row * _sprite.hframes + STANDING

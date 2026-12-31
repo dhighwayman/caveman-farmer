@@ -1909,6 +1909,17 @@ waterfall. Nothing about it blocks you: making heights change where you can
 walk would have been a different map, and every path, errand and villager's
 route was laid over this one.
 
+**Crossing a step is a gesture.** Heights that change nothing about where
+you walk still read as gliding over a painting if you cross them at an even
+pace, so everyone who walks carries a `Climb`: up a face they scramble, at
+the top they hop, off an edge they bound down.
+
+**A master at home works.** A villager stood at their bench facing the door,
+and was already in when you had just left them in the street. Now one in the
+street follows you in a second later, and at home each plays a PixelLab loop
+of their trade (one direction, beside the bench, side on where the room
+allows) until spoken to.
+
 **A frontier fades.** The ragged polygon of the neighbour's ground ended in a
 line, so two lands met at a cut however ragged it was. Past that line the
 neighbour's ground now carries on as a polygon whose vertex alpha runs to

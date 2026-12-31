@@ -135,13 +135,24 @@ atravesada y otra a lo largo.
 python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up
 ```
 
-La cascada (lección 81) es uno de los 16 candidatos de un objeto de 48 píxeles
-("small waterfall pouring over a low grey rock ledge into a shallow stream"),
-animado con v3 ("water flowing continuously down over the ledge... rocks
-completely still"), nueve fotogramas.
+La cascada (lección 81) es uno de los 16 candidatos de un objeto de 64 píxeles
+("wide low waterfall spanning its whole width..."), animado con v3 ("water
+flowing continuously down over the ledge... rocks completely still"), nueve
+fotogramas. Una primera de 48 píxeles (`waterfall`) se quedaba estrecha para
+los arroyos y se guarda como historia.
 
 ```
-python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall@flowing"
+python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_wide@flowing"
+```
+
+Los maestros trabajando en su banco (lección 82) son una animación v3 de una
+sola dirección de cada personaje, `work`, de ocho fotogramas más el de pie,
+descrita por su oficio ("sawing wood with a long saw held in both hands...",
+"raising a stone hammer high above the head...", etc.). Las de espaldas se
+pidieron con golpes grandes, porque los gestos pequeños no se veían.
+
+```
+python3 tools/pixellab.py art_src/pixellab/urko48_work work villager_20_work.png east
 ```
 
 ## Los objetos

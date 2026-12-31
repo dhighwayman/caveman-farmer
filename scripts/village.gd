@@ -109,6 +109,10 @@ var due := {}
 var folk := {}
 ## Whoever is at home in the room he is in, for as long as he is.
 var host: Villager = null
+## How long one out in the street takes to follow you in, and which time in
+## this is, so a host still on the way is not let in after you left.
+const FOLLOWS_IN := 1.0
+var _visit := 0
 ## How the village feels (`main.gd`'s `_feed_village`): content, unhappy after
 ## a dawn that went short, angry after two in a row; the first dawn paid in full
 ## makes it content again. Unhappy or angry they still work, only slower and
@@ -155,6 +159,8 @@ var open: Callable
 ## What stands on a cell now (`main.gd`'s `_prop_kind`), for finding a tree that
 ## has not been felled to work at.
 var kind_at: Callable
+## Point -> the step in the land there (`Climb.ground`), for everyone's walk.
+var ground: Callable
 var footprint: Callable
 ## The cell in front of his own door.
 var door := Vector2i.ZERO
@@ -707,15 +713,33 @@ func ahead(indoors: bool) -> Villager:
 
 
 ## Somebody at home: stood at `at`, in a room, with nowhere to wander - one
-## cell, and nobody else's to share.
-func welcome(who: int, at: Vector2) -> void:
-	host = _spawn(who, at, func(_cell: Vector2i) -> bool: return true, false)
+## cell, and nobody else's to share, at work facing `facing`. One you left
+## out in the street (`door` given) follows you in: `FOLLOWS_IN` seconds later
+## they come through the door and walk to their place, instead of being there
+## already as you step in, which had them in two places at once.
+func welcome(who: int, at: Vector2, facing: int, door := Vector2.INF) -> void:
+	var visit := _visit
+	var outside := door != Vector2.INF
+	if outside:
+		await get_tree().create_timer(FOLLOWS_IN).timeout
+		if visit != _visit:
+			return
+	host = _spawn(who, door if outside else at, func(_cell: Vector2i) -> bool: return true, false)
 	host.home = Grid.world_to_cell(at)
 	host.anchor = host.home
 	host.reach = 0
+	# At their bench, working, until you speak to them.
+	host.bench = facing
+	if not outside:
+		return
+	# At a guide's pace: you are waiting, and it is their own floor.
+	host.pace = LEAD_PACE
+	host.walk_fps = LEAD_FPS
+	host.go(host.home, 0)
 
 
 func dismiss() -> void:
+	_visit += 1
 	if host:
 		host.queue_free()
 		host = null
@@ -743,6 +767,7 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 		person.may_speak = may_speak
 	person.position = at
 	person.can_stand = can_stand
+	person.climb.ground = ground
 	person.listener = player
 	if walks:
 		person.stepped.connect(footprint.bind(person))

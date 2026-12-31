@@ -203,6 +203,10 @@ var holding := -1
 ## How many walks that sheet stacks: bare hands and the six tools.
 const WALKS := 7
 
+## Up and down the steps in the land: a scramble and a hop (`Climb`), its
+## `ground` handed in by `main.gd`, which knows when he is indoors.
+var climb := Climb.new()
+
 @onready var _walk: Sprite2D = $Walk
 @onready var _act: Sprite2D = $Act
 @onready var _rod: Rod = $Rod
@@ -309,6 +313,12 @@ func _physics_process(delta: float) -> void:
 	var routed := _goal == NOWHERE and _steer(pace * delta)
 	if routed:
 		input = (_route[0] - position).normalized()
+	# Only on his own feet: a walk the game takes for him goes round a house.
+	var lift := 0.0
+	if _goal == NOWHERE and input != Vector2.ZERO:
+		var climbing := climb.step(position, input, delta)
+		pace *= climbing.x
+		lift = climbing.y
 	if _goal != NOWHERE:
 		pace *= _hurry
 		# Straight there, through whatever is in the way: the way round a house
@@ -347,7 +357,7 @@ func _physics_process(delta: float) -> void:
 		_walk.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 	else:
 		_breath_time = 0.0
-		_walk.position.y = 0.0
+		_walk.position.y = -lift
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
 		_walk_time += delta * walk_fps * (pace / speed)

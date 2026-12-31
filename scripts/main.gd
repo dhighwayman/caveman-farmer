@@ -371,6 +371,8 @@ func _ready() -> void:
 	_village.open = func(cell: Vector2i) -> bool: return _walkable(cell) and not _blocked(cell)
 	_village.footprint = _footprint
 	_village.kind_at = _prop_kind
+	_village.ground = _step_at
+	_player.climb.ground = _step_at
 	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)
 	_village.dialogue = _dialogue
 	_village.raining = func() -> bool: return _weather.kind == Weather.RAIN
@@ -847,10 +849,13 @@ func _go_in(building: House) -> void:
 	_frame_camera(_room.view())
 	if building == _house:
 		_thought.think(&"dentro")
-	# Whoever lives here is in, at their bench, looking at the door.
+	# Whoever lives here is in, at their bench, looking at the door - or, if
+	# they were out in the street, comes in after you.
 	var who := _owner_of(building)
 	if who >= 0 and _village.state(who) >= Folk.HOUSED:
-		_village.welcome(who, _room.master_spot())
+		var out: Villager = _village.folk.get(who)
+		_village.welcome(who, _room.master_spot(), _room.works_facing(),
+			_room.arrival() if out and not out.asleep() else Vector2.INF)
 		_show_round(building, who)
 	_crossing = false
 
@@ -1712,6 +1717,10 @@ func _show_round(building: House, who: int) -> void:
 		return
 	var row: Dictionary = Folk.KINDS[who]
 	await get_tree().create_timer(ROUND_LEAD).timeout
+	# One following you in from the street shows you round once at their place.
+	while _indoors and _inside_of == building \
+			and not (is_instance_valid(_village.host) and _village.host.settled()):
+		await get_tree().process_frame
 	var host := _village.host
 	if not _indoors or _inside_of != building or not is_instance_valid(host):
 		return
@@ -1844,6 +1853,13 @@ func _walkable(cell: Vector2i) -> bool:
 	# changed and covers cells whose node has not been streamed in yet - and it
 	# falls back to what the world says should be standing there.
 	return not Harvestable.blocks(_prop_kind(cell))
+
+
+## The step in the land under a point, for anyone's hop up or down (`Climb`):
+## none indoors, where the rooms are far off the map and its noise means
+## nothing.
+func _step_at(at: Vector2) -> int:
+	return -1 if _indoors else _ground.step_at(at)
 
 
 ## What stands on a cell now: what you made of it, or what the world grew there.
@@ -3099,12 +3115,24 @@ func _store(keeps: Array) -> void:
 	_player.face(heap - _player.position)
 	if not _player.act(Player.GIVE):
 		return
+	# What flies to the heap is what goes on it: the materials as their
+	# pictures, the field's crops as theirs and seed as its grain - those two
+	# flew nothing, and the hands went out to an empty heap.
 	var flying := {}
+	var delay := Handover.REACH
 	for material: StringName in keeps:
 		if Handover.ICONS.has(material):
 			flying[material] = _bag.carried[material]
 	if not flying.is_empty():
 		Handover.pay(_entities, flying, _player.position, heap - Handover.HANDS)
+		delay += Handover.STAGGER * flying.size()
+	if Bag.HARVEST in keeps:
+		Handover.pay(_entities, _bag.harvest, _player.position, heap - Handover.HANDS,
+			delay, Dish.CROP_ICONS)
+		delay += Handover.STAGGER * _bag.harvest.size()
+	if Bag.SEEDS in keeps:
+		Handover.pay(_entities, _bag.seeds, _player.position, heap - Handover.HANDS,
+			delay, null)
 	await _player.action_hit
 	_sound.play(&"recoger")
 	for material: StringName in keeps:

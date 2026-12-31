@@ -45,13 +45,20 @@ const MOST := 4
 const REACH := 0.3
 
 var texture: Texture2D
+## Or, for seed, which has no picture of its own, the crop whose grain is
+## drawn (`Crop.draw_seeds`, in `Gain.SEEDS` like a gain of it).
+var grain := Crop.NONE
 
 
-## Throws `texture` from one person's feet to another's, `delay` seconds from now.
-static func throw(parent: Node, picture: Texture2D, from: Vector2, to: Vector2,
+## Throws `texture` from one person's feet to another's, `delay` seconds from
+## now; a crop number instead of a picture throws that crop's grain.
+static func throw(parent: Node, picture: Variant, from: Vector2, to: Vector2,
 		delay := 0.0) -> Handover:
 	var item := Handover.new()
-	item.texture = picture
+	if picture is Texture2D:
+		item.texture = picture
+	else:
+		item.grain = picture
 	item.position = from + HANDS
 	item.visible = false
 	parent.add_child(item)
@@ -62,13 +69,14 @@ static func throw(parent: Node, picture: Texture2D, from: Vector2, to: Vector2,
 ## Everything a price is made of, thrown a piece at a time, and the last piece,
 ## so whoever is waiting knows when it has all arrived (null for nothing).
 ## `icons` is what each kind of the price is drawn as: the materials, unless it
-## is a price in crops (`Dish.CROP_ICONS`).
+## is a price in crops (`Dish.CROP_ICONS`), or null for grain: the costs' keys
+## are then crops, thrown as their seed.
 static func pay(parent: Node, costs: Dictionary, from: Vector2, to: Vector2,
 		delay := REACH, icons: Variant = ICONS) -> Handover:
 	var last: Handover = null
 	for resource: Variant in costs:
 		for i in mini(costs[resource], MOST):
-			last = throw(parent, icons[resource], from, to, delay)
+			last = throw(parent, resource if icons == null else icons[resource], from, to, delay)
 			delay += STAGGER
 	return last
 
@@ -94,4 +102,7 @@ func _fly(from: Vector2, to: Vector2, delay: float) -> void:
 
 
 func _draw() -> void:
-	draw_texture(texture, (-texture.get_size() * 0.5).round())
+	if texture:
+		draw_texture(texture, (-texture.get_size() * 0.5).round())
+	else:
+		Crop.draw_seeds(self, grain, Rect2((-Gain.SEEDS * 0.5).round(), Gain.SEEDS))

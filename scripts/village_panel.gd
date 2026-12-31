@@ -21,6 +21,8 @@ const TONES := [Color(0.62, 0.86, 0.45), Color(1.00, 0.82, 0.42), Color(1.00, 0.
 const SHORT := Color(1.00, 0.62, 0.50)
 ## The pictures at half their size, as in the corner.
 const ICON := Vector2(14, 12)
+## The `store` pictogram, cut out of `Bubble.SIGNS`.
+static var STORE := _glyph(&"store")
 ## A load brought home (`brought`): its count lights up this colour, and a
 ## "+1" with its picture rises up to the panel's foot and fades, `RISE`
 ## pixels over `RISING` seconds.
@@ -80,8 +82,22 @@ func show_village(upkeep: Dictionary, stores: Dictionary, mood: int,
 		if not upkeep.has(takes):
 			continue
 		var have: int = stores.get(takes, 0)
-		_needs.add_child(_count(takes, "-%d (%d)" % [upkeep[takes], have],
-			SHORT if short.has(takes) else Color.WHITE))
+		var tone := SHORT if short.has(takes) else Color.WHITE
+		var need := _count(takes, "-%d (" % upkeep[takes], tone)
+		# What is put by is the stores', and says so with their pictogram: a
+		# bare number in brackets read as part of what is eaten.
+		var store := TextureRect.new()
+		store.texture = STORE
+		store.custom_minimum_size = ICON
+		store.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		store.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		store.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		need.add_child(store)
+		var kept := Label.new()
+		kept.text = "%d)" % have
+		kept.add_theme_color_override("font_color", tone)
+		need.add_child(kept)
+		_needs.add_child(need)
 	_clear(_stores)
 	for keeps: StringName in stores:
 		if stores[keeps] > 0:
@@ -144,3 +160,10 @@ func _clear(box: Container) -> void:
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
+
+
+static func _glyph(name: StringName) -> AtlasTexture:
+	var cut := AtlasTexture.new()
+	cut.atlas = Bubble.SIGNS
+	cut.region = Rect2(Vector2(Bubble.GLYPHS.find(name) * Bubble.GLYPH.x, 0.0), Bubble.GLYPH)
+	return cut
