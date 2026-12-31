@@ -343,6 +343,7 @@ func open(you: Vector2i, buildings: Array, fires: Array, decks: Array, people: D
 	_chart.show_world(you, buildings, fires, decks, people, seen, mission, beckoning)
 	visible = true
 	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
 ```
 <!-- /código -->
 

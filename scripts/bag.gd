@@ -10,25 +10,29 @@ extends RefCounted
 ## dictionary holds only what exists: an exhausted entry is erased, so `has()` is
 ## the question.
 
-## The most of any one material he can carry. Past it, reaching for more is a
-## man bent double wiping his brow (`Player.STRAIN`). The stores are where the
-## rest goes: what is in them counts as yours wherever you are (`stock`), so a
-## full bag is a walk to the carpentry, not a ceiling. It is the bag he starts
-## with: Bruk sews bigger ones (`SACKS`), and `carry` is what the one on his
-## back holds.
-const CARRY := 10
+## The bag is places (`row`): everything he carries - materials, seed, crops,
+## dishes, works, finds - is a stack of at most `STACK` of one thing in a place,
+## and he starts with `ROW` of them, a small bag: 8, then 16 and 24 with
+## Bruk's sacks. Out of places, reaching for more is a man
+## bent double wiping his brow (`Player.STRAIN`). The stores are where the rest
+## goes: what is in them counts as yours wherever you are (`stock`), and in the
+## village the inventory puts everything away at once, so a full bag is a walk
+## home, not a ceiling. One rule for everything, where there used to be ten of
+## each material, parts of the bag shared, a row for the rest and a limit per
+## seed: the one question is whether there is a place left.
+const ROW := 8
+const STACK := 20
 
-## The sacks Bruk sews (`Folk.KINDS`' `sacks`), one after the other: how much
-## of each thing the new one holds, and its price in flax and herbs - his own
-## field's, and each a full part of the bag before it (flax shares the herb's),
+## The sacks Bruk sews (`Folk.KINDS`' `sacks`), one after the other: how many
+## places the new one has, and its price in flax and herbs - his own field's -
 ## so buying one is a bag of his stuff swapped for a bigger bag. A row on his
 ## bench past everything else (`SACK_ROW` + its number).
 const SACKS := [
-	{"name": "Saco de lino", "carry": 15, "costs": {&"flax": 5, &"herb": 5},
-		"does": "Caben quince de cada cosa en vez de diez.",
+	{"name": "Saco de lino", "places": 16, "costs": {&"flax": 5, &"herb": 5},
+		"does": "El doble de huecos en la mochila: dieciséis.",
 		"icon": preload("res://assets/ui/icon_sack_15.png")},
-	{"name": "Saco grande", "carry": 20, "costs": {&"flax": 8, &"herb": 7},
-		"does": "Caben veinte de cada cosa.",
+	{"name": "Saco grande", "places": 24, "costs": {&"flax": 8, &"herb": 7},
+		"does": "Veinticuatro huecos en la mochila.",
 		"icon": preload("res://assets/ui/icon_sack_20.png")},
 ]
 const SACK_ROW := 300
@@ -38,12 +42,6 @@ const NAMES := {&"wood": "madera", &"stone": "piedra", &"herb": "hierba",
 	&"fish": "pescado", &"meat": "carne", &"oak": "roble", &"obsidian": "obsidiana",
 	&"resin": "resina", &"flax": "lino", &"yew": "tejo"}
 
-## Materials that go in the same part of the bag as another, and share its
-## `carry`: oak and yew with the wood, obsidian and resin with the stone, flax
-## with the herb. Ten logs is an armful whatever tree they came off, and the bag
-## is not a set of ten pockets.
-const SHARES := {&"oak": &"wood", &"yew": &"wood", &"obsidian": &"stone", &"resin": &"stone",
-	&"flax": &"herb"}
 
 ## What a building's store keeps when it keeps seed rather than a material
 ## (`House.KINDS`' `stores`): every crop's grain at once, in `seed_store`.
@@ -66,16 +64,17 @@ var held := Toolkit.NONE
 ## Seed in the hand, of whichever crop `sowing` says: the one thing held that is
 ## not a tool. Below `Toolkit.NONE` so it can never be a tool's number.
 const GRAIN := -2
-## Crop kind -> grains of it in the bag, at most `carry` of each like a
-## material, and which crop the hoe is set to put in the ground. The grain *is*
+## Crop kind -> grains of it in the bag, stacked in places like anything else,
+## and which crop the hoe is set to put in the ground. The grain *is*
 ## the seed: sowing spends one and harvesting hands several back. What does not
 ## fit goes in the granary's jars, `seed_store`, which sowing takes from too.
 var seeds := {}
 var seed_store := {}
 var sowing := Crop.NONE
 ## Crop kind -> how much of it harvested, the crop itself rather than its seed:
-## what the cook makes dishes of. At most `carry` of each in the bag, like seed;
-## the rest goes in the cantina's pots, `harvest_store`, which cooking takes from too.
+## what the cook makes dishes of. In the bag as far as it has room
+## (`row_room`); put away, it goes in the cantina's pots, `harvest_store`,
+## which cooking takes from too.
 var harvest := {}
 var harvest_store := {}
 ## Dish kind -> how many cooked and not yet eaten.
@@ -90,15 +89,32 @@ var works := {}
 var placing := Work.FENCE
 ## A work in your hands, to set down: below `GRAIN`, so never a tool's number.
 const WORK := -3
+## What a place holds (`row`), in the order the bag shows them. Out of
+## places, nothing more is taken: a harvest leaves the rest in the field, and
+## the cook or Ruma will not make you something you have no room for.
+const ROW_CROP := 0
+const ROW_DISH := 1
+const ROW_WORK := 2
+const ROW_MATERIAL := 3
+const ROW_SEED := 4
+const ROW_FIND := 5
+const ROW_ORDER := [ROW_MATERIAL, ROW_SEED, ROW_CROP, ROW_DISH, ROW_WORK, ROW_FIND]
+## A dish in your hands, to eat: `eating` says which.
+const DISH := -4
+var eating := -1
+## What the quick bar's last slot (`ToolSlot.SEED_KEY`) puts in your hands:
+## `GRAIN`, `DISH` or `WORK`, whichever the inventory last gave you. One slot
+## for everything you carry to use up, as one is for the seed of every crop.
+var item := GRAIN
 ## Tool kind -> true for the masters' tools you have (`Toolkit.MASTERS`): the
 ## same slot as the plain one, and it never wears out.
 var masters := {}
-## How many of Bruk's `SACKS` you have bought, and so how much of each thing
-## fits on your back: every limit of the bag asks this, never `CARRY`.
+## How many of Bruk's `SACKS` you have bought, and so how many places the bag
+## has: every limit of the bag asks this, never `ROW`.
 var sacks := 0
-var carry: int:
+var places: int:
 	get:
-		return CARRY if sacks == 0 else SACKS[sacks - 1]["carry"]
+		return ROW if sacks == 0 else SACKS[sacks - 1]["places"]
 
 
 ## Everything you have of each material, the bag and the stores together: what
@@ -137,30 +153,9 @@ func full(resource: StringName) -> bool:
 	return resource != &"" and room(resource) <= 0
 
 
-## How many more of a material fit on your back: `carry` less everything
-## carried that shares its part of the bag (`SHARES`).
+## How many more of a material fit on your back.
 func room(resource: StringName) -> int:
-	return carry - load_of(resource)
-
-
-## How much is carried in the part of the bag a material goes in: it and every
-## material that shares it.
-func load_of(resource: StringName) -> int:
-	var total := 0
-	for other: StringName in sharing(resource):
-		total += carried[other]
-	return total
-
-
-## Every material in the same part of the bag as this one, itself included, in
-## `carried`'s order: the HUD says the part's load after the last of them.
-func sharing(resource: StringName) -> Array[StringName]:
-	var part: StringName = SHARES.get(resource, resource)
-	var out: Array[StringName] = []
-	for other: StringName in carried:
-		if SHARES.get(other, other) == part:
-			out.append(other)
-	return out
+	return row_room(ROW_MATERIAL, resource)
 
 
 ## Into the bag, as much as fits: what does not is left where it fell.
@@ -181,6 +176,43 @@ func take_out(resource: StringName, most: int) -> int:
 		if stored[resource] <= 0:
 			stored.erase(resource)
 	return from_bag + from_store
+
+
+## What the stores alone hold of `keeps`, for the village's upkeep, which
+## never comes out of your bag: for `HARVEST`, the cantina's pots and the
+## granary's grain together, because either is something from the field.
+func in_stores(keeps: StringName) -> int:
+	if keeps == HARVEST:
+		return kept(HARVEST) + kept(SEEDS)
+	return stored.get(keeps, 0)
+
+
+## Takes up to `most` of `keeps` out of the stores alone, the pots before the
+## grain, and says how many came.
+func take_stored(keeps: StringName, most: int) -> int:
+	if keeps != HARVEST:
+		var got := mini(most, stored.get(keeps, 0))
+		if got > 0:
+			stored[keeps] -= got
+			if stored[keeps] <= 0:
+				stored.erase(keeps)
+		return got
+	var taken := 0
+	for store: Dictionary in [harvest_store, seed_store]:
+		for kind: int in store.keys():
+			var got := mini(most - taken, store[kind])
+			store[kind] -= got
+			taken += got
+			if store[kind] <= 0:
+				store.erase(kind)
+			if taken >= most:
+				return taken
+	return taken
+
+
+## What a villager brings home, onto their store's heap: no limit there.
+func store(resource: StringName, amount: int) -> void:
+	stored[resource] = stored.get(resource, 0) + amount
 
 
 ## Whether there is anything in the bag a store of `keeps` would take.
@@ -247,10 +279,9 @@ func all_finds() -> Dictionary:
 	return out
 
 
-## Puts finds in the bag, as many as fit (`carry` of each, like materials), and
-## says how many went in.
+## Puts finds in the bag, as many as fit, and says how many went in.
 func give_find(find: int, amount: int) -> int:
-	var room := mini(amount, carry - finds.get(find, 0))
+	var room := mini(amount, row_room(ROW_FIND, find))
 	if room > 0:
 		finds[find] = finds.get(find, 0) + room
 	return maxi(room, 0)
@@ -323,19 +354,16 @@ func take_seed(kind: int) -> void:
 		held = Toolkit.NONE
 
 
-## Into the bag, as much as fits. The first seed you ever see is the one the hoe
-## is set to, so that finding one and sowing it is two actions rather than three.
+## Into the bag, as much as fits; the rest is lost, and nothing is refused for
+## it - a bush or a harvest is worth having for its herbs or its crop anyway.
+## The first seed you ever see is the one the hoe is set to, so that finding
+## one and sowing it is two actions rather than three.
 func give_seed(kind: int, amount: int) -> void:
-	var room: int = carry - seeds.get(kind, 0)
+	var room := row_room(ROW_SEED, kind)
 	if room > 0:
 		seeds[kind] = seeds.get(kind, 0) + mini(amount, room)
 	if sowing == Crop.NONE:
 		sowing = kind
-
-
-## Whether there is no room on your back for any more of this crop's grain.
-func seeds_full(kind: int) -> bool:
-	return seeds.get(kind, 0) >= carry
 
 
 ## Whichever crop you still have grain of, in table order, or `Crop.NONE`.
@@ -346,11 +374,54 @@ func first_seed() -> int:
 	return Crop.NONE
 
 
-## Into the bag, as much of a harvest as fits.
+## Into the bag, as much of a harvest as it has room for; the rest is left in
+## the field.
 func give_harvest(kind: int, amount: int) -> void:
-	var room: int = carry - harvest.get(kind, 0)
-	if room > 0:
-		harvest[kind] = harvest.get(kind, 0) + mini(amount, room)
+	var fits := mini(amount, row_room(ROW_CROP, kind))
+	if fits > 0:
+		harvest[kind] = harvest.get(kind, 0) + fits
+
+
+## What the bag holds, what by what: everything carried but the tools, which
+## are in your hands or on your belt (the quick bar), not in a place.
+func _row_of(what: int) -> Dictionary:
+	match what:
+		ROW_MATERIAL:
+			return carried
+		ROW_SEED:
+			return seeds
+		ROW_DISH:
+			return dishes
+		ROW_WORK:
+			return works
+		ROW_FIND:
+			return finds
+	return harvest
+
+
+## The bag as it stands, a place each: `[what, kind, how many]`, at most
+## `STACK` in a place - `ROW_ORDER`, each kind in table order (the materials
+## in `carried`'s) and its full stacks first.
+func row() -> Array:
+	var out := []
+	for what: int in ROW_ORDER:
+		var have := _row_of(what)
+		var kinds := have.keys()
+		if what != ROW_MATERIAL:
+			kinds.sort()
+		for kind: Variant in kinds:
+			var left: int = have[kind]
+			while left > 0:
+				out.append([what, kind, mini(left, STACK)])
+				left -= STACK
+	return out
+
+
+## How many more of something fit in the bag: what its last stack still takes,
+## and a stack's worth for every empty place.
+func row_room(what: int, kind: Variant) -> int:
+	var have: int = _row_of(what).get(kind, 0)
+	return (STACK - have % STACK) % STACK + maxi(0, places - row().size()) * STACK
 
 
 ## Every crop you have, the bag and the cantina's pots together: what the cook
@@ -378,16 +449,35 @@ func take_harvest(costs: Dictionary) -> void:
 					from.erase(kind)
 
 
-## One more of a dish, cooked.
+## One more of a dish, cooked; the first is the one the last slot holds.
 func cook(kind: int) -> void:
 	dishes[kind] = dishes.get(kind, 0) + 1
+	if eating < 0:
+		eating = kind
 
 
-## One fewer, eaten.
+## One fewer, eaten; the hand moves on to another dish, or is empty when
+## that was the last of any.
 func eat(kind: int) -> void:
 	dishes[kind] -= 1
 	if dishes[kind] <= 0:
 		dishes.erase(kind)
+	if dishes.has(eating):
+		return
+	eating = dishes.keys().min() if not dishes.is_empty() else -1
+	if eating < 0 and held == DISH:
+		held = Toolkit.NONE
+
+
+## How many of what the last slot holds you have, and whether it is any:
+## grain of the crop sown, the dish, the work.
+func items() -> int:
+	match item:
+		DISH:
+			return dishes.get(eating, 0)
+		WORK:
+			return works.get(placing, 0)
+	return seeds_of(sowing) if sowing != Crop.NONE else 0
 
 
 ## One more work made, into the bag.
@@ -410,7 +500,7 @@ func save() -> Dictionary:
 		"seeds": seeds, "seed_store": seed_store, "sowing": sowing,
 		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
 		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing,
-		"masters": masters, "sacks": sacks}
+		"masters": masters, "sacks": sacks, "eating": eating, "item": item}
 
 
 ## And back.
@@ -438,6 +528,9 @@ func restore(data: Dictionary) -> void:
 	masters = data.get("masters", {})
 	# And before Bruk's sacks, with the bag they started with.
 	sacks = data.get("sacks", 0)
+	# And before the last slot held more than seed.
+	eating = data.get("eating", -1)
+	item = data.get("item", GRAIN)
 	# And obsidian, resin, flax and yew carried as finds are materials now, as
 	# much as fits.
 	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX, Errand.YEW]:

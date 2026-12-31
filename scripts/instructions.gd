@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-## The keys, from the menu. A table rather than a paragraph, and the table is
+## The keys, from the menu, and the questions somebody stuck asks (`FAQ`). A table rather than a paragraph, and the table is
 ## data, so adding a key is a line here and nothing else.
 ##
 ## It is no longer where you learn them, though - that is `thought.gd`, which
@@ -22,12 +22,62 @@ const KEYS := [
 	["Esc", "Volver al menú, o cerrar lo que esté abierto"],
 ]
 
+## What the game does not say on its own, or says once and you missed: a
+## question and its answer, a row each, under the second tab. It is the one
+## place that explains how a thing works rather than which key does it, so it
+## is written for somebody stuck, in the order they are likely to get stuck.
+const FAQ := [
+	["¿Cómo giro una valla?",
+		"Coge la valla del inventario (I) para llevarla en las manos. Con la R o la rueda del ratón da la vuelta a los cuatro lados de la casilla; la sombra verde dice dónde irá, y la pones con la E o con el clic derecho. Con el hacha la vuelves a recoger."],
+	["¿Cómo llegan los demás personajes?",
+		"Urko llega cuando terminas tu casa. Cada vez que alguien te enseña su herramienta, al rato viene el siguiente: Tarsa, Ameka, Bruk, Ruma y Dako. Brak, el cocinero, llega después de tu primera cosecha. Siempre vienen a tu puerta: si no aparecen, vuelve a casa."],
+	["¿Qué quiere decir la admiración sobre alguien?",
+		"Que tiene algo para ti: un oficio que enseñarte, un encargo o una tarea. La admiración también sale en el mapa y en el minimapa."],
+	["¿Para qué hablo con los vecinos?",
+		"Para conocerlos. Cada día que hablas con alguien que ya vive en el pueblo te cuenta un poco más de su historia, y tú le contestas; cuando no le queda nada que contar, te dice lo que le pasa por la cabeza, según el tiempo o la hora. Al pasar a su lado te saludan, cuando acaban su trabajo charlan entre ellos, y al atardecer, junto a la hoguera, cuentan historias si te sientas cerca."],
+	["¿Cómo aprendo a hacer herramientas?",
+		"Habla con quien la enseña: te dice qué materiales necesita. Vuelve con ellos y dáselos con la E. Después te pedirá ayuda con su casa, y en su banco te hará las herramientas que sabe."],
+	["¿Cómo levanto un edificio?",
+		"Acércate a su solar: el tablón dice lo que falta. Con la E le das lo que lleves (también lo que tengas en los almacenes) y, cuando no falte nada, otra E lo levanta."],
+	["¿Cómo come el pueblo?",
+		"Cada vecino con casa gasta algo de los almacenes, nunca de tu mochila: madera y piedra por cada casa en pie; pescado, carne y algo del campo por cada vecino. Se cobra al amanecer. El marcador junto al reloj dice lo que se come al día y, entre paréntesis, lo que hay guardado; haz clic en él para ver todos los almacenes. Si mañana va a faltar algo, el marcador lo pone en rojo con un aviso, y al atardecer te lo digo."],
+	["¿Qué traen los vecinos al pueblo?",
+		"Cada uno trae cinco cargas al día de lo suyo (menos, y más despacio, si el pueblo pasa hambre): Urko y Ruma madera, Tarsa piedra, Ameka pescado, Bruk hierba y Dako carne. Cada carga sale en el marcador del pueblo con un +1. Después pasean, van al estanque o charlan."],
+	["¿Por qué hay una nube sobre los vecinos?",
+		"El pueblo está enfadado: dos amaneceres seguidos faltó algo en los almacenes. El primero sólo se queda descontento y trabaja más despacio; enfadado trabaja aún menos, no da encargos ni te ayuda a construir. Llena lo que falta: el primer amanecer en que coman todo, se les pasa."],
+	["¿Cómo guardo cosas en un almacén?",
+		"Entra en el edificio terminado y pulsa la E junto al montón cuando se ilumine. Lo guardado se gasta igual que lo de la mochila, en cualquier sitio."],
+	["¿Por qué no me cabe más en la mochila?",
+		"La mochila tiene 8 huecos, y en cada uno cabe una pila de hasta 20 de una sola cosa: material, semilla, cosecha, plato, obra o hallazgo. En el pueblo, el botón Guardar todo del inventario lleva cada cosa a su almacén; lo guardado se gasta igual que lo de la mochila. Bruk te cose sacos con más: 16 y luego 24."],
+	["Me he quedado sin fuerzas.",
+		"Duerme con la E junto a una hoguera encendida (la del pueblo nunca se apaga) o en tu casa con el hogar encendido. Comer un plato de Brak o sentarte en un banco también te devuelve fuerzas."],
+	["¿Cómo siembro?",
+		"Con la azada ara una casilla de la llanura o de la marisma. Coge el grano (el 7, o desde el inventario) y pulsa la E sobre el surco. Los cultivos crecen con los días, también mientras duermes."],
+	["¿Cómo cruzo el río?",
+		"Por los vados, donde el agua cubre poco, o tendiendo un puente con la E desde la orilla: cada casilla cuesta madera."],
+	["¿Dónde está cada vecino?",
+		"En el minimapa son puntos ocres, y en el mapa (M) se ven enteros. De noche duermen en casa."],
+	["¿Llueve?",
+		"Cada día hay una posibilidad entre diez de que llueva, hasta el amanecer siguiente. El reloj lo dice. Por ahora la lluvia no cambia nada más."],
+]
+
 const KEY_TONE := Color(1.00, 0.87, 0.55)
+## How wide an answer is wrapped, and how tall the list of questions may grow
+## before it scrolls.
+const FAQ_WIDTH := 520.0
+const FAQ_TALL := 330.0
+## The tabs' pictures, PixelLab's like the menu's: a handprint on a stone for
+## the keys, a question mark cut in one for the questions.
+const TAB_ICONS := [preload("res://assets/ui/icon_menu_keys.png"),
+	preload("res://assets/ui/icon_menu_faq.png")]
 
 @onready var _table: GridContainer = $Center/Panel/Box/Table
 @onready var _back: Button = $Center/Panel/Box/Back
 
 var _was_focused: Control = null
+## The two tabs, the keys and the questions, and the list under the second.
+var _tabs: HBoxContainer
+var _faq: ScrollContainer
 
 
 func _ready() -> void:
@@ -41,6 +91,55 @@ func _ready() -> void:
 		var what := Label.new()
 		what.text = row[1]
 		_table.add_child(what)
+	_build_faq()
+	_show(false)
+
+
+## The tabs over the table and the questions under it, built here rather than
+## in the scene: they are a list of rows like the keys.
+func _build_faq() -> void:
+	var box := _table.get_parent()
+	_tabs = HBoxContainer.new()
+	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tabs.add_theme_constant_override("separation", 8)
+	for tab: Array in [["Teclas", false], ["Preguntas", true]]:
+		var button := Button.new()
+		button.text = tab[0]
+		button.icon = TAB_ICONS[int(tab[1])]
+		button.toggle_mode = true
+		button.pressed.connect(_show.bind(tab[1]))
+		_tabs.add_child(button)
+	box.add_child(_tabs)
+	box.move_child(_tabs, _table.get_index())
+	_faq = ScrollContainer.new()
+	_faq.custom_minimum_size = Vector2(FAQ_WIDTH + 16.0, FAQ_TALL)
+	_faq.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 3)
+	for row: Array in FAQ:
+		var question := Label.new()
+		question.text = row[0]
+		question.modulate = KEY_TONE
+		list.add_child(question)
+		var answer := Label.new()
+		answer.text = row[1]
+		answer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		answer.custom_minimum_size.x = FAQ_WIDTH
+		list.add_child(answer)
+		list.add_child(Control.new())
+	_faq.add_child(list)
+	box.add_child(_faq)
+	box.move_child(_faq, _table.get_index() + 1)
+
+
+## One tab or the other: the keys, or the questions.
+func _show(questions: bool) -> void:
+	_table.visible = not questions
+	_faq.visible = questions
+	_faq.scroll_vertical = 0
+	for i in _tabs.get_child_count():
+		var button: Button = _tabs.get_child(i)
+		button.set_pressed_no_signal(i == int(questions))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -56,6 +155,7 @@ func open() -> void:
 	# leaving the menu with nothing selected.
 	_was_focused = get_viewport().gui_get_focus_owner()
 	visible = true
+	_show(false)
 	_back.grab_focus()
 
 

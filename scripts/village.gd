@@ -42,6 +42,43 @@ const FETCH_NEAR := 24.0
 ## How far round the routine's place someone looks for something of their trade
 ## to work at, in cells.
 const WORK_LOOKS := 5
+## How long a load takes somebody working out of sight, in seconds: about what
+## a trip there, its blows and the walk home take in sight, so the stores fill
+## at much the same pace whether you watch or not.
+const TRIP := 55.0
+## Where somebody with the day's work done goes to idle by the water: the pond's
+## shore (`data/lugares.txt`), give or take a few cells.
+const POND := &"laguna"
+## How many cells apart two villagers stand to chat, and how far apart they may
+## be to think of it.
+const CHAT_APART := 2
+const CHAT_FROM := 14.0
+## What they say to each other, content and hungry: a line each, picked at random.
+const CHATTER := [
+	["¿Qué tal el día?", &"hello"],
+	["Lo mío ya está en el almacén.", &"store", &"full"],
+	["Esta noche, al fuego.", &"fire", &"plus", &"sleep"],
+	["Con casa se vive mejor.", &"house", &"full"],
+	["Mañana, más.", &"sleep", &"arrow", &"energy"],
+]
+const GRUMBLES := [
+	["Con hambre no se trabaja.", &"tired"],
+	["En los almacenes no queda nada.", &"store", &"tired"],
+	["¡Que traiga lo que falta!", &"store", &"arrow", &"house"],
+]
+
+## How near him somebody about says hello of their own accord, in pixels, and
+## how near two chatting have to be for him to count as having heard them.
+const HAIL := 80.0
+const OVERHEARS := 480.0
+## How near the hearth he has to be at dusk for whoever sits round it to tell a
+## tale, in cells.
+const TALE_NEAR := 9.0
+## How long between one line of a tale and the next, in seconds.
+const TALE_PAUSE := 1.2
+
+## Someone brought a load home: `main.gd` puts it in the stores.
+signal brought(who: int)
 
 ## Teacher (`Folk` number) -> how far their lesson has got (`Folk.COMING` to
 ## `HOUSED`). Only those whose lesson has begun; saved. Which tools he knows from
@@ -57,6 +94,35 @@ var due := {}
 var folk := {}
 ## Whoever is at home in the room he is in, for as long as he is.
 var host: Villager = null
+## How the village feels (`main.gd`'s `_feed_village`): content, unhappy after
+## a dawn that went short, angry after two in a row; the first dawn paid in full
+## makes it content again. Unhappy or angry they still work, only slower and
+## less (`LOADS`, `SLOW`), so a hungry village can still fill its own stores.
+var upset := CONTENT
+## Loads each villager has brought home today, `Folk.GATHERS` at most: emptied
+## at dawn by `main.gd`, saved.
+var gathered := {}
+## Seconds of working day somebody out of sight has put towards the next load.
+var _away := {}
+## The written chats and tales he has heard (node -> true), so the next one is
+## new; saved. `main.gd` keeps the chapters of people's stories here too.
+var heard := {}
+## Folk number -> the day and phase they last said hello in passing, so it is
+## once a phase however often he walks by.
+var _hailed := {}
+## The tale being told round the fire, `[who, page]` a line still to say, the
+## day it was told on, and how long until the next line.
+var _tale: Array = []
+var _tale_day := 0
+var _tale_wait := 0.0
+
+const CONTENT := 0
+const UNHAPPY := 1
+const ANGRY := 2
+## By mood: loads a day, and how much longer each blow, each breather at the
+## door and each trip out of sight takes.
+const LOADS := [Folk.GATHERS, 3, 2]
+const SLOW := [1.0, 1.5, 2.0]
 
 var entities: Node2D
 var player: Player
@@ -70,6 +136,11 @@ var kind_at: Callable
 var footprint: Callable
 ## The cell in front of his own door.
 var door := Vector2i.ZERO
+## The words: the pools of lines said in passing and the written chats and
+## tales (`Dialogue.kept`).
+var dialogue: Dialogue
+## Whether it is raining, for what people say in passing.
+var raining: Callable
 
 
 ## How far somebody's lesson has got, or -1 if it has not begun.
@@ -167,6 +238,141 @@ func _work_spot(place: Vector2i, who: int) -> Array:
 	return found[randi() % mini(found.size(), 4)]
 
 
+## Whether somebody's work for the day is over: their loads are home - fewer of
+## them in a hungry village.
+func done(who: int) -> bool:
+	return gathered.get(who, 0) >= LOADS[upset]
+
+
+## What is still to come home today of `keeps`: every settled villager who
+## carries it, the loads they have left.
+func coming(keeps: StringName) -> int:
+	var out := 0
+	for who: int in Folk.KINDS:
+		var trade: Dictionary = Folk.KINDS[who].get("works", {})
+		if works(who) and trade.get("carries") == keeps:
+			out += maxi(0, LOADS[upset] - gathered.get(who, 0))
+	return out
+
+
+## A load is home: one more of today's, and into the stores.
+func _bring(who: int) -> void:
+	if done(who):
+		return
+	gathered[who] = gathered.get(who, 0) + 1
+	brought.emit(who)
+
+
+## Somebody out of sight works all the same, at a load every `TRIP` of their
+## working day; somebody in sight brings their loads home where you see them -
+## unless they found nothing of their trade near and are only strolling, when
+## the loads come as if they were out of sight. Angry, everybody settled wears
+## the cloud; hungry at all, everybody goes slower.
+func _process(delta: float) -> void:
+	var phase: int = clock.moment()[1] if clock else 0
+	for who: int in Folk.KINDS:
+		if folk.has(who):
+			folk[who].cross = upset == ANGRY and works(who)
+			folk[who].slow = SLOW[upset]
+		if not works(who) or not Folk.KINDS[who].has("works") or done(who) \
+				or Routine.at(who, phase)["does"] != "trabajar" \
+				or folk.has(who) and folk[who].working():
+			continue
+		_away[who] = _away.get(who, 0.0) + delta
+		if _away[who] >= TRIP * SLOW[upset]:
+			_away[who] -= TRIP * SLOW[upset]
+			_bring(who)
+
+
+## A new day's work: nothing brought home yet.
+func new_day() -> void:
+	gathered = {}
+	_away = {}
+
+
+## What somebody does with the rest of their working day: a chat with someone
+## else who is free, a while by the pond, or a round of the village - its fire
+## and a couple of doorsteps.
+func _pastime(who: int) -> Dictionary:
+	var person: Villager = folk.get(who)
+	if person and randi() % 2 == 0:
+		var other := _company(who)
+		if other:
+			var here := Grid.world_to_cell(person.position)
+			var there := Grid.world_to_cell(other.position)
+			var mid := _free_near((here + there) / 2)
+			var beside := _free_near(mid + Vector2i(CHAT_APART, 0))
+			if beside == mid:
+				beside = _free_near(mid - Vector2i(CHAT_APART, 0))
+			var says := _exchange(who, other.who)
+			other.follow({"at": beside, "reach": 0, "does": "charla", "stops": [beside],
+				"with": person, "says": says}, true)
+			return {"at": mid, "reach": 0, "does": "charla", "stops": [mid], "with": other,
+				"says": says}
+	if randi() % 2 == 0:
+		var shore: Vector2i = Routine.named(POND)
+		return Routine.plan(_free_near(shore + Vector2i(randi_range(-2, 2), randi_range(0, 2))), 2)
+	var doors: Array = World.VILLAGE.values()
+	doors.shuffle()
+	var stops: Array[Vector2i] = [_free_near(Routine.named(&"hoguera"))]
+	for plot: Vector2i in doors.slice(0, 2):
+		stops.append(_free_near(plot + Folk.DOORSTEP))
+	return {"at": stops[0], "reach": 0, "does": "ronda", "stops": stops}
+
+
+## Somebody near, out on their own time and not already chatting, to chat with.
+func _company(who: int) -> Villager:
+	var person: Villager = folk[who]
+	for other: int in folk:
+		var them: Villager = folk[other]
+		if other != who and them.at_leisure() and not them.asleep() \
+				and them.chatted != person and person.chatted != them \
+				and them.position.distance_to(person.position) <= CHAT_FROM * Grid.TILE_SIZE.x:
+			return them
+	return null
+
+
+## What two say to each other, `[who, page]` a line: a chat written for the
+## two of them that he has not heard yet, in order, else any of theirs or of the
+## ones written for anybody. Empty - odd things said, `chatter` - when hungry,
+## or when there is nothing written.
+func _exchange(who: int, other: int) -> Array:
+	if upset != CONTENT or not dialogue:
+		return []
+	var theirs := dialogue.series(func(n: int) -> String: return Dialogue.pair_chat(who, other, n))
+	var node := ""
+	for written in theirs:
+		if not heard.has(written):
+			node = written
+			break
+	if node == "":
+		var any := theirs + dialogue.series(Dialogue.any_chat)
+		if any.is_empty():
+			return []
+		node = any.pick_random()
+	var speakers := {Folk.KINDS[who]["name"]: who, Folk.KINDS[other]["name"]: other,
+		Dialogue.FIRST: who, Dialogue.SECOND: other}
+	var says := []
+	for line: Array in dialogue.kept(node):
+		if speakers.has(line[0]):
+			says.append([speakers[line[0]], line[1]])
+	# Heard if he is about to hear it: one chatted out of his earshot is still new.
+	if not says.is_empty() and folk[who].position.distance_to(player.position) <= OVERHEARS:
+		heard[node] = true
+	return says
+
+
+## A thing to say in a chat: their own trade's work done, or a grumble.
+static func chatter(who: int, hungry: bool) -> Array:
+	if hungry:
+		return GRUMBLES.pick_random()
+	var line: Array = CHATTER.pick_random()
+	var trade: Dictionary = Folk.KINDS[who].get("works", {})
+	if line == CHATTER[1] and trade.has("carries"):
+		return [line[0], Folk.GATHERS, Handover.ICONS[trade["carries"]], &"arrow", &"store"]
+	return line
+
+
 ## Whether `cell` is something of `who`'s trade to work at: water for a fisher,
 ## one of their `props` for the rest - still, since a rock you picked clean is
 ## gone from under the blows of someone who set out for it.
@@ -186,6 +392,8 @@ func tend(busy: bool) -> void:
 	for person: Villager in folk.values():
 		if person.met and person.position.distance_to(player.position) > FORGET:
 			person.met = false
+	_hail()
+	_tell_tale(get_process_delta_time())
 	var here := Grid.world_to_cell(player.position)
 	if busy or Vector2(here - door).length() > FETCH_NEAR:
 		return
@@ -230,6 +438,75 @@ func send_for(who: int, after := 0) -> void:
 	due[who] = Time.get_ticks_msec() + after
 
 
+## Somebody settled he walks past says hello of their own accord, once a phase:
+## a line of their `Saludo` - or of their `Lluvia`, in the rain - said in
+## passing, which he need not stop for. After it they have met, so talking to
+## them does not wave again.
+func _hail() -> void:
+	if upset == ANGRY or not dialogue:
+		return
+	var now: Array = clock.moment().slice(0, 2)
+	for who: int in folk:
+		var person: Villager = folk[who]
+		if person.met or not works(who) or person.asleep() or person.chatting() \
+				or person.voice().busy() or _hailed.get(who) == now \
+				or person.position.distance_to(player.position) > HAIL:
+			continue
+		var line := dialogue.pick(Dialogue.node_of(who, &"hails"))
+		if raining.is_valid() and raining.call() and randi() % 2 == 0:
+			var wet := dialogue.pick(Dialogue.node_of(who, &"rain"))
+			line = wet if not wet.is_empty() else line
+		if line.is_empty():
+			continue
+		_hailed[who] = now
+		person.met = true
+		person.remark(line)
+		return
+
+
+## Round the fire at dusk, with him near enough to listen, those sitting there
+## tell a tale, once a day: the first he has not heard whose tellers are all
+## there, else any of those. A line at a time, each by its teller, and over if
+## one of them gets up.
+func _tell_tale(delta: float) -> void:
+	var day: int = clock.moment()[0]
+	if _tale.is_empty():
+		if _tale_day == day or not dialogue or upset == ANGRY \
+				or Vector2(Grid.world_to_cell(player.position) - World.HEARTH).length() > TALE_NEAR:
+			return
+		var sitting := {}
+		for who: int in folk:
+			if folk[who].round_the_fire():
+				sitting[Folk.KINDS[who]["name"]] = who
+		if sitting.size() < 2:
+			return
+		var can := dialogue.series(Dialogue.tale).filter(func(node: String) -> bool:
+			return not dialogue.kept(node).is_empty() and dialogue.kept(node).all(
+				func(line: Array) -> bool: return sitting.has(line[0])))
+		if can.is_empty():
+			return
+		var fresh := can.filter(func(node: String) -> bool: return not heard.has(node))
+		var node: String = fresh[0] if not fresh.is_empty() else can.pick_random()
+		heard[node] = true
+		_tale_day = day
+		_tale = dialogue.kept(node).map(func(line: Array) -> Array:
+			return [sitting[line[0]], line[1]])
+		_tale_wait = 0.0
+		return
+	_tale_wait -= delta
+	var teller: Villager = folk.get(_tale[0][0])
+	if not teller or not teller.round_the_fire():
+		_tale = []
+		return
+	for person: Villager in folk.values():
+		if person.voice().busy() and person.voice().aside:
+			_tale_wait = TALE_PAUSE
+	if _tale_wait > 0.0:
+		return
+	teller.remark(_tale.pop_front()[1])
+	_tale_wait = TALE_PAUSE
+
+
 ## Whoever was waiting for this teacher's lesson to be given sets off now.
 func next_after(who: int) -> void:
 	for next: int in Folk.KINDS:
@@ -241,7 +518,7 @@ func next_after(who: int) -> void:
 ## the host of the room he is in - which is when he stands and listens.
 func speaking() -> bool:
 	for person: Villager in folk.values():
-		if person.voice().busy():
+		if person.voice().busy() and not person.voice().aside:
 			return true
 	return host != null and host.voice().busy()
 
@@ -257,6 +534,23 @@ func whereabouts() -> Dictionary:
 			out[who] = Grid.world_to_cell(folk[who].position)
 		elif about(who):
 			out[who] = _spot_of(who, phase)["at"]
+	return out
+
+
+## Where everybody awake is, for the corner map, which moves with them: in the
+## world, to the pixel, for whoever is streamed in, and their routine's place
+## for everybody else - nobody who is in bed, there or out of sight.
+func about_now() -> Dictionary:
+	var out := {}
+	var phase: int = clock.moment()[1]
+	for who: int in Folk.KINDS:
+		if folk.has(who):
+			if not folk[who].asleep():
+				out[who] = folk[who].position
+		elif about(who):
+			var plan := _spot_of(who, phase)
+			if plan["does"] != "dormir":
+				out[who] = Grid.cell_to_world(plan["at"])
 	return out
 
 
@@ -321,6 +615,9 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 		# one who has none.
 		person.drop_at = Grid.cell_to_world(row["site"]) + House.PLAN.get_center() \
 			if row.has("site") else Grid.cell_to_world(World.HEARTH)
+		person.bring = _bring.bind(who)
+		person.done = done.bind(who)
+		person.pastime = _pastime.bind(who)
 	person.position = at
 	person.can_stand = can_stand
 	person.listener = player

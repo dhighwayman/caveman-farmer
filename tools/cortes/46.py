@@ -41,6 +41,10 @@ CUTS = {
 '''),
         lines("	_route.clear()\n"),
     ],
+    "scripts/bench.gd": [lines('Cursor.point(&"")')],
+    "scripts/craft_menu.gd": [lines('Cursor.point(&"")')],
+    "scripts/map_screen.gd": [lines('Cursor.point(&"")')],
+    "scripts/quit_dialog.gd": [lines('Cursor.point(&"")')],
     "scripts/cursor.gd": [
         drop("const MOUSE", "const MOUSE_INK", "func point", "func _blown_up", "func _with_mouse"),
         regex(r'\n## What it is now:.*?static var _made := \{\}\n', "", count=1),

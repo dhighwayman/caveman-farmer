@@ -28,3 +28,64 @@ title: Brak_Monton
 ---
 Brak: Y en esas vasijas puedes guardar tu cosecha. Déjala {tecla("gather")}: la guardada también me sirve para cocinar.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Brak_Saludo
+---
+Brak: ¡Hola! Tienes cara de hambre. Ven luego a la cantina. #signos:hello,full
+Brak: ¡Buenas! Hoy huele a tomillo por todo el claro.
+Brak: ¡Eh, tú! ¿Qué has cosechado hoy? Cuéntamelo todo.
+Brak: Saludos. Mi cucharón y yo te deseamos un buen día.
+===
+
+title: Brak_Charla
+---
+Brak: Un guiso es como un pueblo: cada cosa por separado no es gran cosa, pero juntas...
+Brak: En mi valle comíamos sopa de pescado todos los días. Todos. Por eso me fui.
+Brak: Ameka me trae los peces más gordos. Dice que es casualidad. Yo creo que me quiere.
+Brak: La cebada tostada sabe a avellana. Pruébala un día.
+Brak: Nunca te fíes de un cocinero delgado. Yo no lo estoy, así que puedes fiarte.
+===
+
+title: Brak_Lluvia
+---
+Brak: ¡Día de lluvia, día de guiso! El cuerpo pide algo caliente. #signos:full
+Brak: Con este tiempo la leña de la cantina tira peor. Tendré que soplar más.
+===
+
+title: Brak_Fuego
+---
+Brak: Fuego, gente alrededor y algo al calor. No necesito más para ser feliz.
+Brak: ¿Ves cómo se ríen? Eso no lo da la carne. Lo da comer juntos.
+===
+
+title: Brak_Hambre
+---
+Brak: ¡Un cocinero en un pueblo con hambre! Esto no puede ser. Llena los almacenes, por favor.
+Brak: Con las vasijas vacías no hay magia que valga.
+===
+
+title: Brak_Recuerdo1
+---
+Brak: Mi clan vivía junto a un lago, tres valles más allá. Gente buena, pero solo sabían hacer sopa de pescado.
+Yo: ¿Y por eso te fuiste?
+Brak: Me fui porque quería probar todo lo que crece. El trigo, las lentejas, la miel...
+Brak: Mi madre me dio su cucharón y me dijo: vuelve cuando sepas cocinar algo que no sea pescado. #signos:full
+===
+
+title: Brak_Recuerdo2
+---
+Brak: He cocinado en muchos sitios. Para cazadores, para pastores, para gente que no me dio ni las gracias.
+Brak: Pero nunca me había quedado en ninguno. Siempre faltaba algo.
+Yo: ¿Y aquí qué tiene?
+Brak: Aquí comen juntos, alrededor del fuego. Y alguien siembra lo que yo cocino. Eso no lo había visto nunca.
+===
+
+title: Brak_Recuerdo3
+---
+Brak: Un día volveré a mi valle a ver a mi madre. Le llevaré algo de tu cosecha.
+Brak: Y cuando me pregunte dónde aprendí a cocinar, le diré: en un claro donde la gente se cuida.
+Yo: Dile que vuelva contigo. Aquí cabe más gente.
+Brak: ¿Lo dices en serio? Entonces tú y yo somos amigos de verdad. Te guardo siempre el mejor plato. #signos:hello,full
+===

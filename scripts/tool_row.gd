@@ -47,8 +47,9 @@ func show_tools(tools: Dictionary, held: int, masters := {}) -> void:
 
 
 ## The seed row's one slot: which crop, how many grains of it, and whether it is
-## in your hands.
-func show_seed(kind: int, grains: int, held: bool) -> void:
+## in your hands - or, with a `picture`, a dish or a work and how many.
+func show_seed(kind: int, grains: int, held: bool, picture: Texture2D = null) -> void:
 	var slot: ToolSlot = _slots.values()[0]
 	slot.kind = kind
+	slot.picture = picture
 	slot.show_tool(grains, held)

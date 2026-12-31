@@ -35,6 +35,10 @@ var props := {}
 ## is a thing of the afternoon.
 var critters := {}
 var fled := {}
+## Cell -> the flock of birds on it (`Bird`), and when each flock last flew off,
+## the same way: a flock is on the ground, or a bird up a tree, never both.
+var birds := {}
+var flown := {}
 ## Cell -> the disc of a solid prop, so felling it takes away just that one.
 var trunks := {}
 
@@ -58,8 +62,8 @@ var fires: Callable
 var moved: Callable
 ## Called with each prop brought in and its cell, to listen to it.
 var wire: Callable
-## Whether oak grows yet: not until Urko's carpentry is up. Oak shares the bag
-## with wood (`Bag.SHARES`), and a bag full of oak that nothing wants yet left a
+## Whether oak grows yet: not until Urko's carpentry is up. Oak takes places
+## in the bag like the wood, and a bag full of oak that nothing wants yet left a
 ## new player with no room for the wood the first buildings ask for. Until
 ## then an oak is drawn, felled and gathered as the broadleaf it would be.
 var oaks: Callable
@@ -77,6 +81,10 @@ func stream(live: Rect2i) -> void:
 		if not live.has_point(home):
 			critters[home].queue_free()
 			critters.erase(home)
+	for home: Vector2i in birds.keys():
+		if not live.has_point(home):
+			birds[home].queue_free()
+			birds.erase(home)
 	for old in walls.get_children():
 		walls.remove_child(old)
 		old.free()
@@ -84,6 +92,7 @@ func stream(live: Rect2i) -> void:
 
 	var spots := []
 	var homes := []
+	var nests := []
 	var now := clock.now()
 	for y in range(live.position.y, live.end.y):
 		var open := false
@@ -112,6 +121,10 @@ func stream(live: Rect2i) -> void:
 						and now - fled.get(cell, -Critter.HIDES) >= Critter.HIDES \
 						and untouched.call(cell):
 					homes.append([cell, animal])
+			if not birds.has(cell):
+				var bird := World.bird_at(cell)
+				if bird != Bird.NONE and now - flown.get(cell, -Bird.AWAY) >= Bird.AWAY:
+					nests.append([cell, bird])
 			if not decked.call(cell) and World.has_shoal(cell, moved.call()):
 				spots.append(Grid.cell_to_world(cell))
 
@@ -119,6 +132,8 @@ func stream(live: Rect2i) -> void:
 	# square than its home.
 	for home: Array in homes:
 		_add_critter(home[0], home[1])
+	for nest: Array in nests:
+		_add_birds(nest[0], nest[1])
 	for cell: Vector2i in props:
 		_add_trunk(cell)
 	# Fires too, lit or cold: a ring of stones is something you walk round.
@@ -209,6 +224,30 @@ func relook() -> void:
 		var look := _look(cell, prop.kind)
 		if look != prop.look:
 			prop.relook(look)
+
+
+## A flock on the ground, a little off the middle of its cell, or a bird up the
+## tree on it - if the tree is still standing, and the ground untouched.
+func _add_birds(home: Vector2i, kind: int) -> void:
+	var flock := Bird.new()
+	flock.kind = kind
+	flock.home = home
+	flock.watch = player
+	if World.prop_at(home) == Harvestable.TREE:
+		var tree: Harvestable = props.get(home)
+		if not tree or tree.kind != Harvestable.TREE:
+			return
+		flock.perched = true
+		flock.position = tree.position
+	elif untouched.call(home):
+		flock.position = Grid.cell_to_world(home) + (World.prop_offset(home) * 0.5).round()
+	else:
+		return
+	flock.fled.connect(func() -> void:
+		flown[home] = clock.now()
+		birds.erase(home))
+	entities.add_child(flock)
+	birds[home] = flock
 
 
 ## An animal at home, a little off the middle of its cell, and its tree if it

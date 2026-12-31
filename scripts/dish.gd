@@ -9,7 +9,11 @@ extends RefCounted
 ##
 ## Eating is the one way to get energy back that is not sleeping, so a dish is
 ## priced in days of growing: the stew wants two crops, one of them the slowest,
-## and gives the most.
+## and gives the most. And it gives back a part of a day, not a day: a plain
+## dish an eighth of `main.gd`'s `MAX_ENERGY`, the stew a third. A furrow costs
+## about 5 to till, sow and reap and its crop cooks into some 35, which is worth
+## the days it took to grow - more, and a morning in the field would be a week's
+## work for free, and sleeping would stop mattering.
 
 const GACHAS := 0
 const TORTA := 1
@@ -17,11 +21,11 @@ const PURE := 2
 const GUISO := 3
 
 const KINDS := {
-	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 40},
-	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 40},
-	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 50},
+	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 25},
+	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 25},
+	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 35},
 	GUISO: {"name": "Guiso de lentejas", "costs": {Crop.LENTEJA: 2, Crop.GUISANTE: 1},
-		"energy": 90},
+		"energy": 70},
 }
 
 ## The pictures of what you harvest (not the seed: `Crop.draw_seeds` is that),

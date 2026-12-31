@@ -29,3 +29,66 @@ title: Dako_Monton
 ---
 Dako: Y ahí cuelga la carne, al humo. Deja la tuya {tecla("gather")}: la guardada la puedes gastar en cualquier sitio.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Dako_Saludo
+---
+Dako: Te he oído llegar desde lejos. Pisa más suave. #signos:hello
+Dako: Buenas. Hay rastro de conejo junto al camino.
+Dako: Eh. No te muevas... nada, era el viento. Hola.
+Dako: Hola. Hoy el bosque está tranquilo. Demasiado tranquilo.
+===
+
+title: Dako_Charla
+---
+Dako: Un buen cazador pasa más tiempo mirando que tirando.
+Dako: Las ardillas se ríen de mí. Lo sé. Las oigo.
+Dako: El conejo no huye porque sea cobarde. Huye porque es listo. Aprende de él.
+Dako: Dormir bajo techo es raro. Oigo demasiado poco. Pero me acostumbro. #signos:house,sleep
+Dako: Nunca caces más de lo que el pueblo puede comer. El bosque lo recuerda.
+===
+
+title: Dako_Lluvia
+---
+Dako: Con lluvia se borran los rastros. Hoy no se caza bien.
+Dako: La lluvia tapa el olor. Hoy los animales no te oirán llegar. #signos:spear
+===
+
+title: Dako_Fuego
+---
+Dako: Al fuego es el único sitio donde duermo con los dos ojos cerrados.
+Dako: Hace años que no me sentaba con nadie a mirar las llamas. Se me había olvidado cómo era.
+===
+
+title: Dako_Hambre
+---
+Dako: Un cazador con hambre caza mal: se le nota la prisa. Hay que llenar los almacenes.
+Dako: Sin carne en el ahumadero no hay quien piense en otra cosa.
+===
+
+title: Dako_Recuerdo1
+---
+Dako: ¿Ves esta cicatriz en el hombro? Me la hizo el oso, la noche que bajó al claro.
+Yo: ¿Te enfrentaste a él?
+Dako: Me puse entre él y los demás mientras huían. Era joven y bastante tonto.
+Dako: Aguanté lo justo para que salieran todos. Luego eché a correr yo también. #signos:spear
+===
+
+title: Dako_Recuerdo2
+---
+Dako: Desde entonces sigo su rastro. No por venganza, aunque al principio sí.
+Dako: Siguiéndolo aprendí a leer el bosque: dónde come, dónde duerme, cuándo tiene miedo.
+Yo: ¿Un oso tiene miedo?
+Dako: Todo lo que vive tiene miedo de algo. Hasta los osos. Hasta yo.
+Dako: Saberlo me hizo mejor cazador. Y creo que mejor persona.
+===
+
+title: Dako_Recuerdo3
+---
+Dako: Muchos años cazando solo. Me había acostumbrado a no hablar con nadie.
+Dako: Y ahora vengo al claro y hay alguien que me pregunta qué tal el día. Tú.
+Yo: Pues qué tal el día, Dako.
+Dako: Bien. Mejor que bien. Gracias por preguntar.
+Dako: Si algún día te pierdes en el bosque, silba dos veces. Iré a buscarte. Es lo que se hace por un amigo. #signos:hello,spear
+===

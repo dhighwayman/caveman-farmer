@@ -134,6 +134,8 @@ const WALLED := 6
 ## Where the smoke comes out, from the top left of the picture: the middle of
 ## the ridge, read off the sheet by eye.
 const CHIMNEY := Vector2(104.0, 5.0)
+## The cantina's: the top of its stone stack.
+const CANTINA_CHIMNEY := Vector2(92.0, 2.0)
 ## How many puffs are in the air at once, how long each one lasts, how high it
 ## gets and how far the wind takes it.
 const PUFFS := 4
@@ -203,9 +205,11 @@ const SMOKEHOUSE_STAGES := [
 		"acts": Player.PICK, "chips": Puff.LEAVES},
 ]
 
-## The cantina: the cook's kitchen and the pots for what you grow. Drawn, for
-## now, as the house is - a hut with a chimney is what a kitchen looks like -
-## and built of the same three things in three stages.
+## The cantina: the cook's kitchen and the pots for what you grow. It stands on
+## the house's floor and has the house's walls and door - PixelLab drew it as a
+## state of the finished house - but they are of stone, and a stone chimney
+## goes up through its thatch: a picture a stage (`cantina.png`), the floor
+## being the house's own.
 const CANTINA_STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 4}, "energy": 10,
 		"acts": Player.PLANT, "chips": Puff.STONE},
@@ -291,10 +295,11 @@ const KINDS := {
 		"sheet": preload("res://assets/smokehouse.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"meat"]},
-	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES, "sheet": SHEET,
-		"pictures": PICTURES, "blows": BLOWS, "base": BASE, "walled": WALLED,
-		"solid_after": WALLS, "walls": WALLED_IN, "door": DOOR, "inside": INSIDE,
-		"chimney": CHIMNEY, "stores": [Bag.HARVEST]},
+	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES,
+		"sheet": preload("res://assets/cantina.png"), "pictures": 4, "blows": 1,
+		"base": 174.0, "walled": 2, "solid_after": WALLS, "walls": WALLED_IN,
+		"door": DOOR, "inside": INSIDE, "chimney": CANTINA_CHIMNEY,
+		"stores": [Bag.HARVEST]},
 	INVENTOR: {"name": "taller", "stages": INVENTOR_STAGES,
 		"sheet": preload("res://assets/inventor.png"), "pictures": 4, "blows": 1,
 		"base": 176.0, "walled": 2, "solid_after": 0, "walls": WALLED_IN,

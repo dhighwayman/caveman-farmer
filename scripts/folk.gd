@@ -95,27 +95,48 @@ extends RefCounted
 ## each blow (a `Puff` row), `carries` the material they take home (hugged on
 ## the way, `laden_of`, and its HUD icon flying in at the door), and `rod` and
 ## `spear` what they are seen to work with.
-## Nothing they make is yours: it is a village going about its life.
+## What they bring home goes into the stores a load at a time, `GATHERS`
+## loads a day (`Village.gathered`), out of sight as well as in it; after that
+## the working part of the day is their own (`Village._pastime`); hungry, they
+## bring fewer and slower (`Village.LOADS`, `SLOW`): a village going about its
+## life, and what keeps it fed. They say so when they thank you (`main.gd`'s
+## `_housed`).
+##
+## `upkeep` is what the village eats once they are housed, and they say so
+## (`says`) when they thank you: `takes` of a store a day, `per` house standing
+## (`PER_HOUSE`) or person living in the village (`PER_HEAD`). It is paid at
+## dawn out of the stores alone, never the bag; a dawn with anything short
+## leaves the village unhappy, a second one angry (`main.gd`'s `_feed_village`,
+## warned of the evening before by `_warn_short`), and angry nobody sends you
+## on errands or helps you build until a dawn is paid in full.
 const KINDS := {
 	FISHER: {"name": "Ameka", "errand": Errand.SHELL, "home": World.VILLAGE[&"pesquero"] + DOORSTEP,
 		"focus": &"pesca", "roam": 4, "teaches": Toolkit.ROD,
 		"builds": House.FISHERY, "site": World.VILLAGE[&"pesquero"], "after": MASON,
-		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true}},
+		"works": {"water": true, "chips": Puff.SPLASH, "carries": &"fish", "rod": true},
+		"upkeep": {"takes": &"fish", "per": PER_HEAD,
+			"says": "Cada uno en el pueblo se come un pescado al día. Que no falten en el almacén del pesquero, o nos enfadaremos."}},
 	FARMER: {"name": "Bruk", "errand": Errand.FLAX, "home": World.VILLAGE[&"granero"] + DOORSTEP,
 		"focus": &"campo", "roam": 5, "teaches": Toolkit.HOE, "sacks": true,
 		"builds": House.GRANARY, "site": World.VILLAGE[&"granero"], "after": FISHER,
 		"works": {"props": [Harvestable.BUSH, Harvestable.PICKED_BUSH],
-			"chips": Puff.LEAVES, "carries": &"herb"}},
+			"chips": Puff.LEAVES, "carries": &"herb"},
+		"upkeep": {"takes": Bag.HARVEST, "per": PER_HEAD,
+			"says": "Y cada uno se come algo del campo al día: guarda la cosecha en la cantina, o el grano en el granero."}},
 	ELDER: {"name": "Urko", "errand": Errand.YEW, "home": World.VILLAGE[&"carpintería"] + DOORSTEP,
 		"focus": &"herramientas", "roam": 3,
 		"teaches": Toolkit.AXE, "builds": House.WORKSHOP,
 		"site": World.VILLAGE[&"carpintería"], "comes": &"casa",
-		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"}},
+		"works": {"props": [Harvestable.TREE], "chips": Puff.WOOD, "carries": &"wood"},
+		"upkeep": {"takes": &"wood", "per": PER_HOUSE,
+			"says": "Una casa se cae si no se remienda: una de madera al día por cada casa. Tenla siempre en el almacén de la carpintería."}},
 	MASON: {"name": "Tarsa", "errand": Errand.OBSIDIAN, "home": World.VILLAGE[&"cantería"] + DOORSTEP,
 		"focus": &"piedra", "roam": 3,
 		"teaches": Toolkit.PICK, "builds": House.STONEYARD,
 		"site": World.VILLAGE[&"cantería"], "after": ELDER,
-		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"}},
+		"works": {"props": [Harvestable.ORE], "chips": Puff.STONE, "carries": &"stone"},
+		"upkeep": {"takes": &"stone", "per": PER_HOUSE,
+			"says": "Y los muros piden piedra: una al día por cada casa. Que no falte en el almacén de la cantería."}},
 	FIREKEEPER: {"name": "Ruma", "errand": Errand.RESIN, "home": World.VILLAGE[&"taller"] + DOORSTEP,
 		"focus": &"fuego", "roam": 3, "teaches": Toolkit.FIRE, "after": FARMER,
 		"builds": House.INVENTOR, "site": World.VILLAGE[&"taller"], "invents": true,
@@ -125,12 +146,21 @@ const KINDS := {
 		"focus": &"caza", "roam": 4, "teaches": Toolkit.SPEAR,
 		"builds": House.SMOKEHOUSE, "site": World.VILLAGE[&"ahumadero"],
 		"after": FIREKEEPER,
-		"works": {"chips": Puff.NONE, "carries": &"meat", "spear": true}},
+		"works": {"chips": Puff.NONE, "carries": &"meat", "spear": true},
+		"upkeep": {"takes": &"meat", "per": PER_HEAD,
+			"says": "Cada uno en el pueblo se come una pieza de carne al día. Que no falte en el ahumadero."}},
 	COOK: {"name": "Brak", "errand": Errand.HONEY, "home": World.VILLAGE[&"cantina"] + DOORSTEP,
 		"focus": &"cocina", "roam": 2,
 		"cooks": true, "comes": &"cosecha",
 		"builds": House.CANTINA, "site": World.VILLAGE[&"cantina"]},
 }
+
+## How many loads of their trade a settled villager brings home a day.
+const GATHERS := 5
+## What an `upkeep` is counted by: the buildings standing finished, yours too,
+## or the people living in the village, you not among them.
+const PER_HOUSE := 0
+const PER_HEAD := 1
 
 ## Where somebody who builds lives before their building is up: on the doorstep
 ## of its plot, three cells in front of its middle.

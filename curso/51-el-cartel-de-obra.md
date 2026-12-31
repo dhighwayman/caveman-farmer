@@ -521,10 +521,9 @@ const HINTS := {
 
 
 ## Says a line out loud, over his head, and lights its key if it has one. No
-## beat: he is talking, not stopping to think.
+## beat, and no chime: he is talking, not stopping to think, and a chime at
+## every line said was more nag than notice.
 func _say(row: Dictionary) -> void:
-	if _sound:
-		_sound.play(&"pensar")
 	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
 	_voice.lets_through = row.get("key", &"")
 	if row.has("key") and _spot.is_valid():

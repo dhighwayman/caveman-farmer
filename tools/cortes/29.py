@@ -42,8 +42,10 @@ CUTS = {
 	_spot = spot''', '''func use_voice(voice: Speech) -> void:
 	_voice = voice'''),
         cut('''## Says a line out loud, over his head, and lights its key if it has one. No
-## beat: he is talking, not stopping to think.''', '''## Says a line out loud, over his head. No beat: he is talking, not stopping
-## to think.'''),
+## beat, and no chime: he is talking, not stopping to think, and a chime at
+## every line said was more nag than notice.''', '''## Says a line out loud, over his head. No beat, and no chime: he is talking,
+## not stopping to think, and a chime at every line said was more nag than
+## notice.'''),
         cut('''
 	if row.has("key") and _spot.is_valid():
 		_spot.call(row["key"], row.get("word", ""))'''),

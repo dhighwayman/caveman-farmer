@@ -60,12 +60,14 @@ const HINTS := {
 	&"dormir_casa": {"says": "Durmiendo {gather} junto al fuego, bajo mi techo, recupero todas las fuerzas.",
 		"draws": [&"house", &"plus", &"sleep", &"arrow", &"full"], "key": &"gather",
 		"word": "Dormir"},
-	&"comer": {"says": "Cuando me falten fuerzas, me lo como desde el inventario {craft}.",
+	&"comer": {"says": "Cuando me falten fuerzas, lo cojo del inventario {craft} y me lo como {gather}.",
 		"draws": [preload("res://assets/ui/icon_dish_3.png"), &"arrow", &"energy"],
 		"key": &"craft"},
 	&"obras": {"says": "Lo que me hace Ruma lo llevo en el inventario {craft}: lo cojo y lo pongo {gather} donde quiera. Con el hacha lo desmonto.",
 		"draws": [&"bag", &"arrow", &"plot"],
 		"key": &"craft"},
+	&"valla": {"says": "La valla la giro con {rotate} o con la rueda del ratón, y la pongo {gather} donde la veo.",
+		"draws": [&"wood", &"arrow", &"plot"], "key": &"gather", "word": "Poner valla"},
 }
 
 ## How long a thought stays up: a little to notice it, and a second a picture to
@@ -249,10 +251,9 @@ func _speak() -> void:
 
 
 ## Says a line out loud, over his head, and lights its key if it has one. No
-## beat: he is talking, not stopping to think.
+## beat, and no chime: he is talking, not stopping to think, and a chime at
+## every line said was more nag than notice.
 func _say(row: Dictionary) -> void:
-	if _sound:
-		_sound.play(&"pensar")
 	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
 	_voice.lets_through = row.get("key", &"")
 	if row.has("key") and _spot.is_valid():

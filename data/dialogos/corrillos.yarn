@@ -1,0 +1,237 @@
+// Lo que se dicen los vecinos entre ellos (lección 70).
+//
+// Corrillo_<A>_<B>_<n>: lo que charlan esos dos cuando tienen el día hecho,
+// con los dos nombres en orden alfabético; se dicen en orden, el primero que
+// no hayas oído. Corrillo_<n>: para cualquier pareja; A es quien empieza y B
+// quien contesta, así que no digas de quién se trata.
+// Fuego_<n>: un cuento al atardecer, en el corro de la hoguera, si estás
+// cerca y están sentados todos los que hablan en él.
+
+title: Corrillo_Tarsa_Urko_1
+---
+Tarsa: Urko, ¿sigues hablándole al fuego?
+Urko: Solo cuando no hay nadie más listo con quien hablar.
+Tarsa: Entonces le hablarás mucho.
+Urko: Cada día menos. Ahora estás tú. #signos:fire
+===
+
+title: Corrillo_Tarsa_Urko_2
+---
+Urko: Las piedras del hogar aguantaron doce inviernos sin una grieta.
+Tarsa: Claro. Las tallé yo.
+Urko: Y yo las cuidé.
+Tarsa: Entonces el mérito es de las dos cosas. Como siempre contigo, viejo.
+===
+
+title: Corrillo_Ameka_Urko_1
+---
+Ameka: Urko, ¿te acuerdas de mi abuela?
+Urko: Cómo olvidarla. Me tiró una trucha a la cabeza por pisarle las rejillas.
+Ameka: ¡Eso hacía conmigo también!
+Urko: Era su forma de querer. Puntería no le faltaba. #signos:rod
+===
+
+title: Corrillo_Ameka_Tarsa_1
+---
+Ameka: Tarsa, ¿me tallarías un anzuelo de piedra?
+Tarsa: Un anzuelo de piedra pesaría como un puño. Los peces se reirían de ti.
+Ameka: Los peces ya se ríen de mí.
+Tarsa: Bueno, ven luego a la cantería y probamos con hueso.
+===
+
+title: Corrillo_Ameka_Bruk_1
+---
+Bruk: Ameka, ¿las tripas de pescado sirven para la tierra?
+Ameka: Mi abuela las enterraba junto a las plantas. Decía que crecían más.
+Bruk: Pues guárdamelas.
+Ameka: Eres el primero que me pide tripas. Me caes bien, Bruk. #signos:plot
+===
+
+title: Corrillo_Bruk_Urko_1
+---
+Urko: Bruk, tu padre estaría orgulloso de esos campos.
+Bruk: Mi padre habría sembrado hace años.
+Urko: Tu padre también tardaba en decidirse. Lo heredaste de él.
+Bruk: ... Eso no me lo había dicho nadie.
+===
+
+title: Corrillo_Ruma_Urko_1
+---
+Ruma: Urko. Tengo que decirte algo desde hace doce años.
+Urko: Pues dilo, que a mi edad no puedo esperar otros doce.
+Ruma: Gracias. Por el fuego. Por quedarte cuando yo me fui.
+Urko: Ya era hora, muchacho. Me debes doce inviernos de leña.
+Ruma: ¿Te estás riendo?
+Urko: Hacía años que no lo hacía. No te acostumbres. #signos:fire
+===
+
+title: Corrillo_Ruma_Urko_2
+---
+Urko: Ruma, ¿qué es eso que llevas?
+Ruma: Una piedra redonda. Rueda.
+Urko: ¿Y para qué sirve?
+Ruma: Aún no lo sé. Pero algún día servirá para algo grande.
+Urko: Eso mismo decía yo de ti.
+===
+
+title: Corrillo_Bruk_Ruma_1
+---
+Ruma: Bruk, si hago un palo con muchos dientes, ¿podrías arar más deprisa?
+Bruk: Podría arañar la tierra más deprisa. Arar es otra cosa.
+Ruma: Entonces lo llamo arañador.
+Bruk: Llámalo como quieras, pero no me lo dejes en el campo. #signos:hoe
+===
+
+title: Corrillo_Dako_Ruma_1
+---
+Dako: Ruma, aquella noche te vi correr.
+Ruma: Lo sé. Todos me vieron.
+Dako: No lo digo para reprochártelo. Yo también corrí. Con un zarpazo en el hombro, pero corrí.
+Ruma: Entonces somos dos que corrieron.
+Dako: Y dos que han vuelto. Eso es lo que cuenta.
+===
+
+title: Corrillo_Dako_Tarsa_1
+---
+Tarsa: Dako, ¿has visto huesos grandes en el bosque?
+Dako: Algunos. ¿Buscas algo en concreto?
+Tarsa: Un mamut. Por piezas.
+Dako: Eso sí que es un rastro difícil. Si veo alguno, te aviso. #signos:stone
+===
+
+title: Corrillo_Dako_Urko_1
+---
+Urko: Dako, ¿duermes ya de un tirón?
+Dako: Casi. Me despierto dos veces y miro el fuego.
+Urko: Yo me despertaba cinco.
+Dako: Entonces voy mejor que tú, viejo. #signos:sleep
+===
+
+title: Corrillo_Brak_Bruk_1
+---
+Brak: Bruk, ¿cuándo vienen las lentejas?
+Bruk: Cuando la tierra quiera.
+Brak: ¿Y no le puedes meter prisa a la tierra?
+Bruk: Nadie le mete prisa a la tierra. Ni siquiera un cocinero con hambre. #signos:plot
+===
+
+title: Corrillo_Ameka_Brak_1
+---
+Brak: Ameka, esta trucha es la mejor que he cocinado nunca.
+Ameka: La saqué de la poza de las piedras blancas.
+Brak: Pues tráeme diez más de esa poza.
+Ameka: Las truchas no salen por encargo, Brak. #signos:rod
+===
+
+title: Corrillo_Brak_Urko_1
+---
+Urko: Brak, en mi tiempo el clan no tenía cocinero. Cada uno se asaba lo suyo.
+Brak: ¿Y qué tal salía?
+Urko: Quemado por fuera y crudo por dentro.
+Brak: Entonces menos mal que llegué. #signos:full
+===
+
+title: Corrillo_1
+---
+A: ¿Qué tal el día?
+B: Largo, pero bueno. Hay más gente en el claro cada luna.
+A: Da gusto ver humo en tantas casas. #signos:house
+===
+
+title: Corrillo_2
+---
+A: ¿Has visto al nuevo trabajar? No para.
+B: Alguien tenía que despertar este sitio.
+A: Pues que no se canse, que aún falta mucho. #signos:energy
+===
+
+title: Corrillo_3
+---
+A: Esta noche hay que ir al fuego.
+B: Como todas las noches.
+A: Por eso mismo. Es lo que hace un pueblo. #signos:fire
+===
+
+title: Corrillo_4
+---
+A: ¿Te acuerdas de lo callado que estaba esto antes?
+B: Solo se oía el río.
+A: Ahora no se oye ni el río. Prefiero el ruido.
+===
+
+title: Corrillo_5
+---
+A: Hoy he visto un conejo enorme junto al río.
+B: ¿Cómo de enorme?
+A: Así de enorme.
+B: Eso no es un conejo. Eso es una cabra. #signos:spear
+===
+
+title: Corrillo_6
+---
+A: ¿Crees que vendrá más gente del clan?
+B: Si ven humo, vendrán. El humo llama.
+A: Entonces habrá que hacer más casas. #signos:house,plus
+===
+
+title: Fuego_1
+---
+Urko: ¿Sabéis por qué este fuego no se apaga? Os lo cuento.
+Urko: El primer fuego del clan lo trajo un rayo, en un árbol de este mismo claro.
+Tarsa: Y tu abuelo lo cogió con las manos, ¿no? Siempre lo cuentas así.
+Urko: Con una rama, Tarsa. Con las manos no se coge un rayo.
+Urko: Desde entonces, siempre ha habido alguien cuidándolo. Ahora somos todos. #signos:fire
+===
+
+title: Fuego_2
+---
+Tarsa: Os voy a contar lo del mamut que había en esta plaza.
+Tarsa: Era tan alto que los niños se subían a su lomo para ver el río.
+Urko: Y alguno se caía, que me acuerdo.
+Tarsa: Ese eras tú, Urko. Y ya no eras un niño.
+Urko: ... Era para comprobar que aguantaba. #signos:stone
+===
+
+title: Fuego_3
+---
+Ameka: Mi abuela decía que el río es una serpiente que baja a beber al mar.
+Urko: Y que si la enfadas, se sale de la cama.
+Ameka: Por eso se le dejaba siempre la primera trucha del año.
+Urko: Este año habrá que dejársela. Que hemos tenido suerte. #signos:rod
+===
+
+title: Fuego_4
+---
+Bruk: En el clan había una fiesta cuando se recogía el primer grano.
+Tarsa: Bailábamos alrededor de este mismo fuego hasta el amanecer.
+Bruk: Tú no bailabas. Tú dabas pisotones.
+Tarsa: Con ritmo, Bruk. Pisotones con ritmo.
+Bruk: Este año habrá que volver a hacerla. #signos:plot,fire
+===
+
+title: Fuego_5
+---
+Ruma: Cuando era aprendiz, mi maestra me hizo dormir una luna entera junto al fuego.
+Urko: Me acuerdo. Te dormías y se apagaba.
+Ruma: Solo una vez.
+Urko: Tres veces. Las conté.
+Ruma: Por eso tú te quedaste a cuidarlo, y no yo. Ahora lo entiendo. #signos:fire
+===
+
+title: Fuego_6
+---
+Dako: Aquella noche el oso bajó por el camino del este. Grande como una casa.
+Ruma: Más grande. Yo lo vi.
+Dako: Tú lo viste de espaldas, Ruma, porque ibas corriendo.
+Ruma: Visto de espaldas también era muy grande.
+Dako: ... Eso es verdad. #signos:spear
+===
+
+title: Fuego_7
+---
+Brak: En mi valle se cuenta que la primera sopa la hizo un pez que se cayó a una olla.
+Bruk: ¿Y quién puso la olla al fuego?
+Brak: Eso no lo cuenta nadie. Es un detalle.
+Bruk: Pues es el detalle importante.
+Brak: Por eso tú siembras y yo cocino, Bruk. #signos:full
+===

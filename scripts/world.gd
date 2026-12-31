@@ -363,9 +363,10 @@ const VILLAGE := {
 ## The paths: trodden earth from the village out to everywhere worth going, so
 ## the world has a way through it and a reason to go one way rather than another.
 ## Each is a line of cells, and a cell is on a path if it is within `ROAD_HALF` of
-## one - measured from a point shoved about by value noise (`ROAD_WANDER`, over
-## `ROAD_BEND` cells), so a path bends round nothing in particular the way a path
-## does. Where they meet the river they meet it at a ford.
+## one, the line itself pushed sideways by value noise along it (`ROAD_WANDER`,
+## over `ROAD_BEND` cells), so a path bends round nothing in particular the way a
+## path does, and keeps its width while it does (`_near_road`). Where they meet
+## the river they meet it at a ford.
 ##
 ## A path is not a zone. It is drawn over whatever zone it crosses and asks
 ## nothing of it: walking along one does not change the music, the woods are
@@ -450,14 +451,21 @@ const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0
 ## a field of daisies is a field of daisies: see `_species`. And none grow on
 ## bare earth - the poor face of the zone's ground, where the grass has worn
 ## through - which is also where you would least expect one.
+##
+## Grass grows among them (`blades`, lesson 75): tufts that are only walked
+## through like the flowers, sway in the same breeze and are parted by the same
+## feet, but evenly over the zone and not in meadows - the pictures after the
+## flowers' (`blades_from`, `blades_kinds`), and never visited by bees.
 const DECOR := preload("res://assets/decor.png")
 const DECOR_CELL := Vector2(30.0, 30.0)
 const DECOR_BASE := 30.0
 const DECOR_FRAMES := 9
 const ADORNS := {
 	LLANADA: {"from": 0, "kinds": [4, 3, 3], "thick": 55, "stray": 1,
-		"meadow": 0.58, "edge": 0.08},
+		"meadow": 0.58, "edge": 0.08, "blades": 10, "blades_from": 10, "blades_kinds": 4},
 }
+## The highest `blades` in `ADORNS`: the cheap roll that says no first.
+const BLADES_MOST := 10
 
 ## The density field: size in cells, weight, salt - as `LUMPS`, but over cells,
 ## and coarse enough that a meadow is a place and not a smudge.
@@ -482,8 +490,36 @@ static func on_road(cell: Vector2i) -> bool:
 	return found
 
 
+## The bend is a shift of the whole line, across it, by noise read where the
+## cell's nearest point on the line is - so the cells either side of one point
+## are shifted alike, and the path is as wide everywhere. Shoving each cell
+## about on its own, as the brooks do (`_near_line`), stretched a path in one
+## place and pinched it in the next, which a trodden way does not do.
 static func _near_road(cell: Vector2i) -> bool:
-	return _near_line(cell, ROADS, ROAD_HALF)
+	var at := Vector2(cell)
+	var reach := ROAD_HALF + ROAD_WANDER
+	for road: Array in ROADS:
+		for i in road.size() - 1:
+			var a := Vector2(road[i])
+			var b := Vector2(road[i + 1])
+			if at.x < minf(a.x, b.x) - reach or at.x > maxf(a.x, b.x) + reach \
+					or at.y < minf(a.y, b.y) - reach or at.y > maxf(a.y, b.y) + reach:
+				continue
+			var near := Geometry2D.get_closest_point_to_segment(at, a, b)
+			var across := (b - a).normalized().orthogonal()
+			var shift := (_smooth(Vector2i(near.round()), ROAD_BEND, 5501) - 0.5) \
+				* ROAD_WANDER * 2.0
+			var off := at - near
+			# Off the end of a segment its nearest point is the end: round it,
+			# about the end shifted as the rest is, so two segments meeting at an
+			# angle are joined rather than notched.
+			if absf(off.dot((b - a).normalized())) > 0.01:
+				if (off - across * shift).length() <= ROAD_HALF:
+					return true
+				continue
+			if absf(off.dot(across) - shift) <= ROAD_HALF:
+				return true
+	return false
 
 
 ## Whether a cell or one of its four sides is path, as far as the line goes
@@ -523,10 +559,46 @@ static func _near_line(cell: Vector2i, lines: Array, half: float) -> bool:
 ## Never where something else stands - a prop, or the sand of a bank, which is
 ## the one place in the plain no flower grows - and the same every time, like
 ## everything else here: a clump of daisies you noticed is still there tomorrow.
-##
+## A flower if one grows there, else perhaps a tuft of grass (`_blades_at`).
+static func adorn_at(cell: Vector2i) -> int:
+	var flower := _flower_at(cell)
+	return flower if flower >= 0 else _blades_at(cell)
+
+
+## Whether a picture of `decor.png` is a flower, and not grass: bees visit the
+## one and not the other.
+static func flowers(picture: int) -> bool:
+	for adorn: Dictionary in ADORNS.values():
+		if adorn.has("blades_from") and picture >= adorn["blades_from"] \
+				and picture < adorn["blades_from"] + adorn["blades_kinds"]:
+			return false
+	return true
+
+
+## A tuft of grass blades where no flower grows: `blades` percent of the cells
+## of a zone that has them, scattered evenly - grass is everywhere, not in
+## meadows - one of `blades_kinds` pictures from `blades_from`. The same places
+## as flowers refuse them refuse it, and the village's plots.
+static func _blades_at(cell: Vector2i) -> int:
+	var dice := roll(cell, 39916801)
+	if dice >= BLADES_MOST:
+		return -1
+	var zone := zone_at(cell)
+	if not ADORNS.has(zone) or not ADORNS[zone].has("blades"):
+		return -1
+	var adorn: Dictionary = ADORNS[zone]
+	if dice >= adorn["blades"] or (in_clearing(cell) and _on_plot(cell)):
+		return -1
+	if prop_at(cell) != Harvestable.GONE or _water_ring(cell) != 0 or on_road(cell):
+		return -1
+	if _on_earth(cell, ZONES[zone]["lush"]):
+		return -1
+	return int(adorn["blades_from"]) + roll(cell, 15485867) % int(adorn["blades_kinds"])
+
+
 ## The roll comes before the zone and the field, because it is the cheap question
 ## and it says no to nearly half the cells before anything is eased.
-static func adorn_at(cell: Vector2i) -> int:
+static func _flower_at(cell: Vector2i) -> int:
 	var dice := roll(cell, 86028121)
 	if dice >= _likeliest():
 		return -1
@@ -953,6 +1025,28 @@ static func critter_at(cell: Vector2i) -> int:
 			return Critter.NONE
 		return kind
 	return Critter.NONE
+
+
+## Which birds have a flock on a cell, or `Bird.NONE`: a roll against
+## `Bird.KINDS`' `share` on open ground where no animal lives, or against its
+## `trees` on a cell a tree grows on, where one sits up in it (`Bird` knows
+## which from the tree being there). In the forest only up trees.
+static func bird_at(cell: Vector2i) -> int:
+	var dice := roll(cell, 70001) * 100 + roll(cell, 81013)
+	var tree := prop_at(cell) == Harvestable.TREE
+	var zone := zone_at(cell)
+	for kind: int in Bird.KINDS:
+		var row: Dictionary = Bird.KINDS[kind]
+		if dice >= (row["trees"] if tree else row["share"]):
+			continue
+		if not zone in row["zones"] and not (tree and zone == BOSQUE):
+			continue
+		if not tree and (not walkable(cell) or prop_at(cell) != Harvestable.GONE \
+				or _water_ring(cell) != 0 or on_road(cell) or in_clearing(cell) \
+				or critter_at(cell) != Critter.NONE):
+			return Bird.NONE
+		return kind
+	return Bird.NONE
 
 
 ## The tree beside a cell, for a squirrel to run up - or the cell itself, which

@@ -28,3 +28,66 @@ title: Ameka_Monton
 ---
 Ameka: Y en esas rejillas puedes dejar tu pescado. Déjalo {tecla("gather")}: el guardado lo puedes gastar en cualquier sitio.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Ameka_Saludo
+---
+Ameka: ¡Hola! Hoy el río viene alegre, se nota en el ruido. #signos:hello
+Ameka: ¿Qué tal? Hueles a madera. Mejor que a pescado, eso seguro.
+Ameka: ¡Eh! Si vas al río, mira dónde saltan las truchas. #signos:rod
+Ameka: Buenas. Hoy he visto una garza. Eso es que hay pesca.
+===
+
+title: Ameka_Charla
+---
+Ameka: El río nunca es el mismo dos días seguidos. Por eso nunca me aburro de mirarlo.
+Ameka: En el mar el agua sabe a sal y a soledad. Aquí sabe a montaña. Me gusta más.
+Ameka: Mi abuela decía que los peces oyen las risas. Por eso ella pescaba callada y yo no pesco nada.
+Ameka: Las truchas grandes se esconden bajo las raíces. Son listas, como las abuelas.
+Ameka: Algún día haré una barca. Pequeña, para ir río abajo y volver.
+===
+
+title: Ameka_Lluvia
+---
+Ameka: ¡Lluvia! Los peces suben a comer los bichos que caen al agua. Buen día para la caña. #signos:rod
+Ameka: Ya estoy mojada de todas formas. Qué más da un poco más.
+===
+
+title: Ameka_Fuego
+---
+Ameka: En la playa encendía un fuego pequeño cada noche, solo para tener algo que mirar.
+Ameka: Este fuego huele a pino. El de la playa olía a algas. Prefiero este.
+===
+
+title: Ameka_Hambre
+---
+Ameka: Una pescadora con hambre... ¡qué vergüenza! Hay que llenar el almacén.
+Ameka: Hasta los peces me miran con pena hoy.
+===
+
+title: Ameka_Recuerdo1
+---
+Ameka: Mi abuela tenía su pesquero justo donde está el mío. Yo de pequeña le robaba las truchas de las rejillas.
+Yo: ¿Y no te pillaba?
+Ameka: Siempre. Me hacía limpiarlas todas. Así aprendí.
+Ameka: Ahora cada vez que limpio una trucha me acuerdo de ella. Es como si siguiera aquí. #signos:rod
+===
+
+title: Ameka_Recuerdo2
+---
+Ameka: ¿Quieres saber cómo era la playa? Arena hasta donde llega la vista, y el mar que no para de hablar.
+Ameka: Al principio me gustaba. Luego me di cuenta de que hablaba solo, como yo.
+Yo: ¿Por qué no volviste antes?
+Ameka: Porque no había a qué volver. Hasta que vi tu humo. Y luego otro. Y luego otro.
+Ameka: Guardo una caracola de aquella playa. Si te la pones en la oreja, se oye el mar. Pero ya no me hace falta.
+===
+
+title: Ameka_Recuerdo3
+---
+Ameka: Le he puesto nombre a una poza del río, la de las piedras blancas.
+Yo: ¿Cómo se llama?
+Ameka: La poza del que despierta. Por ti. Es donde mejor pican.
+Ameka: No te rías. En el clan se ponían nombres a las pozas por la gente que se quería.
+Ameka: Así que ya lo sabes. #signos:hello,rod
+===

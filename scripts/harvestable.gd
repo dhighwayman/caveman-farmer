@@ -38,7 +38,7 @@ const STUMP := 6
 ## a yew felled for its wood, a pine bled of its resin (and the pine it is
 ## until the resin is back), flax pulled up (and the stubble it leaves, which
 ## grows back), and an outcrop of obsidian worn away. All four are materials,
-## sharing the bag with the wood, the stone or the herb (`Bag.SHARES`).
+## carried in the bag's places like the wood, the stone or the herb.
 const YEW := 7
 const RESIN := 8
 const BLED := 9

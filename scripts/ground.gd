@@ -62,8 +62,27 @@ var _wind := 0.0
 var _beat := -1
 ## Cell -> the flower's `Sprite2D`, for the cells in view that have one.
 var _blooms := {}
+## Cell -> `[seconds since, side]` for a flower someone has just walked
+## through: it leans the way they were going (`side`, -1 west, 1 east), swings
+## back past upright and settles. A lean, not the breeze's frames, because the
+## wind blows every flower the same way and a leg pushes each one its own.
+var _brushed := {}
+## Walker's instance id -> where their last foot came down: the way from that
+## one to this one is the way they are going. Away from the foot was the first
+## try, and since a foot lands past the flower it was going through, every
+## flower fell back against the walk.
+var _strides := {}
+## How near a foot a flower has to be to be pushed, in pixels; how long it takes
+## to settle, in seconds; how far it leans at most (the sprite's skew, which
+## bends it at its base); and how many swings it makes before it is still.
+const BRUSH_REACH := 16.0
+const BRUSH_FOR := 1.0
+const BRUSH_LEAN := 0.6
+const BRUSH_SWINGS := 1.5
 ## Cell -> the pieces of neighbouring ground drawn over its edges, the same way.
 var _edges := {}
+## Texture -> its pixels, for the few tilesets a lip is coloured from.
+var _images := {}
 
 ## How far a neighbour's ground reaches into a cell, in pixels: at least `REACH.x`,
 ## at most `REACH.y`, wandering between along the edge. Into a strip of sand bank
@@ -78,10 +97,40 @@ const STEP := 2
 ## of ground: the trodden lip of a path, and the turf's edge where it drops to a
 ## river's or a lake's sand. Without it a path was a lighter patch of the plain
 ## and a bank a smudge; with it both read as edges. Nowhere else - two meadows
-## meeting have no line between them.
-const PATH_LIP := Color(0.27, 0.16, 0.07, 0.75)
+## meeting have no line between them. A path's is a shadow under the turf,
+## fainter and broken (on `PATH_SHARE` percent of every `PATH_RUN` pixels): drawn
+## all the way round, it was an outline, and the path a cut-out laid on the
+## grass rather than a way worn into it. `CRUMBS` and `BLADES` fray it (`_fray`).
+const PATH_LIP := Color(0.22, 0.14, 0.06, 0.45)
+const PATH_RUN := 5.0
+const PATH_SHARE := 60
+## How far a path's edge reaches into the ground beside it, as `REACH`: less,
+## and wandering less, because a path the width of the walking is the same
+## width all along, and the frontiers' bite made it a different one every cell.
+const PATH_REACH := Vector2(3.0, 7.0)
+const CRUMBS := 16
+const BLADES := 14
 const BANK_LIP := Color(0.13, 0.20, 0.07, 0.80)
+## The same drop where it is bare earth and not turf that meets the sand: a
+## green lip along brown earth was grass growing on nothing. Which one is read
+## off the very pixels the lip runs along (`_lip_along`), so a bank of half
+## turf, half earth changes colour where they do.
+const EARTH_LIP := Color(0.22, 0.12, 0.05, 0.85)
 const LIP := 2.0
+## The water's own edge on a bank. The shore tileset draws it as a straight rim
+## half a cell in (its quarter of a tile is water for about 15 pixels, then the
+## rim), so a river read as a canal in steps; now the water wears into the sand
+## (`WASH`, pixels, as `REACH`) along a ragged line, deep enough to cover that
+## rim, with foam on it in patches (`FOAM`, on `FOAM_SHARE` percent of every
+## `FOAM_RUN` pixels) and a band of wet, darker sand just behind (`WET`,
+## `WET_WIDTH`, `WET_BEHIND` pixels further in).
+const WASH := Vector2(16.0, 21.0)
+const FOAM := Color(0.86, 0.93, 0.95, 0.55)
+const FOAM_RUN := 6.0
+const FOAM_SHARE := 55
+const WET := Color(0.45, 0.30, 0.15, 0.30)
+const WET_WIDTH := 4.0
+const WET_BEHIND := 2.0
 const WOBBLE := 6
 
 
@@ -102,6 +151,7 @@ func _process(delta: float) -> void:
 		if _tiles.size() > KEEP:
 			_forget_far()
 	_breeze(delta)
+	_sway_back(delta)
 
 
 ## Lets go of what the caches hold for cells well out of view. Asking again gives
@@ -130,6 +180,48 @@ func _breeze(delta: float) -> void:
 		var through := posmod(beat - cell.x * LAG - World.roll(cell, 3571) % 3, GUST)
 		var bloom: Sprite2D = _blooms[cell]
 		bloom.frame_coords.x = through if through < World.DECOR_FRAMES else 0
+
+
+## `walker`'s foot has come down at `at`: every flower within `BRUSH_REACH` of
+## it is pushed over the way they are going. Called on footfalls, his and the
+## villagers', which come about a cell apart, so a walk through a meadow parts
+## it all the way.
+func brush(walker: Node2D, at: Vector2) -> void:
+	var id := walker.get_instance_id()
+	var going: float = at.x - _strides.get(id, at).x
+	# Nobody is forgotten when they go, so the list is let go of now and then;
+	# losing it only costs the next step its direction.
+	if _strides.size() > 64:
+		_strides.clear()
+	_strides[id] = at
+	var middle := Grid.world_to_cell(at)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var cell := middle + Vector2i(dx, dy)
+			var bloom: Sprite2D = _blooms.get(cell)
+			if not bloom or bloom.position.distance_to(at) > BRUSH_REACH:
+				continue
+			# Walking straight up or down the screen, it falls whichever way the
+			# cell says, so a row of them does not all go over the same side.
+			var side := signf(going) if absf(going) >= 4.0 else float(World.roll(cell, 4241) % 2 * 2 - 1)
+			_brushed[cell] = [0.0, side]
+
+
+## Each pushed flower a frame further through its swing back, and let go once
+## it is upright and still, or no longer in view.
+func _sway_back(delta: float) -> void:
+	for cell: Vector2i in _brushed.keys():
+		var bloom: Sprite2D = _blooms.get(cell)
+		var swing: Array = _brushed[cell]
+		swing[0] += delta
+		var through: float = swing[0] / BRUSH_FOR
+		if not bloom or through >= 1.0:
+			if bloom:
+				bloom.skew = 0.0
+			_brushed.erase(cell)
+			continue
+		bloom.skew = BRUSH_LEAN * swing[1] \
+			* sin(through * TAU * BRUSH_SWINGS) * (1.0 - through) * (1.0 - through)
 
 
 ## Lays soil over a cell, for good. Takes the texture rather than a name because
@@ -202,8 +294,10 @@ func _draw() -> void:
 				_edges[cell] = edges
 			for edge: Array in edges:
 				draw_polygon(edge[1], [Color.WHITE], edge[2], edge[0])
-				if edge[3].a > 0.0 and edge[4].size() > 1:
-					draw_polyline(edge[4], edge[3], LIP)
+				for lip: Array in edge[3]:
+					draw_polyline_colors(lip[0], lip[1], lip[2])
+				for speck: Array in edge[4]:
+					draw_rect(speck[0], speck[1])
 
 
 ## Brings the flowers in view into being and lets the ones out of view go.
@@ -236,7 +330,7 @@ func _show_flowers() -> void:
 			bloom.position = Grid.cell_to_world(cell) \
 				+ (World.prop_offset(cell) * 0.5).round() + Vector2(0.0, 8.0)
 			bloom.offset.y = World.DECOR_CELL.y * 0.5 - World.DECOR_BASE
-			if World.roll(cell, 7727) < Bees.SHARE:
+			if World.flowers(frame) and World.roll(cell, 7727) < Bees.SHARE:
 				var bees := Bees.new()
 				bees.salt = World.roll(cell, 9091) / 100.0
 				bees.count = 1 + World.roll(cell, 6133) % 2
@@ -254,8 +348,10 @@ func _pick(cell: Vector2i) -> void:
 
 
 ## The pieces of neighbouring ground that reach into a cell, each as
-## `[texture, points, uvs, lip, line]`, ready to draw: the polygon, and the
-## colour of the lip to draw along its ragged `line`, clear if it has none.
+## `[texture, points, uvs, lips, specks]`, ready to draw: the polygon, the lines
+## along its ragged edge, each `[points, colours, width]` - none, the lip of a
+## path or a bank, or the foam and wet sand of water on a bank - and the crumbs
+## and blades that fray a path's edge, each `[rect, colour]`.
 ##
 ## A frontier used to be a dither: cells near the line swapped their whole tile
 ## for the neighbour's, and a field of 32-pixel squares is a frontier drawn in
@@ -274,6 +370,10 @@ func _frontier(cell: Vector2i) -> Array:
 		if not _reaches(theirs, mine):
 			continue
 		var reach := REACH * (0.5 if mine == World.BANKED else 1.0)
+		if World.deep(theirs):
+			reach = WASH
+		elif theirs == World.ROADED:
+			reach = PATH_REACH
 		var points := _ragged(cell, side, reach)
 		# The neighbour's own tile, folded back over the edge the two cells
 		# share: the pixel just inside this cell is the one just inside that
@@ -289,11 +389,6 @@ func _frontier(cell: Vector2i) -> Array:
 			var at := point - corner
 			uvs.append((region.position + Vector2(_fold(at.x), _fold(at.y))) \
 				/ texture.get_size())
-		var lip := Color.TRANSPARENT
-		if theirs == World.ROADED:
-			lip = PATH_LIP
-		elif mine == World.BANKED:
-			lip = BANK_LIP
 		# Only where it has reached in: a lip run back onto the shared edge where
 		# the piece tapers away is a hook at the cell's corner.
 		var axis := Vector2(absi(side.x), absi(side.y))
@@ -302,13 +397,120 @@ func _frontier(cell: Vector2i) -> Array:
 		for point in points:
 			if point.dot(axis) != edge:
 				line.append(point)
-		out.append([texture, points, uvs, lip, line])
+		var lips := []
+		if line.size() > 1:
+			if World.deep(theirs):
+				# Foam and wet sand only where the line is over the sand the water
+				# has worn into: at a corner the tileset's own water reaches the
+				# edge, and both floated on the river there.
+				var own: Array = World.ground_of(cell)
+				var own_corner := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5
+				var under := _pixels(own[0])
+				var wet := PackedVector2Array()
+				var damp := PackedColorArray()
+				var foam := PackedColorArray()
+				for point in line:
+					var behind := point - Vector2(side) * WET_BEHIND
+					wet.append(behind)
+					damp.append(WET if _ashore(under, own[1], behind - own_corner) \
+						else Color.TRANSPARENT)
+					var run := Vector2i((point / FOAM_RUN).floor())
+					foam.append(FOAM if _ashore(under, own[1], point - own_corner) \
+						and World.roll(run, 5167) < FOAM_SHARE else Color.TRANSPARENT)
+				lips.append([wet, damp, WET_WIDTH])
+				lips.append([line, foam, LIP])
+			elif theirs == World.ROADED:
+				var shade := PackedColorArray()
+				for point in line:
+					var run := Vector2i((point / PATH_RUN).floor())
+					shade.append(PATH_LIP if World.roll(run, 6311) < PATH_SHARE \
+						else Color.TRANSPARENT)
+				lips.append([line, shade, LIP])
+			elif mine == World.BANKED:
+				lips.append([line, _lip_along(line, texture, region, corner), LIP])
+		var specks := []
+		if theirs == World.ROADED and line.size() > 1:
+			specks = _fray(cell, side, line, texture, region, corner)
+		out.append([texture, points, uvs, lips, specks])
 	return out
 
 
+## The loose bits along a path's edge, each `[rect, colour]`: crumbs of the
+## path's earth kicked a few pixels out into the grass (`CRUMBS` percent of the
+## edge's points) and blades of grass standing on the path just inside it
+## (`BLADES`). Their colours are pixels of the two tiles themselves, so they
+## are the ground's own and never a colour the tilesets do not have.
+func _fray(cell: Vector2i, side: Vector2i, line: PackedVector2Array,
+		path: Texture2D, region: Rect2, corner: Vector2) -> Array:
+	var own: Array = World.ground_of(cell)
+	var own_corner := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5
+	var grass := _pixels(own[0])
+	var earth := _pixels(path)
+	var out := []
+	var toward := Vector2(side)
+	for point in line:
+		var dice := World.roll(Vector2i(point), 7919)
+		if dice < CRUMBS:
+			var at := (point - toward * (2 + dice % 5)).floor()
+			var from := point - corner
+			var colour := earth.get_pixelv(Vector2i(region.position
+				+ Vector2(_fold(from.x), _fold(from.y)).clamp(Vector2.ZERO, region.size - Vector2.ONE)))
+			out.append([Rect2(at, Vector2(1 + dice % 2, 1)), colour])
+		elif dice < CRUMBS + BLADES:
+			var at := (point + toward * (1 + dice % 3)).floor()
+			var behind := (point - toward * 3.0 - own_corner).clamp(Vector2.ZERO,
+				Grid.TILE_SIZE - Vector2.ONE)
+			var colour := grass.get_pixelv(Vector2i(own[1].position + behind))
+			out.append([Rect2(at, Vector2(1, 2)), colour.darkened(0.1)])
+	return out
+
+
+## Whether a bank's own tile (`image` at `region`) is sand or rim, not water, at
+## `at` pixels into the cell.
+func _ashore(image: Image, region: Rect2, at: Vector2) -> bool:
+	var pixel := image.get_pixelv(Vector2i(region.position
+		+ at.clamp(Vector2.ZERO, Grid.TILE_SIZE - Vector2.ONE)))
+	return pixel.b < pixel.r
+
+
+## A tileset's pixels, fetched once.
+func _pixels(texture: Texture2D) -> Image:
+	var image: Image = _images.get(texture)
+	if not image:
+		image = texture.get_image()
+		if image.is_compressed():
+			image.decompress()
+		_images[texture] = image
+	return image
+
+
+func _all(colour: Color, count: int) -> PackedColorArray:
+	var colours := PackedColorArray()
+	colours.resize(count)
+	colours.fill(colour)
+	return colours
+
+
+## The lip's colour at each point of a land's edge on a bank: `BANK_LIP` where
+## the ground just behind it is green, `EARTH_LIP` where it is earth - read off
+## the neighbour's own tile (`texture` at `region`, the cell's top-left at
+## `corner`), folded the way the piece is.
+func _lip_along(line: PackedVector2Array, texture: Texture2D, region: Rect2,
+		corner: Vector2) -> PackedColorArray:
+	var image := _pixels(texture)
+	var colours := PackedColorArray()
+	for point in line:
+		var at := point - corner
+		var pixel := image.get_pixelv(Vector2i(region.position
+			+ Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO, region.size - Vector2.ONE)))
+		colours.append(BANK_LIP if pixel.g > pixel.r else EARTH_LIP)
+	return colours
+
+
 ## Whether ground that looks like `theirs` reaches into a cell that looks like
-## `mine`. Only land reaches, and never a bank: sand is drawn against the water
-## it faces and has nothing to say to the cell beside it.
+## `mine`. Only land reaches, and the water a bank faces, into that bank; never
+## a bank itself: sand is drawn against the water it faces and has nothing to
+## say to the cell beside it.
 func _reaches(theirs: int, mine: int) -> bool:
 	if theirs == mine or theirs == World.BANKED or mine == World.ROADED:
 		return false
@@ -323,6 +525,10 @@ func _reaches(theirs: int, mine: int) -> bool:
 		return false
 	if mine == World.ARROYO:
 		return World.ZONES[theirs]["walk"]
+	# Water with a bank wears into the sand, so the line where they meet is the
+	# water's own and wanders, not the tileset's straight rim.
+	if mine == World.BANKED and World.deep(theirs):
+		return true
 	if not World.ZONES[theirs]["walk"]:
 		return false
 	if mine == World.BANKED or not World.ZONES[mine]["walk"]:
@@ -352,6 +558,11 @@ func _ragged(cell: Vector2i, side: Vector2i, reach: Vector2) -> PackedVector2Arr
 	# is already the other ground, which is a corner going the other way.
 	var goes_back := _continues(cell - step, side, mine, theirs)
 	var goes_on := _continues(cell + step, side, mine, theirs)
+	# Water on a bank runs the whole edge: the tileset's water does, in the
+	# corner a frontier would taper towards, and tapering left its rim showing.
+	if World.deep(theirs):
+		goes_back = true
+		goes_on = true
 	var points := PackedVector2Array([start])
 	for t in range(0, int(size) + 1, STEP):
 		var at := start + along * t

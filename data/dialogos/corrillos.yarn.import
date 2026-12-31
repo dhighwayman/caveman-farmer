@@ -1,0 +1,14 @@
+[remap]
+
+importer="yarn_spinner.yarn_file"
+type="Resource"
+uid="uid://2ayulidfvbuk"
+path="res://.godot/imported/corrillos.yarn-9532a852583ed2db1f093addb8f3bf4f.res"
+
+[deps]
+
+source_file="res://data/dialogos/corrillos.yarn"
+dest_files=["res://.godot/imported/corrillos.yarn-9532a852583ed2db1f093addb8f3bf4f.res"]
+
+[params]
+

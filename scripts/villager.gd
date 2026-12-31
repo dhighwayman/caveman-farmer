@@ -115,6 +115,16 @@ var trade := {}
 var find_work := Callable()
 var works_at := Callable()
 var drop_at := Vector2.ZERO
+## And the village's three about the day's work (`Village`): a load is home
+## (`bring`, into the stores), whether their day's work is done - `Folk.GATHERS`
+## loads, fewer while the village is hungry (`done`) - and what to do with the
+## rest of it then (`pastime`, a plan like `Routine.at`'s).
+var bring := Callable()
+var done := Callable()
+var pastime := Callable()
+## How much longer each blow and each breather at the door takes: more than one
+## while the village is hungry (`Village.SLOW`).
+var slow := 1.0
 
 ## How far a trip to work has got, how many blows it has left, the cell they
 ## work at, and the fisherwoman's rod.
@@ -157,6 +167,35 @@ const BECKON_BOB := 2.0
 const BECKON_SPEED := 4.0
 var beckons := false
 var _beckon: Sprite2D
+## A PixelLab storm cloud in its place while the village is angry
+## (`Village._process`), so you see it from afar as you see a `!`.
+const CROSS := preload("res://assets/ui/icon_angry.png")
+var cross := false
+var _cross: Sprite2D
+
+## Who they are chatting with, on their own time (`charla`, from `pastime`),
+## and how many more things they have to say before they go their way.
+var _partner: Villager = null
+var _chat_left := 0
+const CHAT_LINES := 3
+## A chat written for the two of them (`Village._exchange`), `[who, page]` a
+## line still to say: one Array the two share, so each says their own lines in
+## turn and either can see it run out. Empty for a chat of odd things said.
+var _script: Array = []
+var _scripted := false
+## How much longer a written chat may take, a line.
+const CHAT_LINE_FOR := 8.0
+## The last one they chatted with: not straight away again (`Village._company`).
+var chatted: Villager = null
+## How long a chat may take, meeting included, in seconds: two who cannot reach
+## each other give up.
+const CHAT_FOR := 30.0
+## How long they leave between one thing said and the next, at least and most.
+const CHAT_PAUSE := Vector2(1.5, 3.5)
+## How long a pastime lasts before they think of another, at least and most,
+## in seconds: their own time is a few things, not one walk all afternoon.
+const SPARE := Vector2(20.0, 40.0)
+var _spare := INF
 
 var _cell := Vector2i.ZERO
 var _row := Player.SOUTH
@@ -187,6 +226,11 @@ func _ready() -> void:
 	_beckon.centered = false
 	_beckon.visible = false
 	add_child(_beckon)
+	_cross = Sprite2D.new()
+	_cross.texture = CROSS
+	_cross.centered = false
+	_cross.visible = false
+	add_child(_cross)
 	_speech = Speech.new()
 	_speech.finished.connect(finished_speaking.emit)
 	add_child(_speech)
@@ -198,9 +242,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_show_beckon()
+	_spare -= delta
 	var goal := Grid.cell_to_world(_cell)
 	if position.is_equal_approx(goal):
-		if listener and _speech.busy():
+		if _speech.busy() and (listener or _speech.aside):
 			_listen(delta)
 			return
 		_stand(delta)
@@ -217,21 +262,26 @@ func _process(delta: float) -> void:
 
 ## The mark over the head: above the top of their cell, and out of the way
 ## while they speak, since the balloon hangs in the same place.
+## The cloud of an angry villager hangs there too, unless a `!` has it.
 func _show_beckon() -> void:
 	_beckon.visible = beckons and not _speech.busy()
-	if not _beckon.visible:
-		return
+	_cross.visible = cross and not beckons and not _speech.busy() and visible
 	var top := _sprite.offset.y * 2.0
 	var bob := roundf(sin(Time.get_ticks_msec() / 1000.0 * BECKON_SPEED) * BECKON_BOB)
-	_beckon.position = Vector2(-BECKON.get_width() / 2, top - BECKON.get_height() + bob).round()
+	if _beckon.visible:
+		_beckon.position = Vector2(-BECKON.get_width() / 2, top - BECKON.get_height() + bob).round()
+	if _cross.visible:
+		_cross.position = Vector2(-CROSS.get_width() / 2, top - CROSS.get_height() + bob).round()
 
 
 ## Talking to you: standing where they are, turned to you, breathing - and
 ## their plans waiting until they have finished, wherever they were going.
+## Chatting, it is the one they chat with they turn to.
 func _listen(delta: float) -> void:
 	position = Grid.cell_to_world(_cell)
-	if listener.position.distance_to(position) > 1.0:
-		_face(Player.heading_of(listener.position - position))
+	var to: Node2D = _partner if _speech.aside and is_instance_valid(_partner) else listener
+	if to and to.position.distance_to(position) > 1.0:
+		_face(Player.heading_of(to.position - position))
 	_breath_time += delta
 	_sprite.position.y = roundf((sin(_breath_time * breath) - 1.0) * 0.5)
 
@@ -266,6 +316,19 @@ func _stand(delta: float) -> void:
 ## there. `working` is whether they have a trade to ply yet - until then a trip
 ## to work is a walk there and back, a round of two.
 func follow(plan: Dictionary, working: bool) -> void:
+	_spare = INF
+	# The day's work done - less of it while the village is hungry: the working
+	# part of the day is their own.
+	if plan["does"] == "trabajar" and working and not trade.is_empty() and _done():
+		plan = pastime.call()
+		_spare = randf_range(SPARE.x, SPARE.y)
+	_partner = plan.get("with")
+	_chat_left = CHAT_LINES
+	_script = plan.get("says", [])
+	_scripted = not _script.is_empty()
+	if _partner:
+		chatted = _partner
+		_spare = CHAT_FOR + _script.size() * CHAT_LINE_FOR
 	_carry(false)
 	_show_tool(false)
 	_job = IDLE
@@ -291,6 +354,9 @@ func follow(plan: Dictionary, working: bool) -> void:
 
 ## What to do next, standing where the last thing left them.
 func _next() -> void:
+	if _spare <= 0.0 and _does in ["pasear", "ronda"] and _done():
+		_take_pastime()
+		return
 	match _does:
 		"pasear":
 			_pick()
@@ -300,6 +366,8 @@ func _next() -> void:
 			_work()
 		"corro":
 			look_at_cell(_looks_at)
+		"charla":
+			_chat()
 		"dormir":
 			_indoors(true)
 		_:
@@ -352,7 +420,7 @@ func _work() -> void:
 			if _beats > 0:
 				_beats -= 1
 				_blow(_beats == 0)
-				_rest = BEAT
+				_rest = BEAT * slow
 				return
 			_show_tool(false)
 			_carry(true)
@@ -363,11 +431,59 @@ func _work() -> void:
 			if visible and is_inside_tree():
 				Handover.throw(get_parent(), Handover.ICONS[trade["carries"]], position,
 					drop_at - Handover.HANDS)
+			# One load, into the village's stores.
+			if bring.is_valid():
+				bring.call()
 			_carry(false)
 			_job = RESTING
-			_rest = DOOR_PAUSE
+			_rest = DOOR_PAUSE * slow
 		_:
+			if _done():
+				_take_pastime()
+				return
 			_to_work()
+
+
+## Whether their day's work is over (`done`): it never is for one who has no
+## village to ask.
+func _done() -> bool:
+	return done.is_valid() and pastime.is_valid() and done.call()
+
+
+## Something else to do with their own time, for a while.
+func _take_pastime() -> void:
+	follow(pastime.call() if pastime.is_valid() else Routine.plan(home, reach), true)
+	_spare = randf_range(SPARE.x, SPARE.y)
+
+
+## A chat: once the two of them are both standing where they meant to meet,
+## turns at saying something, never both at once, and then each their own way.
+func _chat() -> void:
+	_rest = 0.5
+	if not is_instance_valid(_partner) or _partner._partner != self or _spare <= 0.0:
+		_partner = null
+		_take_pastime()
+		return
+	if not (settled() and _partner.settled()):
+		return
+	_face(Player.heading_of(_partner.position - position))
+	if _speech.busy() or _partner.voice().busy():
+		return
+	if _chat_left <= 0 or _scripted and _script.is_empty():
+		# Said their piece: off, and the other one finds the chat over.
+		_partner = null
+		_take_pastime()
+		return
+	if _scripted:
+		# A written chat: their own line when it is their turn, over when the
+		# lines are.
+		if _script[0][0] == who:
+			remark(_script.pop_front()[1])
+			_rest = randf_range(CHAT_PAUSE.x, CHAT_PAUSE.y)
+		return
+	_chat_left -= 1
+	remark(Village.chatter(who, slow > 1.0))
+	_rest = randf_range(CHAT_PAUSE.x, CHAT_PAUSE.y)
 
 
 ## Out to work: to a spot beside something of their trade near the routine's
@@ -547,9 +663,18 @@ func voice() -> Speech:
 	return _speech
 
 
-## Says these rows of pictures over their head, one after another.
+## Says these rows of pictures over their head, one after another: to you, so
+## whatever they were saying to somebody else is cut off.
 func say(lines: Array) -> void:
+	_speech.aside = false
 	_speech.say(lines)
+
+
+## Says one line to whoever is beside them, not to him: no key is its, and he
+## does not stop to hear it (`Speech.aside`).
+func remark(line: Array) -> void:
+	_speech.aside = true
+	_speech.say([line])
 
 
 ## Whether they have said hello to him since he last came up to them; `Village`
@@ -570,12 +695,33 @@ func greet() -> bool:
 	if met:
 		return false
 	met = true
-	_speech.say([["¡Hola!", &"hello"]])
+	say([["¡Hola!", &"hello"]])
 	var hop := create_tween()
 	for i in 2:
 		hop.tween_property(_sprite, "position:y", -WAVE_HOP, 0.1)
 		hop.tween_property(_sprite, "position:y", 0.0, 0.1)
 	return true
+
+
+## Whether they are chatting with somebody, or on their way to.
+func chatting() -> bool:
+	return _partner != null
+
+
+## Whether they are working at their trade right now, rather than strolling for
+## want of anything of it near (`Village._process`).
+func working() -> bool:
+	return _does == "trabajar"
+
+
+## Whether they are sitting in the ring round the fire at dusk (`corro`).
+func round_the_fire() -> bool:
+	return _does == "corro" and settled()
+
+
+## Whether they are out on their own time (`pastime`), free for a chat.
+func at_leisure() -> bool:
+	return _partner == null and _job == IDLE and _does in ["pasear", "ronda"] and _done()
 
 
 ## Whether they have got where they were going and are standing there.

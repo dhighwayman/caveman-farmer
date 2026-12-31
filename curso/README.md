@@ -78,6 +78,24 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [57](57-quien-habla-se-para.md) | Quien habla se para | Quien te habla se queda quieto mirándote; una tecla escribe la frase entera y Esc la disuelve |
 | [58](58-el-lino-y-el-rastrojo.md) | El lino al granero y arar el rastrojo | El lino se guarda con la hierba, en su propio montón; la azada abre surco donde quedaba el rastrojo de la hierba o el lino |
 | [59](59-instrucciones-a-mano.md) | Las instrucciones a mano, y bancos enteros | Un botón en el menú de Esc muestra las teclas sin salir de la partida; los artesanos enseñan todo lo que saben hacer |
+| [60](60-la-mochila-en-columnas.md) | La mochila en columnas, y el 7 para lo que llevas | Los recursos que comparten hueco, en columna; las semillas cuentan, y lo que no cabe se pierde; la energía, junto a la barra rápida; el 7 lleva semilla, plato u obra |
+| [61](61-el-pueblo-come.md) | El pueblo come | Cada aldeano explica lo que el pueblo gasta al día de los almacenes; si falta algo se enfadan y no trabajan, no dan encargos ni ayudan a construir; junto al reloj, el consumo y los almacenes |
+| [62](62-una-hilera-en-la-mochila.md) | Una hilera en la mochila | La cosecha, los platos y las obras van en una sola fila de 10 huecos, pilas de 10; sin hueco, no entra más |
+| [63](63-cinco-al-dia.md) | Cinco al día | Cada aldeano trae 5 cargas al día al almacén, una a una, y el marcador lo enseña; luego, estanque, paseo o charla; enfadados no trabajan y llevan una nube; la valla dice cómo se gira |
+| [64](64-la-gente-en-el-minimapa.md) | La gente en el minimapa | Cada aldeano despierto es un punto en el mapa de la esquina, con la admiración si tiene algo para ti; nadie bajo la niebla |
+| [65](65-llueve.md) | Llueve | Cada día, despejado o lluvia al azar (un 10 % de lluvia); la lluvia se ve caer y oscurece el mundo, el reloj lo dice y se guarda |
+| [66](66-el-fuego-de-los-vecinos.md) | El fuego de los vecinos | De noche arden las hogueras pintadas del pesquero y del ahumadero |
+| [67](67-preguntas-frecuentes.md) | Preguntas frecuentes | Las instrucciones, en dos pestañas: las teclas y las preguntas de quien se ha atascado |
+| [68](68-el-pueblo-avisa.md) | El pueblo avisa | La víspera se sabe qué faltará; con hambre el pueblo queda descontento y trabaja menos, y sólo al segundo día se enfada |
+| [69](69-una-mochila-de-huecos.md) | Una mochila de huecos | Todo va en huecos, una pila de hasta veinte de una cosa en cada uno; los sacos dan más huecos y «Guardar todo» lo lleva a los almacenes |
+| [70](70-hablar-por-hablar.md) | Hablar por hablar | Cada vecino te cuenta su historia un capítulo al día y tú le contestas; saludan al pasar, charlan entre ellos y cuentan historias junto a la hoguera |
+| [71](71-el-saco-basta.md) | El saco basta | La esquina que contaba la mochila se va: lo que recoges sale como «+n» donde lo coges, y cuando la mochila es el problema tiembla el botón de Inventario |
+| [72](72-las-flores-se-apartan.md) | Las flores se apartan | Cada pisada, suya o de un vecino, inclina las flores cercanas hacia donde va quien pasa, y vuelven con un vaivén |
+| [73](73-orillas-y-caminos.md) | Orillas y caminos | El agua muerde la orilla con espuma y arena mojada, el talud es del color de lo que hay, y el borde de los caminos se deshilacha |
+| [74](74-un-minimapa-con-detalle.md) | Un minimapa con detalle | La esquina dibuja el mapa cercano a su tamaño, con cada árbol y roca |
+| [75](75-briznas-de-hierba.md) | Briznas de hierba | Matas de hierba de PixelLab sueltas por la llanada, que se mecen y se apartan como las flores |
+| [76](76-pajaros.md) | Pájaros | Gorriones y petirrojos de PixelLab picotean en la llanada o se posan en los árboles, y salen volando hacia fuera de la pantalla al acercarte |
+| [77](77-un-camino-del-mismo-ancho.md) | Un camino del mismo ancho | El camino se dobla desplazando la línea entera, y deja de ensancharse y estrecharse |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

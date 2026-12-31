@@ -36,3 +36,74 @@ title: Urko_Monton
 ---
 Urko: Y esa pila es para tu madera. Déjala {tecla("gather")} al pasar: la guardada la puedes gastar en cualquier sitio.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70). Saludo, Charla,
+// Lluvia, Fuego y Hambre son montones: se dice una frase al azar. Cada
+// Recuerdo es un capítulo de su historia, uno al día que habléis; lo que
+// dice Yo lo dice tu personaje.
+
+title: Urko_Saludo
+---
+Urko: ¡Eh, tú! Ven a verme cuando quieras, que a mi edad las visitas se agradecen.
+Urko: ¿Ya trabajando? Así se levanta un pueblo. #signos:hello
+Urko: Buenas, muchacho. Hoy me crujen menos las rodillas.
+Urko: Ahí va el que despertó el claro. #signos:hello
+===
+
+title: Urko_Charla
+---
+Urko: Antes en este claro se oían niños todo el día. Ahora se oyen hachas. No está mal, para empezar.
+Urko: La madera de roble es dura y terca, como yo. Por eso nos llevamos bien.
+Urko: Cuando era joven tumbaba un árbol antes del mediodía. Ahora tardo un poco más. Bastante más.
+Urko: Si ves un árbol con la corteza roída, no lo tales: ahí come algún bicho, y también tiene derecho.
+Urko: Me gusta ver tu casa desde la mía. Por las noches veo tu fuego y duermo mejor.
+===
+
+title: Urko_Lluvia
+---
+Urko: Lluvia. A los árboles les viene bien, y a mis huesos fatal.
+Urko: Con este tiempo la madera pesa el doble. Mejor dejarla secar bajo techo.
+Urko: Cuando llovía, el clan entero se metía en la casa grande y se contaban historias. Echo de menos el ruido.
+===
+
+title: Urko_Fuego
+---
+Urko: Doce inviernos cuidando este fuego. Y ahora hay quien se sienta conmigo.
+Urko: Mira cómo chisporrotea. Está contento, el fuego. Lo sé porque lo conozco. #signos:fire
+Urko: Siéntate un rato. El trabajo puede esperar hasta mañana.
+===
+
+title: Urko_Hambre
+---
+Urko: Las tripas me suenan más que el hacha. Mira a ver qué falta en los almacenes.
+Urko: Un viejo con hambre es un viejo gruñón. Y yo ya era gruñón antes.
+===
+
+title: Urko_Recuerdo1
+---
+Urko: ¿Sabes qué es lo más difícil de cuidar un fuego tú solo? No es la leña. Es la noche.
+Yo: ¿La noche?
+Urko: Las noches largas, sin nadie con quien hablar. Al final le hablaba al fuego.
+Urko: No contesta, pero escucha mejor que mucha gente. #signos:fire
+Yo: Pues ahora me tienes a mí. Y yo contesto.
+Urko: Ja. Eso ya lo veo. Hablas casi tanto como el fuego crepita.
+===
+
+title: Urko_Recuerdo2
+---
+Urko: En aquel poste de la plaza hice una marca por cada invierno que pasé solo. Doce marcas.
+Yo: Doce inviernos... ¿Nunca pensaste en irte tú también?
+Urko: Cada invierno. Pero pensaba: si me voy, el fuego se apaga, y si se apaga, nadie volverá.
+Urko: Era una idea tonta. Un fuego no hace volver a nadie.
+Yo: A mí me trajo. Y detrás de mí vinieron los demás.
+Urko: ... Sí. Este invierno no haré ninguna marca.
+===
+
+title: Urko_Recuerdo3
+---
+Urko: El clan tenía un nombre para quien devuelve el fuego a un sitio vacío: el que despierta.
+Urko: Se lo daban a muy poca gente. Mi abuelo lo contaba de una mujer que vino del norte, hace mucho.
+Yo: ¿Y qué pasó con ella?
+Urko: Que se quedó, y el claro tuvo pueblo durante generaciones. Por eso lo cuento.
+Urko: Tú eres el que despierta, muchacho. Y para mí, algo más: un amigo. #signos:hello,house
+===

@@ -1,33 +1,35 @@
 extends CanvasLayer
 
-## Everything drawn over the world: what you have, what you carry, what you have
-## left in you, where the day is, and what is in your hands.
+## Everything drawn over the world: what you have left in you, where the day
+## is, what the village needs, and what is in your hands.
 ##
-## One count of each material in the corner, behind the picture of the bag
-## (`Bubble.GLYPHS`' `bag`): what is on his back out of how much he can carry,
-## which decides whether he can pick up one more. What is put by in the
-## buildings is told where it is - the heap in the room, the inventory - and a
-## price is paid out of both all the same; a second row of numbers in the
-## corner was one more thing to read while walking for something you only
-## need to know at a bench.
+## What you carry is not here. The corner used to count the bag, a column per
+## kind of thing; once the inventory held everything carried, in its places,
+## the corner was a second copy of it to read while walking. What you pick up
+## is said where you pick it up (`Gain`), and when the bag is the trouble - it
+## is full, or short of something - the inventory's button shakes, because
+## that is where you would go to see why.
 
 ## Forwarded from the quick bar, so `main.gd` hears about a slot being clicked
-## without having to know the HUD's node names: a tool, `Toolkit.NONE` for the
-## hands, `Bag.GRAIN` for the seed.
+## without having to know the HUD's node names: a tool, or `Toolkit.NONE` for
+## the hands; and the last slot, whatever `main.gd` has put in it.
 signal tool_picked(kind: int)
+signal item_picked
+
+## The gap between the quick bar and the energy beside it.
+const BESIDE := 10.0
+## And between the village's panel and the clock, which are two things to read
+## rather than one line.
+const APART := 24.0
 
 ## How long the screen takes to go black when you lie down, and to come back.
 const BLINK := 0.45
 
-## What a counter flashes when it goes up, and what the fish counter flashes when
-## the line comes back empty. Bright for a gain, cold for a miss - the same place
-## on screen answering "did that work" either way.
-const GAIN := Color(2.0, 1.8, 0.6)
-const MISS := Color(0.45, 0.60, 0.85)
-const SHORT := Color(2.0, 0.6, 0.5)
-## How long the line saying what is missing stays up, and how long it takes to go.
+## How long the line saying what is missing stays up, and how long it takes to
+## go; and how far above the inventory's button it sits.
 const SHORT_FOR := 2.6
 const SHORT_FADE := 0.5
+const OVER := 4.0
 
 ## The spotlight on a key's button, the first time it is worth knowing
 ## (`Thought.HINTS`' `key`): everything else goes this dark but him and what he
@@ -62,22 +64,17 @@ void fragment() {
 }
 """
 
-@onready var _bag := {
-	&"wood": $Panel/Box/Bag/Wood/Count,
-	&"oak": $Panel/Box/Bag/Oak/Count,
-	&"yew": $Panel/Box/Bag/Yew/Count,
-	&"stone": $Panel/Box/Bag/Stone/Count,
-	&"obsidian": $Panel/Box/Bag/Obsidian/Count,
-	&"resin": $Panel/Box/Bag/Resin/Count,
-	&"herb": $Panel/Box/Bag/Herb/Count,
-	&"flax": $Panel/Box/Bag/Flax/Count,
-	&"fish": $Panel/Box/Bag/Fish/Count,
-	&"meat": $Panel/Box/Bag/Meat/Count,
-}
-@onready var _short: Label = $Panel/Box/Short
-@onready var _energy: EnergyBar = $Hotbar/Rows/Bar/Energy
+@onready var _short: Label = $Short
+@onready var _energy: EnergyBar = $Vigor/Energy
+@onready var _vigor: Control = $Vigor
+@onready var _bar: Control = $Hotbar
+@onready var _upkeep: VillagePanel = $Upkeep
+@onready var _clock: Control = $Clock
 @onready var _dial: Control = $Clock/Box/Dial
 @onready var _day: Label = $Clock/Box/Text/Day
+## The day's number and its weather (`show_weather`), written together.
+var _day_number := 1
+var _sky := ""
 @onready var _moment: Label = $Clock/Box/Text/Moment
 @onready var _hotbar: ToolRow = $Hotbar/Rows/Bar/Slots
 @onready var _hands: ToolRow = $Hotbar/Rows/Bar/Hands
@@ -120,7 +117,7 @@ const SIGNS := {
 	"Arrancar": &"wood", "Hablar": &"hello", "Cazar": &"spear", "Entregar": &"arrow",
 	"Construir": &"house", "Cosechar": &"herb", "Encender": &"fire", "Dormir": &"sleep",
 	"Pescar": &"rod", "Sembrar": &"plot", "Arar": &"hoe", "Puente": &"wood",
-	"Guardar": &"store", "Golpear": &"fist",
+	"Guardar": &"store", "Golpear": &"fist", "Comer": &"energy",
 }
 
 
@@ -128,27 +125,56 @@ func _ready() -> void:
 	_build_spot()
 	_hotbar.tool_picked.connect(tool_picked.emit)
 	_hands.tool_picked.connect(tool_picked.emit)
-	_seedbar.tool_picked.connect(func(_crop: int) -> void: tool_picked.emit(Bag.GRAIN))
+	_seedbar.tool_picked.connect(func(_crop: int) -> void: item_picked.emit())
+	# The energy is its own panel, left of the quick bar rather than in it: what
+	# you have left in you is not one of the things in your hands.
+	_bar.item_rect_changed.connect(_beside_bar)
+	_vigor.resized.connect(_beside_bar)
+	_beside_bar.call_deferred()
+	# The village's upkeep, left of the clock, the same way.
+	_clock.item_rect_changed.connect(_beside_clock)
+	_upkeep.resized.connect(_beside_clock)
+	_beside_clock.call_deferred()
+
+
+## Puts the energy's panel just left of the quick bar, as tall as it, so the
+## two read as one line along the bottom. The bar is centred and the energy is
+## not part of it, so it follows the bar rather than pushing it off the middle.
+func _beside_bar() -> void:
+	var width := _vigor.get_combined_minimum_size().x
+	_vigor.size = Vector2(width, _bar.size.y)
+	_vigor.position = Vector2(_bar.position.x - width - BESIDE, _bar.position.y)
+
+
+## Puts the village's panel just left of the clock, level with its top.
+func _beside_clock() -> void:
+	var size := _upkeep.get_combined_minimum_size()
+	_upkeep.size = size
+	_upkeep.position = Vector2(_clock.position.x - size.x - APART, _clock.position.y)
+
+
+## What the village eats a day, what the stores hold, how it feels and what
+## tomorrow's dawn will lack: see `VillagePanel`.
+func show_village(upkeep: Dictionary, stores: Dictionary, mood: int,
+		short: Dictionary) -> void:
+	_upkeep.show_village(upkeep, stores, mood, short)
+
+
+## A villager brought a load of `keeps` home: see `VillagePanel.brought`.
+func village_brought(keeps: StringName) -> void:
+	_upkeep.brought(keeps)
 
 
 func use_sound(sound: Sound) -> void:
 	_sound = sound
 
 
-## How much of something is in the bag, as `main.gd` words it. It flashes only
-## when it changed.
-func show_amount(resource: StringName, bag: String) -> void:
-	if _bag[resource].text != bag:
-		_flash(_bag[resource], GAIN)
-	_bag[resource].text = bag
-
-
-## The bag is full of this: its count flashes, the same refusal noise as every
-## other, because the bag is what was wrong.
-func deny_bag(resource: StringName) -> void:
+## The bag is full: the inventory's button shakes, with the same refusal noise
+## as every other, because the bag is what was wrong.
+func deny_bag() -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_bag[resource], SHORT)
+	_do.shake(&"craft")
 
 
 func show_energy(amount: int, most: int) -> void:
@@ -161,23 +187,25 @@ func deny_energy() -> void:
 	_energy.deny()
 
 
-## Flashes what a building stage wanted and did not get. The counters rather than
-## the energy bar, because those are the numbers that were short - a refusal that
-## points at the wrong thing is worse than a silent one.
+## Something wanted materials you do not have: the inventory's button shakes
+## rather than the energy bar, because the bag is what was short - a refusal
+## that points at the wrong thing is worse than a silent one.
 ##
-## `missing` is `Bag.shortfall`: only those counters flash, and a line under
-## them says how many more of each, because "not enough" sends you off to fetch
-## you do not know how much. Empty is a refusal that was not about the bag at all
-## (the wrong place for a fire, say), and then every counter flashes as before.
+## `missing` is `Bag.shortfall`: a line over the button says how many more of
+## each, because "not enough" sends you off to fetch you do not know how much.
+## Empty is a refusal that was not about amounts (the wrong place for a fire,
+## say), and then the button only shakes.
 func deny_materials(missing := {}) -> void:
 	if _sound:
 		_sound.play(&"negar")
-	for resource in _bag:
-		if missing.is_empty() or missing.has(resource):
-			_flash(_bag[resource], SHORT)
+	_do.shake(&"craft")
 	if missing.is_empty():
 		return
 	_short.text = Bag.lacking(missing)
+	_short.size = _short.get_combined_minimum_size()
+	var button := _do.rect_of(&"craft")
+	_short.position = Vector2(button.end.x - _short.size.x,
+		button.position.y - _short.size.y - OVER).round()
 	_short.visible = true
 	if _short_tween:
 		_short_tween.kill()
@@ -188,30 +216,28 @@ func deny_materials(missing := {}) -> void:
 	_short_tween.tween_callback(_short.hide)
 
 
-## The line came back empty, or the spear went wide. Nothing changed, so the
-## flash on what you were after *is* the news.
-func deny_catch(resource := &"fish") -> void:
+## The line came back empty, or the spear went wide: the inventory's button
+## shakes, where the catch would have gone.
+func deny_catch() -> void:
 	if _sound:
 		_sound.play(&"negar")
-	_flash(_bag[resource], MISS)
+	_do.shake(&"craft")
 
 
-## Which seed you would sow and how much of it you have: the seed slot in the
-## quick bar, lit when it is in your hands. Its name is the inventory's to say,
-## where it is chosen; a line in the corner saying it again was one more thing
-## to read while walking.
-func show_seeds(seeds: Dictionary, sowing: int, in_hand: bool) -> void:
-	_seedbar.show_seed(sowing, seeds.get(sowing, 0), in_hand)
+## What the quick bar's last slot holds (`Bag.item`) and how many of it: the
+## seed of `crop`, or a dish's or a work's `picture`; lit when it is in your
+## hands. Its name is the inventory's to say, where it is chosen; a line in the
+## corner saying it again was one more thing to read while walking.
+func show_item(crop: int, picture: Texture2D, count: int, in_hand: bool) -> void:
+	_seedbar.show_seed(crop, count, in_hand, picture)
 
 
-## Nothing in the bag to put in the furrow: the slot flashes, because the slot
-## is where you would go to fix it.
+## Nothing in the bag to put in the furrow: the inventory's button shakes,
+## because the inventory is where grain is chosen.
 func deny_seed() -> void:
 	if _sound:
 		_sound.play(&"negar")
-	var tween := create_tween()
-	tween.tween_property(_seedbar, "modulate", Color.WHITE, 0.35) \
-		.from(Color(2.0, 0.6, 0.5))
+	_do.shake(&"craft")
 
 
 func show_phase(phase: int) -> void:
@@ -220,7 +246,18 @@ func show_phase(phase: int) -> void:
 
 
 func show_day(day: int) -> void:
-	_day.text = "Día %d" % day
+	_day_number = day
+	_write_day()
+
+
+## The day's weather beside its number: nothing for a clear day.
+func show_weather(kind: int) -> void:
+	_sky = "" if kind == Weather.CLEAR else Weather.KINDS[kind]["name"].to_lower()
+	_write_day()
+
+
+func _write_day() -> void:
+	_day.text = "Día %d" % _day_number + (", %s" % _sky if _sky != "" else "")
 
 
 ## What the action key would do now, on its button, or nothing: the word and
@@ -244,7 +281,6 @@ func show_action(word: String) -> void:
 func show_tools(tools: Dictionary, held: int, masters := {}) -> void:
 	_hotbar.show_tools(tools, held, masters)
 	_hands.show_tools({Toolkit.NONE: 1}, held)
-
 
 
 ## Lights up `key`'s button - the action key's only while it says `word` - and
@@ -382,13 +418,6 @@ func blink() -> void:
 	create_tween().tween_property(_fade, "color", Color(0.0, 0.0, 0.0, 0.0), BLINK)
 
 
-## Flashes a label back down from `tone`. A number ticking over in a corner is
-## easy to miss while you are looking at your feet.
-func _flash(label: Label, tone: Color) -> void:
-	var tween := create_tween()
-	tween.tween_property(label, "modulate", Color.WHITE, 0.3).from(tone)
-
-
 ## What the corner map shows, asked for as it draws: see `Minimap`.
 func watch_map(you: Callable, buildings: Callable, fires: Callable,
 		mission: Callable) -> void:
@@ -396,6 +425,12 @@ func watch_map(you: Callable, buildings: Callable, fires: Callable,
 	_minimap.buildings = buildings
 	_minimap.fires = fires
 	_minimap.mission = mission
+
+
+## And the villagers on it: see `Minimap`.
+func watch_people(people: Callable, beckoning: Callable) -> void:
+	_minimap.people = people
+	_minimap.beckoning = beckoning
 
 
 ## The blocks of the world seen so far, for the corner map's fog.

@@ -33,6 +33,8 @@ extends Node2D
 ## the balloon there and then (`hush`).
 
 signal finished
+## Put away with Esc (`hush`), before its time: a conversation ends there.
+signal hushed
 ## A line said has had its time, or been put away by a key.
 signal _turn
 
@@ -131,6 +133,9 @@ var lets_through := &""
 ## Esc `Thought` answers, spotlight and all; and never for a held line, which
 ## is a building asking for as long as you stand there.
 var hushed_by_escape := true
+## Said to somebody else - two villagers chatting: no key or click is its, and
+## nobody waits for it to end (`Village.speaking`).
+var aside := false
 var _holding := false
 ## Where the balloon was last drawn, in its own coordinates; see `on_screen`.
 var _box := Rect2()
@@ -231,6 +236,7 @@ func hush() -> void:
 	if run == _run:
 		_signs = []
 		queue_redraw()
+		hushed.emit()
 		finished.emit()
 
 
@@ -239,7 +245,7 @@ func hush() -> void:
 ## Only in play - a paused tree has a screen over it, and its Esc is that
 ## screen's.
 func _input(event: InputEvent) -> void:
-	if not hushed_by_escape or _signs.is_empty() or _holding or get_tree().paused:
+	if not hushed_by_escape or aside or _signs.is_empty() or _holding or get_tree().paused:
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		get_viewport().set_input_as_handled()
@@ -252,7 +258,7 @@ func _input(event: InputEvent) -> void:
 ## `Thought`'s) and the key a spotlit line is about, which does its job.
 ## Unhandled, so a screen over the game or a button pressed hears it first.
 func _unhandled_input(event: InputEvent) -> void:
-	if _signs.is_empty() or _holding or event.is_echo() or not event.is_pressed():
+	if _signs.is_empty() or _holding or aside or event.is_echo() or not event.is_pressed():
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 		return

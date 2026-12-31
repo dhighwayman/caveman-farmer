@@ -29,3 +29,66 @@ title: Tarsa_Monton
 ---
 Tarsa: Y ese montón es para tu piedra. Déjala {tecla("gather")} aquí: la guardada la puedes gastar en cualquier sitio.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Tarsa_Saludo
+---
+Tarsa: ¡Hola! Tienes polvo de piedra en el pelo. Te queda bien. #signos:hello
+Tarsa: ¿Has visto qué vetas tiene la roca del este? Preciosas.
+Tarsa: Buenas. Si Urko te cuenta algo de mí, no te lo creas.
+Tarsa: ¡Eh! Cuidado con los dedos cuando piques, que luego no se pega nada. #signos:pick
+===
+
+title: Tarsa_Charla
+---
+Tarsa: Cada piedra tiene una forma dentro. Yo solo le quito lo que sobra.
+Tarsa: Urko dice que soy terca. Urko le habla a un fuego. Tú dirás quién está peor.
+Tarsa: Mi madre tallaba cuencos de piedra tan finos que se veía la luz a través. Yo aún no he aprendido.
+Tarsa: Cuando el pueblo tenga muros de piedra, ningún invierno nos echará otra vez.
+Tarsa: La obsidiana corta como un diente de lobo. Trátala con respeto. #signos:obsidian
+===
+
+title: Tarsa_Lluvia
+---
+Tarsa: La lluvia limpia la piedra y se ven mejor las vetas. Es el mejor día para elegir roca.
+Tarsa: Con agua la piedra resbala. Ve con cuidado por los riscos.
+===
+
+title: Tarsa_Fuego
+---
+Tarsa: Esas piedras del hogar las tallé yo, hace años. Aguantaron todo este tiempo. #signos:stone,fire
+Tarsa: Al fuego se le ven otras caras a la gente. A Urko se le ve hasta simpático.
+===
+
+title: Tarsa_Hambre
+---
+Tarsa: Con el estómago vacío se me tuerce el cincel. Hace falta llenar los almacenes.
+Tarsa: Picar piedra sin comer es como picar con los dientes.
+===
+
+title: Tarsa_Recuerdo1
+---
+Tarsa: Mi madre me enseñó a escuchar la piedra. Le das un golpecito y te dice por dónde quiere partirse.
+Yo: ¿Y a mí me lo dirá?
+Tarsa: Si dejas de darle como si te debiera algo, a lo mejor.
+Tarsa: Prueba un día: golpe suave, oreja cerca. La piedra buena canta; la mala, tose. #signos:stone
+===
+
+title: Tarsa_Recuerdo2
+---
+Tarsa: Te prometí contarte lo del mamut. El invierno antes del invierno largo, el clan cazó uno enorme.
+Tarsa: Con sus huesos levanté una figura en la plaza. Tardé una estación entera. Era lo mejor que había hecho nunca.
+Yo: ¿Y qué le pasó?
+Tarsa: Cuando nos fuimos, se cayó. Los animales se llevaron los huesos por todo el valle.
+Tarsa: Durante años pensé que lo mejor de mí se había quedado tirado ahí. Ahora pienso que solo estaba esperando.
+===
+
+title: Tarsa_Recuerdo3
+---
+Tarsa: ¿Sabes de qué tengo miedo? De que vuelva un invierno así.
+Yo: Si vuelve, esta vez estaremos juntos. Con casas de verdad.
+Tarsa: Eso mismo me dijo Urko. Pero en tu boca me lo creo más.
+Tarsa: No se lo digas. Se le subiría a la cabeza.
+Tarsa: Eres buena gente. Si alguna vez quieres aprender a tallar, ya sabes dónde estoy. #signos:hello,pick
+===

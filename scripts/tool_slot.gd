@@ -62,7 +62,8 @@ const PICTURE := 3
 ## The hands' key: the tenth, written `0` the way the keyboard has it, at the
 ## start of the row - putting everything down is where you begin.
 const HANDS_KEY := 10
-## The seed's, after the tools: six tools take `1` to `6`, so it is `7`.
+## The seed's, after the tools: six tools take `1` to `6`, so it is `7`. It is
+## the key of whatever you carry to use up (`Bag.item`): seed, a dish, a work.
 const SEED_KEY := 7
 
 ## What this slot is for, and which table that means. Set both before adding the
@@ -140,12 +141,15 @@ func _draw() -> void:
 		HANDS:
 			Bubble.draw_glyph(self, &"fist", box)
 		PICTURE:
-			var inner := box.grow(-1.0)
-			draw_texture(picture, (inner.position + (inner.size - picture.get_size()) * 0.5).round(),
-				Color(1.0, 1.0, 1.0, faint))
+			# An empty place in the inventory's row has no picture.
+			if picture:
+				_draw_picture(box, faint)
 		SEED:
+			# The quick bar's last slot holds a dish or a work as a picture.
+			if picture:
+				_draw_picture(box, faint)
 			# No seed yet: an empty box, the key still over it.
-			if kind != Crop.NONE:
+			elif kind != Crop.NONE:
 				Crop.draw_seeds(self, kind, box.grow(-PADDING), faint)
 		_:
 			Toolkit.draw_icon(self, kind, box.grow(-PADDING), faint, _master)
@@ -173,3 +177,9 @@ func _draw() -> void:
 	draw_rect(bar, WEAR_BACK)
 	draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * left), bar.size.y)),
 		WEAR_LOW if left <= WARN else WEAR_FULL)
+
+
+func _draw_picture(box: Rect2, faint: float) -> void:
+	var inner := box.grow(-1.0)
+	draw_texture(picture, (inner.position + (inner.size - picture.get_size()) * 0.5).round(),
+		Color(1.0, 1.0, 1.0, faint))

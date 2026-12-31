@@ -405,21 +405,32 @@ claro; si cambias los solares, vuelve a dibujarlo con `tools/draw_map.gd`
 ## La cantina
 
 Otra fila en `scripts/house.gd`: `CANTINA`, con sus tres etapas
-(`CANTINA_STAGES`: suelo, paredes y tejado, de piedra, madera y hierba). De
-momento se dibuja como tu casa (`SHEET`, `PICTURES`, sus paredes, su puerta y
-su chimenea): una choza con chimenea es lo que parece una cocina. Lo que guarda
-es `[Bag.HARVEST]`, la cosecha.
+(`CANTINA_STAGES`: suelo, paredes y tejado, de piedra, madera y hierba). Se
+levanta sobre el mismo suelo que tu casa y tiene sus mismas paredes y su
+puerta (`WALLED_IN`, `DOOR`, `INSIDE`), porque PixelLab la dibujó como un
+estado de la casa acabada, pero de piedra y con una chimenea de piedra que
+atraviesa el techo (`CANTINA_CHIMNEY`, por donde sale el humo). Es un dibujo
+por etapa, como el granero: `assets/cantina.png` tiene el solar, el suelo de
+la casa, los muros sin techo y la cantina acabada (el apéndice de arte dice
+cómo se pidió). Lo que guarda es `[Bag.HARVEST]`, la cosecha.
 
 <!-- código: scripts/house.gd -->
 **`scripts/house.gd`** (cambios)
 
 ```gdscript
+const CHIMNEY := Vector2(104.0, 5.0)
+## The cantina's: the top of its stone stack.
+const CANTINA_CHIMNEY := Vector2(92.0, 2.0)
+
+
 const SMOKEHOUSE_STAGES := [
 	...
 
-## The cantina: the cook's kitchen and the pots for what you grow. Drawn, for
-## now, as the house is - a hut with a chimney is what a kitchen looks like -
-## and built of the same three things in three stages.
+## The cantina: the cook's kitchen and the pots for what you grow. It stands on
+## the house's floor and has the house's walls and door - PixelLab drew it as a
+## state of the finished house - but they are of stone, and a stone chimney
+## goes up through its thatch: a picture a stage (`cantina.png`), the floor
+## being the house's own.
 const CANTINA_STAGES := [
 	{"name": "Suelo", "costs": {&"stone": 8, &"wood": 4}, "energy": 10,
 		"acts": Player.PLANT, "chips": Puff.STONE},
@@ -480,10 +491,11 @@ const KINDS := {
 		"sheet": preload("res://assets/smokehouse.png"), "pictures": 4, "blows": 1,
 		"base": 167.0, "walled": 2, "solid_after": 0, "walls": SHED_WALLS,
 		"door": SHED_DOOR, "inside": Rect2(), "chimney": null, "stores": [&"meat"]},
-	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES, "sheet": SHEET,
-		"pictures": PICTURES, "blows": BLOWS, "base": BASE, "walled": WALLED,
-		"solid_after": WALLS, "walls": WALLED_IN, "door": DOOR, "inside": INSIDE,
-		"chimney": CHIMNEY, "stores": [Bag.HARVEST]},
+	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES,
+		"sheet": preload("res://assets/cantina.png"), "pictures": 4, "blows": 1,
+		"base": 174.0, "walled": 2, "solid_after": WALLS, "walls": WALLED_IN,
+		"door": DOOR, "inside": INSIDE, "chimney": CANTINA_CHIMNEY,
+		"stores": [Bag.HARVEST]},
 }
 ```
 <!-- /código -->
@@ -584,7 +596,11 @@ extends RefCounted
 ##
 ## Eating is the one way to get energy back that is not sleeping, so a dish is
 ## priced in days of growing: the stew wants two crops, one of them the slowest,
-## and gives the most.
+## and gives the most. And it gives back a part of a day, not a day: a plain
+## dish an eighth of `main.gd`'s `MAX_ENERGY`, the stew a third. A furrow costs
+## about 5 to till, sow and reap and its crop cooks into some 35, which is worth
+## the days it took to grow - more, and a morning in the field would be a week's
+## work for free, and sleeping would stop mattering.
 
 const GACHAS := 0
 const TORTA := 1
@@ -592,11 +608,11 @@ const PURE := 2
 const GUISO := 3
 
 const KINDS := {
-	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 40},
-	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 40},
-	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 50},
+	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 25},
+	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 25},
+	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 35},
 	GUISO: {"name": "Guiso de lentejas", "costs": {Crop.LENTEJA: 2, Crop.GUISANTE: 1},
-		"energy": 90},
+		"energy": 70},
 }
 
 ## The pictures of what you harvest (not the seed: `Crop.draw_seeds` is that),
@@ -1432,6 +1448,11 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 		if _player.act(Player.STRAIN):
 			_sweat()
 		_hud.deny_seed()
+		# Said, or the strain is a refusal with no reason: it is the grain that is
+		# full, not the crop.
+		if not _says.busy():
+			_says.say([["No me caben más semillas de %s en la bolsa."
+				% Crop.KINDS[crop.kind]["name"].to_lower(), &"bag"]])
 		return
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return

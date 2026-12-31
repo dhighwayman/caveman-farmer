@@ -45,7 +45,8 @@ P=plain_small_purple_wildflowers@noddin; python3 tools/pixellab.py objects art_s
     plain_cluster_of_small_white_daisies_3@swaying plain_cluster_of_small_white_daisies_4@swaying \
     plain_yellow_dandelions@swaying plain_yellow_dandelions_2@swaying plain_yellow_dandelions_3@swaying \
     "$P#0!+$P#1!+$P#2!+$P#3!+$P#3!+$P#5!+$P#6!+$P#7!+$P#8!" \
-    plain_small_purple_wildflowers_2@swaying plain_small_purple_wildflowers_3@swaying  # the flowers, a row each, swaying (`!` = specks cleared; frame 4 had one stuck to a blade)
+    plain_small_purple_wildflowers_2@swaying plain_small_purple_wildflowers_3@swaying \
+    grass_blades_1@swaying grass_blades_2@swaying grass_blades_3@swaying grass_blades_4@swaying  # the flowers, a row each, swaying (`!` = specks cleared; frame 4 had one stuck to a blade), then the grass (lesson 75)
 python3 tools/pixellab.py art_src/pixellab/rabbit32 rotations,hop critter_rabbit.png \
     east south-east south south-west west north-west north north-east   # an animal: 8 rows standing, then 8 of the move (squirrel32: rotations,running; bear64: rotations,walk -> critter_bear.png)
 python3 tools/pixellab.py tileset art_src/pixellab/tilesets/tileset_road.png tileset_road.png   # paths (tileset_crag.png the same: crags)
@@ -72,7 +73,11 @@ python3 tools/pixellab.py art_src/pixellab/urko48_carry carry_v3 villager_20_car
 # ...and the same for tarsa48_carry (21), ameka48_carry (00), bruk48_carry (01), ruma48_carry (22), dako48_carry (23):
 # each a `carry` state of the villager, exported alone (`download?states=<id>`), walked in v3, first 8 of 9 frames
 python3 tools/pixellab.py objects art_src/pixellab/objects granary.png "home_00&gran_1&gran_2&gran_3"  # Bruk's granary (fishery.png: pesq_*, smokehouse.png: ahum_*)
+python3 tools/pixellab.py objects art_src/pixellab/objects cantina.png "home_00&home_04&coc_2&coc_3"  # Brak's cantina (on the house's floor)
 cd tools && python3 make_icons.py && cd ..   # the hand-drawn icons: fish, rod, hoe, spear (the meat is the `meat` glyph, via share_icons.gd)
+# row 0 (east, bare hands) of player_walk.png and of each player_sack.png block is `walk_v4_east`, a v3 redo pasted in
+# at the sheets' own boxes (walk (11,13) 54x52, sack (13,20) 50x36 on the 76 canvas; the stone layer cut to the rock):
+# walk_v3's east merged the legs and changed outfit mid-stride. Details in curso/apendice-arte.md
 # player_walk.png is the committed six-walk sheet with the spear's eight rows (`--box 6`: cut with the six walks'
 # box) pasted under it - the first 48 rows no longer rebuild byte-identical from the export, so they are not rebuilt:
 python3 tools/pixellab.py art_src/pixellab/caveman48 walk_v3,walk_v3_tool_0,walk_v3_tool_1,walk_v3_tool_2,walk_v3_tool_3,walk_v3_tool_4,walk_v3_tool_5 player_walk.png --box 6 \
@@ -96,10 +101,14 @@ python3 tools/pixellab.py objects art_src/pixellab/objects ui/works_icons.png ic
 python3 tools/pixellab.py objects art_src/pixellab/objects statue.png "mammoth_plinth&mammoth_1&mammoth_2&mammoth_3&mammoth_legs&mammoth_5&mammoth_6&mammoth_7&mammoth_noskull&mammoth_9&mammoth_full"  # Tarsa's mammoth, a picture per bone (each state asked of the next with a bone off)
 python3 tools/pixellab.py objects art_src/pixellab/objects bones.png bones_a bones_b   # ...the bones on the ground
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_bone.png icon_bone  # ...and one in a balloon
-for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done  # the title menu's buttons
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_angry.png icon_angry  # an upset villager's cloud (pixen 24x24)
+for n in play continue help quit save keys faq back; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done  # the menus' buttons (save: the Esc menu's, a sealed pot; keys, faq, back: the instructions' tabs and Volver)
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/scroll_grabber.png scroll_grabber  # every VScrollBar's grabber (theme.tres: ends kept, middle stretched; the track is a flat groove)
 for n in axe pick rod hoe spear; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_${n}_master.png icon_${n}_master; done  # the masters' tools
 for n in 15 20; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_sack_$n.png icon_sack_$n; done  # Bruk's sacks
 python3 tools/pixellab.py objects art_src/pixellab/objects fish.png "fish_leap@wriggle"   # a trout mid-leap, wriggling (School, Rod)
+python3 tools/pixellab.py objects art_src/pixellab/objects birds.png "bird_sparrow@pecking" "bird_sparrow_flight@flapping" \
+    "bird_robin@pecking" "bird_robin_flight@flapping"   # the birds (Bird): pecking, then a wings-open object flapping
 ```
 
 **Everyone is drawn on PixelLab's 48-pixel canvas** — the caveman and every
@@ -183,7 +192,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-59, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-77, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -260,10 +269,10 @@ the game's content, and they are the pattern to follow for an eleventh:
 | `Clock.PHASES` | the eight moments of the day: name, tint, night |
 | `Toolkit.KINDS` | the six tools (the spear last): cost, durability, harvestable helped, gesture, and its pictogram (`sign`); `Toolkit.YIELD` multiplies each helped blow's yield; `Toolkit.MASTERS` is each teacher's better version (price in materials and errand `finds`, `does`, icon) |
 | `Crop.KINDS` | the four crops: how many days they take, how much they give back, grain colour |
-| `House.KINDS` | the buildings - your house, the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage) and the cook's cantina (drawn as your house, for now): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` (an Array of materials) |
+| `House.KINDS` | the buildings - your house, the five the teachers want (workshop, stoneyard, granary, fishing hut, smokehouse; the last three a picture a stage) and the cook's cantina (a stone state of your house, `cantina.png`, on its floor and walls): stages (materials, energy, gesture, what flies off), pictures, walls, door, smoke, what its room `stores` (an Array of materials) |
 | `Interior.ROOMS` | each building's room: its PixelLab picture, the furniture feet that block, the `store` heap and the `master` spot |
 | `World.ZONES` | the sixteen zones: ground, walkable, sowable, fish, scatter, music, `edge` (lush near a frontier), `quiet` (keeps the music of the place either side) |
-| `Folk.KINDS` | the villagers: home, roam (their words are Yarn nodes, `data/dialogos/`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
+| `Folk.KINDS` | the villagers: home, roam (their words are Yarn nodes, `data/dialogos/`), the tool they teach and the building they want (`teaches`, `builds`, `site`), what they send you out for (`errand`), what the village eats once they are housed (`upkeep`: `takes`, `per` house or head, `says`); the cook `cooks` instead of teaching, and `looks` borrows another's sheet |
 | `Critter.KINDS` | the three animals (the bear lives nowhere: `main.gd` puts it at its den): where they live and how many, how fast they run, whether they climb, the `meat` a spear gets off one, their sheet |
 | `Player.ACTIONS` | the eleven actions (`STRAIN` is the full-bag refusal): fps, first frame, loops, hold, which frame lands, what it runs into (and, optionally, whose rows it plays, backwards, after a lead) |
 | `Dish.KINDS` | the four dishes the cook makes: their price in crops, the energy eating one gives back, and (`CROP_ICONS`, `ICONS`) the pictures of each crop harvested and each dish |
@@ -275,8 +284,10 @@ the game's content, and they are the pattern to follow for an eleventh:
 A kind's *number* doubles as its quick-bar slot or its row in `crop.png` (props are the exception: several looks per kind, from `Harvestable.LOOKS`, picked per cell),
 so there is no lookup to keep in sync. The quick bar is empty hands on `0`
 (`slot_10`, `ToolSlot.HANDS_KEY`, drawn with the `fist` glyph), the six tools on
-`1`-`6`, and one seed slot on `7` (`SEED_KEY`) showing whichever crop the
-inventory chose (`Bag.sowing`); one `ToolSlot`/`ToolRow` that reads whichever
+`1`-`6`, and one slot on `7` (`SEED_KEY`) for whatever you carry to use up,
+the last the inventory gave you (`Bag.item`: `GRAIN` - the crop `Bag.sowing` -,
+`DISH` - `eating` -, or `WORK` - `placing` -; `Bag.items()` counts it; the HUD
+hears a click on it as `item_picked`, lesson 60); one `ToolSlot`/`ToolRow` that reads whichever
 `holds` says (`TOOL`, `HANDS`, `SEED`, or `PICTURE` - any `picture` with a count, for the crops and dishes on the inventory's shelves and the cook's bench). What is in your hands is `Bag.held`: a
 tool, `Toolkit.NONE`, or `Bag.GRAIN` (seed), and sowing needs the grain in hand
 just as tilling needs the hoe. Working a `SWING` prop without its tool is
@@ -334,7 +345,7 @@ keep to it.
 **Oak waits for the carpentry** (lesson 52): `Streamer.oaks` (Urko `HOUSED`) gates `_look`: before it an oak look is its kind's first (broadleaf, or its stump); `_housed(ELDER)` calls `Streamer.relook`.
 **The mouse pointer** is a PixelLab flint arrowhead (`assets/ui/cursor.png`, `pixellab.py objects ... ui/cursor.png cursor`; `Cursor.wear`, from the splash), scaled by half the window's whole factor and again on `size_changed`.
 **Panels and buttons are PixelLab frames** (lesson 48): `theme.tres`'s `PanelContainer/panel` and `Button` styles are `StyleBoxTexture`s over `assets/ui/frame_panel.png` (grey wood, rope-lashed corners: `pixellab.py crop art_src/pixellab/ui/sober_frames.png ui/frame_panel.png 7,10,117,76`) and `frame_button.png` (a plain plank: `... sober_buttons.png ui/frame_button.png 10,10,111,23`), margins never stretched, sides tiled, the panel's rope ends drawn outside its box (`expand_margin`); hover and pressed are the same texture modulated; focus stays flat. Kept sober on purpose: the user found the first, orange-lined frames too colourful; the only colour is the rope, dyed ochre at crop time (`crop ... --rope 190,120,58`: warm pale pixels, `ROPE_WARMTH`/`ROPE_LIGHT`). Close/back buttons are the theme variation `CloseButton` (`frame_close.png`, a plank with a rope wrap at each end: `crop art_src/pixellab/ui/close_buttons.png ui/frame_close.png 10,9,112,25 --rope 190,120,58`), set as `theme_type_variation` in their scenes. No script knows.
-**The HUD shows what you carry** (lesson 48 hid the counters at nought; since lesson 54 every counter is always up, "0/10" included, so the corner never changes size). Since lesson 54 the corner counts only the bag (no stores' row, no seed line, no followed mission), the energy bar sits in the quick bar, left of the hands, and the clock's ring is strokes. A click that walks drops a `ClickMark` (drawn, self-freeing) just before `Entities`.
+**The HUD does not count the bag** (lesson 71; lessons 48-69 had a corner top-left counting it, a column per part of the bag, until the inventory made it a second copy). What you pick up rises as "+n" and its picture where it came from (`Gain`, drawn, self-freeing, z 90; `Gain.pop(parent, at, amount, icon, grain, line)`, grain drawn with `Crop.draw_seeds`; `main.gd` pops the difference the bag actually took: `_on_gathered`'s `at` - a prop's cell, bound in `_wire_prop`; the shoal; the carcass -, `_give_seed`, `_harvest`, `_on_found`). Every refusal about the bag (`Hud.deny_bag`, `deny_materials`, `deny_catch`, `deny_seed`) plays `negar` and shakes the Inventario button (`KeyPad.shake`: `position.x` and `self_modulate` `SORE`, `queue_sort` after); `deny_materials(missing)` also writes `Bag.lacking` in `Short`, over that button. The energy is its own panel (`Vigor`) left of the quick bar and as tall as it, placed by `Hud._beside_bar`. A click that walks drops a `ClickMark` (drawn, self-freeing) just before `Entities`.
 **The mouse plays too** (lesson 46): a click `main.gd` hears in `_unhandled_input` (so HUD buttons keep theirs; position from the event, `make_input_local`): the left button only walks, the right one acts (`_click(point, acts)`; with nothing actable under the pointer it is the key, `_on_gather_requested`). Beside him (`CLICK_REACH` of his middle) it is `_intent_at`: `_intent` asked with him turned to the point and back (`Player.turned`/`turn_back`), so a click never does what the key could not; `_pointer` wears that action's pictogram (`POINTERS`, the helping tool, or `fist`) through `Cursor.point`, with a little mouse, right button lit, beside it (`Cursor.MOUSE`, `_with_mouse`). Otherwise `_way_to`: `Route.find` (bounded BFS, eight-way, no corner cutting, over `_walkable` minus `_blocked`; nearest reachable cell if not), `Route.points` (string-pulled), into a finished building's door; straight indoors. `Player.follow` walks it with `move_and_slide` (keys cancel; `STUCK` gives up), unlike `walk_to`, which is the game's walk and goes through things.
 
 **Small UI is drawn, not imported.** `energy_bar.gd`, `clock_dial.gd`,
@@ -440,8 +451,13 @@ not tiled: each cell stays its own zone, and `ground.gd`'s `_frontier` lays a
 ragged polygon of the neighbour's ground a few pixels into it (`draw_polygon`, the
 neighbour's own tile mirrored across the shared edge so there is no seam). Land
 reaches into water (round ponds) and half as far into a bank, with a dark
-turf lip along the ragged line (`BANK_LIP`), as a path has along its own
-(`PATH_LIP`): those two are borders, other frontiers just a change of ground; between two lands the
+turf lip along the ragged line (`BANK_LIP`, `EARTH_LIP` where the pixel behind
+it is earth: `_lip_along`), as a path has along its own (`PATH_LIP`, faint and
+broken, frayed by `_fray`'s crumbs and blades; lesson 73). The water a bank
+faces (`World.deep`) reaches into it too, `WASH` deep, untapered, covering the
+shore tileset's straight rim, with patchy `FOAM` and a `WET` band where the
+bank's own pixel is not water (`_ashore`); lines are `[points, colours, width]`
+(`draw_polyline_colors`): those two are borders, other frontiers just a change of ground; between two lands the
 higher zone number reaches into the lower. `World.look_of` is what "different"
 means (zone, or `BANKED`). Two traps: `draw_polygon` silently draws nothing for a
 polygon with a repeated point, and its `uvs` are normalised, not pixels. The deep
@@ -480,7 +496,7 @@ worth carried the plot pulses (`House.beckon`) and he thinks `cimientos`.
 (`House.ask`, a `Speech`) shows what the next stage still `needs()` - its costs
 less what it has been `given`. `E` beside it hands over whatever of that you
 have (`Bag.take_out`: the bag first, then the stores), so a stage may cost
-more than `Bag.CARRY` (a partial hand-over is `Player.GIVE` with the pieces
+more than a bag holds (a partial hand-over is `Player.GIVE` with the pieces
 flying to it); once nothing is missing the same `E` spends the
 energy and `_raise`s it, each blow throwing its share of the stage's materials
 into the floor (`_pieces`, `_use`). `given` is saved per building. The roof does not fade
@@ -508,8 +524,8 @@ ignored; and a
 save puts him at `_inside_of`'s `House.OUTSIDE`. Never ask `World` about his
 position while `_indoors`.
 
-**The bag and the stores.** `Bag.carried` is the bag, at most `Bag.carry` of each
-material (`CARRY`, 10, until Bruk sews you a bigger one: `Bag.SACKS`, 15 then 20, paid in flax
+**The bag and the stores.** `Bag.carried` is the bag's materials, in its places
+(lesson 69, below: `Bag.places`, 8 until Bruk sews you a bigger one: `Bag.SACKS`, 16 then 24, paid in flax
 and herb, a row on his bench at `Bag.SACK_ROW` past the master's tool, `Folk.KINDS`' `sacks`,
 `_make_sack`; lesson 55); `Bag.stored` is what was put on a finished building's heap - the
 carpentry's logs, the stoneyard's blocks, the fishing hut's fish, the smokehouse's
@@ -519,17 +535,16 @@ and `_store` puts them all away in one hand-over. Every price is checked
 against `Bag.stock()` (bag + stores) and paid by `_pay` (`Bag.take`: bag first, then store), so
 stored wood is spendable anywhere. Reaching for more of something the bag is full
 of is refused before any energy is spent (`_full`, asking `Bag.full`): `Player.STRAIN` (PixelLab
-`v3`, rows 72-79), a few `Sweat` drops, and the HUD's bag count flashes.
+`v3`, rows 72-79), a few `Sweat` drops, and the HUD's counts flash (`_bag_is_full`).
 `Player.GIVE` (PixelLab `offer`, rows 80-87; `THROW` is 11, PixelLab `throw`; `WAKE` is 12 and borrows `REST`)
-is both arms held out, for paying a teacher and taking the tool back. The HUD
-counters top-left are the bag, `n/carry`; `_show_stock` updates them. Stores are filled with `E` beside the heap in the
+is both arms held out, for paying a teacher and taking the tool back. `_show_stock` dresses the sack on his back (`Player.carrying`). Stores are filled with `E` beside the heap in the
 finished room (`_act_indoors`, within `Interior.STORE_REACH`; `Player.GIVE`
 and the pieces flying to `Interior.store_spot`), which lights up
 (`Interior.store_lit`, its corner of the picture redrawn at `Harvestable.LIT`)
 whenever the key would put something on it, and spend like the bag everywhere, buildings
 included. A store's heap is drawn as full as it is (`Interior.fill`, from
 `main.gd`'s `_heap_of` -> `Bag.kept`): `heap` is that corner of the room at
-`HEAP_LEVELS` (bare, a little, full from `Bag.CARRY`), laid over the picture at
+`HEAP_LEVELS` (bare, a little, full from `Bag.STACK`), laid over the picture at
 `heap_at`, the new level dropping in. A store of several things has a heap each
 (lesson 47): `heap` is the first of `stores`, `piles` the rest (material -> `art`, `at`;
 a patch of bare floor inpainted, its bare level the room; also in `blocks`), `Interior.heaps()`
@@ -651,7 +666,7 @@ still draws its **glow** in code, on its own beat, so the flame's nine-frame loo
 never lines up with anything. `bridge.gd` lays one PixelLab
 piece of deck per cell (`bridge.png`), turned a quarter for a north-south span.
 **Paths** (`World.ROADS`, polylines of cells) are not a zone: `World.on_road`
-(memoised, noise-bent, `ROAD_HALF` wide, only on `ROAD_ON` dry land) makes a
+(memoised, bent by shifting the whole line across itself by noise read at the nearest point - `_near_road`, lesson 77, so the width holds; brooks still use `_near_line`'s per-cell warp -, `ROAD_HALF` wide, only on `ROAD_ON` dry land) makes a
 cell draw the bare face of its own tileset (`World.ROAD`, `tileset_road.png`), look like `World.ROADED` so its
 edge reaches ragged into everything (`ground.gd`'s `_reaches`), and grow no prop,
 flower or crop. The music ignores it.
@@ -673,6 +688,14 @@ later per cell east, so wind crosses a meadow as a wave and flowers are still in
 between. `Bees` (drawn, a child of its flower) visit `SHARE` percent of flowers
 for `STAY` of every `VISIT`, never at night (`Bees.out`, set by `main.gd` on
 `phase_changed`).
+A footfall parts them (lesson 72): `main.gd`'s `_footprint` (his and every
+villager's) calls `Ground.brush`, which leans each flower within `BRUSH_REACH`
+the way the walker is going (`_strides`: their last footfall) by the sprite's
+`skew` - bent at its base - and `_sway_back` swings it upright over `BRUSH_FOR`.
+Grass tufts are adornments too (lesson 75): `ADORNS`' `blades` percent of cells
+with no flower (`adorn_at` = `_flower_at`, else `_blades_at`), even, not in
+meadows, rows `blades_from`.. of `decor.png` (PixelLab `grass_blades_1-4`);
+`World.flowers(picture)` keeps bees off them.
 
 **Animals** (`Critter`) live where `World.critter_at` says - a roll in ten
 thousand against `Critter.KINDS`' `share`, their zones, open ground only; a
@@ -684,6 +707,13 @@ saved) keeps one that bolted away for `Critter.HIDES`. Within `SCARE` pixels of
 shadow drawn in `_draw`, `SQUASH` on touching down), sitting `PAUSE` between and swerving up
 to `SWERVE`, until it is off the screen (`OFFSTAGE`); a squirrel scampers up
 its tree. No body, ever.
+**Birds** (`Bird`, lesson 76) are a flock per node, a `Sprite2D` per bird: `World.bird_at`
+(`Bird.KINDS`' `share` on open ground, `trees` on a tree cell - one perched up
+it), streamed by the `Streamer` (`birds`, `flown`, `AWAY`). Within `SCARE` they
+take off staggered, each on a way out away from you (`SCATTER`) that its heading
+swings about (`WANDER`), at `SPEED` (faster than his walk), climbing to `HIGH`,
+freed once all are `GONE` px off; `birds.png` is PixelLab: pecking and, a
+separate wings-open object, flapping (`pixellab.py objects ... birds.png`).
 
 **Talking.** People answer the action key with a `Speech` balloon over their
 head (`Villager.say`): their `tells` in words over their `says` in
@@ -737,7 +767,8 @@ replaced the old teachers-only test, and `_talk` sends him to `_commission`
 `Dish.KINDS`; `_cook` pays crops (`Bag.take_harvest`) and plays `_exchange`,
 which takes the picture coming back and what to draw the price as
 (`Handover.pay`'s `icons`, `Dish.CROP_ICONS`). Dishes go into `Bag.dishes` and
-are eaten from the inventory's "Platos" shelf (`CraftMenu.dish_eaten` -> `_eat`):
+are taken in hand from the inventory's row (`CraftMenu.dish_picked` ->
+`_take_dish`, `Bag.DISH`/`eating`) and eaten with the action key ("Comer", `_eat`):
 energy back at once, the one way besides sleep; `comer` is thought after the
 first one is cooked.
 
@@ -751,16 +782,16 @@ square; the pond (`LAKES[0]`) is a short walk south-west, for learning to fish.
 **Hunting.** With the spear in hand, `E` throws it at the nearest animal within
 `THROW_REACH` (`_prey`, `_hunt`): `Player.THROW`, the spear flying as a
 `Handover`, `HIT_SITTING`/`HIT_RUNNING` percent to land, `Critter.hunted` and its
-`meat` into the bag; a miss flashes the meat counter (`Hud.deny_catch`). Meat is
+`meat` into the bag; a miss shakes the inventory's button (`Hud.deny_catch`). Meat is
 the fifth material (`Bag.carried`, the HUD, `icon_meat.png`).
 
-**Materials that share the bag** (lesson 47): `Bag.SHARES` puts oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's; lesson 49 adds resin (stone's part too) and flax (the herb's), both former finds made materials the same way, their pictograms their errand icons, and the yew (the wood's), so the masters that wanted a yew find want the material and the bench drops the " + " when `finds` is empty. `Bag.room`/`load_of`/`sharing`; the HUD shows each member's count and the part's load after the last ("3 = 10/10"). Oak is kept for later: nothing asks for it yet.
+**Materials that shared the bag** (lesson 47; since lesson 69 every material takes its own places): `Bag.SHARES` put oak (`&"oak"`, from the oak look's and its stump's `LOOKS` `gives`, `Harvestable.gives()`) in the wood's `CARRY` and obsidian (a material now; its `Errand` row has `material`, so the errand counts `_have_of` the stock and `_deliver` pays it) in the stone's; lesson 49 adds resin (stone's part too) and flax (the herb's), both former finds made materials the same way, their pictograms their errand icons, and the yew (the wood's), so the masters that wanted a yew find want the material and the bench drops the " + " when `finds` is empty. Oak is kept for later: nothing asks for it yet.
 
-**Seed has a bag limit too**: `Bag.give_seed` keeps at most `CARRY` of each crop
-in `seeds`; the granary `stores` `[Bag.SEEDS, &"herb"]`, `SEEDS` being every
-crop at once, into `seed_store` (`Bag.has_for`/`put_away` know the case). Sowing and the seed slots count both (`seeds_of`, `all_seeds`); a
-harvest with a full bag of that crop is refused like a full bag of logs. A
-harvest also gives the crop itself (`Bag.give_harvest`, the same `CARRY` limit,
+**Seed is carried like the rest**: `Bag.give_seed` keeps what has room in the bag's places
+(`row_room`) in `seeds` and drops the rest - a harvest with a full bag of its grain is not
+refused (lesson 60); the granary `stores` `[Bag.SEEDS, &"herb"]`, `SEEDS` being every
+crop at once, into `seed_store` (`Bag.has_for`/`put_away` know the case). Sowing and the seed slots count both (`seeds_of`, `all_seeds`). A
+harvest also gives the crop itself (`Bag.give_harvest`, as much as the row has room for,
 into `harvest`), which is what dishes cost; the cantina `stores`
 `[Bag.HARVEST]`, every crop at once, into `harvest_store`, and the cook's prices
 are checked against both (`all_harvest`).
@@ -825,8 +856,8 @@ own picture at the stage they are at (`House.snapshot` -> `Chart.draw_building`,
 Lanczos thumbnails cached in `_thumbs`), fires their burning frame
 (`Chart.fire_shot`, at least `FIRE_LEAST` wide), and the followed mission a gold
 ring that breathes, or an arrow at the window's edge (`Chart.draw_goal`), named
-in a `HEADER` line. **The corner map** (`Minimap`, the HUD's `Mini`) is `Chart.MAP`
-at `SCALE` 3 round him with the same buildings, fires and mission, asked for
+in a `HEADER` line. **The corner map** (`Minimap`, the HUD's `Mini`) is `Chart.DETAIL_MAP`
+at its own `SCALE` (`Chart.DETAIL`, lesson 74; `Chart.MAP` doubled before) round him with the same buildings, fires and mission, asked for
 through Callables (`Hud.watch_map`); only the fog is handed over (`map_seen`).
 `mapa` is thought past `FAR` cells from where he woke.
 
@@ -890,7 +921,7 @@ is what makes them read as a massif - the tileset alone looked like paving.
 **Ruma's works.** Ruma builds a workshop (`House.INVENTOR`) after teaching the
 fire, and once it is up his bench (`Bench`, rows keyed `Work.ROW + kind` past
 the tools) also makes `Work.KINDS`. Made works go into `Bag.works`; the
-inventory's "Obras" shelf (`CraftMenu.work_picked` -> `_take_up`) puts one in
+inventory's row (`CraftMenu.work_picked` -> `_take_up`) puts one in
 your hands (`Bag.held == Bag.WORK`, `Bag.placing`), and the action key sets it
 down on the cell you face if `_open_ground`. Set-down works are nodes kept in
 `main.gd`'s `_placed` (cell -> `Work`, saved as `placed`), like fires: never
@@ -952,3 +983,35 @@ in `main.gd`'s `_carcasses`, not saved); "Recoger carne" (`_pick_meat`, within
 `Errand.REACH`, before the spear in `_intent`) takes its `meat` - the `_full`
 check is there, not on the throw - and `Critter.taken` sinks it, as `ROTS`
 does to one left lying.
+
+**The village eats** (lesson 61). Each housed villager with an `upkeep` row
+(Urko wood and Tarsa stone `PER_HOUSE`; Ameka fish, Dako meat, Bruk
+`Bag.HARVEST` `PER_HEAD`) explains it after their thanks (`_housed`). At each
+dawn (`_on_day_changed`, every day past `_fed_day`, saved, so a load never
+charges twice) `_feed_village` takes `_upkeep()`
+out of the stores alone (`Bag.take_stored`/`in_stores`: never the bag; the
+field's from the cantina's pots, then the granary's grain). Anything short
+raises `_upset` a grade (saved, with `_short_of`; lesson 68 below). The first
+dawn paid in full ends it. `VillagePanel` (the HUD's `Upkeep`, left of the clock by
+`APART`, `Hud._beside_clock`) shows the mood and each need "-n (stored)",
+hidden while nothing is eaten; a click unfolds every store (`main.gd`'s
+`_in_stores`). `main.gd`'s `_process` hands it the upkeep and stores every frame (it rebuilds only on a change), so it shows the stores as they are now.
+
+**One row in the bag** (lesson 62; lesson 69 made it the whole bag). Crops, dishes and works shared the inventory's row: `Bag.ROW` places, a stack of up to `Bag.STACK` of one thing each. `Bag.row()` deals `harvest`, `dishes` and `works` into stacks when asked (nothing stored); `row_room(what, kind)` is what still fits (`ROW_CROP`, `ROW_DISH`, `ROW_WORK`). A harvest leaves what does not fit in the field; `_cook`, `_make_work` and `_take_down` ask `main.gd`'s `_row_full` first, which closes the bench and says so. `CraftMenu._build_row` draws the ten places (`PICTURE` `ToolSlot`s, an empty one with no picture), titled "Mochila (n de places)".
+
+**A bag of places** (lesson 69). Everything carried but the tools is in `Bag.row()`: `[what, kind, n]` stacks of at most `Bag.STACK` (20), `what` one of `ROW_MATERIAL`, `ROW_SEED`, `ROW_CROP`, `ROW_DISH`, `ROW_WORK`, `ROW_FIND` (`ROW_ORDER`, materials in `carried`'s order), and `Bag.places` of them (`ROW`, 8; `SACKS`' `places`, 16 and 24). `row_room(what, kind)` (the last stack's room plus a stack a free place) is the one limit: `room`/`full`, `give_seed`, `give_find`, `give_harvest`, `_row_full`. No `CARRY`, `SHARES`, `load_of` or per-seed limit. How many places are taken is the inventory's title's to say ("Mochila (n de places)"). `CraftMenu` is one grid of `ACROSS` (8) `ToolSlot.SEED` boxes (a picture, or a crop's grain when `picture` is null), as many as the biggest sack, the bag's `places` shown; a seed, dish or work clicked is taken in hand. Under it "Guardar todo" (`store_all` -> `main.gd`'s `_store_all`: `_homes()`, only in `World.in_clearing` or indoors, every finished building's `stores` that `has_for` something, `Bag.put_away`) and "En los almacenes" (`_in_stores`).
+
+**Five loads a day** (lesson 63). Villagers fill the stores a load at a time: `Villager._work`'s `HOMING` calls `bring` (`Village._bring` -> `brought` -> `main.gd`'s `_on_brought`: `Bag.store` 1, `Hud.village_brought` -> `VillagePanel.brought`, the count lit and a top-level "+1" rising to the panel's foot). `Village.gathered` (who -> loads today, saved, emptied by `new_day` at each paid dawn) stops at `Folk.GATHERS` (fewer when hungry, `Village.LOADS`); out of sight (or strolling for want of work, `Villager.working`) `Village._process` counts a load every `TRIP` s of a `trabajar` phase. `done(who)` (quota met) turns a `trabajar` plan into `_pastime`: a chat (`charla`, `with` a partner from `_company`, `CHAT_LINES` lines of `CHATTER`/`GRUMBLES` in `aside` balloons that take no keys and do not hold him, `Village.speaking`), the pond (`Routine.named("laguna")`) or a round of the hearth and two doorsteps, a new one every `SPARE` s. `send` is connected `CONNECT_DEFERRED` so dawn's `day_changed` (upkeep, `new_day`) comes first. Angry, every settled villager wears `cross`, a PixelLab storm cloud (`icon_angry.png`) where the `!` goes, and the bear's and mammoth's `!` are off. `_housed` has them say what they bring and what they do after, before the upkeep. The first fence in hand thinks `valla` (`{rotate}`: `KeyPad.keyed` falls back on the input map).
+
+**Villagers on the corner map** (lesson 64). `Minimap.people` (`Village.about_now`: world position of the streamed, routine place of the rest, nobody asleep or `dormir`) and `beckoning` (`main.gd`'s `_beckoning`), handed in by `Hud.watch_people`: an ochre dot each (`FOLK`), the `!` over a beckoning one, nobody under the mist (`_seen`, the fog's blocks kept too).
+
+**Weather** (lesson 65). `Weather` (a `Node2D` child of the player's camera, z 90, drawn drops landing as squashed rings) is the twelfth table: `KINDS` rows (`CLEAR`, `RAIN`) with `chance` (a weight: rain 10 of 100), `tint` and `drops`. `roll()` at every paid dawn (`_on_day_changed`'s loop), fading in over `TURN`; `restore` on load (saved `weather`); `indoors` hides the drops. `Clock` multiplies its colour by `Weather.tint`; `Hud.show_weather` writes "Día n, lluvia". Rain changes nothing else yet.
+
+**Neighbours' fires** (lesson 66). `Interior.ROOMS`' `fire` (the fishing hut's and the smokehouse's painted fire pits) gets the hearth's flames and glow (`_flame_at`) but none of its asking or sleeping (`has_hearth` stays false); `main.gd` sets `lit` to `Clock.PHASES[phase]["night"]` on every `phase_changed` (`burns_at_night`). The carpentry, stoneyard, granary and Ruma's workshop have no fire in their pictures.
+
+**The village warns, and sulks by grades** (lesson 68). `_upset`/`Village.upset` is a grade, `Village.CONTENT`, `UNHAPPY` (a dawn short), `ANGRY` (two in a row); `Village.LOADS` and `SLOW` are, by grade, the loads a day (5, 3, 2) and how much longer each blow, door pause (`Villager.slow`) and out-of-sight `TRIP` takes: hungry, they still work. Only `ANGRY` wears the cloud and makes `_errand_waits` false, `_talk` outdoors complain, `_build` refuse and the bear's and mammoth's `!` go. `main.gd`'s `_tomorrow` is what the next dawn will lack (upkeep minus stores minus `Village.coming`, the loads still due today); `VillagePanel` reds those needs and shows "Mañana faltará", and `_warn_short` says it at `WARN_AT` (sunset) once a day (`_warned_day`).
+
+**Talking for its own sake** (lesson 70). Settled villagers talked to outdoors with nothing to ask go to `main.gd`'s `_chat_with`: the next chapter of their story (`<Name>_Recuerdo<n>`, `Dialogue.chapter`), one a day (`_told_on`, saved), read by `_converse` a turn at a time - lines spoken by `Yo` (`Dialogue.ME`) go in his own `_says` balloon; Esc (`Speech.hushed`) or walking off ends it, `_conversing` keeps `_talk` out meanwhile. Otherwise one line of a **pool** (`Dialogue.POOLS`: `Saludo`, `Charla`, `Lluvia`, `Fuego`, `Hambre`; `Dialogue.pick`), now and then their `Cuenta`. `Dialogue.turns` keeps each line's speaker; `_keep_all` reads every pool, pair chat and tale once at start (`kept`), since they are said by people who cannot wait for a reading. `Village.heard` (saved) is every chapter, chat and tale heard. `Village._exchange` gives a pastime chat a script (`Corrillo_<A>_<B>_<n>`, names sorted, unheard first; else those or `Corrillo_<n>`, spoken by `A`/`B`), shared by the two `Villager`s (`_script`); heard only within `OVERHEARS`. `tend` adds `_hail` (a `Saludo` line in passing within `HAIL`, once a phase, `Villager.remark`) and `_tell_tale` (at dusk within `TALE_NEAR` of the hearth, a `Fuego_<n>` whose speakers all sit in the ring, `round_the_fire`, once a day). Words in `data/dialogos/<name>.yarn` and `corrillos.yarn`; stories keep to the clan's.
+
+**Questions** (lesson 67). `instructions.gd` has a second table, `FAQ` (question, answer), under a "Preguntas" tab built in code (`_build_faq`, `_show`; a `ScrollContainer`, answers wrapped at `FAQ_WIDTH`); the tabs wear `TAB_ICONS`, Volver `icon_menu_back.png`, and the scroll bar is `theme.tres`'s `VScrollBar` (a PixelLab stick, `scroll_grabber.png`). Keep it true when a mechanic changes: it explains how things work, not just keys.
+

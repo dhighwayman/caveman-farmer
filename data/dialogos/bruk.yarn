@@ -28,3 +28,65 @@ title: Bruk_Monton
 ---
 Bruk: Y en esas tinajas guardo semillas y hierba. Déjalas {tecla("gather")}: lo guardado lo puedes sembrar o gastar en cualquier sitio.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Bruk_Saludo
+---
+Bruk: Buenas. La tierra está blanda hoy. Buena para la azada. #signos:hello,hoe
+Bruk: ¿Cómo van tus surcos? Riégalos con paciencia.
+Bruk: Hola. No pises lo sembrado, que lo noto desde aquí.
+Bruk: Eh. Hoy huele a tierra mojada. Me gusta.
+===
+
+title: Bruk_Charla
+---
+Bruk: Una semilla parece poca cosa. Pero dentro lleva un campo entero, plegado.
+Bruk: No hablo mucho. Las plantas tampoco, y crecen igual.
+Bruk: Mi padre sabía cuándo sembrar mirando a las golondrinas. Yo aún las miro, pero no me dicen nada.
+Bruk: El lino es terco: crece donde quiere. Como alguno que yo me sé.
+Bruk: Lo mejor del campo es la espera. Lo peor, también.
+===
+
+title: Bruk_Lluvia
+---
+Bruk: Lluvia. Hoy la tierra bebe sola, y yo descanso. #signos:plot
+Bruk: Cada gota es una semilla que no se seca. No me quejo.
+===
+
+title: Bruk_Fuego
+---
+Bruk: Al fuego se me cierran los ojos. Es lo que tiene madrugar.
+Bruk: Antes tostábamos granos en las brasas y los comíamos calientes. Sabían a fiesta.
+===
+
+title: Bruk_Hambre
+---
+Bruk: Tanto grano guardado durante años, y ahora pasamos hambre. Hay que llenar los almacenes.
+Bruk: Con hambre la azada pesa como un tronco.
+===
+
+title: Bruk_Recuerdo1
+---
+Bruk: ¿Sabes cuántas semillas había en la bolsa? Las contaba cada noche. Trescientas doce.
+Yo: ¿Cada noche?
+Bruk: Por si faltaba alguna. Por si se las comían los ratones. Por si me equivocaba al sembrarlas.
+Bruk: Era más fácil contarlas que sembrarlas. Contar no da miedo. #signos:plot
+===
+
+title: Bruk_Recuerdo2
+---
+Bruk: El invierno largo heló los campos del clan antes de la cosecha. Mi padre se quedó mirándolos un día entero.
+Bruk: Luego me dio la bolsa y me dijo: guárdala, que esto no se acaba aquí.
+Yo: Y la guardaste.
+Bruk: Demasiado tiempo. Él quería que la sembrara, no que la contara.
+Bruk: Ahora cada surco que abres es un poco suyo. Lo pienso cada mañana.
+===
+
+title: Bruk_Recuerdo3
+---
+Bruk: Tú sembraste sin miedo. Yo no habría sido capaz solo.
+Yo: Tú me diste la azada. Sin ella no habría sembrado nada.
+Bruk: Pues entre los dos, entonces. Como debe ser.
+Bruk: Ya no cuento las semillas. Cuento los amigos. Y tú eres el primero. #signos:hello,hoe
+===

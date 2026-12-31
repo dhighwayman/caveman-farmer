@@ -63,12 +63,22 @@ const PAD := Vector2(6.0, 3.0)
 ## with are a column you scan rather than a row you read.
 const DOWN := &"do"
 
+## A refusal that the screen a button opens would explain - the bag is full,
+## something is missing - shakes that button `SHAKE` pixels for `SHAKE_FOR`
+## seconds and flushes it `SORE`, fading back.
+const SHAKE := 3.0
+const SHAKE_FOR := 0.4
+const SORE := Color(2.0, 0.6, 0.5)
+
 ## Which group this row holds. Set it in the scene.
 @export var pad := &"do"
 
 ## Action -> its button and its row, for `say` to find.
 var _buttons := {}
 var _keys := {}
+## Action -> the shake running on its button, and where the button rests.
+var _shaking := {}
+var _rest := {}
 
 
 func _ready() -> void:
@@ -104,6 +114,28 @@ func say(action: StringName, word: String, sign: Texture2D = null) -> void:
 	button.modulate.a = 1.0 if word != "" else 0.55
 
 
+## Shakes a key's button and flushes it red (`SORE`): what it opens is where
+## the trouble is. Shaken again before it stops, it starts over from rest.
+func shake(action: StringName) -> void:
+	var button: Button = _buttons.get(action)
+	if not button:
+		return
+	if _shaking.has(action):
+		_shaking[action].kill()
+	else:
+		_rest[action] = button.position.x
+	var rest: float = _rest[action]
+	var tween := create_tween()
+	_shaking[action] = tween
+	tween.tween_method(func(t: float) -> void:
+		button.position.x = rest + roundf(sin(t * TAU * 3.0) * SHAKE * (1.0 - t))
+		button.self_modulate = SORE.lerp(Color.WHITE, t),
+		0.0, 1.0, SHAKE_FOR)
+	tween.tween_callback(func() -> void:
+		_shaking.erase(action)
+		queue_sort())
+
+
 ## Where a key's button is, in the HUD's coordinates, for a spotlight to leave
 ## it lit; empty if this row has no such key.
 func rect_of(action: StringName) -> Rect2:
@@ -113,11 +145,22 @@ func rect_of(action: StringName) -> Rect2:
 
 ## A line with its keys written in: `{gather}` becomes "(E)", `{map}` "(M)",
 ## read off `PADS` so a line that tells you which key to press can never name a
-## different one from the button that presses it.
+## different one from the button that presses it; any other action's
+## `{name}`, off the input map.
 static func keyed(text: String) -> String:
 	for group: StringName in PADS:
 		for key: Dictionary in PADS[group]:
 			text = text.replace("{%s}" % key["action"], "(%s)" % key["key"])
+	# A key with no button, like the fence's turn: its first key in the input map.
+	for action: StringName in InputMap.get_actions():
+		var tag := "{%s}" % action
+		if not text.contains(tag):
+			continue
+		var events := InputMap.action_get_events(action)
+		if not events.is_empty() and events[0] is InputEventKey:
+			var key: InputEventKey = events[0]
+			var code := key.physical_keycode if key.physical_keycode else key.keycode
+			text = text.replace(tag, "(%s)" % OS.get_keycode_string(code))
 	return text
 
 

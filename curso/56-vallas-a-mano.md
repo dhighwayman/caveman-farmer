@@ -2211,6 +2211,11 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 		if _player.act(Player.STRAIN):
 			_sweat()
 		_hud.deny_seed()
+		# Said, or the strain is a refusal with no reason: it is the grain that is
+		# full, not the crop.
+		if not _says.busy():
+			_says.say([["No me caben más semillas de %s en la bolsa."
+				% Crop.KINDS[crop.kind]["name"].to_lower(), &"bag"]])
 		return
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return
@@ -3297,9 +3302,9 @@ func _show_tools() -> void:
 func _refresh_craft() -> void:
 	var missions := _missions()
 	_craft.show_state(_bag.carried, _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
+		_bag.all_seeds(), _bag.sowing, missions, _bag.harvest, _bag.dishes,
 		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds,
-		_bag.stored)
+		_bag.stored, _bag.harvest_store, _bag.seed_store)
 
 
 ## The mission on the maps: the one chosen, while it lasts, or else the newest -

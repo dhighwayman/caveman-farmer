@@ -674,6 +674,110 @@ Haz clic lejos: va, rodeando los árboles. Acércate a un árbol y pasa el rató
 por encima: el puntero es un puño (o el hacha, si la llevas). Clic derecho, y
 golpea.
 
+## Con el juego en pausa, la punta de lanza
+
+El puntero lo cambia `main.gd` en cada fotograma, pero sólo mientras el juego
+corre. Si abres el menú de Esc, el inventario, el banco o el mapa, el árbol
+se pausa y el puntero se queda con el último dibujo, el puño o el hacha, encima
+de una pantalla en la que no hay nada que golpear. Así que cada una de esas
+cuatro pantallas, al abrirse, se lo devuelve a la punta de lanza. Al cerrarlas,
+`main.gd` vuelve a decidir:
+
+<!-- código: scripts/quit_dialog.gd -->
+**`scripts/quit_dialog.gd`** (cambios)
+
+```gdscript
+func open() -> void:
+	# Remember what had the keyboard. Without this, cancelling out of the dialog
+	# on a menu leaves the focus on a button nobody can see any more, and the
+	# arrows stop working.
+	_was_focused = get_viewport().gui_get_focus_owner()
+	visible = true
+	_said.visible = false
+	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
+	# Focus "No" so a reflexive Enter cannot quit the game by accident.
+	_no.grab_focus()
+```
+<!-- /código -->
+
+<!-- código: scripts/craft_menu.gd -->
+**`scripts/craft_menu.gd`** (cambios)
+
+```gdscript
+func open() -> void:
+	# Always on the bag, whichever page it was closed on: the inventory is
+	# opened to look at what you have.
+	_turn_to(0)
+	_was_focused = get_viewport().gui_get_focus_owner()
+	visible = true
+	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
+	_close.grab_focus()
+```
+<!-- /código -->
+
+<!-- código: scripts/bench.gd -->
+**`scripts/bench.gd`** (cambios)
+
+```gdscript
+## Opens on `who`'s bench, with what you have (`stock`), the tools you carry
+## and the crops you have (`harvest`), which are what the cook's prices are in;
+## an inventor offers the `works` asked for, not always all of them. A teacher
+## also offers the master's version of their tool (`Toolkit.MASTERS`) until you
+## have it (`masters`), priced partly in `finds`.
+func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
+		works := Work.KINDS.keys(), finds := {}, masters := {}) -> void:
+	var row: Dictionary = Folk.KINDS[who]
+	_name.text = row["name"]
+	# Their own drawing, standing and facing you: frame 0 of the south row, on
+	# a sheet of eight frames by eight headings.
+	var sheet := Folk.sheet_of(who)
+	var cell := sheet.get_size() / float(Player.HEADINGS)
+	var face := AtlasTexture.new()
+	face.atlas = sheet
+	face.region = Rect2(Vector2(0.0, Player.SOUTH * cell.y), cell)
+	_portrait.texture = face
+	for kind: int in _rows:
+		_rows[kind][0].queue_free()
+	_rows.clear()
+	_cooks = row.has("cooks")
+	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
+	if row.has("invents"):
+		kinds += works.map(func(work: int) -> int: return Work.ROW + work)
+	if row.has("teaches") and Toolkit.MASTERS.has(row["teaches"]) \
+			and not masters.has(row["teaches"]):
+		kinds.append(Toolkit.MASTER_ROW + row["teaches"])
+	_finds = finds
+	for kind: int in kinds:
+		_rows[kind] = _build_row(kind)
+	show_state(stock, tools, harvest)
+	_was_focused = get_viewport().gui_get_focus_owner()
+	visible = true
+	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
+	for kind: int in _rows:
+		if not _rows[kind][2].disabled:
+			_rows[kind][2].grab_focus()
+			return
+	_close.grab_focus()
+```
+<!-- /código -->
+
+<!-- código: scripts/map_screen.gd -->
+**`scripts/map_screen.gd`** (cambios)
+
+```gdscript
+func open(you: Vector2i, buildings: Array, fires: Array, decks: Array, people: Dictionary,
+		seen := PackedByteArray(), mission := {}) -> void:
+	_was_focused = get_viewport().gui_get_focus_owner()
+	_chart.show_world(you, buildings, fires, decks, people, seen, mission)
+	visible = true
+	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
+```
+<!-- /código -->
+
 ## En las instrucciones
 
 Y una línea más en la pantalla de instrucciones del menú, para quien busque cómo

@@ -84,6 +84,13 @@ static func plan(cell: Vector2i, reach: int, does := "pasear") -> Dictionary:
 	return {"at": cell, "reach": reach, "does": does, "stops": [cell]}
 
 
+## A place of `data/lugares.txt` by name, or the origin if there is none.
+static func named(word: StringName) -> Vector2i:
+	if _places.is_empty():
+		_places = _read_places()
+	return _places.get(String(word), Vector2i.ZERO)
+
+
 static func _read(who: int) -> Array:
 	var name: String = Folk.KINDS[who]["name"]
 	var path := FOLDER + _plain(name) + ".txt"

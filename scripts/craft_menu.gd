@@ -17,30 +17,18 @@ signal tool_picked(kind: int)
 signal seed_picked(kind: int)
 ## Which mission to follow on the maps: its `id`.
 signal mission_tracked(id: int)
-## A dish clicked on the shelf: eaten, there and then.
-signal dish_eaten(kind: int)
+## A dish clicked on its shelf: taken in hand, to eat with the action key.
+signal dish_picked(kind: int)
 ## A work clicked on its shelf: taken in hand, to set down.
 signal work_picked(kind: int)
-
-@onready var _counts := {
-	&"wood": $Center/Panel/Box/Columns/Bag/Counters/Wood/Count,
-	&"oak": $Center/Panel/Box/Columns/Bag/Counters/Oak/Count,
-	&"yew": $Center/Panel/Box/Columns/Bag/Counters/Yew/Count,
-	&"stone": $Center/Panel/Box/Columns/Bag/Counters/Stone/Count,
-	&"obsidian": $Center/Panel/Box/Columns/Bag/Counters/Obsidian/Count,
-	&"resin": $Center/Panel/Box/Columns/Bag/Counters/Resin/Count,
-	&"herb": $Center/Panel/Box/Columns/Bag/Counters/Herb/Count,
-	&"flax": $Center/Panel/Box/Columns/Bag/Counters/Flax/Count,
-	&"fish": $Center/Panel/Box/Columns/Bag/Counters/Fish/Count,
-	&"meat": $Center/Panel/Box/Columns/Bag/Counters/Meat/Count,
-}
+## "Guardar todo": everything with a store into it (`main.gd`'s `_store_all`).
+signal store_all
 @onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
 @onready var _bag: VBoxContainer = $Center/Panel/Box/Columns/Bag
 @onready var _day: Label = $Center/Panel/Box/Columns/Who/Day
 @onready var _energy: Control = $Center/Panel/Box/Columns/Who/Energy
 @onready var _close: Button = $Center/Panel/Box/Footer/Close
 @onready var _columns: Control = $Center/Panel/Box/Columns
-@onready var _who: VBoxContainer = $Center/Panel/Box/Columns/Who
 
 ## A mission: a title, the step it is on, and a line per thing it still wants - its icon, how many of it you have and how many it wants, green
 ## once you have enough. A mission is `main.gd`'s to work out (`_missions`);
@@ -55,17 +43,19 @@ var _pages: Array[Control] = []
 var _tabs: Array[Button] = []
 var _page := 0
 
-var _seed_slots := {}  # Crop kind -> ToolSlot
-var _seed_title: Label
-var _harvest_slots := {}  # Crop kind -> ToolSlot
-var _dish_slots := {}  # Dish kind -> ToolSlot
-var _work_slots := {}  # Work kind -> ToolSlot
-var _find_slots := {}  # Errand kind -> ToolSlot
-## Material -> a label after its count: how much of it is kept in a store.
-## The bag column is what is on your back; what you have put away is yours too
-## and every price can take it, but it is not in the bag, so it is said apart,
-## dimmer, and only when there is some.
-var _kept := {}
+## The bag (`Bag.row`): a box per place, as many as the biggest sack has, the
+## ones the bag you have does not shown; and what is in each as it was last
+## shown, `[what, kind, how many]`, for a click to know what it took up.
+var _row_slots: Array[ToolSlot] = []
+var _row := []
+## How many places to a line.
+const ACROSS := 8
+## Over the bag: "Mochila (7 de 16)".
+var _row_title: Label
+var _store_button: Button
+## What is in the stores, under the bag: yours too and every price can take
+## it, but it is not on your back, so it is said apart, dimmer.
+var _stores: GridContainer
 const KEPT := Color(0.72, 0.66, 0.55)
 var _was_focused: Control = null
 
@@ -74,16 +64,8 @@ func _ready() -> void:
 	visible = false
 	_close.pressed.connect(close)
 	_tools.tool_picked.connect(tool_picked.emit)
-	for resource: StringName in _counts:
-		var kept := Label.new()
-		kept.add_theme_color_override("font_color", KEPT)
-		kept.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_counts[resource].get_parent().add_child(kept)
-		_kept[resource] = kept
-	_build_seeds()
-	_build_harvest()
-	_build_works()
-	_build_finds()
+	_build_row()
+	_build_stores()
 	_build_missions()
 	_build_tabs()
 
@@ -114,6 +96,7 @@ func open() -> void:
 	_was_focused = get_viewport().gui_get_focus_owner()
 	visible = true
 	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
 	_close.grab_focus()
 
 
@@ -125,34 +108,42 @@ func close() -> void:
 
 
 ## Everything on the screen at once, because everything on it comes from the same
-## place and there is no point letting the halves drift apart.
-func show_state(carried: Dictionary, tools: Dictionary, held: int,
-		energy: int, most: int, day: int, seeds := {}, sowing := Crop.NONE,
-		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1,
-		finds := {}, stored := {}) -> void:
+## place and there is no point letting the halves drift apart. `row` is the
+## bag (`Bag.row`) and `places` how many it has; `sowing`, `placing` and
+## `eating` what is in your hands, or none; `stores` what the stores hold
+## (`main.gd`'s `_in_stores`); `homes` whether "Guardar todo" would put anything
+## away from where you stand.
+func show_state(tools: Dictionary, held: int, energy: int, most: int, day: int,
+		sowing: int, missions: Array, row: Array, places: int, placing: int,
+		eating: int, stores: Dictionary, homes: bool) -> void:
 	_show_missions(missions)
-	for resource in _counts:
-		_counts[resource].text = str(carried[resource])
-		var kept: int = stored.get(resource, 0)
-		_kept[resource].text = "+%d en almacén" % kept if kept > 0 else ""
 	_tools.show_tools(tools, held)
 	_day.text = "Día %d" % day
 	_energy.show_level(energy, most)
-	# Ghosted with none of it, framed in gold when it is the one you sow: the
-	# shelf says both what you can choose and what you chose, and its title says
-	# the name the pictures do not.
-	for kind in _seed_slots:
-		_seed_slots[kind].show_tool(seeds.get(kind, 0), kind == sowing)
-	_seed_title.text = "Semillas" if sowing == Crop.NONE \
-		else "Semillas - %s" % Crop.KINDS[sowing]["name"]
-	for kind in _harvest_slots:
-		_harvest_slots[kind].show_tool(harvest.get(kind, 0), false)
-	for kind in _dish_slots:
-		_dish_slots[kind].show_tool(dishes.get(kind, 0), false)
-	for kind in _work_slots:
-		_work_slots[kind].show_tool(works.get(kind, 0), kind == placing)
-	for kind in _find_slots:
-		_find_slots[kind].show_tool(finds.get(kind, 0), false)
+	# Each place its stack, framed in gold when it is the seed, the dish or the
+	# work in your hands; the empty places empty, and the ones a bigger sack
+	# would add not there at all.
+	_row = row
+	for i in _row_slots.size():
+		var slot := _row_slots[i]
+		slot.visible = i < places
+		if i >= row.size():
+			slot.picture = null
+			slot.kind = Crop.NONE
+			slot.tooltip_text = ""
+			slot.show_tool(0, false)
+			continue
+		var what: int = row[i][0]
+		var kind: Variant = row[i][1]
+		slot.picture = null if what == Bag.ROW_SEED else _row_picture(what, kind)
+		slot.kind = kind if what == Bag.ROW_SEED else Crop.NONE
+		slot.tooltip_text = _row_name(what, kind)
+		slot.show_tool(row[i][2], what == Bag.ROW_SEED and kind == sowing
+			or what == Bag.ROW_DISH and kind == eating
+			or what == Bag.ROW_WORK and kind == placing)
+	_row_title.text = "Mochila (%d de %d)" % [row.size(), places]
+	_store_button.disabled = not homes
+	_show_stores(stores)
 
 
 func _build_missions() -> void:
@@ -263,101 +254,109 @@ func _label(text: String, colour: Color) -> Label:
 	return label
 
 
-## The seed shelf: a box per crop, the grain drawn in it and how much you have
-## under it, the same slot the quick bar's seed is. Clicking one is choosing it:
-## it goes into the bar's seed slot and into your hands, with no button to say
-## so, because picking the grain up is what saying so would mean.
-##
-## Built here rather than laid out in the scene - `Crop.KINDS` decides how many
-## boxes there are, so a fifth crop is a row in a table and nothing else. And it
-## lives in the bag column rather than on the bench because a seed is something
-## you carry, not something you make.
-func _build_seeds() -> void:
-	_seed_title = Label.new()
-	_bag.add_child(_seed_title)
-	var shelf := HBoxContainer.new()
-	shelf.add_theme_constant_override("separation", 4)
-	for kind in Crop.KINDS:
+## Everything you carry but the tools, in the bag's places, a stack of up to
+## `Bag.STACK` in each: materials, seed, the crops the field gave, the dishes
+## the cook made, the works Ruma made, the errands' finds (`Bag.ROW_ORDER`).
+## Clicking a seed, a dish or a work puts it in your hands and in the quick
+## bar's last slot, and shuts the inventory, so the next thing you see is where
+## it goes; a dish is the one way to get your strength back without a night's
+## sleep. Clicking anything else does nothing: a material is for paying, a crop
+## for the cook. Each box is a seed slot (`ToolSlot.SEED`), which draws the
+## grain of its crop when it has no picture.
+func _build_row() -> void:
+	_row_title = Label.new()
+	_bag.add_child(_row_title)
+	var shelf := GridContainer.new()
+	shelf.columns = ACROSS
+	shelf.add_theme_constant_override("h_separation", 4)
+	shelf.add_theme_constant_override("v_separation", 4)
+	for i in (Bag.SACKS[-1]["places"] as int):
 		var slot := ToolSlot.new()
 		slot.holds = ToolSlot.SEED
-		slot.kind = kind
+		slot.kind = Crop.NONE
 		slot.keyed = false
-		slot.tooltip_text = Crop.KINDS[kind]["name"]
-		slot.picked.connect(seed_picked.emit)
+		slot.picked.connect(func(_kind: int) -> void: _row_picked(i))
 		shelf.add_child(slot)
-		_seed_slots[kind] = slot
+		_row_slots.append(slot)
 	_bag.add_child(shelf)
+	_store_button = Button.new()
+	_store_button.text = "Guardar todo"
+	_store_button.tooltip_text = "En el pueblo: cada cosa a su almacén"
+	_store_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_store_button.pressed.connect(store_all.emit)
+	_bag.add_child(_store_button)
 
 
-## What the field gave besides its seed, and what the cook made of it: two more
-## shelves of the same boxes, a picture each and how many under it. Clicking a
-## dish is eating it - the one way to get your strength back without a night's
-## sleep - and clicking a crop does nothing, because a crop is for the cook.
-func _build_harvest() -> void:
-	_harvest_slots = _shelf("Cosecha", Crop.KINDS, Dish.CROP_ICONS,
-		func(kind: int) -> String: return Crop.KINDS[kind]["name"])
-	_dish_slots = _shelf("Platos (clic para comer)", Dish.KINDS, Dish.ICONS,
-		func(kind: int) -> String:
-			return "%s: +%d energía" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]])
-	for kind: int in _dish_slots:
-		_dish_slots[kind].picked.connect(dish_eaten.emit)
+## What the stores hold, under the bag: a picture and a number each.
+func _build_stores() -> void:
+	var title := Label.new()
+	title.text = "En los almacenes"
+	_bag.add_child(title)
+	_stores = GridContainer.new()
+	_stores.columns = 6
+	_stores.add_theme_constant_override("h_separation", 10)
+	_bag.add_child(_stores)
 
 
-## What Ruma taught you to make: a box each, framed in gold when it is the one
-## in your hands. Clicking one takes it in hand and shuts the inventory, so the
-## next thing you see is where it would go.
-func _build_works() -> void:
-	_work_slots = _shelf("Obras (clic para llevar)", Work.KINDS, Work.icons(),
-		func(kind: int) -> String: return Work.KINDS[kind]["name"])
-	for kind: int in _work_slots:
-		_work_slots[kind].picked.connect(func(picked: int) -> void:
-			work_picked.emit(picked)
-			close())
+func _show_stores(stores: Dictionary) -> void:
+	for child in _stores.get_children():
+		_stores.remove_child(child)
+		child.queue_free()
+	for keeps: StringName in stores:
+		if stores[keeps] <= 0:
+			continue
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 3)
+		var icon := TextureRect.new()
+		icon.texture = Dish.CROP_ICONS[0] if keeps == Bag.HARVEST else Handover.ICONS[keeps]
+		icon.custom_minimum_size = Vector2(14, 12)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		line.add_child(icon)
+		line.add_child(_label(str(stores[keeps]), KEPT))
+		_stores.add_child(line)
+	if _stores.get_child_count() == 0:
+		_stores.add_child(_label("Nada guardado", KEPT))
 
 
-## What you carry of the errands' finds - a shell or antlers on your way to
-## whoever asked. Not yew, obsidian, resin or flax, which are materials and
-## counted with them. Under him, three to a row: the bag's column is already
-## the height of the screen.
-func _build_finds() -> void:
-	var finds := {}
-	for kind: int in Errand.KINDS:
-		if not Errand.KINDS[kind].has("material"):
-			finds[kind] = Errand.KINDS[kind]
-	_find_slots = _shelf("Hallazgos", finds, Errand.icons(),
-		func(kind: int) -> String: return Errand.KINDS[kind]["name"], _who, FIND_ROW)
+func _row_picked(place: int) -> void:
+	if place >= _row.size():
+		return
+	match _row[place][0]:
+		Bag.ROW_SEED:
+			seed_picked.emit(_row[place][1])
+		Bag.ROW_DISH:
+			dish_picked.emit(_row[place][1])
+		Bag.ROW_WORK:
+			work_picked.emit(_row[place][1])
+		_:
+			return
+	close()
 
 
-## How many finds to a row under the portrait.
-const FIND_ROW := 3
+static func _row_picture(what: int, kind: Variant) -> Texture2D:
+	match what:
+		Bag.ROW_MATERIAL:
+			return Handover.ICONS[kind]
+		Bag.ROW_FIND:
+			return Errand.icon(kind)
+		Bag.ROW_DISH:
+			return Dish.ICONS[kind]
+		Bag.ROW_WORK:
+			return Work.icon(kind)
+	return Dish.CROP_ICONS[kind]
 
 
-func _shelf(title: String, table: Dictionary, pictures: Array, tip: Callable,
-		into: Container = null, across := 0) -> Dictionary:
-	if into == null:
-		into = _bag
-	var label := Label.new()
-	label.text = title
-	into.add_child(label)
-	var shelf: Container
-	if across > 0:
-		var grid := GridContainer.new()
-		grid.columns = across
-		grid.add_theme_constant_override("v_separation", 4)
-		grid.add_theme_constant_override("h_separation", 4)
-		shelf = grid
-	else:
-		shelf = HBoxContainer.new()
-		shelf.add_theme_constant_override("separation", 4)
-	var slots := {}
-	for kind: int in table:
-		var slot := ToolSlot.new()
-		slot.holds = ToolSlot.PICTURE
-		slot.picture = pictures[kind]
-		slot.kind = kind
-		slot.keyed = false
-		slot.tooltip_text = tip.call(kind)
-		shelf.add_child(slot)
-		slots[kind] = slot
-	into.add_child(shelf)
-	return slots
+static func _row_name(what: int, kind: Variant) -> String:
+	match what:
+		Bag.ROW_MATERIAL:
+			return Bag.NAMES[kind].capitalize()
+		Bag.ROW_SEED:
+			return "Semilla de %s" % Crop.KINDS[kind]["name"].to_lower()
+		Bag.ROW_FIND:
+			return Errand.KINDS[kind]["name"]
+		Bag.ROW_DISH:
+			return "%s: +%d energía" % [Dish.KINDS[kind]["name"], Dish.KINDS[kind]["energy"]]
+		Bag.ROW_WORK:
+			return Work.KINDS[kind]["name"]
+	return Crop.KINDS[kind]["name"]

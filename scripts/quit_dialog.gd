@@ -64,6 +64,7 @@ func open() -> void:
 	visible = true
 	_said.visible = false
 	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
 	# Focus "No" so a reflexive Enter cannot quit the game by accident.
 	_no.grab_focus()
 

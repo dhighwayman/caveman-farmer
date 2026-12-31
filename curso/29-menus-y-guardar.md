@@ -998,6 +998,7 @@ dos columnas y el botón **`Back`** («Volver»):
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/instructions.gd" id="1_help"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_menu_back.png" id="2_back"]
 
 [node name="Instructions" type="CanvasLayer"]
 layer = 10
@@ -1043,6 +1044,7 @@ custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Volver"
+icon = ExtResource("2_back")
 ```
 <!-- /código -->
 
@@ -2300,10 +2302,9 @@ func use_voice(voice: Speech, spot: Callable) -> void:
 
 
 ## Says a line out loud, over his head, and lights its key if it has one. No
-## beat: he is talking, not stopping to think.
+## beat, and no chime: he is talking, not stopping to think, and a chime at
+## every line said was more nag than notice.
 func _say(row: Dictionary) -> void:
-	if _sound:
-		_sound.play(&"pensar")
 	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
 	if row.has("key") and _spot.is_valid():
 		_spot.call(row["key"], row.get("word", ""))

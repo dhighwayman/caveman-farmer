@@ -3,6 +3,20 @@
 
 CUTS = {
     "scripts/craft_menu.gd": [
+        drop("var _harvest_title"),
+        cut('''	# The boxes count the granary's grain too, because sowing takes it; so what
+	# was put away there is said after the title, or putting it away would
+	# change nothing on this screen.
+	var sacks: int = granary.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+	if sacks > 0:
+		_seed_title.text += " +%d en el granero" % sacks
+'''),
+        cut('''	var pots: int = potted.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+	_harvest_title.text = "Cosecha +%d en la cantina" % pots if pots > 0 else "Cosecha"
+'''),
+        cut('''	# The title `_shelf` has just put in, before the shelf.
+	_harvest_title = _bag.get_child(_bag.get_child_count() - 2)
+'''),
         cut('''var _find_slots := {}  # Errand kind -> ToolSlot
 ## Material -> a label after its count: how much of it is kept in a store.
 ## The bag column is what is on your back; what you have put away is yours too
@@ -28,7 +42,7 @@ var _was_focused: Control = null
 	_build_seeds()
 '''),
         cut('''		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1,
-		finds := {}, stored := {}) -> void:
+		finds := {}, stored := {}, potted := {}, granary := {}) -> void:
 	_show_missions(missions)
 ''',
             '''		missions := [], harvest := {}, dishes := {}, works := {}, placing := -1,
@@ -47,9 +61,9 @@ var _was_focused: Control = null
     "scripts/main.gd": [
         cut('''	var missions := _missions()
 	_craft.show_state(_bag.carried, _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
+		_bag.all_seeds(), _bag.sowing, missions, _bag.harvest, _bag.dishes,
 		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds,
-		_bag.stored)
+		_bag.stored, _bag.harvest_store, _bag.seed_store)
 	_hud.show_mission(_tracked_mission(missions))
 ''',
             '''	var missions := _missions()

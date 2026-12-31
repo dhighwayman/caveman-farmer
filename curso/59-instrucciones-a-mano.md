@@ -156,6 +156,7 @@ func open() -> void:
 	visible = true
 	_said.visible = false
 	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
 	# Focus "No" so a reflexive Enter cannot quit the game by accident.
 	_no.grab_focus()
 
@@ -512,6 +513,7 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
 	_was_focused = get_viewport().gui_get_focus_owner()
 	visible = true
 	get_tree().paused = true
+	Cursor.point(&"")  # the arrowhead: whatever the pointer showed is under this now
 	for kind: int in _rows:
 		if not _rows[kind][2].disabled:
 			_rows[kind][2].grab_focus()

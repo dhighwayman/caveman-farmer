@@ -1867,3 +1867,11 @@ dozen places; Bruk's sacks made it the bag's own `carry`, the size of the sack
 you have, with `CARRY` left as the one you start with. Each sack costs a full
 part of the bag in his own flax and herbs, so buying one is swapping a full bag
 for a bigger one, and the next is only offered once you have the last.
+
+**What you pick up is said where you pick it up.** Once the inventory held
+everything carried, in its places, the HUD's corner was a second copy of it to
+read while walking, and it went. What it did that mattered stays, in a better
+place: a gain rises as "+3" and its picture off the tree, rock, water or furrow
+that gave it (`Gain`), and a refusal about the bag - full, short of a price, a
+miss, no grain - shakes the inventory's button, which is where you would go to
+see why.

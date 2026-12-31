@@ -24,3 +24,67 @@ title: Ruma_Banco
 ---
 Ruma: En este banco invento cosas. Háblame {tecla("gather")} y elige qué hacer: lo que hagas lo llevas en el inventario, y desde allí lo pones donde quieras.
 ===
+
+// Lo que dice cuando no hay nada que pedirte (lección 70); ver urko.yarn.
+
+title: Ruma_Saludo
+---
+Ruma: ¡Hola! Tengo una idea nueva. Bueno, tengo cinco, pero una es buena. #signos:hello
+Ruma: ¿Qué tal? ¿Se te ha roto algo? Me encanta arreglar cosas rotas.
+Ruma: Buenas. Hoy el viento viene del norte. Las hogueras tirarán bien. #signos:fire
+Ruma: ¡Eh! ¿Has visto cómo arde la resina? Es como fuego que gotea.
+===
+
+title: Ruma_Charla
+---
+Ruma: Si atas dos palos en cruz, aguantan más que uno solo. Lo mismo pasa con la gente.
+Ruma: He pensado en una piedra redonda que ruede. Pero no sé para qué serviría. Ya se me ocurrirá.
+Ruma: El fuego necesita tres cosas: leña, aire y alguien que lo cuide. La tercera es la más difícil.
+Ruma: Me gusta tu valla. Bueno, mi valla. Bueno, nuestra valla.
+Ruma: Urko y yo no hablamos de aquella noche. No hace falta. Él sabe, y yo sé que sabe.
+===
+
+title: Ruma_Lluvia
+---
+Ruma: La lluvia apaga las hogueras de fuera. La que está en el corazón, no. Esa frase es mía, puedes usarla. #signos:fire
+Ruma: Con lluvia invento mejor. No hay nada que hacer fuera y la cabeza se pone a dar vueltas.
+===
+
+title: Ruma_Fuego
+---
+Ruma: Míralo. Doce años sin apagarse. Y no fui yo quien lo cuidó. #signos:fire
+Ruma: Ese chasquido es la resina. Cuando lo oigo me acuerdo de cuando era aprendiz.
+===
+
+title: Ruma_Hambre
+---
+Ruma: Sin comer no se me ocurre nada. Bueno, se me ocurre comer. Faltan cosas en los almacenes.
+Ruma: Inventaría algo para no tener hambre, pero tengo demasiada hambre para inventar.
+===
+
+title: Ruma_Recuerdo1
+---
+Ruma: Yo era el guardián del fuego. Era lo único que tenía que hacer: no dejar que se apagara.
+Ruma: Y la noche del oso, eché a correr como todos. Ni siquiera miré atrás.
+Yo: Tenías miedo. Cualquiera lo habría tenido.
+Ruma: Urko también tenía miedo, y se quedó.
+Ruma: No te lo cuento para que me consueles. Te lo cuento porque eres el primero al que se lo cuento.
+===
+
+title: Ruma_Recuerdo2
+---
+Ruma: Todos esos años lejos, inventaba cosas en la cabeza. Trampas, cuencos, tejados. Y no hacía ninguna.
+Yo: ¿Por qué no?
+Ruma: Porque no tenía para quién. Una valla sin pueblo es solo un montón de palos.
+Ruma: Ahora tengo un taller y gente que usa lo que hago. Tú usas lo que hago. #signos:house
+Ruma: No sabes lo que es eso para alguien como yo.
+===
+
+title: Ruma_Recuerdo3
+---
+Ruma: Ayer le di las gracias a Urko. Por fin. Por el fuego.
+Yo: ¿Y qué te dijo?
+Ruma: Que ya era hora, y que le debía doce inviernos de leña. Luego se rió. Hacía años que no le oía reír.
+Ruma: Eso también te lo debo a ti. Trajiste de vuelta el fuego, y con él a todos nosotros.
+Ruma: Cuando quieras inventamos algo juntos. Los amigos inventan mejor. #signos:hello,fire
+===

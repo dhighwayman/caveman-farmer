@@ -142,6 +142,11 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _map: CanvasLayer = $MapScreen
 ## What people say, out of their Yarn scripts.
 @onready var _dialogue: Dialogue = $Dialogue
+## Folk number -> the day they last told you a chapter of their story
+## (`_chat_with`): one a day. Saved; which chapters is `Village.heard`.
+var _told_on := {}
+## Whoever he is in a conversation with (`_converse`), for as long as it lasts.
+var _conversing: Villager = null
 @onready var _thought: CanvasLayer = $Thought
 @onready var _shoals: Node2D = $Shoals
 @onready var _jukebox: Jukebox = $Jukebox
@@ -160,6 +165,8 @@ var _crops := {}  # Vector2i -> Node2D
 var _streamer := Streamer.new()
 ## Where everybody is, and how far each teacher has got with you.
 var _village := Village.new()
+## Today's weather, rolled at each dawn, falling round the camera.
+var _weather := Weather.new()
 ## What the world no longer looks like: cell -> the kind that is there now, or
 ## `Harvestable.GONE` for nothing. The only record of your work on the map, and it
 ## holds one entry per cell you have actually touched rather than one per cell.
@@ -247,6 +254,18 @@ var _bear_shy := 0.0
 ## ones you have picked up, and `bones`, the cells where the rest still lie.
 ## Empty until she proposes it; saved. The plinth, and a picture per bone left.
 var _statue := {}
+## The village's upkeep (`Folk.KINDS`' `upkeep`): the last day whose dawn was
+## paid (or tried), how the village feels about it (`Village.CONTENT`,
+## `UNHAPPY`, `ANGRY`), and what the last dawn lacked (store -> how many), for
+## the villagers to say. Saved.
+var _fed_day := 1
+var _upset := Village.CONTENT
+var _short_of := {}
+## The last day the village warned that tomorrow's dawn would go short: once a
+## day is enough (`_warn_short`).
+var _warned_day := 0
+## When: sunset (`Clock.PHASES`), the ring round the hearth.
+const WARN_AT := 3
 var _plinth: Statue = null
 var _bones := {}  # Vector2i -> Sprite2D
 ## The animals you have speared and not yet picked up, lying where they fell.
@@ -307,6 +326,7 @@ func _ready() -> void:
 	_hud.watch_map(func() -> Vector2: return _player.position, _snapshots,
 		func() -> Array: return _fires.keys(),
 		func() -> Dictionary: return _tracked_mission(_missions()))
+	_hud.watch_people(_village.about_now, _beckoning)
 	_player.position = Grid.cell_to_world(World.START)
 	_player.gather_requested.connect(_on_gather_requested)
 	# He knows when a foot lands; this knows what it lands on.
@@ -347,7 +367,10 @@ func _ready() -> void:
 	_village.footprint = _footprint
 	_village.kind_at = _prop_kind
 	_village.door = Grid.world_to_cell(_house.position + House.OUTSIDE)
+	_village.dialogue = _dialogue
+	_village.raining = func() -> bool: return _weather.kind == Weather.RAIN
 	add_child(_village)
+	_player.get_node("Camera2D").add_child(_weather)
 	_streamer.entities = _entities
 	_streamer.player = _player
 	_streamer.clock = _clock
@@ -378,19 +401,30 @@ func _ready() -> void:
 	# enough for something that takes a day.
 	_clock.phase_changed.connect(func(_phase: int) -> void: _regrow())
 	_clock.phase_changed.connect(func(_phase: int) -> void: _spring_trap())
-	_clock.phase_changed.connect(_village.send)
+	# Deferred, so that at dawn the day turns over first (`_on_day_changed`:
+	# the village eaten, nothing brought home yet) and they set off knowing it.
+	_clock.phase_changed.connect(_village.send, CONNECT_DEFERRED)
+	_village.brought.connect(_on_brought)
+	_clock.phase_changed.connect(_warn_short)
 	# Bees are out in the day only. Theirs is a flag rather than a question,
 	# because there are as many of them as there are flowers with bees in view.
 	_clock.phase_changed.connect(func(phase: int) -> void:
 		Bees.out = not Clock.PHASES[phase]["night"])
+	# The fire in a villager's room burns while they are in for the night.
+	_clock.phase_changed.connect(func(phase: int) -> void:
+		for room: Interior in _rooms.values():
+			if room.burns_at_night():
+				room.lit = Clock.PHASES[phase]["night"])
 	_clock.day_changed.connect(_on_day_changed)
 	_clock.announce()
 	_hud.tool_picked.connect(_hold)
+	_hud.item_picked.connect(func() -> void: _hold(_bag.item))
 	_craft.tool_picked.connect(_hold)
 	_bench.craft_requested.connect(_on_craft_requested)
 	_craft.seed_picked.connect(_sow_with)
-	_craft.dish_eaten.connect(_eat)
+	_craft.dish_picked.connect(_take_dish)
 	_craft.work_picked.connect(_take_up)
+	_craft.store_all.connect(_store_all)
 	_craft.mission_tracked.connect(func(id: int) -> void:
 		_tracking = id
 		_refresh_craft())
@@ -500,6 +534,10 @@ func _muse(id: StringName) -> void:
 func _process(_delta: float) -> void:
 	# Spoken to, he listens: no walking and no keys until they are done.
 	_player.listening = _village.speaking()
+	# The village's panel says what the stores hold now, whatever emptied or
+	# filled them - a heap, a price, a building - not what they held at dawn.
+	# It rebuilds only when something changed.
+	_hud.show_village(_upkeep(), _in_stores(), _upset, _tomorrow())
 	if _crossing:
 		return
 	Cursor.point(_pointer())
@@ -654,10 +692,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# A key for each thing the hands can hold: `0` for nothing, a tool's number
-	# plus one for the tool, and `SEED_KEY` for the seed - whichever crop the
-	# inventory is set to, so one key however many crops there are.
+	# plus one for the tool, and `SEED_KEY` for whatever the inventory last gave
+	# you (`Bag.item`) - a crop's seed, a dish, a work - so one key however many
+	# things there are.
 	var keys := {"slot_%d" % ToolSlot.HANDS_KEY: Toolkit.NONE,
-		"slot_%d" % ToolSlot.SEED_KEY: Bag.GRAIN}
+		"slot_%d" % ToolSlot.SEED_KEY: _bag.item}
 	for kind in Toolkit.KINDS:
 		keys["slot_%d" % (kind + 1)] = kind
 	for key: String in keys:
@@ -789,6 +828,7 @@ func _go_in(building: House) -> void:
 	_crossing = true
 	await _hud.blink()
 	_indoors = true
+	_weather.indoors = true
 	_hud.show_minimap(false)
 	_inside_of = building
 	_room = _rooms[building.kind]
@@ -821,6 +861,7 @@ func _go_out() -> void:
 	_crossing = true
 	await _hud.blink()
 	_indoors = false
+	_weather.indoors = false
 	_hud.show_minimap(true)
 	_hud.unspot()
 	_village.dismiss()
@@ -1004,8 +1045,10 @@ func _on_stepped() -> void:
 	_footprint(_player)
 
 
-## A footprint where someone has just put a foot down, unless it is on planks.
+## A footprint where someone has just put a foot down, unless it is on planks,
+## and the flowers round it pushed aside.
 func _footprint(walker: Node2D) -> void:
+	_ground.brush(walker, walker.position)
 	var cell := Grid.world_to_cell(walker.position)
 	if not _decks.has(cell):
 		_tracks.press(walker, World.print_of(cell))
@@ -1065,6 +1108,9 @@ func _snapshots() -> Array:
 ## you hand it over and they get on with it. At home, at their bench, they make
 ## what they teach.
 func _talk(person: Villager) -> void:
+	# Mid-conversation, the key is for reading on, not for starting another.
+	if is_instance_valid(_conversing):
+		return
 	_player.face(person.position - _player.position)
 	person.look_at_cell(_player_cell())
 	# Hello first: nobody has words, so a conversation begins with a raised
@@ -1083,6 +1129,13 @@ func _talk(person: Villager) -> void:
 	# a settled villager with nothing asked of you lately sends you on one.
 	if _errands.has(who) and _errand_ready(who):
 		_deliver(who, person)
+		return
+	# Angry, out of doors, nobody has anything for you but the complaint: no
+	# errand, no bear, no mammoth, until the village has eaten. Only unhappy,
+	# they still ask.
+	if _upset == Village.ANGRY and person != _village.host and _village.works(who):
+		person.say([["Con hambre no se trabaja. Falta %s en los almacenes." % _lacking_words(),
+			&"store", &"tired"]])
 		return
 	# Dako and his bear: the one in the trap first, then the hunt itself.
 	if who == Folk.HUNTER and person != _village.host:
@@ -1124,7 +1177,7 @@ func _talk(person: Villager) -> void:
 		_commission(who, person)
 		return
 	if not row.has("teaches") or state >= Folk.TAUGHT:
-		_speak(person, &"tells")
+		_chat_with(person)
 		return
 	var kind: int = row["teaches"]
 	var costs: Dictionary = Toolkit.KINDS[kind]["costs"]
@@ -1150,6 +1203,65 @@ func _words(who: int, moment: StringName, signs: Array = []) -> Array:
 	var pages: Array = await _dialogue.lines(Dialogue.node_of(who, moment))
 	pages[-1] = pages[-1] + signs
 	return pages
+
+
+## Talking for the sake of it, to somebody settled with nothing to ask of you:
+## the next chapter of their story, if you have not had one from them today -
+## so a friendship grows a day at a time - else a line for the moment: hunger,
+## rain, the fire at dusk, their trade's advice now and then, or just a word.
+func _chat_with(person: Villager) -> void:
+	var who := person.who
+	person.met = true
+	var today: int = _clock.moment()[0]
+	var told := 1
+	while _village.heard.has(Dialogue.chapter(who, told)):
+		told += 1
+	var next := Dialogue.chapter(who, told)
+	if _told_on.get(who, 0) != today and _dialogue.has(next):
+		_told_on[who] = today
+		_village.heard[next] = true
+		_converse(person, await _dialogue.turns(next))
+		return
+	var moment := &"chats"
+	if _upset == Village.UNHAPPY:
+		moment = &"hungry"
+	elif _weather.kind == Weather.RAIN and randi() % 2 == 0:
+		moment = &"rain"
+	elif person.round_the_fire():
+		moment = &"fireside"
+	elif randi() % 4 == 0:
+		moment = &"tells"
+	var line := _dialogue.pick(Dialogue.node_of(who, moment))
+	if line.is_empty():
+		_speak(person, &"tells")
+		return
+	person.say([line])
+
+
+## A conversation: their lines over their head and his own (`Dialogue.ME`)
+## over his, a turn at a time, for as long as he stays to hear it. Esc on
+## either balloon ends it.
+func _converse(person: Villager, lines: Array) -> void:
+	_conversing = person
+	var over := [false]
+	var stop := func() -> void: over[0] = true
+	for turn: Array in Dialogue.by_turns(lines):
+		if not is_instance_valid(person) \
+				or person.position.distance_to(_player.position) > Village.FORGET:
+			break
+		var voice: Speech = _says if turn[0] == Dialogue.ME else person.voice()
+		if voice == _says:
+			_says.say(turn[1])
+		else:
+			person.say(turn[1])
+		voice.hushed.connect(stop)
+		while not over[0] and is_instance_valid(voice) and voice.busy():
+			await get_tree().process_frame
+		if is_instance_valid(voice):
+			voice.hushed.disconnect(stop)
+		if over[0]:
+			break
+	_conversing = null
 
 
 ## Has somebody say it, if they are still about once it has been read.
@@ -1189,7 +1301,7 @@ func _errand_due(who: int, person: Villager) -> bool:
 func _errand_waits(who: int) -> bool:
 	if not Folk.KINDS[who].has("errand"):
 		return false
-	if not _village.works(who) or _errands.has(who):
+	if not _village.works(who) or _errands.has(who) or _upset == Village.ANGRY:
 		return false
 	if not _errand_done.has(who):
 		return true
@@ -1223,7 +1335,8 @@ func _beckoning() -> Array:
 		var state := _village.state(who)
 		var comes := state == Folk.ASKING or state == Folk.COMING and _village.folk.has(who)
 		if ((row.has("teaches") or row.has("cooks")) and comes) \
-				or (who == Folk.HUNTER and _bear_due()) or (who == Folk.MASON and _statue_due()) \
+				or _upset != Village.ANGRY and (who == Folk.HUNTER and _bear_due() \
+					or who == Folk.MASON and _statue_due()) \
 				or _errand_waits(who):
 			out.append(who)
 	return out
@@ -1493,7 +1606,25 @@ func _housed(who: int) -> void:
 	if not is_instance_valid(person):
 		return
 	await person.finished_speaking
-	_village.send_home(who)
+	# What they will bring the village's stores every day, and what they do
+	# once it is in...
+	var trade: Dictionary = Folk.KINDS[who].get("works", {})
+	if trade.has("carries") and is_instance_valid(person):
+		person.say([[("Cada día traeré %d de %s al almacén, y lo verás llegar junto al reloj. "
+			+ "Hecho eso, el resto del día es mío: me verás en el estanque, paseando "
+			+ "o de charla.") % [Folk.GATHERS, Bag.NAMES[trade["carries"]]],
+			Folk.GATHERS, Handover.ICONS[trade["carries"]], &"arrow", &"store"]])
+		await person.finished_speaking
+	# ...and what the village needs of you for it.
+	var upkeep: Dictionary = Folk.KINDS[who].get("upkeep", {})
+	if not upkeep.is_empty() and is_instance_valid(person):
+		var takes: Variant = Dish.CROP_ICONS[0] if upkeep["takes"] == Bag.HARVEST \
+			else Handover.ICONS[upkeep["takes"]]
+		person.say([[upkeep["says"], &"store", takes, &"arrow",
+			&"house" if upkeep["per"] == Folk.PER_HOUSE else &"hello"]])
+		await person.finished_speaking
+	if is_instance_valid(person):
+		_village.send_home(who)
 
 
 ## The first time in a teacher's finished building, they show you round it:
@@ -1544,7 +1675,7 @@ func _show_round(building: House, who: int) -> void:
 
 ## Listens to a prop the streamer has brought in.
 func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
-	prop.gathered.connect(_on_gathered)
+	prop.gathered.connect(_on_gathered.bind(Grid.cell_to_world(cell)))
 	prop.found.connect(_on_found.bind(prop))
 	# Both of these write down what the world can no longer tell you: what this
 	# cell has turned into, and that it is empty now.
@@ -1897,6 +2028,10 @@ func _intent() -> Array:
 	# Nothing to work, so where you are and what is in your hands decide what
 	# the key means. One key for all of it, because what he can do is always
 	# plain from where he is.
+	# A dish in your hands is eaten, wherever you are - but not when full, which
+	# would be throwing it away.
+	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _energy < MAX_ENERGY:
+		return ["Comer", _eat.bind(_bag.eating)]
 	# Beside a burning fire, you lie down to sleep.
 	if _fire_near(cell):
 		return ["Dormir", _sleep]
@@ -1983,13 +2118,8 @@ func _work(at: Vector2i) -> void:
 ## every seed after the first comes from, and it leaves the cell in `_tilled` -
 ## a field you broke once stays broken, so the next seed goes straight in.
 func _harvest(cell: Vector2i, crop: Crop) -> void:
-	# Grain goes in the bag like anything else, ten of a crop at most: a full
-	# bag of it is a walk to the granary first.
-	if _bag.seeds_full(crop.kind):
-		if _player.act(Player.STRAIN):
-			_sweat()
-		_hud.deny_seed()
-		return
+	# No refusal for a bag full of its grain: what does not fit is left in the
+	# field (`Bag.give_seed`), and the crop is worth picking all the same.
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return
 	_spend(HARVEST_ENERGY)
@@ -2005,16 +2135,23 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 	_sound.play(&"recoger")
 	# The crop itself and its seed, as much of each: the seed to sow again, the
 	# crop for the cook - who sets off to find you after the first one.
-	_give_seed(still.kind, still.harvest())
+	var at := Grid.cell_to_world(cell)
+	_give_seed(still.kind, still.harvest(), at)
+	var had: int = _bag.harvest.get(still.kind, 0)
 	_bag.give_harvest(still.kind, still.harvest())
+	Gain.pop(_entities, at, _bag.harvest.get(still.kind, 0) - had,
+		Dish.CROP_ICONS[still.kind], Crop.NONE, 1)
 	_send_for_neighbours(&"cosecha")
 	_refresh_craft()
 	still.queue_free()
 
 
-## Grain into the bag, from a harvest or a bush.
-func _give_seed(kind: int, amount: int) -> void:
+## Grain into the bag, from a harvest or a bush at `at`, said there (`line`
+## up if something else of the same blow is said there too).
+func _give_seed(kind: int, amount: int, at: Vector2, line := 0) -> void:
+	var had := _bag.seeds_of(kind)
 	_bag.give_seed(kind, amount)
+	Gain.pop(_entities, at, _bag.seeds_of(kind) - had, null, kind, line)
 	_show_seeds()
 
 
@@ -2029,13 +2166,21 @@ func _sow_with(kind: int) -> void:
 		_hud.deny_seed()
 		return
 	_bag.sowing = kind
+	_bag.item = Bag.GRAIN
 	_bag.held = Bag.GRAIN
 	_show_tools()
 	_refresh_craft()
 
 
+## The last slot of the quick bar, whatever it holds.
 func _show_seeds() -> void:
-	_hud.show_seeds(_bag.all_seeds(), _bag.sowing, _bag.held == Bag.GRAIN)
+	var picture: Texture2D = null
+	if _bag.item == Bag.DISH and _bag.eating >= 0:
+		picture = Dish.ICONS[_bag.eating]
+	elif _bag.item == Bag.WORK:
+		picture = Work.icon(_bag.placing)
+	_hud.show_item(_bag.sowing if _bag.item == Bag.GRAIN else Crop.NONE, picture,
+		_bag.items(), _bag.held == _bag.item)
 
 
 ## Whether there is enough left for an action. Flashes the bar when there is
@@ -2134,7 +2279,8 @@ func _cast(cell: Vector2i) -> void:
 	if randi() % 100 < CATCH_CHANCE:
 		_sound.play(&"pica")
 		_player.reel(true)
-		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1)
+		_on_gathered(&"fish", Toolkit.MASTER_CATCH if _bag.masters.has(Toolkit.ROD) else 1,
+			Grid.cell_to_world(shoal))
 		# Those fish are caught or scared off: the shoal moves along the water.
 		_move_shoal(shoal)
 		_streamer.reshoal(_live())
@@ -2216,7 +2362,7 @@ func _hunt(prey: Critter) -> void:
 		prey.hunted(_player.position)
 		_carcasses.append(prey)
 	else:
-		_hud.deny_catch(&"meat")
+		_hud.deny_catch()
 
 
 ## The animal you felled that is lying nearest, within reach, or nobody. The
@@ -2243,7 +2389,7 @@ func _pick_meat(body: Critter) -> void:
 	body.taken()
 	_sound.play(&"recoger")
 	Handover.throw(_entities, Handover.ICONS[&"meat"], body.position, _player.position)
-	_on_gathered(&"meat", Critter.KINDS[body.kind]["meat"])
+	_on_gathered(&"meat", Critter.KINDS[body.kind]["meat"], body.position)
 
 
 # --------------------------------------------------------------------------
@@ -2367,6 +2513,9 @@ func _show_ghost() -> void:
 		_ghost.ghost = true
 		_entities.add_child(_ghost)
 		_stand_in_front()
+	# A fence in hand for the first time: how it turns and how it goes down.
+	if _bag.placing == Work.FENCE and not (_building or _handing):
+		_thought.think(&"valla")
 	var cell := _aim_cell()
 	_ghost.visible = true
 	_ghost.across = _fence_side % 2 == 0
@@ -2413,7 +2562,8 @@ func _place_work(kind: int, cell: Vector2i, across := true, flip := false) -> Wo
 ## Takes a work down with the axe: back into the bag, whole.
 func _take_down(cell: Vector2i) -> void:
 	var work: Work = _placed.get(cell)
-	if not work or not _player.act(Toolkit.KINDS[Toolkit.AXE]["acts"]):
+	if not work or _row_full(Bag.ROW_WORK, work.kind) \
+			or not _player.act(Toolkit.KINDS[Toolkit.AXE]["acts"]):
 		return
 	await _player.action_hit
 	if not is_instance_valid(work):
@@ -2565,6 +2715,13 @@ func _site_at_hand() -> House:
 ## The action key at a building that still has something to put up: it hands
 ## over what the next stage wants, and once nothing is missing, puts it up.
 func _build(site: House) -> void:
+	# Nobody helps raise a building in an angry village.
+	if _upset == Village.ANGRY:
+		_hud.deny_materials()
+		if not _says.busy():
+			_says.say([["El pueblo está enfadado: hasta que coma, nadie me ayuda a construir.",
+				&"house", &"tired"]])
+		return
 	# Whatever it still wants that you have goes onto it first - the bag, then
 	# the stores - so a stage can want more than a bag holds, and a full store
 	# is a stage built in one go.
@@ -2754,50 +2911,39 @@ func _pay(costs: Dictionary) -> void:
 		_show_stock(resource)
 
 
-## The corner's count of a material in the bag.
-## Materials that share their part of the bag (`Bag.SHARES`) show each their own,
-## and after the last of them, how full the part is: "6", then "2 = 8/10".
-## Alone it is just "6/10". Every counter is always up, nought included, so
-## the corner never changes size under you.
-func _show_stock(resource: StringName) -> void:
-	var sharing := _bag.sharing(resource)
-	for other: StringName in sharing:
-		var bag := "%d/%d" % [_bag.carried[other], _bag.carry]
-		if sharing.size() > 1:
-			bag = str(_bag.carried[other]) if other != sharing[-1] \
-				else "%d = %d/%d" % [_bag.carried[other], _bag.load_of(other), _bag.carry]
-		_hud.show_amount(other, bag)
+## A material in the bag changed: the sack on his back shows it. How much is
+## the inventory's to say.
+func _show_stock(_resource: StringName) -> void:
 	_player.carrying = _bag.carried
 
 
 ## Whether the bag has no room for any more of this, and if so, says so: he
-## strains under it, sweat flies, the bag's count flashes, and he says which -
-## the bag, ten of it - over his head, because the strain only says that
-## something is too much, and a full bag of logs is no reason not to pick up a
-## stone.
+## strains under it, sweat flies, the inventory's button shakes, and he says so over
+## his head, because the strain only says that something is too much.
 func _full(resource: StringName) -> bool:
 	if not _bag.full(resource):
 		return false
+	_bag_is_full(resource)
+	return true
+
+
+## He strains, sweats and says there is no place left for `what` (a material,
+## or the icon of a find).
+func _bag_is_full(what: Variant) -> void:
 	if _player.act(Player.STRAIN):
 		_sweat()
 	if not _says.busy():
-		_says.say([["No me cabe más %s en la bolsa." % Bag.NAMES[resource],
-			&"bag", _bag.carry, resource]])
-	# The count that says the part is full: the last of those sharing it.
-	_hud.deny_bag(_bag.sharing(resource)[-1])
-	return true
+		_says.say([["No me cabe nada más: tengo los %d huecos de la mochila llenos." % _bag.places,
+			&"bag", &"full", what]])
+	_hud.deny_bag()
 
 
 ## The same refusal for one of the errands' finds, kept by kind in
 ## `Bag.finds` rather than as a material.
 func _full_of_find(find: int) -> bool:
-	if _bag.finds.get(find, 0) < _bag.carry:
+	if _bag.row_room(Bag.ROW_FIND, find) > 0:
 		return false
-	if _player.act(Player.STRAIN):
-		_sweat()
-	if not _says.busy():
-		_says.say([["No me cabe más %s en la bolsa." % Errand.KINDS[find]["name"],
-			&"bag", _bag.carry, Errand.icon(find)]])
+	_bag_is_full(Errand.icon(find))
 	return true
 
 
@@ -2891,6 +3037,42 @@ func _store(keeps: Array) -> void:
 			_show_stock(material)
 
 
+## The village's finished buildings whose stores would take something you
+## carry, building -> what of it: only in the village or in one of its rooms,
+## because "Guardar todo" is going home, not a pocket that reaches the stores
+## from the far end of the map.
+func _homes() -> Dictionary:
+	if not (_indoors or World.in_clearing(_player_cell())):
+		return {}
+	var out := {}
+	for building: House in _all:
+		if not building.finished():
+			continue
+		var keeps := (building.row()["stores"] as Array).filter(func(what: StringName) -> bool:
+			return _bag.has_for(what))
+		if not keeps.is_empty():
+			out[building] = keeps
+	return out
+
+
+## "Guardar todo", from the inventory: everything that has a store goes into
+## it, every building at once - what `_store` does at one heap. What has no
+## store (dishes, works, finds, and whatever a building not yet up would keep)
+## stays in the bag.
+func _store_all() -> void:
+	var homes := _homes()
+	if homes.is_empty():
+		return
+	for building: House in homes:
+		for keeps: StringName in homes[building]:
+			_bag.put_away(keeps)
+	_sound.play(&"recoger")
+	for resource: StringName in _bag.carried:
+		_show_stock(resource)
+	_show_seeds()
+	_refresh_craft()
+
+
 ## Charges a price - a bridge's - in materials and in effort, or refuses without
 ## taking anything. Both halves are checked before either is spent, so a bridge
 ## can never half-happen and leave you paying twice for it.
@@ -2911,13 +3093,14 @@ func _pay_for(stage: Dictionary) -> bool:
 # What you carry and what you have made
 # --------------------------------------------------------------------------
 
-## Puts something in your hands: a tool, the seed, or nothing (`Toolkit.NONE`,
-## the `0` key) - which is what bare-handed work is done with, so it is a
-## choice of its own rather than pressing a tool's key again to put it down.
-## Reaching for a tool you have not made does nothing at all; for seed you have
-## none of, it says so, like every refusal about seed.
+## Puts something in your hands: a tool, what the last slot holds (seed, a
+## dish, a work: `Bag.item`), or nothing (`Toolkit.NONE`, the `0` key) - which
+## is what bare-handed work is done with, so it is a choice of its own rather
+## than pressing a tool's key again to put it down. Reaching for a tool you have
+## not made does nothing at all; for a last slot with none left, it says so,
+## the slot flashing.
 func _hold(kind: int) -> void:
-	if kind == Bag.GRAIN and _bag.sowing == Crop.NONE:
+	if kind < Toolkit.NONE and _bag.items() <= 0:
 		_hud.deny_seed()
 		return
 	if kind >= 0 and not _bag.tools.has(kind):
@@ -2972,7 +3155,7 @@ func _on_craft_requested(kind: int) -> void:
 ## the bowl comes back across the room like a tool from a teacher.
 func _cook(kind: int) -> void:
 	var costs: Dictionary = Dish.KINDS[kind]["costs"]
-	if not Bag.enough(_bag.all_harvest(), costs):
+	if not Bag.enough(_bag.all_harvest(), costs) or _row_full(Bag.ROW_DISH, kind):
 		return
 	_bag.take_harvest(costs)
 	_bag.cook(kind)
@@ -2984,12 +3167,26 @@ func _cook(kind: int) -> void:
 	_thought.think(&"comer")
 
 
+## Whether the bag has no room for one more of this (`Bag.row_room`),
+## and if so, says so - after closing the bench, which stops the world and
+## with it the balloon.
+func _row_full(what: int, kind: int) -> bool:
+	if _bag.row_room(what, kind) > 0:
+		return false
+	if _bench.visible:
+		_bench.close()
+	_hud.deny_materials()
+	if not _says.busy():
+		_says.say([["No me cabe nada más en la mochila: tiene %d huecos." % _bag.places, &"bag", &"full"]])
+	return true
+
+
 ## Ruma makes one of his works: paid like a tool, handed over like one, and
 ## into the bag (`Bag.works`) to be set down from the inventory.
 func _make_work(kind: int) -> void:
 	var costs: Dictionary = Work.KINDS[kind]["costs"]
 	if _maker < 0 or not Folk.KINDS[_maker].has("invents") or not _bag.can_pay(costs) \
-			or _offered_works().has(kind):
+			or _offered_works().has(kind) or _row_full(Bag.ROW_WORK, kind):
 		return
 	_pay(costs)
 	_bag.make_work(kind)
@@ -3033,6 +3230,7 @@ func _make_sack(sack: int) -> void:
 	_bag.sacks += 1
 	for resource: StringName in _bag.carried:
 		_show_stock(resource)
+	_show_seeds()
 	_refresh_craft()
 	var maker: Villager = _village.host if _indoors else _village.folk.get(_maker)
 	_bench.close()
@@ -3041,15 +3239,29 @@ func _make_sack(sack: int) -> void:
 	_says.say([[row["does"], row["icon"]]])
 
 
-## A work picked off the inventory's shelf: in your hands, to set down.
+## A work picked off the inventory's shelf: in your hands, to set down, and in
+## the last slot of the quick bar to take up again.
 func _take_up(kind: int) -> void:
+	_bag.item = Bag.WORK
 	_bag.held = Bag.WORK
 	_bag.placing = kind
 	_show_tools()
 	_refresh_craft()
 
 
-## Eats a dish, from the inventory: its energy back at once, as far as full.
+## A dish picked off the inventory's shelf: in your hands, to eat with the
+## action key, and in the last slot like a work.
+func _take_dish(kind: int) -> void:
+	if not _bag.dishes.has(kind):
+		return
+	_bag.item = Bag.DISH
+	_bag.held = Bag.DISH
+	_bag.eating = kind
+	_show_tools()
+	_refresh_craft()
+
+
+## Eats the dish in your hands: its energy back at once, as far as full.
 ## Not when he is full already - that would be throwing it away.
 func _eat(kind: int) -> void:
 	if not _bag.dishes.has(kind) or _energy >= MAX_ENERGY:
@@ -3059,6 +3271,7 @@ func _eat(kind: int) -> void:
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_sound.play(&"recoger")
+	_show_tools()
 	_refresh_craft()
 
 
@@ -3075,10 +3288,22 @@ func _show_tools() -> void:
 
 func _refresh_craft() -> void:
 	var missions := _missions()
-	_craft.show_state(_bag.carried, _bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
-		_bag.all_seeds(), _bag.sowing, missions, _bag.all_harvest(), _bag.dishes,
-		_bag.works, _bag.placing if _bag.held == Bag.WORK else -1, _bag.finds,
-		_bag.stored)
+	_craft.show_state(_bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
+		_bag.sowing if _bag.held == Bag.GRAIN else Crop.NONE, missions, _bag.row(),
+		_bag.places, _bag.placing if _bag.held == Bag.WORK else -1,
+		_bag.eating if _bag.held == Bag.DISH else -1, _in_stores(), not _homes().is_empty())
+	# What was cooked, made or taken down may be what the last slot shows.
+	_show_seeds()
+
+
+## Store -> what is in it, every material and the field's (`Bag.HARVEST`):
+## what the HUD's village panel unfolds to.
+func _in_stores() -> Dictionary:
+	var out := {}
+	for resource: StringName in _bag.carried:
+		out[resource] = _bag.in_stores(resource)
+	out[Bag.HARVEST] = _bag.in_stores(Bag.HARVEST)
+	return out
 
 
 ## The mission on the maps: the one chosen, while it lasts, or else the newest -
@@ -3166,30 +3391,146 @@ func _open_bench(who: int) -> void:
 func _on_day_changed(day: int) -> void:
 	_day = day
 	_hud.show_day(day)
+	# Every dawn not yet paid - one, unless a load skipped some.
+	while _fed_day < day:
+		_fed_day += 1
+		_feed_village()
+		_village.new_day()
+		_weather.roll()
+	_hud.show_weather(_weather.kind)
 
 
-## Into the bag, as much as fits: what does not is left where it fell. The
-## refusal is asked before any work starts (`_full`), so this only clips the last
-## armful - three logs off a tree with two places left in the bag.
+# --------------------------------------------------------------------------
+# The village's upkeep
+# --------------------------------------------------------------------------
+
+## Every building standing finished, yours too: what `Folk.PER_HOUSE` counts.
+func _houses() -> int:
+	return _all.filter(func(building: House) -> bool: return building.finished()).size()
+
+
+## The people living in the village, you not among them: `Folk.PER_HEAD`.
+func _heads() -> int:
+	return Folk.KINDS.keys().filter(_village.works).size()
+
+
+## What the village eats a day, store -> how much: every housed villager's
+## `upkeep`, counted by houses or by heads.
+func _upkeep() -> Dictionary:
+	var out := {}
+	for who: int in Folk.KINDS:
+		var upkeep: Dictionary = Folk.KINDS[who].get("upkeep", {})
+		if upkeep.is_empty() or _village.state(who) < Folk.HOUSED:
+			continue
+		var count := _houses() if upkeep["per"] == Folk.PER_HOUSE else _heads()
+		if count > 0:
+			out[upkeep["takes"]] = out.get(upkeep["takes"], 0) + count
+	return out
+
+
+## A dawn in the village: the day's upkeep comes out of the stores, never your
+## bag - what the villagers brought home yesterday is already in them
+## (`_on_brought`). Anything short and the village is unhappy, a second dawn
+## short in a row and it is angry; the first dawn paid in full mends it.
+func _feed_village() -> void:
+	_short_of = {}
+	var upkeep := _upkeep()
+	for takes: StringName in upkeep:
+		var got := _bag.take_stored(takes, upkeep[takes])
+		if got < upkeep[takes]:
+			_short_of[takes] = upkeep[takes] - got
+	var was := _upset
+	_upset = Village.CONTENT if _short_of.is_empty() else mini(_upset + 1, Village.ANGRY)
+	_village.upset = _upset
+	_refresh_craft()
+	if _upset == was:
+		return
+	match _upset:
+		Village.UNHAPPY:
+			_says.say([["El pueblo pasa hambre: falta %s en los almacenes. Hoy trabajarán más despacio." \
+				% _lacking_words(), &"house", &"tired"]])
+		Village.ANGRY:
+			_says.say([["Otro día sin comer: el pueblo se ha enfadado. Falta %s en los almacenes." \
+				% _lacking_words(), &"house", &"tired"]])
+		_:
+			_says.say([["Hoy el pueblo ha comido. Vuelven a trabajar con ganas.", &"house", &"full"]])
+
+
+## What tomorrow's dawn will lack, store -> how many, as things stand: the
+## upkeep against what is in the stores and what the villagers still have to
+## bring home today (`Village.coming`).
+func _tomorrow() -> Dictionary:
+	var out := {}
+	var upkeep := _upkeep()
+	var stores := _in_stores()
+	for takes: StringName in upkeep:
+		var short: int = upkeep[takes] - stores.get(takes, 0) - _village.coming(takes)
+		if short > 0:
+			out[takes] = short
+	return out
+
+
+## At sunset, with the day's loads mostly home, he says once what tomorrow's
+## dawn will lack - in time to fill it before the village goes hungry.
+func _warn_short(phase: int) -> void:
+	if phase != WARN_AT or _warned_day == _day:
+		return
+	var short := _tomorrow()
+	if short.is_empty():
+		return
+	_warned_day = _day
+	_says.say([["Mañana faltará %s en los almacenes. Tengo que llevarlo antes del amanecer." \
+		% _lacking_words(short), &"store", &"tired"]])
+
+
+## A villager brought a load home, in sight or out of it: onto their store's
+## heap, and the village's panel says so.
+func _on_brought(who: int) -> void:
+	var keeps: StringName = Folk.KINDS[who]["works"]["carries"]
+	_bag.store(keeps, 1)
+	_hud.show_village(_upkeep(), _in_stores(), _upset, _tomorrow())
+	_hud.village_brought(keeps)
+	_refresh_craft()
+
+
+## What the last dawn lacked (or `short`), in words: "2 de madera y 1 de pescado".
+func _lacking_words(short := _short_of) -> String:
+	var parts := []
+	for takes: StringName in short:
+		var name: String = "cosecha" if takes == Bag.HARVEST else Bag.NAMES[takes]
+		parts.append("%d de %s" % [short[takes], name])
+	if parts.size() < 2:
+		return "".join(parts)
+	return "%s y %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
+
+
 ## A find worked off something growing - a yew, a resin pine, flax, obsidian:
 ## into the bag, as much as fits, its picture flying up to his hands, and the
 ## errand that wants it told.
 func _on_found(find: int, amount: int, prop: Harvestable) -> void:
-	if _bag.give_find(find, amount) <= 0:
+	var given := _bag.give_find(find, amount)
+	if given <= 0:
 		return
 	if is_instance_valid(prop):
 		Handover.throw(_entities, Errand.icon(find), prop.position, _player.position)
+		Gain.pop(_entities, prop.position, given, Errand.icon(find))
 	_refresh_craft()
 
 
-func _on_gathered(resource: StringName, amount: int) -> void:
+## Into the bag, as much as fits: what does not is left where it fell. The
+## refusal is asked before any work starts (`_full`), so this only clips the last
+## armful - three logs off a tree with two places left in the bag. What did go in
+## is said where it came from (`at`): "+3" and a log rising off the tree.
+func _on_gathered(resource: StringName, amount: int, at: Vector2) -> void:
+	var had: int = _bag.carried[resource]
 	_bag.add(resource, amount)
 	_show_stock(resource)
+	Gain.pop(_entities, at, _bag.carried[resource] - had, Handover.ICONS[resource])
 	# Half the bushes are carrying a seed as well as their herbs, and which seed
 	# is a roll rather than a rule: the four crops arrive in the order the field
 	# happens to hand them to you.
 	if resource == &"herb" and randi() % 100 < SEED_CHANCE:
-		_give_seed(randi() % Crop.KINDS.size(), 1)
+		_give_seed(randi() % Crop.KINDS.size(), 1, at, 1)
 
 
 # --------------------------------------------------------------------------
@@ -3330,7 +3671,7 @@ func _bear_home(person: Villager) -> void:
 		_placed.erase(_bear["den"])
 		trap.queue_free()
 	_show_bear()
-	var room: int = _bag.carry - _bag.carried.get(&"meat", 0)
+	var room := _bag.room(&"meat")
 	_bag.add(&"meat", Bear.MEAT)
 	if Bear.MEAT > room:
 		_bag.stored[&"meat"] = _bag.stored.get(&"meat", 0) + Bear.MEAT - room
@@ -3544,6 +3885,10 @@ func _save(slot: int, title: String) -> void:
 		"errands": _errands, "errand_done": _errand_done,
 		"bear": _bear,
 		"statue": _statue,
+		"fed_day": _fed_day, "upset": _upset, "short_of": _short_of,
+		"gathered": _village.gathered,
+		"heard": _village.heard, "told_on": _told_on,
+		"weather": _weather.kind,
 		"placed": _placed.keys().reduce(func(out: Dictionary, cell: Vector2i) -> Dictionary:
 			out[cell] = [_placed[cell].kind, _placed[cell].across, _placed[cell].flip]
 			return out, {}),
@@ -3589,6 +3934,16 @@ func _load(data: Dictionary) -> void:
 	_player.position = data["at"]
 	_player.face(Vector2.from_angle(data["heading"] * TAU / Player.HEADINGS))
 	_energy = data["energy"]
+	# Before the clock, which announces the day: a game saved before the
+	# upkeep has paid every dawn so far.
+	_fed_day = data.get("fed_day", data["clock"][0])
+	_upset = int(data.get("upset", Village.CONTENT))
+	_short_of = data.get("short_of", {})
+	_village.upset = _upset
+	_village.gathered = data.get("gathered", {})
+	_village.heard = data.get("heard", {})
+	_told_on = data.get("told_on", {})
+	_weather.restore(data.get("weather", Weather.CLEAR))
 	_worked = data["worked"]
 	_regrows = data["regrows"]
 	# The clock before the crops, because a crop's age is the clock's time since

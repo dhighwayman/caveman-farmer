@@ -198,7 +198,6 @@ func deny_seed() -> void:
         cut('''	_hands.show_tools({Toolkit.NONE: 1}, held)
 
 
-
 ''', '''	_hands.show_tools({Toolkit.NONE: 1}, held)
 
 
@@ -480,9 +479,9 @@ func _show_stores() -> void:
 	_hud.show_stores(open)
 
 '''),
-        cut('''		_bag.stored)
+        cut('''		_bag.stored, _bag.harvest_store, _bag.seed_store)
 
-''', '''		_bag.stored)
+''', '''		_bag.stored, _bag.harvest_store, _bag.seed_store)
 	_hud.show_mission(_tracked_mission(missions))
 
 '''),

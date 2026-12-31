@@ -179,11 +179,12 @@ func open(who: int, stock: Dictionary, tools: Dictionary) -> void:
 '''),
     ],
     "scripts/house.gd": [
-        drop("const CANTINA_STAGES", "const CANTINA"),
-        cut('''	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES, "sheet": SHEET,
-		"pictures": PICTURES, "blows": BLOWS, "base": BASE, "walled": WALLED,
-		"solid_after": WALLS, "walls": WALLED_IN, "door": DOOR, "inside": INSIDE,
-		"chimney": CHIMNEY, "stores": [Bag.HARVEST]},
+        drop("const CANTINA_STAGES", "const CANTINA", "const CANTINA_CHIMNEY"),
+        cut('''	CANTINA: {"name": "cantina", "stages": CANTINA_STAGES,
+		"sheet": preload("res://assets/cantina.png"), "pictures": 4, "blows": 1,
+		"base": 174.0, "walled": 2, "solid_after": WALLS, "walls": WALLED_IN,
+		"door": DOOR, "inside": INSIDE, "chimney": CANTINA_CHIMNEY,
+		"stores": [Bag.HARVEST]},
 '''),
     ],
     "scripts/interior.gd": [

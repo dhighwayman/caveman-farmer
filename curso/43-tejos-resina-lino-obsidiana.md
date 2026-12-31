@@ -2329,6 +2329,11 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 		if _player.act(Player.STRAIN):
 			_sweat()
 		_hud.deny_seed()
+		# Said, or the strain is a refusal with no reason: it is the grain that is
+		# full, not the crop.
+		if not _says.busy():
+			_says.say([["No me caben más semillas de %s en la bolsa."
+				% Crop.KINDS[crop.kind]["name"].to_lower(), &"bag"]])
 		return
 	if not _has_energy(HARVEST_ENERGY) or not _player.act(Player.PICK):
 		return

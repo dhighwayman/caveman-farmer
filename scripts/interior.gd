@@ -25,6 +25,9 @@ extends Node2D
 ## where whoever works there is standing when you come in. The hut has a
 ## `hearth`: the ring of stones in the middle of the floor, which takes a couple
 ## of logs to light (`main.gd`'s `_light_hearth`) and burns until you sleep.
+## The fishing hut and the smokehouse have a `fire` painted in theirs instead:
+## not yours to light or sleep by, it burns on its own at night, while whoever
+## lives there is in (`main.gd` sets `lit` at each moment of the day).
 
 ## Where the rooms stand: well outside the world and its border, so the camera
 ## can never show the world and a room together, nor two rooms.
@@ -111,12 +114,14 @@ const ROOMS := {
 			Rect2(100, 80, 70, 10), Rect2(214, 100, 26, 22), Rect2(196, 150, 44, 46),
 			Rect2(44, 200, 32, 24), Rect2(78, 210, 20, 14)],
 		"store": Rect2(16, 96, 34, 98), "master": Vector2(176, 112), "hearth": Vector2.INF,
-		"heap": preload("res://assets/interior/fishery_store.png"), "heap_at": Vector2(8, 92)},
+		"heap": preload("res://assets/interior/fishery_store.png"), "heap_at": Vector2(8, 92),
+		"fire": Vector2(128, 166)},
 	House.SMOKEHOUSE: {"picture": preload("res://assets/interior/smokehouse.png"),
 		"blocks": [Rect2(22, 80, 50, 18), Rect2(156, 142, 54, 28), Rect2(200, 75, 40, 90),
 			Rect2(16, 175, 30, 60), Rect2(190, 195, 50, 30)],
 		"store": Rect2(64, 40, 152, 32), "master": Vector2(96, 144), "hearth": Vector2.INF,
-		"heap": preload("res://assets/interior/smokehouse_store.png"), "heap_at": Vector2(56, 32)},
+		"heap": preload("res://assets/interior/smokehouse_store.png"), "heap_at": Vector2(56, 32),
+		"fire": Vector2(181, 163)},
 	House.CANTINA: {"picture": preload("res://assets/interior/hut.png"),
 		"blocks": [Rect2(144, 56, 40, 18), Rect2(18, 120, 22, 38),
 			Rect2(98, 118, 60, 34), Rect2(212, 122, 28, 30)],
@@ -135,8 +140,8 @@ const ARRIVE := Vector2(128, 224)
 ## and to the hearth.
 const STORE_REACH := 40.0
 
-## The heap's levels, and how much on it shows it full: a bag's worth, which is
-## what one trip in puts down. What arrives drops onto the heap from `DROP`
+## The heap's levels, and how much on it shows it full: a stack's worth, which
+## is a place of the bag emptied. What arrives drops onto the heap from `DROP`
 ## pixels up over `SETTLE` seconds, so a store you fill is seen to fill.
 const HEAP_LEVELS := 3
 const DROP := 6.0
@@ -213,13 +218,14 @@ func _ready() -> void:
 	for block: Rect2 in WALLS + ROOMS[kind]["blocks"]:
 		body.add_child(Grid.box(block))
 	add_child(body)
-	if has_hearth():
+	if _flame_at() != Vector2.INF:
 		_flames = Sprite2D.new()
 		_flames.texture = FLAMES
 		_flames.hframes = FLAME_FRAMES
 		_flames.offset.y = -FLAMES.get_height() * 0.5
-		_flames.position = ROOMS[kind]["hearth"]
+		_flames.position = _flame_at()
 		add_child(_flames)
+	if has_hearth():
 		_asking = Speech.new()
 		_asking.position = ROOMS[kind]["hearth"]
 		_asking.above = Campfire.ASK_ABOVE
@@ -259,14 +265,14 @@ func store_rect() -> Rect2:
 
 
 ## Shows each heap as full as `amounts` (material -> how many) says: bare at
-## nothing, piled up from a bag's worth (`Bag.CARRY`), a little in between.
+## nothing, piled up from a stack's worth (`Bag.STACK`), a little in between.
 ## `settle` drops what changed in, for something just put away; without it, as
 ## when you walk in, it is simply there.
 func fill(amounts: Dictionary, settle := true) -> void:
 	var was := {}
 	for keeps: StringName in heaps():
 		var amount: int = amounts.get(keeps, 0)
-		var level := 0 if amount <= 0 else (HEAP_LEVELS - 1 if amount >= Bag.CARRY else 1)
+		var level := 0 if amount <= 0 else (HEAP_LEVELS - 1 if amount >= Bag.STACK else 1)
 		if level != _level.get(keeps, -1):
 			was[keeps] = _level.get(keeps, -1) if settle else -1
 			_level[keeps] = level
@@ -300,6 +306,16 @@ func at_store(at: Vector2) -> bool:
 
 func has_hearth() -> bool:
 	return ROOMS[kind]["hearth"] != Vector2.INF
+
+
+## Whether its fire is one that burns on its own at night (`fire`).
+func burns_at_night() -> bool:
+	return ROOMS[kind].has("fire")
+
+
+## Where its flames go: the hearth's ring, or the painted fire's, or nowhere.
+func _flame_at() -> Vector2:
+	return ROOMS[kind]["hearth"] if has_hearth() else ROOMS[kind].get("fire", Vector2.INF)
 
 
 ## Says over a cold hearth what lighting it takes, like a cold fire outside.
@@ -363,6 +379,6 @@ func _draw() -> void:
 	if heaps.is_empty() and store_lit:
 		draw_texture_rect_region(picture, store, store, Harvestable.LIT)
 	if lit:
-		var at: Vector2 = ROOMS[kind]["hearth"] + Vector2(0, -8)
+		var at: Vector2 = _flame_at() + Vector2(0, -8)
 		for ring in GLOW_RINGS:
 			draw_circle(at, GLOW_REACH * (1.0 - float(ring) / GLOW_RINGS), GLOW)

@@ -239,9 +239,10 @@ static func keyed(text: String) -> String:
 En `scripts/thought.gd`, `use_voice` le da a los pensamientos un `Speech`, el
 que `main.gd` le cuelga al jugador. A partir de ahí, `think` mira si la fila
 tiene `says`: si lo tiene, no la pone en la cola de la losa de arriba, sino que
-la dice (`_say`): suena el mismo aviso, y en su bocadillo van las palabras con
-la tecla escrita (`KeyPad.keyed`) y, debajo, los mismos dibujos. Sin compás de
-cámara lenta: está hablando, no parándose a pensar. Las filas sin `says`, como
+la dice (`_say`): en su bocadillo van las palabras con la tecla escrita
+(`KeyPad.keyed`) y, debajo, los mismos dibujos. Sin compás de cámara lenta ni
+aviso: está hablando, no parándose a pensar, y un pitido a cada frase dicha
+cansaba más que avisaba. Las filas sin `says`, como
 `junto_al_fuego`, se siguen pensando como siempre.
 
 <!-- código: scripts/thought.gd -->
@@ -284,11 +285,10 @@ func _speak() -> void:
 	...
 
 
-## Says a line out loud, over his head. No beat: he is talking, not stopping
-## to think.
+## Says a line out loud, over his head. No beat, and no chime: he is talking,
+## not stopping to think, and a chime at every line said was more nag than
+## notice.
 func _say(row: Dictionary) -> void:
-	if _sound:
-		_sound.play(&"pensar")
 	_voice.say([[KeyPad.keyed(row["says"])] + row["draws"]])
 ```
 <!-- /código -->

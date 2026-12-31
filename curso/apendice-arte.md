@@ -78,6 +78,20 @@ pintados encima del saco marrón. Sus nueve fotogramas
 píxel claro de la piedra, que es donde empieza ese saco. No vuelvas a
 descargar esa capa sin repetirlo.
 
+La primera fila de las dos hojas (andar hacia el este con las manos vacías) ya no
+es la de `walk_v3`, que juntaba las piernas y cambiaba de ropa a mitad del paso:
+es otra animación `v3`, `walk_v4_east` ("legs stepping clearly apart, both legs
+always visible... same fur hide and outfit in every frame", 8 fotogramas más el
+de pie), añadida a la exportación local como carpeta y entrada de
+`metadata.json`, y vestida con los ocho objetos (`dress_animation`, solo
+`east`; capas en `.../animations/walk-v4-east-b7f3708c`). No se rehace la hoja:
+se pegan sus nueve fotogramas en la fila 0 de `player_walk.png`, recortados del
+lienzo de 76 en `(11, 13)` y 54x52, y los de cada capa en la fila de su bloque
+de `player_sack.png` (0, 8, 16... 56), en `(13, 20)` y 50x36, que son las cajas
+que ya tenían esas hojas. La piedra asomando hacia el este volvió a venir con
+un saco gris y su correa dibujados alrededor: en sus nueve fotogramas queda solo
+la roca, siete filas desde su píxel más alto y hasta tres columnas a su derecha.
+
 Las acciones (golpear, coger, sembrar, talar, picar, pescar, dormir, labrar, no
 poder más, entregar, lanzar) van en otra hoja, ocho filas por acción:
 
@@ -290,6 +304,16 @@ python3 tools/pixellab.py objects art_src/pixellab/objects stoneyard.png "home_0
 ```
 
 
+La cantina de Brak (lección 30) es otro estado de la casa acabada
+(`create_object_state`: «la cocina del pueblo, mismo tamaño y misma puerta,
+muros de piedra con barro, una chimenea de piedra, ollas y cestos al pie de la
+pared»), y sus muros sin techo, un estado de la cantina. El suelo es el de la
+casa (`home_04`):
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects cantina.png "home_00&home_04&coc_2&coc_3"
+```
+
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects inventor.png "home_00&inv_1&inv_2&inv_3w"
 python3 tools/pixellab.py objects art_src/pixellab/objects works.png work_fence_h work_fence_v work_sign work_bench work_trap
@@ -325,6 +349,14 @@ lado más oscuro y contorno negro»:
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_beckon.png icon_beckon
 ```
 
+La nube del aldeano enfadado (lección 63) es otro `create_image_pixen`, de
+24×24: «una nube de tormenta gris oscura, enfadada, con un rayo rojo en zigzag
+debajo, contorno negro»:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_angry.png icon_angry
+```
+
 Los iconos de los botones del menú (lección 29) son cuatro `create_image_pixen`
 de 24×24: dos pedernales echando chispa (nueva partida), un bastón con un hatillo
 (continuar), una tablilla de piedra con signos (instrucciones) y la boca de una
@@ -332,6 +364,35 @@ cueva tapada con una piel (salir):
 
 ```
 for n in play continue help quit; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done
+```
+
+El de guardar del menú de Esc (lección 60) es uno más, de 24×24: «una vasija
+de barro pequeña y redonda, sellada con una tapa de piel atada con cordel».
+Antes se probó un palo de muescas, que salió demasiado fino para leerse:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_save.png icon_menu_save
+```
+
+Las pestañas de las instrucciones y su botón de volver (lección 67) son tres
+más, de 20×20: «una losa de piedra gris pequeña con una mano de ocre roja
+pintada» (teclas), «una losa de piedra gris pequeña con una gran interrogación
+tallada» (preguntas) y «un solo palo con punta de sílex, doblado en U, que
+vuelve a la izquierda» (volver). La primera flecha salió como dos flechas
+cruzadas:
+
+```
+for n in keys faq back; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_menu_$n.png icon_menu_$n; done
+```
+
+La barra de desplazamiento de las preguntas tiene como agarre un palo gris con
+una ligadura de cuerda ocre cerca de cada punta (`create_image_pixen` de 32×64).
+El tema (`theme.tres`) estira el centro y deja las dos puntas con su cuerda
+(17 píxeles arriba y abajo); el carril es una ranura oscura lisa, porque los
+carriles dibujados salieron o demasiado marrones o con una grieta:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/scroll_grabber.png scroll_grabber
 ```
 
 Los iconos de las herramientas de maestro (lección 36) son cinco
