@@ -21,6 +21,8 @@ signal mission_tracked(id: int)
 signal dish_picked(kind: int)
 ## A work clicked on its shelf: taken in hand, to set down.
 signal work_picked(kind: int)
+## Fish or meat clicked: in your hands, to eat or roast (`Dish.RAW`).
+signal food_picked(material: StringName)
 ## "Guardar todo": everything with a store into it (`main.gd`'s `_store_all`).
 signal store_all
 @onready var _tools: ToolRow = $Center/Panel/Box/Columns/Bag/Tools
@@ -329,6 +331,8 @@ func _row_picked(place: int) -> void:
 			dish_picked.emit(_row[place][1])
 		Bag.ROW_WORK:
 			work_picked.emit(_row[place][1])
+		Bag.ROW_MATERIAL when Dish.RAW.has(_row[place][1]):
+			food_picked.emit(_row[place][1])
 		_:
 			return
 	close()
@@ -349,6 +353,8 @@ static func _row_picture(what: int, kind: Variant) -> Texture2D:
 
 static func _row_name(what: int, kind: Variant) -> String:
 	match what:
+		Bag.ROW_MATERIAL when Dish.RAW.has(kind):
+			return "%s: a la mano, para comer o asar en un fuego" % Bag.NAMES[kind].capitalize()
 		Bag.ROW_MATERIAL:
 			return Bag.NAMES[kind].capitalize()
 		Bag.ROW_SEED:

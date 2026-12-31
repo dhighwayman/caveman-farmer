@@ -19,13 +19,29 @@ const GACHAS := 0
 const TORTA := 1
 const PURE := 2
 const GUISO := 3
+## Roasted at any burning fire out of what you caught (`roasts`), not cooked by
+## the cook: his bench leaves them out.
+const PESCADO_ASADO := 4
+const CARNE_ASADA := 5
 
+## `fills` is how much of `main.gd`'s hunger (`FED`) a dish takes away.
 const KINDS := {
-	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 25},
-	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 25},
-	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 35},
+	GACHAS: {"name": "Gachas de trigo", "costs": {Crop.TRIGO: 2}, "energy": 25, "fills": 45},
+	TORTA: {"name": "Torta de cebada", "costs": {Crop.CEBADA: 2}, "energy": 25, "fills": 45},
+	PURE: {"name": "Puré de guisantes", "costs": {Crop.GUISANTE: 2}, "energy": 35, "fills": 50},
 	GUISO: {"name": "Guiso de lentejas", "costs": {Crop.LENTEJA: 2, Crop.GUISANTE: 1},
-		"energy": 70},
+		"energy": 70, "fills": 80},
+	PESCADO_ASADO: {"name": "Pescado asado", "costs": {}, "energy": 15, "fills": 35,
+		"roasts": &"fish"},
+	CARNE_ASADA: {"name": "Carne asada", "costs": {}, "energy": 20, "fills": 45,
+		"roasts": &"meat"},
+}
+
+## What you caught, eaten as it is: a little hunger and a little energy, and
+## the dish it roasts into at a fire, for much more of both.
+const RAW := {
+	&"fish": {"name": "Pescado crudo", "energy": 3, "fills": 12, "roasts": PESCADO_ASADO},
+	&"meat": {"name": "Carne cruda", "energy": 4, "fills": 15, "roasts": CARNE_ASADA},
 }
 
 ## The pictures of what you harvest (not the seed: `Crop.draw_seeds` is that),
@@ -35,7 +51,8 @@ const CROP_ICONS := [preload("res://assets/ui/icon_crop_0.png"),
 	preload("res://assets/ui/icon_crop_3.png")]
 const ICONS := [preload("res://assets/ui/icon_dish_0.png"),
 	preload("res://assets/ui/icon_dish_1.png"), preload("res://assets/ui/icon_dish_2.png"),
-	preload("res://assets/ui/icon_dish_3.png")]
+	preload("res://assets/ui/icon_dish_3.png"), preload("res://assets/ui/icon_dish_4.png"),
+	preload("res://assets/ui/icon_dish_5.png")]
 
 
 ## A price in crops as one line: "2 trigo + 1 guisantes".

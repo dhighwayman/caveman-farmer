@@ -1961,3 +1961,11 @@ seeded by the day number, so a load finds it where it was and nothing is
 saved - the same trick as the caves. It is faster than your walk and slower
 than your run on purpose: the run exists so that you can get away from it,
 and creeping (`SNEAK_SIGHT`) is the other way past.
+
+**Eating is a choice of fire.** Fish and meat were only ever materials; now a
+click puts one in your hands and the action key reads the place: beside a
+burning fire it roasts, anywhere else you eat it raw for a fraction. The
+roasts are two more rows of `Dish.KINDS` rather than a second food system,
+which is what let them go into the bag, the last slot and `_eat` unchanged.
+Missing sleep does not end the game: you drop where you stand and lose the
+morning, which is a cost you feel without a fail state.

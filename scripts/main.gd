@@ -105,6 +105,23 @@ const RUN_COST := 4.0
 ## How near its lair you come before the homotherium is there (in cells), and
 ## how far off it is let go again, when it is not after you.
 const PROWLS := 26
+## Hunger and sleep, each a bar that empties on its own. `FED` is a full belly,
+## gone in `HUNGRY_IN` seconds of the clock, and a night asleep eats `NIGHT_HUNGER`
+## of it; empty, you are starving, and every `STARVE` seconds it costs a point
+## of energy. `RESTED` is a night's sleep, gone in `SLEEPY_IN` seconds; a bench
+## gives back `NAP` of it. Run out of it and he drops where he stands
+## (`_collapse`) and wakes at dawn with only `COLLAPSED` energy, because the
+## bare ground is no rest. Below `PECKISH` and `DROWSY` he says so, once.
+const FED := 100.0
+const HUNGRY_IN := Clock.DAY * 1.0
+const NIGHT_HUNGER := 30.0
+const STARVE := 6.0
+const RESTED := 100.0
+const SLEEPY_IN := Clock.DAY * 1.3
+const NAP := 25.0
+const COLLAPSED := MAX_ENERGY / 4
+const PECKISH := 0.25
+const DROWSY := 0.15
 const PROWL_GONE := 40
 
 ## What a cast takes out of you, and how often the line comes back with something.
@@ -282,6 +299,11 @@ var _run_spent := 0.0
 ## The homotherium prowling round today's lair (`Critter.lair`), while you are
 ## near it; nothing about it is saved, since the lair is the day's.
 var _prowler: Critter = null
+## How full he is and how rested, and how long he has been starving since the
+## last point of energy it cost. Saved.
+var _fed := FED
+var _rested := RESTED
+var _starving := 0.0
 ## Tarsa's mammoth (`Statue`): `given`, the bones on the plinth, `carried`, the
 ## ones you have picked up, and `bones`, the cells where the rest still lie.
 ## Empty until she proposes it; saved. The plinth, and a picture per bone left.
@@ -470,6 +492,7 @@ func _ready() -> void:
 	_craft.seed_picked.connect(_sow_with)
 	_craft.dish_picked.connect(_take_dish)
 	_craft.work_picked.connect(_take_up)
+	_craft.food_picked.connect(_take_raw)
 	_craft.store_all.connect(_store_all)
 	_craft.mission_tracked.connect(func(id: int) -> void:
 		_tracking = id
@@ -2252,8 +2275,14 @@ func _intent() -> Array:
 	# plain from where he is.
 	# A dish in your hands is eaten, wherever you are - but not when full, which
 	# would be throwing it away.
-	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _energy < MAX_ENERGY:
+	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _peckish():
 		return ["Comer", _eat.bind(_bag.eating)]
+	# Fish or meat in your hands: roasted at a burning fire, else eaten raw.
+	if _raw_in_hand():
+		if _fire_near(cell):
+			return ["Asar", _roast]
+		if _peckish():
+			return ["Comer crudo", _eat_raw]
 	# Beside a burning fire, you lie down to sleep.
 	if _fire_near(cell):
 		return ["Dormir", _sleep]
@@ -2410,6 +2439,8 @@ func _show_seeds() -> void:
 		picture = Dish.ICONS[_bag.eating]
 	elif _bag.item == Bag.WORK:
 		picture = Work.icon(_bag.placing)
+	elif _bag.item == Bag.RAW:
+		picture = Handover.ICONS[_bag.raw]
 	_hud.show_item(_bag.sowing if _bag.item == Bag.GRAIN else Crop.NONE, picture,
 		_bag.items(), _bag.held == _bag.item)
 
@@ -2462,6 +2493,48 @@ func _breathe() -> void:
 	_player.may_run = not _blown and not _tired() and _stamina > 0.0
 	_player.winded = _stamina < STAMINA * WINDED_BELOW
 	_hud.show_stamina(_stamina / STAMINA)
+	_hunger_and_sleep(delta)
+
+
+## The belly and the eyelids: both go down with time; an empty belly costs
+## energy, and empty eyelids drop him where he stands.
+func _hunger_and_sleep(delta: float) -> void:
+	if get_tree().paused or _resting:
+		return
+	_fed = maxf(_fed - FED / HUNGRY_IN * delta, 0.0)
+	_rested = maxf(_rested - RESTED / SLEEPY_IN * delta, 0.0)
+	if _fed < FED * PECKISH:
+		_thought.think(&"hambre")
+	if _fed <= 0.0:
+		_starving += delta
+		if _starving >= STARVE:
+			_starving -= STARVE
+			_spend(mini(1, _energy))
+	if _rested < RESTED * DROWSY:
+		_thought.think(&"sueno")
+	if _rested <= 0.0 and _free():
+		_collapse()
+	_hud.show_hunger(_fed / FED)
+	_hud.show_sleep(_rested / RESTED)
+
+
+## Out on his feet: he lies down where he is, and the night passes, but on the
+## bare ground, with no fire, it gives back almost nothing.
+func _collapse() -> void:
+	if not _player.act(Player.REST):
+		return
+	_resting = true
+	await _player.action_hit
+	await _hud.blink()
+	_clock.skip_to_dawn()
+	_fed = maxf(_fed - NIGHT_HUNGER, 0.0)
+	_rested = RESTED
+	_energy = maxi(_energy, COLLAPSED)
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_resting = false
+	_says.say([["Me he quedado dormido en el suelo, sin fuego. Apenas he descansado.",
+		&"tired", &"arrow", &"fire", &"plus", &"sleep"]])
 
 
 # --------------------------------------------------------------------------
@@ -2872,6 +2945,7 @@ func _rest(work: Work) -> void:
 	await _player.action_hit
 	await _hud.blink()
 	_clock.pass_phase()
+	_rested = minf(_rested + NAP, RESTED)
 	_energy = mini(_energy + Work.REST, MAX_ENERGY)
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
@@ -2951,6 +3025,8 @@ func _sleep() -> void:
 	_clock.skip_to_dawn()
 	# The hearth burns through the night and is ash by morning.
 	_rooms[House.HOME].lit = false
+	_rested = RESTED
+	_fed = maxf(_fed - NIGHT_HUNGER, 0.0)
 	_energy = MAX_ENERGY
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
@@ -3256,8 +3332,10 @@ func _intent_in_cave() -> Array:
 				and _bag.helping(prop.kind) == Toolkit.NONE:
 			return ["Golpear", _work.bind(at)]
 		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
-	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _energy < MAX_ENERGY:
+	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _peckish():
 		return ["Comer", _eat.bind(_bag.eating)]
+	if _raw_in_hand() and _peckish():
+		return ["Comer crudo", _eat_raw]
 	return []
 
 
@@ -3544,17 +3622,79 @@ func _take_dish(kind: int) -> void:
 	_refresh_craft()
 
 
-## Eats the dish in your hands: its energy back at once, as far as full.
-## Not when he is full already - that would be throwing it away.
+## Eats the dish in your hands: its energy back at once, as far as full, and
+## its `fills` off the hunger. Not when he is full of both already - that
+## would be throwing it away.
 func _eat(kind: int) -> void:
-	if not _bag.dishes.has(kind) or _energy >= MAX_ENERGY:
+	if not _bag.dishes.has(kind) or not _peckish():
 		return
 	_bag.eat(kind)
+	_fed = minf(_fed + Dish.KINDS[kind]["fills"], FED)
 	_energy = mini(_energy + Dish.KINDS[kind]["energy"], MAX_ENERGY)
 	_hud.show_energy(_energy, MAX_ENERGY)
 	_player.tired = _tired()
 	_sound.play(&"recoger")
 	_show_tools()
+	_refresh_craft()
+
+
+## Whether eating would do anything: room in the belly or in the energy.
+func _peckish() -> bool:
+	return _energy < MAX_ENERGY or _fed < FED - 1.0
+
+
+## Fish or meat picked off the inventory's shelf: in your hands, to eat raw or
+## roast at a fire, in the last slot like a dish.
+func _take_raw(material: StringName) -> void:
+	if _bag.carried.get(material, 0) <= 0:
+		return
+	_bag.item = Bag.RAW
+	_bag.held = Bag.RAW
+	_bag.raw = material
+	_show_tools()
+	_refresh_craft()
+
+
+## Whether the fish or meat in your hands is there to eat or roast.
+func _raw_in_hand() -> bool:
+	return _bag.held == Bag.RAW and _bag.carried.get(_bag.raw, 0) > 0
+
+
+## Eats the fish or meat in your hands as it is: a mouthful.
+func _eat_raw() -> void:
+	if not _raw_in_hand() or not _peckish():
+		return
+	var food: Dictionary = Dish.RAW[_bag.raw]
+	_bag.carried[_bag.raw] -= 1
+	_show_stock(_bag.raw)
+	_fed = minf(_fed + food["fills"], FED)
+	_energy = mini(_energy + food["energy"], MAX_ENERGY)
+	_hud.show_energy(_energy, MAX_ENERGY)
+	_player.tired = _tired()
+	_sound.play(&"recoger")
+	_thought.think(&"crudo")
+	_show_seeds()
+	_refresh_craft()
+
+
+## Roasts the fish or meat in your hands at the fire beside you: the crouch to
+## set it in the embers, and it comes back a dish, into the bag.
+func _roast() -> void:
+	if not _raw_in_hand():
+		return
+	var kind: int = Dish.RAW[_bag.raw]["roasts"]
+	if _row_full(Bag.ROW_DISH, kind) or not _player.act(Player.PLANT):
+		return
+	var material := _bag.raw
+	await _player.action_hit
+	if _bag.carried.get(material, 0) <= 0:
+		return
+	_bag.carried[material] -= 1
+	_show_stock(material)
+	_bag.cook(kind)
+	_sound.play(&"hoguera")
+	Gain.pop(_entities, _player.position + Gain.OVERHEAD, 1, Dish.ICONS[kind])
+	_show_seeds()
 	_refresh_craft()
 
 
@@ -4185,6 +4325,8 @@ func _save(slot: int, title: String) -> void:
 		"at": _outside() if _indoors else _player.position,
 		"heading": _player.heading(),
 		"energy": _energy,
+		"fed": _fed,
+		"rested": _rested,
 		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
 		"crops": crops, "fires": fires, "bridges": bridges,
 		"house": _saved_building(_house),
@@ -4251,6 +4393,9 @@ func _load(data: Dictionary) -> void:
 	_player.position = data["at"]
 	_player.face(Vector2.from_angle(data["heading"] * TAU / Player.HEADINGS))
 	_energy = data["energy"]
+	# Games saved before hunger and sleep start fed and rested.
+	_fed = data.get("fed", FED)
+	_rested = data.get("rested", RESTED)
 	# Before the clock, which announces the day: a game saved before the
 	# upkeep has paid every dawn so far.
 	_fed_day = data.get("fed_day", data["clock"][0])

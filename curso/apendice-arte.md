@@ -431,6 +431,14 @@ referencia de estilo, elegidos entre los candidatos:
 for n in energy stamina hunger sleep; do python3 tools/pixellab.py objects art_src/pixellab/objects ui/bar_$n.png bar_$n; done
 ```
 
+Los iconos de los asados (lección 88) son los pictogramas `roast_fish` y
+`roast_meat`, copiados a `art_src/pixellab/objects/icon_roast_*` y recortados:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_dish_4.png icon_roast_fish
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_dish_5.png icon_roast_meat
+```
+
 El mamut de Tarsa (lección 35) es un `create_map_object` de 144×128, el
 esqueleto entero, y `create_object_state` suyos, uno por hueso: cada uno
 pedido como el siguiente con un hueso menos (sin colmillos, sin cráneo, sin

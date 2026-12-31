@@ -102,6 +102,10 @@ const ROW_ORDER := [ROW_MATERIAL, ROW_SEED, ROW_CROP, ROW_DISH, ROW_WORK, ROW_FI
 ## A dish in your hands, to eat: `eating` says which.
 const DISH := -4
 var eating := -1
+## Fish or meat in your hands, to eat raw or roast at a fire (`Dish.RAW`):
+## `raw` says which.
+const RAW := -5
+var raw := &"fish"
 ## What the quick bar's last slot (`ToolSlot.SEED_KEY`) puts in your hands:
 ## `GRAIN`, `DISH` or `WORK`, whichever the inventory last gave you. One slot
 ## for everything you carry to use up, as one is for the seed of every crop.
@@ -477,6 +481,8 @@ func items() -> int:
 			return dishes.get(eating, 0)
 		WORK:
 			return works.get(placing, 0)
+		RAW:
+			return carried.get(raw, 0)
 	return seeds_of(sowing) if sowing != Crop.NONE else 0
 
 
@@ -500,7 +506,8 @@ func save() -> Dictionary:
 		"seeds": seeds, "seed_store": seed_store, "sowing": sowing,
 		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
 		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing,
-		"masters": masters, "sacks": sacks, "eating": eating, "item": item}
+		"masters": masters, "sacks": sacks, "eating": eating, "item": item,
+		"raw": raw}
 
 
 ## And back.
@@ -531,6 +538,7 @@ func restore(data: Dictionary) -> void:
 	# And before the last slot held more than seed.
 	eating = data.get("eating", -1)
 	item = data.get("item", GRAIN)
+	raw = data.get("raw", &"fish")
 	# And obsidian, resin, flax and yew carried as finds are materials now, as
 	# much as fits.
 	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX, Errand.YEW]:

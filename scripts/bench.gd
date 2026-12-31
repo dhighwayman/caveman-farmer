@@ -87,7 +87,8 @@ func open(who: int, stock: Dictionary, tools: Dictionary, harvest := {},
 		_rows[kind][0].queue_free()
 	_rows.clear()
 	_cooks = row.has("cooks")
-	var kinds: Array = Dish.KINDS.keys() if _cooks else [row["teaches"]]
+	var kinds: Array = Dish.KINDS.keys().filter(func(kind: int) -> bool:
+		return not Dish.KINDS[kind].has("roasts")) if _cooks else [row["teaches"]]
 	if row.has("invents"):
 		kinds += Work.KINDS.keys().map(func(work: int) -> int: return Work.ROW + work)
 	if row.has("teaches") and Toolkit.MASTERS.has(row["teaches"]):
