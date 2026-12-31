@@ -156,6 +156,9 @@ var _lounge := 0.0
 var _chasing := false
 var _sated := 0.0
 var _pad := 0.0
+## How far the beasts that go for you see you, times their own reach: set by
+## `main.gd` when you wear the fang (`Market.FANG`).
+static var charm := 1.0
 
 ## How many clear rows there are under each row's feet, per sheet: PixelLab
 ## leaves a margin under some drawings (the bear's is up to nine pixels), and a
@@ -227,7 +230,9 @@ func _charging(delta: float) -> void:
 
 ## How far it sees you from: `reach`, or much less while you creep.
 func _sees(reach: float) -> float:
-	return reach * (SNEAK_SIGHT if watch is Player and watch.sneaking() else 1.0)
+	var fierce: bool = KINDS[kind].get("charges", false) or KINDS[kind].get("stalks", false)
+	return reach * (SNEAK_SIGHT if watch is Player and watch.sneaking() else 1.0) \
+		* (charm if fierce else 1.0)
 
 
 ## The homotherium's day: padding about its lair and resting, until it sees

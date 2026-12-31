@@ -106,6 +106,9 @@ var eating := -1
 ## `raw` says which.
 const RAW := -5
 var raw := &"fish"
+## Fossils: the market's money (`Market`). In a pouch of their own, not in the
+## bag's places - they are what you pay with, not what you carry home.
+var fossils := 0
 ## What the quick bar's last slot (`ToolSlot.SEED_KEY`) puts in your hands:
 ## `GRAIN`, `DISH` or `WORK`, whichever the inventory last gave you. One slot
 ## for everything you carry to use up, as one is for the seed of every crop.
@@ -507,7 +510,7 @@ func save() -> Dictionary:
 		"harvest": harvest, "harvest_store": harvest_store, "dishes": dishes,
 		"finds": finds, "finds_given": finds_given, "works": works, "placing": placing,
 		"masters": masters, "sacks": sacks, "eating": eating, "item": item,
-		"raw": raw}
+		"raw": raw, "fossils": fossils}
 
 
 ## And back.
@@ -539,6 +542,7 @@ func restore(data: Dictionary) -> void:
 	eating = data.get("eating", -1)
 	item = data.get("item", GRAIN)
 	raw = data.get("raw", &"fish")
+	fossils = data.get("fossils", 0)
 	# And obsidian, resin, flax and yew carried as finds are materials now, as
 	# much as fits.
 	for find: int in [Errand.OBSIDIAN, Errand.RESIN, Errand.FLAX, Errand.YEW]:

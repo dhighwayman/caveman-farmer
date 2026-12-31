@@ -1969,3 +1969,14 @@ roasts are two more rows of `Dish.KINDS` rather than a second food system,
 which is what let them go into the bag, the last slot and `_eat` unchanged.
 Missing sleep does not end the game: you drop where you stand and lose the
 morning, which is a cost you feel without a fail state.
+
+**A market far off, and money that is not a material.** Fossils are a plain
+count in `Bag` and take no place in the bag: a currency that competed with
+logs for room would be a currency nobody carries. They are paid out by things
+that already end something - an errand delivered, the bear, the mammoth, a
+cave rock - so no new loop had to be invented to earn them. What they buy is
+bought once and kept (`_bought`), and each good changes one number where
+that number is used (`CATCH_BREATH`, `_relight_cost`, `Critter.charm`,
+`Player.shod`) rather than adding a buff system. The market is one fixed
+place, like the statue, so it is a node made in `_ready`, never streamed, and
+it is far down the south road so that getting there is the point.

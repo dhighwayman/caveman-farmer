@@ -54,6 +54,9 @@ var _row := []
 const ACROSS := 8
 ## Over the bag: "Mochila (7 de 16)".
 var _row_title: Label
+## How many fossils you have (`Bag.fossils`), set before `show_state`: said
+## after the bag's title, since they take none of its places.
+var fossils := 0
 var _store_button: Button
 ## What is in the stores, under the bag: yours too and every price can take
 ## it, but it is not on your back, so it is said apart, dimmer.
@@ -144,6 +147,8 @@ func show_state(tools: Dictionary, held: int, energy: int, most: int, day: int,
 			or what == Bag.ROW_DISH and kind == eating
 			or what == Bag.ROW_WORK and kind == placing)
 	_row_title.text = "Mochila (%d de %d)" % [row.size(), places]
+	if fossils > 0:
+		_row_title.text += "   %d %s" % [fossils, "fósil" if fossils == 1 else "fósiles"]
 	_store_button.disabled = not homes
 	_show_stores(stores)
 

@@ -229,6 +229,8 @@ var gait := WALKING
 ## the strength left to run, and whether he is so out of breath the walk drags.
 var may_run := true
 var winded := false
+## Times every pace, set from `main.gd`: more than one in the market's sandals.
+var shod := 1.0
 ## Whether he has crouched down to creep (`sneak`): he stays down until the
 ## key again, or a run.
 var _crouched := false
@@ -346,7 +348,7 @@ func _physics_process(delta: float) -> void:
 		_route.clear()
 
 	_go_as(_gait_for(input))
-	var pace: float = speed * GAITS[gait]["pace"]
+	var pace: float = speed * GAITS[gait]["pace"] * shod
 	if gait == WALKING:
 		pace *= (tired_pace if tired else 1.0) * (winded_pace if winded else 1.0)
 	var got_there := false

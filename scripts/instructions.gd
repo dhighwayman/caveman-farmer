@@ -75,6 +75,10 @@ const FAQ := [
 		"Tres, al pie de los riscos grandes: entras andando por la boca. Dentro está oscuro y los pasillos son un laberinto; en los fondos sin salida hay rocas y obsidiana que picar (mejor con el pico). Lo que picas vuelve a estar a los tres días. Para salir, vuelve al pasillo por el que entraste, donde entra la luz del día."],
 	["¿Llueve?",
 		"Cada día hay una posibilidad entre diez de que llueva, hasta el amanecer siguiente. El reloj lo dice. Por ahora la lluvia no cambia nada más."],
+	["¿Para qué sirven los fósiles?",
+		"Son la moneda del mercado. Te los dan a veces al terminar un encargo, al cazar el oso, al acabar el mamut, y aparecen de vez en cuando en las rocas de las cuevas. Cuántos llevas lo dice el inventario (I), junto a la mochila."],
+	["¿Dónde está el mercado y qué venden?",
+		"En la costa del sureste, al final del camino del sur: tres puestos alrededor de un fuego que nunca se apaga. Habla con un mercader con la E. Venden cosas raras que se compran una vez y valen para siempre: un odre (recuperas antes el aliento), un amuleto de colmillo (las fieras te ven desde menos lejos), una piedra de fuego (enciendes hogueras sin madera) y unas sandalias (andas y corres más deprisa)."],
 ]
 
 const KEY_TONE := Color(1.00, 0.87, 0.55)

@@ -174,6 +174,7 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 @onready var _clock: Clock = $Clock
 @onready var _craft: CanvasLayer = $CraftMenu
 @onready var _bench: Bench = $Bench
+@onready var _stall: Stall = $Stall
 @onready var _map: CanvasLayer = $MapScreen
 ## What people say, out of their Yarn scripts.
 @onready var _dialogue: Dialogue = $Dialogue
@@ -304,6 +305,10 @@ var _prowler: Critter = null
 var _fed := FED
 var _rested := RESTED
 var _starving := 0.0
+## The market by the shore (`Market`), and what you have bought there, good ->
+## true; saved. Fossils, what it is paid in, are in the bag (`Bag.fossils`).
+var _market: Market
+var _bought := {}
 ## Tarsa's mammoth (`Statue`): `given`, the bones on the plinth, `carried`, the
 ## ones you have picked up, and `bones`, the cells where the rest still lie.
 ## Empty until she proposes it; saved. The plinth, and a picture per bone left.
@@ -414,6 +419,13 @@ func _ready() -> void:
 	# the place, not something you made. So is the plot the house goes on, staked
 	# out and waiting: a house with nothing built is that.
 	_place_fire(World.HEARTH)
+	# The market's fire, and its stalls and traders: a place, like the hearth.
+	_place_fire(World.MARKET)
+	_market = Market.new()
+	_market.watch = _player
+	_entities.add_child(_market)
+	# A static, so a game started after another must not keep its amulet.
+	_wear_goods()
 	_found_house(World.PLOT)
 	# Told what it may not work out for itself, and kept as a child so it goes
 	# with the scene.
@@ -493,6 +505,7 @@ func _ready() -> void:
 	_craft.dish_picked.connect(_take_dish)
 	_craft.work_picked.connect(_take_up)
 	_craft.food_picked.connect(_take_raw)
+	_stall.buy_requested.connect(_buy)
 	_craft.store_all.connect(_store_all)
 	_craft.mission_tracked.connect(func(id: int) -> void:
 		_tracking = id
@@ -641,7 +654,7 @@ func _process(_delta: float) -> void:
 		if host:
 			host.highlight(not (_room.store_lit or host.sleeping) and _village.ahead(true) == host)
 		# Quiet while he is talking: the two balloons hang in the same place.
-		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), RELIGHT)
+		_room.ask(_room.near_hearth(_player.position) and not _says.busy(), _relight_cost())
 		_name_action()
 		# At his own hearth for the first time: what lighting it is for, and,
 		# once it burns, what it lets him do.
@@ -680,7 +693,7 @@ func _process(_delta: float) -> void:
 	var beside: Campfire = null
 	for fire: Campfire in _fires.values():
 		var near := fire.position.distance_to(_player.position) < FIRE_ASKS
-		fire.ask(not _building and near, RELIGHT)
+		fire.ask(not _building and near, _relight_cost())
 		if near and fire.lit():
 			beside = fire
 	if _plinth:
@@ -1659,8 +1672,16 @@ func _deliver(who: int, person: Villager) -> void:
 	await thrown.landed
 	_player.still = false
 	_handing = false
-	if is_instance_valid(person):
-		person.say([[Errand.KINDS[kind]["thanks"], Errand.icon(kind)]])
+	if not is_instance_valid(person):
+		return
+	var lines := [[Errand.KINDS[kind]["thanks"], Errand.icon(kind)]]
+	# Now and then they pay, in the one thing the market takes.
+	if _rng.randi() % 100 < Market.ERRAND_CHANCE:
+		var fossils := _rng.randi_range(Market.ERRAND_PAYS.x, Market.ERRAND_PAYS.y)
+		_pay_fossils(fossils, person.position)
+		lines.append(["Y toma: lo que me encontré por ahí. Dicen que en el mercado de la costa lo aceptan.",
+			fossils, Market.icon(-1)])
+	person.say(lines)
 
 
 ## The lesson itself: the materials change hands, he makes the tool in front of
@@ -1917,6 +1938,9 @@ func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
 		# A cave's rock is there again in a few days: it is rock all the way.
 		if Cave.holding(cell) >= 0:
 			_regrows[cell] = _clock.now() + Cave.REGROWS
+			# Now and then the rock had a stone shell in it.
+			if _rng.randi() % Market.ROCK_ODDS == 0:
+				_pay_fossils(1, Grid.cell_to_world(cell))
 		_streamer.forget(cell))
 
 
@@ -2043,6 +2067,8 @@ func _notice(cell: Vector2i) -> void:
 			return
 	# The first time he is a long way from home, the map.
 	if Vector2(cell - World.START).length() > FAR and _thought.think(&"mapa"):
+		return
+	if Market.within(cell) and _thought.think(&"mercado"):
 		return
 	# A floor's worth in the bag is the moment to say where it goes. The plot
 	# pulses as well (`_process`), so the picture has somewhere to point.
@@ -2215,6 +2241,9 @@ func _intent() -> Array:
 	var person := _village.ahead(false)
 	if person:
 		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
+	var trader := _market.trader_near(_player.position)
+	if trader:
+		return ["Hablar con %s" % trader.name_of(), _trade.bind(trader)]
 	var errand := _find_at_hand()
 	if errand >= 0:
 		return [Errand.KINDS[_errands[errand]["find"]]["verb"], _pick_find.bind(errand)]
@@ -2487,7 +2516,8 @@ func _breathe() -> void:
 	else:
 		_breather -= delta
 		if _breather <= 0.0:
-			_stamina = minf(_stamina + CATCH_BREATH * delta, STAMINA)
+			_stamina = minf(_stamina + CATCH_BREATH * delta
+				* (Market.WATERSKIN_BREATH if _bought.has(Market.WATERSKIN) else 1.0), STAMINA)
 	if _blown and _stamina >= STAMINA * BLOWN_UNTIL:
 		_blown = false
 	_player.may_run = not _blown and not _tired() and _stamina > 0.0
@@ -2751,7 +2781,7 @@ func _place_fire(cell: Vector2i) -> Campfire:
 	var fire := Campfire.new()
 	fire.cell = cell
 	fire.position = Grid.cell_to_world(cell)
-	fire.everlasting = cell == World.HEARTH
+	fire.everlasting = cell == World.HEARTH or cell == World.MARKET
 	_entities.add_child(fire)
 	_stand_in_front()
 	_fires[cell] = fire
@@ -2976,12 +3006,12 @@ func _cold_fire(cell: Vector2i) -> Campfire:
 ## Lights a cold hearth again. Checked in full, then the crouch, then the charge,
 ## so a refused crouch - something already playing - costs nothing.
 func _relight(fire: Campfire) -> void:
-	if not _bag.can_pay(RELIGHT):
-		_hud.deny_materials(_bag.shortfall(RELIGHT))
+	if not _bag.can_pay(_relight_cost()):
+		_hud.deny_materials(_bag.shortfall(_relight_cost()))
 		return
 	if not _has_energy(FIRE_ENERGY) or not _player.act(Player.PLANT):
 		return
-	_pay(RELIGHT)
+	_pay(_relight_cost())
 	_spend(FIRE_ENERGY)
 
 	await _player.action_hit
@@ -3292,12 +3322,12 @@ func _sweat() -> void:
 ## Lights the fire in the middle of the hut: the wood a cold hearth takes
 ## (`RELIGHT`), a crouch, and it burns until morning.
 func _light_hearth() -> void:
-	if not _bag.can_pay(RELIGHT):
-		_hud.deny_materials(_bag.shortfall(RELIGHT))
+	if not _bag.can_pay(_relight_cost()):
+		_hud.deny_materials(_bag.shortfall(_relight_cost()))
 		return
 	if not _has_energy(FIRE_ENERGY) or not _player.act(Player.PLANT):
 		return
-	_pay(RELIGHT)
+	_pay(_relight_cost())
 	_spend(FIRE_ENERGY)
 	await _player.action_hit
 	_sound.play(&"hoguera")
@@ -3638,6 +3668,47 @@ func _eat(kind: int) -> void:
 	_refresh_craft()
 
 
+## What lighting a cold fire costs: the wood, unless you have the stone that
+## strikes the spark (`Market.FIRESTONE`).
+func _relight_cost() -> Dictionary:
+	return {} if _bought.has(Market.FIRESTONE) else RELIGHT
+
+
+## Fossils into the pouch, rising where they came from.
+func _pay_fossils(count: int, at: Vector2) -> void:
+	_bag.fossils += count
+	Gain.pop(_entities, at, count, Market.icon(-1))
+	_thought.think(&"fosil")
+	_refresh_craft()
+
+
+## A trader's stall, opened on the action key.
+func _trade(trader: Trader) -> void:
+	_player.face(trader.global_position - _player.position)
+	_stall.open(trader.number, _bag.fossils, _bought)
+
+
+## Bought at a stall: the fossils go, the thing is yours for good, and it
+## changes what it changes from now on (`_wear_goods`).
+func _buy(good: int) -> void:
+	var price: int = Market.GOODS[good]["price"]
+	if _bought.has(good) or _bag.fossils < price:
+		return
+	_bag.fossils -= price
+	_bought[good] = true
+	_wear_goods()
+	_sound.play(&"recoger")
+	_stall.show_state(_bag.fossils, _bought)
+	_refresh_craft()
+
+
+## What the market's goods change that is not asked for where it happens:
+## how far beasts see you, and how fast you go.
+func _wear_goods() -> void:
+	Critter.charm = Market.FANG_SIGHT if _bought.has(Market.FANG) else 1.0
+	_player.shod = Market.SANDALS_PACE if _bought.has(Market.SANDALS) else 1.0
+
+
 ## Whether eating would do anything: room in the belly or in the energy.
 func _peckish() -> bool:
 	return _energy < MAX_ENERGY or _fed < FED - 1.0
@@ -3711,6 +3782,7 @@ func _show_tools() -> void:
 
 func _refresh_craft() -> void:
 	var missions := _missions()
+	_craft.fossils = _bag.fossils
 	_craft.show_state(_bag.tools, _bag.held, _energy, MAX_ENERGY, _day,
 		_bag.sowing if _bag.held == Bag.GRAIN else Crop.NONE, missions, _bag.row(),
 		_bag.places, _bag.placing if _bag.held == Bag.WORK else -1,
@@ -4128,8 +4200,10 @@ func _bear_home(person: Villager) -> void:
 	_show_stock(&"meat")
 	_refresh_craft()
 	Handover.throw(_entities, Handover.ICONS[&"meat"], person.position, _player.position)
+	_pay_fossils(Market.HUNT_PAYS, person.position)
 	person.say([["¡Lo tenemos! Después de tantos inviernos... Ya nadie tendrá que huir de este claro."],
-		["Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.", Bear.MEAT, &"meat"]])
+		["Toma tu parte de la carne: lo que no te quepa está en mi ahumadero.", Bear.MEAT, &"meat"],
+		["Y estos fósiles, que guardaba para quien lo cazara.", Market.HUNT_PAYS, Market.icon(-1)]])
 
 
 ## The hunt, as a mission: what to do next and where.
@@ -4273,7 +4347,9 @@ func _give_bones() -> void:
 	_sound.play(&"recoger")
 	_refresh_craft()
 	if _plinth.finished():
-		_plinth.say([["¡El mamut, entero otra vez! El clan vuelve a tener su orgullo.", Statue.ICON]])
+		_pay_fossils(Market.HUNT_PAYS, _plinth.position)
+		_plinth.say([["¡El mamut, entero otra vez! El clan vuelve a tener su orgullo.", Statue.ICON],
+			["Entre sus huesos había fósiles: son tuyos.", Market.HUNT_PAYS, Market.icon(-1)]])
 	else:
 		_plinth.say([[Statue.BONES - _statue["given"], Statue.ICON]])
 
@@ -4326,6 +4402,7 @@ func _save(slot: int, title: String) -> void:
 		"heading": _player.heading(),
 		"energy": _energy,
 		"fed": _fed,
+		"bought": _bought,
 		"rested": _rested,
 		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
 		"crops": crops, "fires": fires, "bridges": bridges,
@@ -4396,6 +4473,8 @@ func _load(data: Dictionary) -> void:
 	# Games saved before hunger and sleep start fed and rested.
 	_fed = data.get("fed", FED)
 	_rested = data.get("rested", RESTED)
+	_bought = data.get("bought", {})
+	_wear_goods()
 	# Before the clock, which announces the day: a game saved before the
 	# upkeep has paid every dawn so far.
 	_fed_day = data.get("fed_day", data["clock"][0])

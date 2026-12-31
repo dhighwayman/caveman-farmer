@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://scenes/slots.tscn" id="16_slots"]
 [ext_resource type="Script" path="res://scripts/dialogue.gd" id="17_dialogue"]
 [ext_resource type="PackedScene" path="res://scenes/instructions.tscn" id="18_help"]
+[ext_resource type="PackedScene" path="res://scenes/stall.tscn" id="19_stall"]
 
 [node name="Main" type="Node2D" unique_id=2028791780]
 script = ExtResource("1_main")
@@ -62,6 +63,8 @@ process_mode = 3
 [node name="CraftMenu" parent="." unique_id=2044189491 instance=ExtResource("7_craft")]
 
 [node name="Bench" parent="." instance=ExtResource("15_bench")]
+
+[node name="Stall" parent="." instance=ExtResource("19_stall")]
 
 [node name="MapScreen" parent="." instance=ExtResource("11_map")]
 

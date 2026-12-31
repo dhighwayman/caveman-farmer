@@ -350,6 +350,12 @@ const PLOT_CLEAR := 3
 ## bare as the plain is anywhere else.
 const KEPT := 8.0
 
+## The market (`Market`): a fire in a clearing of its own by the south-east
+## shore, at the end of the south path, a long walk from the village. Nothing
+## grows within `MARKET_CLEAR` cells of it, the way nothing grows on a plot.
+const MARKET := Vector2i(224, 230)
+const MARKET_CLEAR := 8
+
 ## The village: two rows of three plots either side of the square the hearth is
 ## in, every building facing south as PixelLab drew them. The north row looks
 ## onto the square - the stoneyard, your house, the carpentry - and the south
@@ -393,6 +399,8 @@ const ROADS := [
 	# South, across the moor to the beach.
 	[Vector2i(102, 178), Vector2i(103, 194), Vector2i(115, 212), Vector2i(145, 227),
 		Vector2i(180, 236), Vector2i(215, 239), Vector2i(238, 237)],
+	# Up from it to the market.
+	[Vector2i(215, 239), Vector2i(220, 236), Vector2i(224, 233)],
 	# A branch off the east road into the marsh.
 	[Vector2i(178, 139), Vector2i(196, 141), Vector2i(206, 149), Vector2i(212, 158)],
 	# The main street: from where the paths leave, west along the square between
@@ -1130,13 +1138,15 @@ static func in_clearing(cell: Vector2i) -> bool:
 		var off := (cell - plot).abs()
 		if maxi(off.x, off.y) <= PLOT_CLEAR + 1:
 			return true
-	return false
+	var off := (cell - MARKET).abs()
+	return maxi(off.x, off.y) <= MARKET_CLEAR
 
 
 ## How many steps up the land stands, from 0 (the clearing's level) to
 ## `TIERS`: value noise every `HILLS` cells cut into steps `STEP` apart from
-## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing),
-## so the hills start out in the country and the square is flat. Only drawn:
+## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing)
+## and the market (past `MARKET_CLEAR`), so the hills start out in the country
+## and the squares are flat. Only drawn:
 ## a step is a cliff's face (`ground.gd`'s `_cliffs`) and where a brook steps
 ## down, a waterfall, but every cell is exactly as walkable as before, since
 ## every path, errand and villager's walk was laid out over this map.
@@ -1166,7 +1176,8 @@ static func height(cell: Vector2i) -> int:
 static func tier_at(at: Vector2) -> int:
 	var rise := _smooth_at(at / HILLS, 40127) \
 		+ (_smooth_at(at / CRUMPLE, 52361) - 0.5) * CRUMPLE_BY
-	var away := (at - Vector2(START)).length() - CLEARING
+	var away := minf((at - Vector2(START)).length() - CLEARING,
+		(at - Vector2(MARKET)).length() - MARKET_CLEAR)
 	rise -= (1.0 - clampf(away / LOWLAND, 0.0, 1.0)) * 0.5
 	return clampi(floori((rise - STEP_FROM) / STEP) + 1, 0, TIERS)
 
@@ -1391,11 +1402,13 @@ static func _bareness(patch: Vector2i) -> float:
 	var sum := 0.0
 	for lump: Vector3 in LUMPS:
 		sum += _smooth(patch, lump.x, int(lump.z)) * lump.y
-	# The village is all grass: a square people live round is kept, not worn
-	# through to earth. Eased in over `KEPT` cells past the clearing rather than
+	# The village and the market are all grass: a square people live round is
+	# kept, not worn through to earth. Eased in over `KEPT` cells past the clearing rather than
 	# cut at it, so the bare ground outside thins away instead of stopping in a
 	# straight line.
-	var away := Vector2(patch * 2 + Vector2i.ONE - START).length() - CLEARING
+	var middle := patch * 2 + Vector2i.ONE
+	var away := minf(Vector2(middle - START).length() - CLEARING,
+		Vector2(middle - MARKET).length() - MARKET_CLEAR)
 	sum *= clampf(away / KEPT, 0.0, 1.0)
 	_bare[patch] = sum
 	return sum

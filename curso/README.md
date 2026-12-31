@@ -107,6 +107,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [86](86-dormir-en-casa.md) | Dormir en casa | De noche los maestros duermen en su cuarto junto a su fuego |
 | [87](87-correr-y-agacharse.md) | Correr y agacharse | El aguante, correr, ir agachado y el homoterio, del que hay que huir |
 | [88](88-hambre-y-sueno.md) | Hambre y sueño | Comer crudo o asado en un fuego, caer rendido sin dormir, y las cuatro barras juntas |
+| [89](89-el-mercado.md) | El mercado | Un poblado lejano en la costa, fósiles como moneda y cosas raras que se compran una vez |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

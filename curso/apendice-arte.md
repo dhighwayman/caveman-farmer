@@ -284,7 +284,7 @@ como referencia de estilo, para que todos parezcan pintados en la misma pared:
 
 ```
 python3 tools/pixellab.py objects art_src/pixellab/glyphs ui/glyphs.png \
-    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew&stamina&hunger&roast_meat&roast_fish&drowsy&paws"
+    "house&wood&stone&herb&plot&arrow&plus&axe&pick&hoe&rod&fire&sleep&energy&full&tired&spear&meat&hello&bag&store&fist&oak&obsidian&flax&resin&yew&stamina&hunger&roast_meat&roast_fish&drowsy&paws&fossil"
 ```
 
 El roble se pidió igual (un objeto de una dirección a 32 px, con la madera y la
@@ -437,6 +437,21 @@ Los iconos de los asados (lección 88) son los pictogramas `roast_fish` y
 ```
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_dish_4.png icon_roast_fish
 python3 tools/pixellab.py objects art_src/pixellab/objects ui/icon_dish_5.png icon_roast_meat
+```
+
+El mercado (lección 89): los tres puestos son objetos de una dirección
+(`stall_shells`, `stall_amber`, `stall_hides`), y el fósil y las cuatro cosas
+que se venden son objetos de 32 px elegidos entre los candidatos (las
+sandalias se pidieron dos veces, porque las primeras salían sobre una losa).
+El fósil, copiado a `art_src/pixellab/glyphs/fossil`, es también el último
+pictograma. Los mercaderes son personajes v3 a 48, solo de pie:
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects market.png stall_shells stall_amber stall_hides
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/market_goods.png "fossil&good_waterskin&good_fang&good_firestone&good_sandals"
+python3 tools/pixellab.py art_src/pixellab/trader_shells48 rotations trader_0.png east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py art_src/pixellab/trader_amber48 rotations trader_1.png east south-east south south-west west north-west north north-east
+python3 tools/pixellab.py art_src/pixellab/trader_hills48 rotations trader_2.png east south-east south south-west west north-west north north-east
 ```
 
 El mamut de Tarsa (lección 35) es un `create_map_object` de 144×128, el
