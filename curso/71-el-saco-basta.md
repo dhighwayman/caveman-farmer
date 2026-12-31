@@ -27,6 +27,11 @@ mochila ya está al día cuando aparece), sube `RISE` píxeles en `UP_FOR`
 segundos, se desvanece en la segunda mitad y se libera. El grano no tiene
 dibujo propio, así que se pinta con `Crop.draw_seeds`, como en la casilla 7.
 
+Sale encima de lo que lo dio. Pero si eso estaba bajo sus pies, como una
+cosecha o un arbusto en el que está metido, sale de su propia cabeza y él lo
+tapa. Para eso está `_gained_at`: en ese caso lo sube por encima de él
+(`OVERHEAD`).
+
 <!-- código: scripts/gain.gd -->
 **`scripts/gain.gd`**
 
@@ -50,9 +55,11 @@ const UP_FOR := 1.1
 const FADE_FROM := 0.55
 ## From the cell's middle, where it starts: above the thing, not on it.
 const ABOVE := Vector2(0.0, -26.0)
+## From his feet, for what came from under them: clear of his head.
+const OVERHEAD := Vector2(0.0, -36.0)
 ## How far up each next gain of the same blow starts (a herb and its seed),
 ## so the two read as two lines rather than one smudge.
-const LINE := 14.0
+const LINE := 24.0
 ## The words: the interface's pixel font, pale with a dark rim so it reads on
 ## grass, sand and snow alike.
 const INK := Color(1.0, 0.95, 0.80)
@@ -176,7 +183,7 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 	_sound.play(&"recoger")
 	# The crop itself and its seed, as much of each: the seed to sow again, the
 	# crop for the cook - who sets off to find you after the first one.
-	var at := Grid.cell_to_world(cell)
+	var at := _gained_at(Grid.cell_to_world(cell))
 	_give_seed(still.kind, still.harvest(), at)
 	var had: int = _bag.harvest.get(still.kind, 0)
 	_bag.give_harvest(still.kind, still.harvest())
@@ -185,6 +192,15 @@ func _harvest(cell: Vector2i, crop: Crop) -> void:
 	_send_for_neighbours(&"cosecha")
 	_refresh_craft()
 	still.queue_free()
+
+
+## Where a gain is said: over what gave it, unless that was under his feet - a
+## crop, a bush he stands in - where it rose out of his own head and he hid
+## it. Then over his head.
+func _gained_at(at: Vector2) -> Vector2:
+	if Grid.world_to_cell(at) == _player_cell():
+		return _player.position + Gain.OVERHEAD
+	return at
 
 
 ## Grain into the bag, from a harvest or a bush at `at`, said there (`line`
@@ -343,7 +359,7 @@ func _on_found(find: int, amount: int, prop: Harvestable) -> void:
 		return
 	if is_instance_valid(prop):
 		Handover.throw(_entities, Errand.icon(find), prop.position, _player.position)
-		Gain.pop(_entities, prop.position, given, Errand.icon(find))
+		Gain.pop(_entities, _gained_at(prop.position), given, Errand.icon(find))
 	_refresh_craft()
 
 
@@ -355,6 +371,7 @@ func _on_gathered(resource: StringName, amount: int, at: Vector2) -> void:
 	var had: int = _bag.carried[resource]
 	_bag.add(resource, amount)
 	_show_stock(resource)
+	at = _gained_at(at)
 	Gain.pop(_entities, at, _bag.carried[resource] - had, Handover.ICONS[resource])
 	# Half the bushes are carrying a seed as well as their herbs, and which seed
 	# is a roll rather than a rule: the four crops arrive in the order the field

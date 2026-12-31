@@ -17,9 +17,11 @@ const UP_FOR := 1.1
 const FADE_FROM := 0.55
 ## From the cell's middle, where it starts: above the thing, not on it.
 const ABOVE := Vector2(0.0, -26.0)
+## From his feet, for what came from under them: clear of his head.
+const OVERHEAD := Vector2(0.0, -36.0)
 ## How far up each next gain of the same blow starts (a herb and its seed),
 ## so the two read as two lines rather than one smudge.
-const LINE := 14.0
+const LINE := 24.0
 ## The words: the interface's pixel font, pale with a dark rim so it reads on
 ## grass, sand and snow alike.
 const INK := Color(1.0, 0.95, 0.80)
