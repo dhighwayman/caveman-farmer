@@ -145,6 +145,16 @@ los arroyos y se guarda como historia.
 python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_wide@flowing"
 ```
 
+El emblema de la productora (lección 84) es un objeto de 96 píxeles, vista de
+lado ("front view emblem of a cheerful bearded caveman's head and shoulders,
+both forearms raised at his sides with open palms facing up... like a weighing
+scale"), el primero de cuatro candidatos, animado en v3 con ocho fotogramas
+("alternately raises and lowers his two open palms like a weighing scale").
+
+```
+python3 tools/pixellab.py objects art_src/pixellab/objects ui/sixseven.png "sixseven_emblem@alternately"
+```
+
 Los maestros trabajando en su banco (lección 82) son una animación v3 de una
 sola dirección de cada personaje, `work`, de ocho fotogramas más el de pie,
 descrita por su oficio ("sawing wood with a long saw held in both hands...",

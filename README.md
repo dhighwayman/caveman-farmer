@@ -1926,3 +1926,9 @@ neighbour's ground now carries on as a polygon whose vertex alpha runs to
 zero, and the ground blending reaches six cells instead of four. The beach
 grew from four cells to ten for the same reason: blending drew four cells of
 sand with the meadow behind them.
+
+**A studio card.** The splash opens on Six-Seven Productions, a PixelLab
+medallion of a caveman weighing one open palm against the other, played as a
+row of frames by stepping an `AtlasTexture`'s region: a `TextureRect` cannot
+play a `SpriteFrames`, and one sheet stepped by hand needs no second
+animation system. It is drawn at exactly 3x, so the pixels stay square.

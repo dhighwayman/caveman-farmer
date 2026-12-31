@@ -102,6 +102,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [81](81-alturas-y-cascadas.md) | Alturas y cascadas | La tierra sube en bancales con caras de roca, los arroyos caen en cascada y quien cruza un escalón trepa o salta |
 | [82](82-los-maestros-en-casa.md) | Los maestros en casa | Quien estaba en la calle entra detrás de ti, y en casa cada maestro trabaja en su banco |
 | [83](83-el-almacen-se-ve.md) | El almacén se ve | La cosecha y el grano vuelan al almacén, y el panel del pueblo marca lo guardado |
+| [84](84-la-productora.md) | La productora | El emblema animado de Six-Seven Productions al arrancar |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito
