@@ -194,7 +194,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-79, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-80, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -1018,7 +1018,7 @@ hidden while nothing is eaten; a click unfolds every store (`main.gd`'s
 
 **Five loads a day** (lesson 63). Villagers fill the stores a load at a time: `Villager._work`'s `HOMING` calls `bring` (`Village._bring` -> `brought` -> `main.gd`'s `_on_brought`: `Bag.store` 1, `Hud.village_brought` -> `VillagePanel.brought`, the count lit and a top-level "+1" rising to the panel's foot). `Village.gathered` (who -> loads today, saved, emptied by `new_day` at each paid dawn) stops at `Folk.GATHERS` (fewer when hungry, `Village.LOADS`); out of sight (or strolling for want of work, `Villager.working`) `Village._process` counts a load every `TRIP` s of a `trabajar` phase. `done(who)` (quota met) turns a `trabajar` plan into `_pastime`: a chat (`charla`, `with` a partner from `_company`, `CHAT_LINES` lines of `CHATTER`/`GRUMBLES` in `aside` balloons that take no keys and do not hold him, `Village.speaking`), the pond (`Routine.named("laguna")`) or a round of the hearth and two doorsteps, a new one every `SPARE` s. `send` is connected `CONNECT_DEFERRED` so dawn's `day_changed` (upkeep, `new_day`) comes first. Angry, every settled villager wears `cross`, a PixelLab storm cloud (`icon_angry.png`) where the `!` goes, and the bear's and mammoth's `!` are off. `_housed` has them say what they bring and what they do after, before the upkeep. The first fence in hand thinks `valla` (`{rotate}`: `KeyPad.keyed` falls back on the input map).
 
-**Villagers on the corner map** (lesson 64). `Minimap.people` (`Village.about_now`: world position of the streamed, routine place of the rest, nobody asleep or `dormir`) and `beckoning` (`main.gd`'s `_beckoning`), handed in by `Hud.watch_people`: an ochre dot each (`FOLK`), the `!` over a beckoning one, nobody under the mist (`_seen`, the fog's blocks kept too).
+**Villagers on the corner map** (lesson 64). `Minimap.people` (`Village.about_now`: world position of the streamed, routine place of the rest, nobody asleep or `dormir`) and `beckoning` (`main.gd`'s `_beckoning`), handed in by `Hud.watch_people`: a token each since lesson 80 (`Minimap._token`: their own face cut from the standing front frame at its own size, `_head`/`HEAD`/`FACE_DOWN`, on an ochre `FOLK` disc; you on a gold `YOU` one), the `!` over a beckoning one, nobody under the mist (`_seen`, the fog's blocks kept too).
 
 **Weather** (lesson 65). `Weather` (a `Node2D` child of the player's camera, z 90, drawn drops landing as squashed rings) is the twelfth table: `KINDS` rows (`CLEAR`, `RAIN`) with `chance` (a weight: rain 10 of 100), `tint` and `drops`. `roll()` at every paid dawn (`_on_day_changed`'s loop), fading in over `TURN`; `restore` on load (saved `weather`); `indoors` hides the drops. `Clock` multiplies its colour by `Weather.tint`; `Hud.show_weather` writes "Día n, lluvia". Rain changes nothing else yet.
 

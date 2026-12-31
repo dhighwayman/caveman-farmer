@@ -14,7 +14,7 @@ extends Control
 ## nothing here to keep in step. The fog is the one thing handed over, when it
 ## changes: building it is the dear part.
 ##
-## The villagers are on it too, as dots of their own colour, with the mark of
+## The villagers are on it too, as tokens with their heads (`_token`), with the mark of
 ## one who has something for you over them, as on the map screen; nobody under
 ## the mist, which would give away where people live.
 
@@ -23,12 +23,19 @@ const SCALE := float(Chart.DETAIL)
 ## The window, in screen pixels.
 const SIDE := Vector2(150.0, 100.0)
 
-## You: a dot, light, ringed dark, so it reads on grass and on sand alike.
-const YOU := 2.5
-const YOU_TONE := Color(0.98, 0.95, 0.86)
-## Them: smaller, ochre, ringed the same, so they are people and not you.
-const FOLK := 1.5
-const FOLK_TONE := Color(0.90, 0.58, 0.24)
+## Everybody is a token: their own head, cut from the front row of their
+## sheet standing and drawn at its own size (`HEAD` pixels, never scaled, which
+## would smear it), on a disc ringed dark so it reads on grass and sand alike -
+## a pale gold one for you (`YOU`), a smaller ochre one for them (`FOLK`), so
+## you are never one of them. They were dots, a white one and ochre ones.
+const HEAD := Vector2(9.0, 9.0)
+## How far below the crown the cut starts, so it is a face and not hair; the
+## cut is small enough to sit inside the disc, corners and all.
+const FACE_DOWN := 5
+const YOU := 7.5
+const YOU_TONE := Color(0.95, 0.80, 0.42)
+const FOLK := 6.5
+const FOLK_TONE := Color(0.62, 0.42, 0.24)
 
 var you := Callable()
 var buildings := Callable()
@@ -40,6 +47,8 @@ var beckoning := Callable()
 var _fog: ImageTexture = null
 var _blocks := PackedByteArray()
 var _time := 0.0
+## Sheet -> the rect of its head (`_head`), found once.
+var _heads := {}
 
 
 func _ready() -> void:
@@ -81,9 +90,49 @@ func _draw() -> void:
 	if goal.has("at"):
 		Chart.draw_goal(self, origin + Chart.to_map(goal["at"], SCALE), window, _time)
 	_draw_people(origin, window)
-	var dot := (origin + here).round()
-	draw_circle(dot, YOU + 1.0, Chart.OUTLINE)
-	draw_circle(dot, YOU, YOU_TONE)
+	_token((origin + here).round(), Chart.YOU_SHEET,
+		Vector2(Player.WALK_FRAMES, Player.HEADINGS * Player.WALKS), YOU, YOU_TONE)
+
+
+## A head on a disc, centred on `at`.
+func _token(at: Vector2, sheet: Texture2D, grid: Vector2, radius: float, tone: Color) -> void:
+	draw_circle(at, radius + 1.0, Chart.OUTLINE)
+	draw_circle(at, radius, tone)
+	draw_texture_rect_region(sheet, Rect2((at - HEAD * 0.5).round(), HEAD), _head(sheet, grid))
+
+
+## Where the head is on a sheet of `grid` frames: the frame standing, facing
+## us, from its first row with anything in it, `HEAD` wide about the middle of
+## that row's pixels - the hair's crown is roughly over the face.
+func _head(sheet: Texture2D, grid: Vector2) -> Rect2:
+	if _heads.has(sheet):
+		return _heads[sheet]
+	var cell := (sheet.get_size() / grid).floor()
+	var image := sheet.get_image()
+	var origin := Vector2(Player.STANDING, Player.SOUTH) * cell
+	var top := 0
+	var left := cell.x
+	var right := 0.0
+	for y in int(cell.y):
+		for x in int(cell.x):
+			if image.get_pixel(int(origin.x) + x, int(origin.y) + y).a > 0.5:
+				left = minf(left, x)
+				right = maxf(right, x)
+		if right > 0.0:
+			top = y
+			break
+	# The widest row a little further down is the face, not the crown's tip.
+	left = cell.x
+	right = 0.0
+	for y in range(top + FACE_DOWN, mini(top + FACE_DOWN + int(HEAD.y), int(cell.y))):
+		for x in int(cell.x):
+			if image.get_pixel(int(origin.x) + x, int(origin.y) + y).a > 0.5:
+				left = minf(left, x)
+				right = maxf(right, x)
+	var middle := (left + right) * 0.5
+	var rect := Rect2(origin + Vector2(roundf(middle - HEAD.x * 0.5), top + FACE_DOWN), HEAD)
+	_heads[sheet] = rect
+	return rect
 
 
 ## Everybody about, under him so he is never lost among them.
@@ -99,8 +148,7 @@ func _draw_people(origin: Vector2, window: Rect2) -> void:
 		var dot := (origin + Chart.to_map(at, SCALE)).round()
 		if not window.has_point(dot):
 			continue
-		draw_circle(dot, FOLK + 1.0, Chart.OUTLINE)
-		draw_circle(dot, FOLK, FOLK_TONE)
+		_token(dot, Folk.sheet_of(who), Vector2(Villager.FRAMES, Player.HEADINGS), FOLK, FOLK_TONE)
 		if who in marked:
 			var mark := Villager.BECKON.get_size()
 			draw_texture(Villager.BECKON, (dot - Vector2(mark.x * 0.5, mark.y + FOLK + 2.0)).round())
