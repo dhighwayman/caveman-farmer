@@ -145,6 +145,19 @@ los arroyos y se guarda como historia.
 python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_wide@flowing"
 ```
 
+Las cuevas (lección 85) son un tileset `pro` de 64 píxeles ("dark cave
+floor of packed grey-brown earth with small pebbles and gravel" abajo, "solid
+dark cave rock wall seen from above, rough craggy grey-brown stone" arriba),
+usado como hoja Wang de dieciséis baldosas: su versión en formato de Godot
+venía remuestreada al doble y no se podía reducir limpia. La boca es un objeto
+de 96 píxeles, el primero de cuatro candidatos ("dark cave mouth entrance in a
+rocky grey hillside, a large black opening framed by rough boulders").
+
+```
+python3 tools/pixellab.py crop art_src/pixellab/tilesets/tileset_cave_wang.png tileset_cave.png 0,0,256,256
+python3 tools/pixellab.py objects art_src/pixellab/objects cave_mouth.png cave_mouth
+```
+
 El emblema de la productora (lección 84) es un objeto de 96 píxeles, vista de
 lado ("front view emblem of a cheerful bearded caveman's head and shoulders,
 both forearms raised at his sides with open palms facing up... like a weighing

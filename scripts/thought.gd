@@ -45,6 +45,8 @@ const HINTS := {
 		"draws": [&"bag", &"arrow", &"plot"], "key": &"gather", "word": "Entregar"},
 	&"mapa": {"says": "Me estoy alejando mucho. Miraré el mapa {map} para no perderme.",
 		"draws": [preload("res://assets/ui/icon_map.png")], "key": &"map"},
+	&"cueva": {"says": "Qué oscuro. Aquí dentro la roca esconde obsidiana y piedra para picar {gather}.",
+		"draws": [&"pick", &"arrow", &"obsidian", &"plus", &"stone"]},
 	&"cimientos": {"says": "Ya tengo para el suelo. Lo llevo al sitio marcado y lo entrego {gather}.",
 		"draws": [&"stone", &"plus", &"wood", &"arrow", &"plot"]},
 	&"cansado": {"says": "Estoy agotado. Tengo que dormir {gather} junto a una hoguera: la del pueblo siempre arde.",

@@ -1932,3 +1932,12 @@ medallion of a caveman weighing one open palm against the other, played as a
 row of frames by stepping an `AtlasTexture`'s region: a `TextureRect` cannot
 play a `SpriteFrames`, and one sheet stepped by hand needs no second
 animation system. It is drawn at exactly 3x, so the pixels stay square.
+
+**Caves are dug, not stored.** Each of the three caves is a seeded maze:
+the same seed digs the same passages, so nothing about one is saved but what
+you quarried, which goes into `_worked` like a felled tree - cave cells are
+far off the map and belong to nothing else. It is drawn on a dual grid, a
+Wang tile where four blocks meet, because a corner-based tileset answers
+exactly "which of these four corners is rock". The dark is `Clock`'s own
+tint multiplied down, which is what makes the existing `NightLight`s light
+the way without being told they are underground.

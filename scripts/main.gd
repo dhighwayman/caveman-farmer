@@ -219,6 +219,10 @@ var _rooms := {}
 var _room: Interior = null
 var _inside_of: House = null
 var _indoors := false
+## The caves (`Cave`, by their mouth's number), and the one he is in: inside
+## one he is `_indoors` too, with no `_room`.
+var _caves := {}
+var _cave: Cave = null
 ## Whose bench is open, or was last: who is making for you, or -1.
 var _maker := -1
 ## Whether he has been away from every burning fire since the game began: he
@@ -401,6 +405,12 @@ func _ready() -> void:
 	for kind: int in _rooms:
 		add_child(_rooms[kind])
 		move_child(_rooms[kind], _entities.get_index())
+	# The caves too, and their mouths in the crags.
+	for number in Cave.MOUTHS.size():
+		_caves[number] = Cave.dig(number)
+		add_child(_caves[number])
+		move_child(_caves[number], _entities.get_index())
+		_entities.add_child(Cave.mouth(number))
 	# The cook keeps his fire in: it is what he cooks on.
 	_rooms[House.CANTINA].lit = true
 	_clock.phase_changed.connect(_hud.show_phase)
@@ -557,6 +567,13 @@ func _process(_delta: float) -> void:
 		_set_at = NOWHERE
 		if _beside(at) and _can_set(at):
 			_set_down(at)
+	if _cave:
+		if _cave.leaving(_player.position):
+			_leave_cave()
+			return
+		_aim(_player_cell())
+		_name_action()
+		return
 	if _indoors:
 		if _room.leaving(_player.position):
 			_go_out()
@@ -583,6 +600,10 @@ func _process(_delta: float) -> void:
 		for building: House in _all:
 			if building.at_door(_player.position):
 				_go_in(building)
+				return
+		for number in Cave.MOUTHS.size():
+			if _player.position.distance_to(Cave.mouth_spot(number)) < Cave.ENTER:
+				_enter_cave(number)
 				return
 	_village.tend(_building)
 	_watch_offer()
@@ -802,6 +823,11 @@ func _click(point: Vector2, acts: bool) -> void:
 ## one open floor - and never asking `World`, which does not know rooms.
 func _way_to(point: Vector2) -> Array[Vector2]:
 	var straight: Array[Vector2] = [point]
+	if _cave:
+		var open := func(cell: Vector2i) -> bool:
+			return _cave.walkable(cell) and not Harvestable.blocks(_prop_kind(cell))
+		return Route.points(_player.position,
+			Route.find(_player_cell(), Grid.world_to_cell(point), open), point, open)
 	if _indoors:
 		return straight
 	var to := Grid.world_to_cell(point)
@@ -883,6 +909,56 @@ func _go_out() -> void:
 	_room = null
 	_inside_of = null
 	_player.face(Vector2.DOWN)
+	_limit_camera()
+	_player.get_node("Camera2D").reset_smoothing()
+	_crossing = false
+
+
+## Into a cave, behind a blink like a door: the ground put away as for a
+## room, the cave's rock stood up where it has not been quarried (or has come
+## back), and the camera free to follow him round it, stopped at its rock.
+func _enter_cave(number: int) -> void:
+	_crossing = true
+	await _hud.blink()
+	_indoors = true
+	_cave = _caves[number]
+	_weather.indoors = true
+	_hud.show_minimap(false)
+	_ground.visible = false
+	_ground.process_mode = Node.PROCESS_MODE_DISABLED
+	for cell: Vector2i in _cave.rocks():
+		var kind := _prop_kind(cell)
+		if kind != Harvestable.GONE and not _streamer.props.has(cell):
+			_streamer.place(cell, kind)
+	_player.position = _cave.arrival()
+	_player.face(Vector2.UP)
+	_cave.enter(_player)
+	var camera: Camera2D = _player.get_node("Camera2D")
+	var view := _cave.view()
+	camera.limit_left = int(view.position.x)
+	camera.limit_top = int(view.position.y)
+	camera.limit_right = int(view.end.x)
+	camera.limit_bottom = int(view.end.y)
+	camera.reset_smoothing()
+	_thought.think(&"cueva")
+	_crossing = false
+
+
+## And out at its mouth, the world streamed back round him - which lets the
+## cave's rocks go, since no square of the world has them in.
+func _leave_cave() -> void:
+	_crossing = true
+	await _hud.blink()
+	_indoors = false
+	_weather.indoors = false
+	_hud.show_minimap(true)
+	_ground.visible = true
+	_ground.process_mode = Node.PROCESS_MODE_INHERIT
+	_player.position = Cave.outside(_cave.index)
+	_cave.leave()
+	_cave = null
+	_player.face(Vector2.DOWN)
+	_stream()
 	_limit_camera()
 	_player.get_node("Camera2D").reset_smoothing()
 	_crossing = false
@@ -1780,6 +1856,9 @@ func _wire_prop(prop: Harvestable, cell: Vector2i) -> void:
 			_streamer.retrunk(cell))
 	prop.emptied.connect(func() -> void:
 		_worked[cell] = Harvestable.GONE
+		# A cave's rock is there again in a few days: it is rock all the way.
+		if Cave.holding(cell) >= 0:
+			_regrows[cell] = _clock.now() + Cave.REGROWS
 		_streamer.forget(cell))
 
 
@@ -1797,6 +1876,13 @@ func _regrow() -> void:
 		if _regrows[cell] > now:
 			continue
 		_regrows.erase(cell)
+		var number := Cave.holding(cell)
+		if number >= 0:
+			# Back to what the cave was dug with, and stood up if he is in it.
+			_worked.erase(cell)
+			if _cave and _cave.index == number and not _streamer.props.has(cell):
+				_streamer.place(cell, _prop_kind(cell))
+			continue
 		var prop: Harvestable = _streamer.props.get(cell)
 		if prop:
 			prop.grow_back()
@@ -1869,6 +1955,9 @@ func _step_at(at: Vector2) -> int:
 func _prop_kind(cell: Vector2i) -> int:
 	if _worked.has(cell):
 		return _worked[cell]
+	var number := Cave.holding(cell)
+	if number >= 0:
+		return _caves[number].rock_at(cell)
 	return World.prop_at(cell)
 
 
@@ -2057,6 +2146,8 @@ func _on_gather_requested() -> void:
 ## whoever is in front of you before anything on the ground, because you would
 ## not pick a pebble up while somebody is talking to you.
 func _intent() -> Array:
+	if _cave:
+		return _intent_in_cave()
 	if _indoors:
 		return _intent_indoors()
 	# Offered to take you on their errand: the key is yes.
@@ -3086,6 +3177,21 @@ func _heap_of(building: House) -> Dictionary:
 	return out
 
 
+## In a cave the key quarries what is ahead, and a dish in your hands is
+## eaten; there is nothing else down there.
+func _intent_in_cave() -> Array:
+	var at := _target(_player_cell())
+	var prop: Harvestable = _streamer.props.get(at)
+	if prop and prop.workable():
+		if Harvestable.KINDS[prop.kind]["action"] == Player.SWING \
+				and _bag.helping(prop.kind) == Toolkit.NONE:
+			return ["Golpear", _work.bind(at)]
+		return [Harvestable.KINDS[prop.kind]["verb"], _work.bind(at)]
+	if _bag.held == Bag.DISH and _bag.dishes.has(_bag.eating) and _energy < MAX_ENERGY:
+		return ["Comer", _eat.bind(_bag.eating)]
+	return []
+
+
 ## The action key in a room: the store, if you are at it with something for it -
 ## what you carry of what it keeps goes onto the heap - or else whoever works
 ## here, if you are facing them, or the hearth: cold, the key lights it;
@@ -3150,7 +3256,7 @@ func _store(keeps: Array) -> void:
 ## because "Guardar todo" is going home, not a pocket that reaches the stores
 ## from the far end of the map.
 func _homes() -> Dictionary:
-	if not (_indoors or World.in_clearing(_player_cell())):
+	if not (_room or not _indoors and World.in_clearing(_player_cell())):
 		return {}
 	var out := {}
 	for building: House in _all:
@@ -3980,7 +4086,7 @@ func _save(slot: int, title: String) -> void:
 	data.merge({
 		# Indoors is not a place in the world, so a game saved there is saved at
 		# the door.
-		"at": _inside_of.position + House.OUTSIDE if _indoors else _player.position,
+		"at": _outside() if _indoors else _player.position,
 		"heading": _player.heading(),
 		"energy": _energy,
 		"worked": _worked, "regrows": _regrows, "tilled": _tilled.keys(),
@@ -4007,6 +4113,13 @@ func _save(slot: int, title: String) -> void:
 	_slot = slot
 	_title = title
 	_quit.say("Guardada en el hueco %d." % (slot + 1))
+
+
+## Where he is in the world while he is in a room or a cave: at its door.
+func _outside() -> Vector2:
+	if _cave:
+		return Cave.outside(_cave.index)
+	return _inside_of.position + House.OUTSIDE
 
 
 func _restore_building(building: House, saved: Array) -> void:

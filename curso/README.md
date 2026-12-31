@@ -103,6 +103,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [82](82-los-maestros-en-casa.md) | Los maestros en casa | Quien estaba en la calle entra detrás de ti, y en casa cada maestro trabaja en su banco |
 | [83](83-el-almacen-se-ve.md) | El almacén se ve | La cosecha y el grano vuelan al almacén, y el panel del pueblo marca lo guardado |
 | [84](84-la-productora.md) | La productora | El emblema animado de Six-Seven Productions al arrancar |
+| [85](85-las-cuevas.md) | Las cuevas | Laberintos oscuros al pie de los riscos, con roca y obsidiana que picar |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

@@ -59,6 +59,8 @@ const FAQ := [
 		"Por los vados, donde el agua cubre poco, o tendiendo un puente con la E desde la orilla: cada casilla cuesta madera."],
 	["¿Dónde está cada vecino?",
 		"En el minimapa son puntos ocres, y en el mapa (M) se ven enteros. De noche duermen en casa."],
+	["¿Hay cuevas?",
+		"Tres, al pie de los riscos grandes: entras andando por la boca. Dentro está oscuro y los pasillos son un laberinto; en los fondos sin salida hay rocas y obsidiana que picar (mejor con el pico). Lo que picas vuelve a estar a los tres días. Para salir, vuelve al pasillo por el que entraste, donde entra la luz del día."],
 	["¿Llueve?",
 		"Cada día hay una posibilidad entre diez de que llueva, hasta el amanecer siguiente. El reloj lo dice. Por ahora la lluvia no cambia nada más."],
 ]

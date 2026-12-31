@@ -36,6 +36,12 @@ static func aura() -> NightLight:
 	return _made(72.0, Color(0.95, 0.85, 0.70), 0.45, 0.0)
 
 
+## A light to see by where it is always dark - a cave's: as strong as a
+## fire's, barely trembling, `reach` round.
+static func lamp(reach: float, colour: Color) -> NightLight:
+	return _made(reach, colour, 1.0, 0.02)
+
+
 static func _made(reach: float, colour: Color, strength: float, flicker: float) -> NightLight:
 	var light := NightLight.new()
 	var gradient := Gradient.new()

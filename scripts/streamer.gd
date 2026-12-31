@@ -172,6 +172,14 @@ func add_fire_wall(fire: Campfire) -> void:
 		Campfire.FOOTPRINT.size)))
 
 
+## A prop on a cell no sweep reaches - a cave's - brought in by hand with its
+## trunk, and let go by the next sweep like any other, since no square of the
+## world has it in.
+func place(cell: Vector2i, kind: int) -> void:
+	_add_prop(cell, kind)
+	_add_trunk(cell)
+
+
 ## A prop that has gone from its cell for good: picked up, or burnt to nothing.
 func forget(cell: Vector2i) -> void:
 	props.erase(cell)

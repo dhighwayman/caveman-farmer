@@ -1034,7 +1034,7 @@ static func _shoal_rank(cell: Vector2i, moved: Dictionary) -> int:
 ## roll for every zone, read against that zone's own scatter, so the forest and
 ## the plain differ by a row in the table and nothing else.
 static func prop_at(cell: Vector2i) -> int:
-	if in_clearing(cell) or on_road(cell):
+	if in_clearing(cell) or on_road(cell) or Cave.by_mouth(cell):
 		return Harvestable.GONE
 	var zone := zone_at(cell)
 	# Near a frontier, rolled against a neighbour's scatter as often as not:

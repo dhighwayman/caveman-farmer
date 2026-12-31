@@ -52,10 +52,10 @@ func _process(delta: float) -> void:
 	# Slide towards the next moment's colour instead of cutting to it. Two
 	# minutes is long enough that a jump would read as a bug, and the slide is
 	# what makes dusk feel like dusk falling. A rainy day greys it all
-	# (`Weather.tint`).
+	# (`Weather.tint`), and a cave is dark whatever the hour (`Cave.shade`).
 	var next := (_phase + 1) % PHASES.size()
 	color = PHASES[_phase]["tint"].lerp(PHASES[next]["tint"],
-		_elapsed / SECONDS_PER_PHASE) * Weather.tint
+		_elapsed / SECONDS_PER_PHASE) * Weather.tint * Cave.shade
 	tint = color
 
 
