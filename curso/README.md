@@ -96,6 +96,7 @@ al final, y cada una termina con algo que puedes ejecutar y ver.
 | [75](75-briznas-de-hierba.md) | Briznas de hierba | Matas de hierba de PixelLab sueltas por la llanada, que se mecen y se apartan como las flores |
 | [76](76-pajaros.md) | Pájaros | Gorriones y petirrojos de PixelLab picotean en la llanada o se posan en los árboles, y salen volando hacia fuera de la pantalla al acercarte |
 | [77](77-un-camino-del-mismo-ancho.md) | Un camino del mismo ancho | El camino se dobla desplazando la línea entera, y deja de ensancharse y estrecharse |
+| [78](78-un-vecino-que-te-lleva.md) | Un vecino que te lleva | Los vecinos hablan de uno en uno, y quien te pide algo te ofrece llevarte, en lugar de una flecha en el mapa |
 | [A](apendice-arte.md) | Apéndice: de dónde sale el arte | Cómo generar tus propios dibujos |
 
 ## Cómo está escrito

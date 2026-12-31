@@ -192,7 +192,7 @@ python3 tools/curso.py write [N]        # fill the code markers in the lesson ma
 python3 curso/verificar.py [N]          # rebuild from the markdown, boot each lesson, compare at the end
 ```
 
-Lessons (`curso/NN-slug.md`, 00-77, index in `curso/README.md`) hold Spanish
+Lessons (`curso/NN-slug.md`, 00-78, index in `curso/README.md`) hold Spanish
 prose and **markers**, `<!-- código: path [members...] -->` ... `<!-- /código -->`,
 which `write` fills: a new or mostly-changed file whole, otherwise a
 `**`path`** (cambios)` block of only the GDScript members that change (a
@@ -886,9 +886,20 @@ prop or path, open round it; `NOWHERE` after `TRIES`), `_place_find` stands an
 (`find`, `cell`, `found`) is saved. Within `Errand.REACH`, `_intent` offers its
 `verb` (`_pick_find`, after the person check); with it in `Bag.finds`, talking
 to them `_deliver`s it (checked first in `_talk`, before the building one) into
-`Bag.finds_given`, kept for later use. Each open errand is a mission (id
-`Errand.MISSION + who`, pointing at the find and then at the villager); the
-followed one is chosen over all `ids`, buildings and errands.
+`Bag.finds_given`, kept for later use. Since lesson 78 an errand is **offered,
+not given**: `_offer_errand` asks, `_offered` waits for the action key ("Ir con",
+first in `_intent`) -> `_accept_errand` (`_send_on_errand` only picks the spot);
+walking off (`_watch_offer`) is a no until the next day (`_turned_down`, saved).
+Accepted, `Village.lead` takes you there now: `Route.far` (A*, bounded by the box
+round both grown by `MARGIN`) once, walked `LEG` cells at a time (`_lead_on`,
+`Route.find` per leg), waiting past `LAG`, at `LEAD_PACE` (`Villager.lead`/`unlead`,
+plan `guiar`; `escort` is skipped by `send`, let go by `stream`); there `led` ->
+`_on_led`, and they wait to be handed it on the spot (`_deliver` `release`s
+them). Not saved: a half-done errand is offered again. Each open errand is
+still a mission (id `Errand.MISSION + who`) but with no `at`, so no map
+arrow; errands come last in `ids`. **One voice at a time** near him
+(`Village._someone_speaking`, `_quiet_until`/`TURN_GAP`, `may_speak` handed
+to each `Villager` for chats): hails, chats and tales wait their turn.
 
 **Lakes and crags** are `World.LAKES` and `World.CRAGS`: wobbling blobs like the
 bog, decided in `_zone_of`, kept off the clearing and the paths. A lake (`LAGO`)

@@ -1875,3 +1875,18 @@ place: a gain rises as "+3" and its picture off the tree, rock, water or furrow
 that gave it (`Gain`), and a refusal about the bag - full, short of a price, a
 miss, no grain - shakes the inventory's button, which is where you would go to
 see why.
+
+**An errand is walked, not pointed at.** A villager who wants something new
+used to send you off with an arrow on the map, and you followed the arrow. Now
+they offer to take you, and you go together. "Yes" is the action key, the same
+key as every other "yes". "No" is walking away, and they ask again the next
+day. The whole way is found once, with A* inside the box from them to the find
+(grown enough to reach a ford): walking toward the find a leg at a time got
+stuck at the first bend in the river. The find keeps its mission entry, but
+with no point on the map, because the person beside you is the pointer.
+
+**One voice at a time.** Saying hello was limited to one person per frame, so
+walking through the village got a hello from each of five people in five
+consecutive frames. Whether anyone near you may speak is now one question
+(`Village.may_speak`): hellos, chats and tales all ask it, so near you there is
+never more than one balloon up, with a pause after each.

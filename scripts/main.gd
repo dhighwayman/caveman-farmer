@@ -297,6 +297,11 @@ var _tracking := -1
 ## done (`_errand_done`, clock time), which is what spaces them out.
 var _errands := {}
 var _errand_done := {}
+## Who has just offered to take you on their errand and waits for a yes - the
+## action key, `_accept_errand` - or -1. Walking off is a no, and they ask
+## again the next day: `_turned_down`, villager -> the day, saved.
+var _offered := -1
+var _turned_down := {}
 ## Villager -> the find standing in the world for their errand, until picked.
 var _finds := {}
 var _rng := RandomNumberGenerator.new()
@@ -405,6 +410,7 @@ func _ready() -> void:
 	# the village eaten, nothing brought home yet) and they set off knowing it.
 	_clock.phase_changed.connect(_village.send, CONNECT_DEFERRED)
 	_village.brought.connect(_on_brought)
+	_village.led.connect(_on_led)
 	_clock.phase_changed.connect(_warn_short)
 	# Bees are out in the day only. Theirs is a flag rather than a question,
 	# because there are as many of them as there are flowers with bees in view.
@@ -577,6 +583,7 @@ func _process(_delta: float) -> void:
 				_go_in(building)
 				return
 	_village.tend(_building)
+	_watch_offer()
 	_tend_bear()
 	var beckoning := _beckoning()
 	for who: int in _village.folk:
@@ -1130,6 +1137,19 @@ func _talk(person: Villager) -> void:
 	if _errands.has(who) and _errand_ready(who):
 		_deliver(who, person)
 		return
+	# Out with you, not there yet; or an errand left half done - walked off
+	# from, or a game loaded - which they offer to take you on again.
+	if _errands.has(who) and person != _village.host:
+		var find: Dictionary = Errand.KINDS[_errands[who]["find"]]
+		if _village.escort == who:
+			person.say([["Sígueme, ya queda poco." if not _village.arrived()
+				else "Ahí lo tienes: %s." % find["name"], Errand.icon(_errands[who]["find"]),
+				&"arrow"]])
+		else:
+			_offered = who
+			person.say([["¿Vamos a por %s? Te llevo yo." % find["name"],
+				Errand.icon(_errands[who]["find"]), &"arrow", &"hello"]])
+		return
 	# Angry, out of doors, nobody has anything for you but the complaint: no
 	# errand, no bear, no mammoth, until the village has eaten. Only unhappy,
 	# they still ask.
@@ -1149,7 +1169,7 @@ func _talk(person: Villager) -> void:
 			and _propose_statue(person):
 		return
 	if _errand_due(who, person):
-		_send_on_errand(who, person)
+		_offer_errand(who, person)
 		return
 	# Taught you before he had a building to ask for - a game from before Ruma
 	# had his workshop: the building now.
@@ -1301,7 +1321,8 @@ func _errand_due(who: int, person: Villager) -> bool:
 func _errand_waits(who: int) -> bool:
 	if not Folk.KINDS[who].has("errand"):
 		return false
-	if not _village.works(who) or _errands.has(who) or _upset == Village.ANGRY:
+	if not _village.works(who) or _errands.has(who) or _upset == Village.ANGRY \
+			or _turned_down.get(who, -1) == _clock.moment()[0]:
 		return false
 	if not _errand_done.has(who):
 		return true
@@ -1342,26 +1363,78 @@ func _beckoning() -> Array:
 	return out
 
 
-## Sends you off for their find: somewhere new each time, out in its zones,
-## standing there from now on and followed on the map and the HUD.
-func _send_on_errand(who: int, person: Villager) -> void:
+## Offers you their errand: what they want, and to take you to it now. Yes
+## is the action key while you are still beside them (`_intent`); walking
+## off is a no (`_watch_offer`), until tomorrow.
+func _offer_errand(who: int, person: Villager) -> void:
+	var kind: int = Folk.KINDS[who]["errand"]
+	_offered = who
+	person.say([[Errand.KINDS[kind]["asks"] + " ¿Te vienes ahora? Te llevo yo.",
+		Errand.icon(kind), &"arrow", &"hello"]])
+
+
+## Whoever offered and is still waiting for a yes: still near, or it is a no -
+## and they say they will ask again tomorrow. Turning down a half-done errand
+## (one they offered to take you on again) is only not going now.
+func _watch_offer() -> void:
+	if _offered < 0:
+		return
+	var asking: Villager = _village.folk.get(_offered)
+	if asking and asking.position.distance_to(_player.position) <= Village.FORGET:
+		return
+	if not _errands.has(_offered):
+		_turned_down[_offered] = _clock.moment()[0]
+		if asking:
+			asking.remark(["Otro día, entonces. Mañana te lo vuelvo a pedir.", &"sleep", &"arrow"])
+	_offered = -1
+
+
+## Yes: the errand is on - its find picked out there and then, if it was not
+## yet - and they set off to take you to it, which is all the pointing it
+## gets: there is no mark on the maps for an errand. Somewhere new each time.
+func _accept_errand(who: int) -> void:
+	_offered = -1
+	var person: Villager = _village.folk.get(who)
+	if not person:
+		return
+	_player.face(person.position - _player.position)
+	if not _errands.has(who) and not _send_on_errand(who):
+		_speak(person, &"tells")
+		return
+	_refresh_craft()
+	person.say([["¡Vamos! Sígueme.", Errand.icon(_errands[who]["find"]), &"arrow"]])
+	_village.lead(who, _errands[who]["cell"])
+
+
+## Their find, out in its zones: standing there from now on, or, for one that
+## grows, one of them growing picked to go to. False if there is nowhere.
+func _send_on_errand(who: int) -> bool:
 	var kind: int = Folk.KINDS[who]["errand"]
 	var cell := Errand.spot(kind, _rng)
 	if cell == Errand.NOWHERE:
-		_speak(person, &"tells")
-		return
+		return false
 	_errands[who] = {"find": kind, "cell": cell, "found": false}
-	var where := " Te marco en el mapa {map} dónde está."
 	if Errand.KINDS[kind].has("wants"):
 		# Grown, not put down: what you gather of it counts, from the bag.
 		_errands[who]["wants"] = Errand.KINDS[kind]["wants"]
-		where = " Te marco en el mapa {map} dónde hay."
 	else:
 		_place_find(who)
-	_tracking = Errand.MISSION + who
-	_refresh_craft()
-	person.say([[KeyPad.keyed(Errand.KINDS[kind]["asks"] + where),
-		Errand.icon(kind), &"arrow", preload("res://assets/ui/icon_map.png")]])
+	return true
+
+
+## There: they say what it is, and how many they want of one that grows, and
+## wait beside it to be given it.
+func _on_led(who: int) -> void:
+	var person: Villager = _village.folk.get(who)
+	if not person or not _errands.has(who):
+		return
+	var kind: int = _errands[who]["find"]
+	var line := "Ahí lo tienes: %s." % Errand.KINDS[kind]["name"]
+	if _errands[who].has("wants"):
+		line += " Tráeme %d; te espero aquí." % _errands[who]["wants"]
+	else:
+		line += " Cógelo y dámelo; te espero aquí."
+	person.say([[line, Errand.icon(kind)]])
 
 
 ## Whether you have what somebody sent you for: the find picked up, or, for
@@ -1435,6 +1508,9 @@ func _deliver(who: int, person: Villager) -> void:
 	_errands.erase(who)
 	_errand_done[who] = _clock.now()
 	_refresh_craft()
+	if _village.escort == who:
+		# Back to their day; the thanks first, which they stand still for.
+		_village.release()
 	_handing = true
 	_player.still = true
 	_player.face(person.position - _player.position)
@@ -1967,6 +2043,10 @@ func _on_gather_requested() -> void:
 func _intent() -> Array:
 	if _indoors:
 		return _intent_indoors()
+	# Offered to take you on their errand: the key is yes.
+	if _offered >= 0 and _village.folk.has(_offered) \
+			and _village.folk[_offered].position.distance_to(_player.position) <= Village.FORGET:
+		return ["Ir con %s" % Folk.KINDS[_offered]["name"], _accept_errand.bind(_offered)]
 	var person := _village.ahead(false)
 	if person:
 		return ["Hablar con %s" % Folk.KINDS[person.who]["name"], _talk.bind(person)]
@@ -3323,10 +3403,12 @@ func _missions() -> Array:
 	var out := []
 	var stock := _bag.stock()
 	var open := _all.filter(func(building: House) -> bool: return not building.finished())
+	# Errands last: with nowhere on the maps to point at, they are followed only
+	# when chosen.
 	var ids: Array = open.map(func(building: House) -> int: return building.kind) \
-		+ _errands.keys().map(func(who: int) -> int: return Errand.MISSION + who) \
 		+ ([Bear.MISSION] if _hunting() else []) \
-		+ ([Statue.MISSION] if _gathering_bones() else [])
+		+ ([Statue.MISSION] if _gathering_bones() else []) \
+		+ _errands.keys().map(func(who: int) -> int: return Errand.MISSION + who)
 	var follow := -1
 	if _tracking in ids:
 		follow = _tracking
@@ -3350,7 +3432,6 @@ func _missions() -> Array:
 			"tracked": building.kind == follow,
 			"at": building.position + House.PLAN.get_center()})
 	# The errands: where the find is, until you have it, and then whoever wants it.
-	var people := _village.whereabouts() if not _errands.is_empty() else {}
 	for who: int in _errands:
 		var errand: Dictionary = _errands[who]
 		var kind: int = errand["find"]
@@ -3358,18 +3439,17 @@ func _missions() -> Array:
 		var name: String = Folk.KINDS[who]["name"]
 		var found := _errand_ready(who)
 		var wants: int = errand.get("wants", 1)
-		var person: Villager = _village.folk.get(who)
-		var at := Grid.cell_to_world(errand["cell"])
-		if found:
-			at = person.position if person \
-				else Grid.cell_to_world(people.get(who, Folk.KINDS[who]["home"]))
+		var step := "Dáselo a %s" % name if found \
+			else "%s te lleva a por %s" % [name, row["name"]] if _village.escort == who \
+			else "Pídele a %s que te lleve a por %s" % [name, row["name"]]
+		# No `at`: an errand is not marked on the maps - whoever sent you takes
+		# you there.
 		out.append({"id": Errand.MISSION + who, "title": "Encargo de %s" % name,
-			"step": "Llévaselo a %s" % name if found else "Busca %s en %s" % [row["name"],
-				World.ZONES[World.zone_at(errand["cell"])]["name"]],
+			"step": step,
 			"needs": [{"icon": Errand.icon(kind), "name": row["name"],
 				"have": mini(_have_of(kind), wants) if errand.has("wants") \
 					else (1 if found else 0), "want": wants}],
-			"tracked": Errand.MISSION + who == follow, "at": at})
+			"tracked": Errand.MISSION + who == follow})
 	if _hunting():
 		out.append(_bear_mission(follow == Bear.MISSION))
 	if _gathering_bones():
@@ -3882,7 +3962,7 @@ func _save(slot: int, title: String) -> void:
 		"clock": _clock.moment(), "said": _thought.said(),
 		"lessons": _village.lessons, "seen_map": _seen_map,
 		"hearth": _rooms[House.HOME].lit,
-		"errands": _errands, "errand_done": _errand_done,
+		"errands": _errands, "errand_done": _errand_done, "turned_down": _turned_down,
 		"bear": _bear,
 		"statue": _statue,
 		"fed_day": _fed_day, "upset": _upset, "short_of": _short_of,
@@ -3994,6 +4074,7 @@ func _load(data: Dictionary) -> void:
 	# Games saved before the errands have none.
 	_errands = data.get("errands", {})
 	_errand_done = data.get("errand_done", {})
+	_turned_down = data.get("turned_down", {})
 	for who: int in _errands:
 		if not _errands[who]["found"] and not _errands[who].has("wants"):
 			_place_find(who)

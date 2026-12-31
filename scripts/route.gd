@@ -51,6 +51,88 @@ static func find(from: Vector2i, to: Vector2i, can_stand: Callable) -> Array[Vec
 	return found
 
 
+## The whole way from `from` to `to`, however far, for somebody leading him
+## there (`Village.lead`): an A* search, eight ways like `find`, kept inside
+## the box round the two grown by `MARGIN` - bounded, like every loop over
+## cells, by the errand and not by the world - so a ford or a bridge off to
+## the side is found. To the reachable cell nearest `to` if it cannot be
+## reached; empty if he is there.
+const MARGIN := 40
+static func far(from: Vector2i, to: Vector2i, can_stand: Callable) -> Array[Vector2i]:
+	var box := Rect2i(from, Vector2i.ZERO).expand(to).grow(MARGIN)
+	box.size += Vector2i.ONE
+	var came := {from: from}
+	var cost := {from: 0.0}
+	# A binary heap of [estimate, cell].
+	var open: Array = [[_apart(from, to), from]]
+	var best := from
+	var nearest := _apart(from, to)
+	while not open.is_empty():
+		var at: Vector2i = _pop(open)[1]
+		if at == to:
+			best = at
+			break
+		var apart := _apart(at, to)
+		if apart < nearest:
+			nearest = apart
+			best = at
+		for step: Vector2i in World.RING:
+			var next: Vector2i = at + step
+			if not box.has_point(next):
+				continue
+			var spent: float = cost[at] + (1.4 if step.x != 0 and step.y != 0 else 1.0)
+			if cost.has(next) and cost[next] <= spent:
+				continue
+			if not came.has(next) and not can_stand.call(next) and next != to:
+				cost[next] = -INF
+				continue
+			if step.x != 0 and step.y != 0 and not (can_stand.call(at + Vector2i(step.x, 0))
+					and can_stand.call(at + Vector2i(0, step.y))):
+				continue
+			came[next] = at
+			cost[next] = spent
+			_push(open, [spent + _apart(next, to), next])
+	var found: Array[Vector2i] = []
+	while best != from:
+		found.push_front(best)
+		best = came[best]
+	return found
+
+
+static func _push(heap: Array, item: Array) -> void:
+	heap.append(item)
+	var i := heap.size() - 1
+	while i > 0:
+		var up := (i - 1) / 2
+		if heap[up][0] <= heap[i][0]:
+			break
+		var swap: Array = heap[up]
+		heap[up] = heap[i]
+		heap[i] = swap
+		i = up
+
+
+static func _pop(heap: Array) -> Array:
+	var top: Array = heap[0]
+	var last: Array = heap.pop_back()
+	if heap.is_empty():
+		return top
+	heap[0] = last
+	var i := 0
+	while true:
+		var low := i
+		for child in [2 * i + 1, 2 * i + 2]:
+			if child < heap.size() and heap[child][0] < heap[low][0]:
+				low = child
+		if low == i:
+			break
+		var swap: Array = heap[low]
+		heap[low] = heap[i]
+		heap[i] = swap
+		i = low
+	return top
+
+
 ## The points to walk through: the cells' centres, with every one dropped that a
 ## straight line from the point before can skip, and `end` instead of the last
 ## centre when he could reach the cell it is in.

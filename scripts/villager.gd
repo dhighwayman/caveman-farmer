@@ -122,6 +122,9 @@ var drop_at := Vector2.ZERO
 var bring := Callable()
 var done := Callable()
 var pastime := Callable()
+## Whether they may say their next line of a chat now (`Village.may_speak`):
+## near him, one voice at a time.
+var may_speak := Callable()
 ## How much longer each blow and each breather at the door takes: more than one
 ## while the village is hungry (`Village.SLOW`).
 var slow := 1.0
@@ -312,6 +315,51 @@ func _stand(delta: float) -> void:
 		_next()
 
 
+## Leading him to an errand's find (`Village.lead`): a leg of the way at a
+## time, `way` the cells of it, at `brisk` pace, and nothing of their routine
+## meanwhile - `guiar` is a plan with no next step. `waiting` is the village's:
+## whether they have stopped for him to catch up.
+func lead(way: Array[Vector2i], brisk: float, fps: float) -> void:
+	if _own_pace < 0.0:
+		_own_pace = pace
+		_own_fps = walk_fps
+	pace = brisk
+	walk_fps = fps
+	_indoors(false)
+	_carry(false)
+	_show_tool(false)
+	_partner = null
+	_job = IDLE
+	_does = "guiar"
+	anchor = way[-1] if not way.is_empty() else _cell
+	reach = 0
+	_path = way.duplicate()
+
+
+## Their own pace again, the errand over.
+func unlead() -> void:
+	waiting = false
+	if _own_pace >= 0.0:
+		pace = _own_pace
+		walk_fps = _own_fps
+		_own_pace = -1.0
+
+
+## The cell they stand in, or are stepping into.
+func cell() -> Vector2i:
+	return _cell
+
+
+## Whether they have walked the way they were given and stand at its end.
+func idle() -> bool:
+	return settled()
+
+
+var waiting := false
+var _own_pace := -1.0
+var _own_fps := 0.0
+
+
 ## Takes up a part of the day's plan (`Routine.at`): where to be and what to do
 ## there. `working` is whether they have a trade to ply yet - until then a trip
 ## to work is a walk there and back, a round of two.
@@ -467,7 +515,8 @@ func _chat() -> void:
 	if not (settled() and _partner.settled()):
 		return
 	_face(Player.heading_of(_partner.position - position))
-	if _speech.busy() or _partner.voice().busy():
+	if _speech.busy() or _partner.voice().busy() \
+			or may_speak.is_valid() and not may_speak.call(self):
 		return
 	if _chat_left <= 0 or _scripted and _script.is_empty():
 		# Said their piece: off, and the other one finds the chat over.

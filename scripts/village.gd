@@ -34,6 +34,16 @@ const NEXT_TEACHER := 30000
 ## to see you and you are standing there waiting.
 const HURRY_PACE := 36.0
 const HURRY_FPS := 11.0
+## Leading him to an errand's find (`lead`): how far along the way a leg
+## reaches, in cells; how far he may fall behind before they stop and wait for
+## him, and come back within before they go on, in pixels; and how briskly
+## they go - nearer his walk than
+## anybody's stroll, or the walk out would be a wait.
+const LEG := 10
+const LAG := 200.0
+const CAUGHT_UP := 96.0
+const LEAD_PACE := 88.0
+const LEAD_FPS := 15.0
 ## How far a visitor waits to the side of your door, in cells.
 const BESIDE_DOOR := Vector2i(3, 0)
 ## How near your door you have to be, in cells, for a teacher on their way to
@@ -71,12 +81,17 @@ const GRUMBLES := [
 ## how near two chatting have to be for him to count as having heard them.
 const HAIL := 80.0
 const OVERHEARS := 480.0
+## How long, in milliseconds, nobody near him says anything after somebody
+## near him has finished, so one balloon is read before the next comes up.
+const TURN_GAP := 700
 ## How near the hearth he has to be at dusk for whoever sits round it to tell a
 ## tale, in cells.
 const TALE_NEAR := 9.0
 ## How long between one line of a tale and the next, in seconds.
 const TALE_PAUSE := 1.2
 
+## Whoever was leading him to their errand's find is there (`lead`).
+signal led(who: int)
 ## Someone brought a load home: `main.gd` puts it in the stores.
 signal brought(who: int)
 
@@ -115,6 +130,13 @@ var _hailed := {}
 var _tale: Array = []
 var _tale_day := 0
 var _tale_wait := 0.0
+## Who is out with him on their errand (`lead`), or -1: left out of their
+## routine while they are, and where they are taking him, until they get there.
+var escort := -1
+var _leading := false
+var _way: Array[Vector2i] = []
+## When somebody near him may next open their mouth (`may_speak`), in ticks.
+var _quiet_until := 0
 
 const CONTENT := 0
 const UNHAPPY := 1
@@ -159,6 +181,8 @@ func state(who: int) -> int:
 func stream(live: Rect2i) -> void:
 	for who: int in folk.keys():
 		if not live.has_point(Grid.world_to_cell(folk[who].position)):
+			if who == escort:
+				release()
 			tracks.forget(folk[who])
 			folk[who].queue_free()
 			folk.erase(who)
@@ -182,7 +206,7 @@ func stream(live: Rect2i) -> void:
 ## simply met at the new place when they next come into view.
 func send(phase: int) -> void:
 	for who: int in folk:
-		if state(who) == Folk.COMING:
+		if state(who) == Folk.COMING or who == escort:
 			continue
 		folk[who].follow(_spot_of(who, phase), works(who))
 
@@ -392,8 +416,11 @@ func tend(busy: bool) -> void:
 	for person: Villager in folk.values():
 		if person.met and person.position.distance_to(player.position) > FORGET:
 			person.met = false
+	if _someone_speaking():
+		_quiet_until = Time.get_ticks_msec() + TURN_GAP
 	_hail()
 	_tell_tale(get_process_delta_time())
+	_lead_on()
 	var here := Grid.world_to_cell(player.position)
 	if busy or Vector2(here - door).length() > FETCH_NEAR:
 		return
@@ -438,12 +465,89 @@ func send_for(who: int, after := 0) -> void:
 	due[who] = Time.get_ticks_msec() + after
 
 
+## Somebody takes him to `to`, the find of their errand, there and then: the
+## whole way worked out once (`Route.far`, round the river to a ford or a
+## bridge), then walked a leg at a time, waiting whenever he falls behind.
+## Once there they stay beside it - he hands it over on the spot - until he
+## gives it them or walks off and leaves them (`release`).
+func lead(who: int, to: Vector2i) -> void:
+	var person: Villager = folk.get(who)
+	if not person:
+		return
+	escort = who
+	_way = Route.far(person.cell(), to, room_for)
+	_leading = true
+	# Whatever they were at, dropped where they stand.
+	var here: Array[Vector2i] = []
+	person.lead(here, LEAD_PACE, LEAD_FPS)
+
+
+## Whether whoever leads him is there yet: they are, once they are, and they
+## stay there.
+func arrived() -> bool:
+	return escort >= 0 and not _leading
+
+
+## The errand over, or him gone: back to their day.
+func release() -> void:
+	var person: Villager = folk.get(escort)
+	escort = -1
+	_leading = false
+	_way = []
+	if person:
+		person.unlead()
+		send_home(person.who)
+
+
+## The next leg, whenever the last is walked: up to `LEG` cells further along
+## the way, walked round whatever stands in it now (`Route.find`). Behind him
+## they wait, turned to him, until he is back within `CAUGHT_UP`.
+func _lead_on() -> void:
+	if escort < 0 or not _leading:
+		return
+	var person: Villager = folk.get(escort)
+	if not person:
+		release()
+		return
+	if not person.idle():
+		return
+	var apart := person.position.distance_to(player.position)
+	if apart > LAG or apart > CAUGHT_UP and person.waiting:
+		person.waiting = true
+		person.look_at_cell(Grid.world_to_cell(player.position))
+		return
+	person.waiting = false
+	var here := person.cell()
+	var on := _way.find(here)
+	if on >= 0:
+		_way = _way.slice(on + 1)
+	if _way.is_empty():
+		_arrive(person)
+		return
+	var end: Vector2i = _way[mini(LEG, _way.size()) - 1]
+	var leg := Route.find(here, end, room_for)
+	if leg.is_empty():
+		# Nowhere nearer to be got to from here: as near as it gets.
+		_arrive(person)
+		return
+	_way = _way.slice(mini(LEG, _way.size()))
+	person.lead(leg, LEAD_PACE, LEAD_FPS)
+
+
+func _arrive(person: Villager) -> void:
+	_leading = false
+	_way = []
+	person.look_at_cell(Grid.world_to_cell(player.position))
+	led.emit(person.who)
+
+
 ## Somebody settled he walks past says hello of their own accord, once a phase:
 ## a line of their `Saludo` - or of their `Lluvia`, in the rain - said in
 ## passing, which he need not stop for. After it they have met, so talking to
 ## them does not wave again.
 func _hail() -> void:
-	if upset == ANGRY or not dialogue:
+	if upset == ANGRY or not dialogue or _someone_speaking() \
+			or Time.get_ticks_msec() < _quiet_until:
 		return
 	var now: Array = clock.moment().slice(0, 2)
 	for who: int in folk:
@@ -498,9 +602,8 @@ func _tell_tale(delta: float) -> void:
 	if not teller or not teller.round_the_fire():
 		_tale = []
 		return
-	for person: Villager in folk.values():
-		if person.voice().busy() and person.voice().aside:
-			_tale_wait = TALE_PAUSE
+	if _someone_speaking():
+		_tale_wait = TALE_PAUSE
 	if _tale_wait > 0.0:
 		return
 	teller.remark(_tale.pop_front()[1])
@@ -521,6 +624,25 @@ func speaking() -> bool:
 		if person.voice().busy() and not person.voice().aside:
 			return true
 	return host != null and host.voice().busy()
+
+
+## Whether anybody near him has a balloon up, to him or to each other.
+func _someone_speaking(but: Villager = null) -> bool:
+	for person: Villager in folk.values():
+		if person != but and person.voice().busy() \
+				and person.position.distance_to(player.position) <= OVERHEARS:
+			return true
+	return false
+
+
+## Whether somebody may say something now: one voice at a time near him, so
+## walking through the village is not five balloons at once - a hello, a chat
+## or a tale waits until whoever is talking has finished, and a moment more.
+## Out of his hearing anybody may.
+func may_speak(person: Villager) -> bool:
+	if person.position.distance_to(player.position) > OVERHEARS:
+		return true
+	return not _someone_speaking(person) and Time.get_ticks_msec() >= _quiet_until
 
 
 ## Where everybody about is, for the map: whoever is streamed in where they
@@ -618,6 +740,7 @@ func _spawn(who: int, at: Vector2, can_stand: Callable, walks := true) -> Villag
 		person.bring = _bring.bind(who)
 		person.done = done.bind(who)
 		person.pastime = _pastime.bind(who)
+		person.may_speak = may_speak
 	person.position = at
 	person.can_stand = can_stand
 	person.listener = player
