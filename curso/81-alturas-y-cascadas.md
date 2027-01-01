@@ -4,9 +4,11 @@ El mapa era una llanura: un prado en la cumbre estaba a la misma altura que el
 pueblo. Ahora la tierra sube en bancales. Cada escalón se ve como una cara de
 roca, y donde un arroyo baja un escalón cae en cascada.
 
-**Por dónde se anda no cambia.** Se anda por todo igual que antes, aunque
-quien cruza un escalón hace el gesto: trepa o salta. Cambiar por dónde se puede pasar sería otro mapa, y
-los caminos, los encargos y las rutas de los vecinos están trazados sobre este.
+**Por la tierra se anda igual que antes.** Quien cruza un escalón hace el
+gesto: trepa o salta. Cambiar por dónde se puede pasar en tierra sería otro
+mapa, y los caminos, los encargos y las rutas de los vecinos están trazados
+sobre este. Lo que sí cambia es el agua: una cascada no se sube ni se baja
+vadeando, hay que rodearla por la orilla.
 
 ## La altura es una función más
 
@@ -16,7 +18,9 @@ Como todo en `World`, la altura no se guarda: se calcula.
   casillas. Mezcla dos ruidos: uno ancho cada `HILLS` casillas para las lomas, y
   otro fino (`CRUMPLE`) para que el borde de un bancal serpentee en vez de ir
   recto como un muro.
-- El ruido se corta en escalones de `STEP`, de 0 a `TIERS`.
+- El ruido se corta en escalones de `STEP`, de 0 a `TIERS`. Son sólo dos
+  escalones y lomas anchas (`HILLS` 20): con tres escalones y lomas de 13
+  casillas había un acantilado cada pocos pasos.
 - Cerca del pueblo se hunde (`LOWLAND` casillas más allá del claro), así que la
   plaza es llana y las lomas empiezan en el campo.
 - `height(cell)` es el escalón del centro de una casilla, memorizado.
@@ -28,6 +32,11 @@ punto, no sólo en las esquinas de una mancha.
 **`scripts/world.gd`** (cambios)
 
 ```gdscript
+## Whether your feet can be there.
+static func walkable(cell: Vector2i) -> bool:
+	return ZONES[zone_at(cell)]["walk"] and not falls_at(cell)
+
+
 static func in_clearing(cell: Vector2i) -> bool:
 	...
 
@@ -36,13 +45,15 @@ static func in_clearing(cell: Vector2i) -> bool:
 ## `TIERS`: value noise every `HILLS` cells cut into steps `STEP` apart from
 ## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing),
 ## so the hills start out in the country and the square is flat. Only drawn:
-## a step is a cliff's face (`ground.gd`'s `_cliffs`) and where a brook steps
-## down, a waterfall, but every cell is exactly as walkable as before, since
-## every path, errand and villager's walk was laid out over this map.
-const TIERS := 3
-const HILLS := 13.0
-const STEP_FROM := 0.36
-const STEP := 0.13
+## a step is a cliff's face (`ground.gd`'s `_cliffs`), and every land cell is
+## exactly as walkable as before, since every path, errand and villager's walk
+## was laid out over this map. Where a brook steps down it falls (`falls_at`),
+## and that water is a wall. Two steps, broad hills: three on a 13-cell noise
+## put a cliff across every other walk.
+const TIERS := 2
+const HILLS := 20.0
+const STEP_FROM := 0.5
+const STEP := 0.16
 const LOWLAND := 22.0
 ## And a finer octave, so a step wanders like a hillside instead of running
 ## as straight as a wall.
@@ -57,6 +68,42 @@ static func height(cell: Vector2i) -> int:
 	var steps := tier_at(Vector2(cell))
 	_heights[cell] = steps
 	return steps
+
+
+## A brook's level on a row: the highest step under the cells of its run
+## across that row (`cell` is any of them), and the run itself, west to east. A
+## brook runs across the steps at a slant, so its own cells straddle one; the
+## water on a row is one level, and it falls where that level drops.
+static func brook_row(cell: Vector2i) -> Array:
+	while zone_at(cell + Vector2i.LEFT) == ARROYO:
+		cell += Vector2i.LEFT
+	var run: Array[Vector2i] = []
+	var level := 0
+	while zone_at(cell) == ARROYO and run.size() < 5:
+		run.append(cell)
+		level = maxi(level, height(cell))
+		cell += Vector2i.RIGHT
+	return [run, level]
+
+
+## Whether a cell is brook falling from the row above: its row's run is a step
+## below the run it touches above. The whole run of a fall is a wall (`walkable`):
+## you cannot wade up or down a waterfall, you go round it on the bank.
+static func falls_at(cell: Vector2i) -> bool:
+	if _falling.has(cell):
+		return _falling[cell]
+	var falls := false
+	if zone_at(cell) == ARROYO:
+		var row := brook_row(cell)
+		for under: Vector2i in row[0]:
+			if zone_at(under + Vector2i.UP) == ARROYO:
+				falls = brook_row(under + Vector2i.UP)[1] > row[1]
+				break
+		for at: Vector2i in row[0]:
+			_falling[at] = falls
+	_falling[cell] = falls
+	return falls
+static var _falling := {}
 
 
 ## The step the land is on at any point, in cells (a cell's centre is the cell
@@ -115,28 +162,48 @@ una tercera pasada, encima de ellas.
 
 ## Las cascadas
 
-La cascada es un objeto de PixelLab animado: una cortina ancha de agua cae
-sobre una repisa de roca a una poza. Son nueve fotogramas en `waterfall.png`,
-tan anchos como se dibuja un arroyo:
+La cascada es una cortina de agua de PixelLab, baja y ancha, sin nada a los
+lados: una imagen `pro` de 64x32 ("a low wide waterfall... fills the full
+width... no rocks, no pillars, no pool"), animada con `animate_image` en nueve
+fotogramas. Cabe en el ancho de un arroyo de dos casillas y mide lo que una
+cara de roca más la espuma:
 
 ```bash
-python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_wide@flowing"
+python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_curtain@flowing"
 ```
 
-La primera, de 48 píxeles, dejaba agua del arroyo a los lados.
+La primera era un cuadro de 62 píxeles con dos pilares de roca y una poza
+cuadrada. Sobre un arroyo de una casilla sobresalía por la hierba, sobre uno de
+tres se quedaba corta, y la poza acababa en un borde recto del que salía un
+arroyo más estrecho: parecía un parche pegado.
 
-Un arroyo cruza los escalones en diagonal, así que sus propias casillas suelen
-quedar a dos alturas. Por eso cada fila del arroyo tiene un único nivel, el más
-alto de sus casillas (`_brook_row`). `_falls_into` dice si el agua cae donde ese
-nivel baja respecto a la fila de arriba.
+Dónde cae el agua lo dice `World`, porque ahora también decide por dónde se
+pasa:
+
+- Un arroyo cruza los escalones en diagonal, así que sus propias casillas
+  suelen quedar a dos alturas. Por eso cada fila del arroyo tiene un único
+  nivel, el más alto de sus casillas (`brook_row`).
+- `falls_at(cell)` dice si esa fila está un escalón por debajo de la fila de
+  arriba. Se memoriza en `_falling`, para todo el tramo a la vez.
+- `walkable` lo consulta: las casillas de una cascada son un muro. El
+  `Streamer` ya barre las casillas por las que no se anda y les pone
+  colisión, así que no hace falta nada más para que haya que rodearla.
 
 `_show_falls` hace con las cascadas lo mismo que con las flores: las crea al
-entrar en la vista y las suelta al salir. Cada una es un `Sprite2D`, hijo del
-suelo, centrado en el tramo de arroyo, con la poza (`FALL_BASE`) al pie de sus
-casillas y un poco oscurecida (`FALL_TINT`), porque el agua de PixelLab es más
-clara que la de los arroyos. `_pour` las mueve todas con un mismo
-reloj. Al ser hijas del suelo, se pintan encima de él pero debajo de todos: el
-cavernícola vadea por delante.
+entrar en la vista y las suelta al salir, y `_pour` las mueve todas con un
+mismo reloj. Cada cascada son uno o varios `Sprite2D` hijos del suelo, que
+cubren todo el tramo de arroyo menos `FALL_INSET` por cada lado, donde entran
+los labios de las orillas:
+
+- Un tramo de dos casillas es una pieza entera.
+- Uno de una casilla es una pieza recortada por el centro (`region_rect`):
+  como la cortina es igual de lado a lado, recortarla no rompe nada.
+- Uno de tres son dos piezas.
+
+La cortina empieza justo en el escalón (`_crossing`, mirando la tierra de los
+lados), la misma línea de la que cuelgan las caras de roca, así que cascada y
+acantilado son uno. `FALL_TINT` la aclara un poco hacia el agua de los arroyos.
+Al ser hijas del suelo, se pintan encima de él pero debajo de todos.
 
 <!-- código: scripts/ground.gd -->
 **`scripts/ground.gd`** (cambios)
@@ -164,18 +231,24 @@ const SIDE_SHADE := 7.0
 const SIDE_DARK := Color(0.02, 0.04, 0.02, 0.30)
 ## Cell -> what `_cliffs` draws there, like `_edges`.
 var _steps := {}
-## Where a brook steps down: a PixelLab waterfall (`waterfall.png`, nine frames
-## of water falling, `FALL_FPS`), a sprite each, made and freed with the view
-## like the flowers, and over the ground but under everyone, as a frontier is.
-## One broad fall, as wide as a brook is drawn (the first, PixelLab's 48-pixel
-## one, left water showing either side of it), standing on `FALL_BASE`, the
-## foot of its pool, which goes on the bottom of the cells it falls into.
+## Where a brook steps down (`World.falls_at`): a PixelLab sheet of falling
+## water (`waterfall.png`, nine frames, `FALL_FPS`), a band with foam along its
+## foot and nothing either side, so it is laid across the brook's whole run,
+## `FALL_INSET` in from each side where the banks' lips reach into it: one
+## piece for a run of two cells, a piece cut down for one, two for three. Its
+## top is the step where the land beside drops (`_crossing`), the line the
+## rock faces hang from, and the cells it falls into are a wall
+## (`World.walkable`): you go round a fall, not through it. Made and freed with the view like the flowers, over the ground but
+## under everyone. The first one, a 62-pixel picture between two pillars of
+## rock with a square pool, stood on the brook like a patch, wider than a
+## one-cell brook and narrower than a three-cell one.
 const FALLS := preload("res://assets/waterfall.png")
 const FALL_FRAMES := 9
 const FALL_FPS := 9.0
-const FALL_BASE := 55.0
-## A touch darker than drawn: PixelLab's water is brighter than the brooks'.
-const FALL_TINT := Color(0.82, 0.88, 0.92)
+const FALL_INSET := 3.0
+## Lighter than drawn, towards the brooks' own water: PixelLab's is a deep
+## navy beside them.
+const FALL_TINT := Color(1.1, 1.15, 1.15)
 var _falls := {}
 var _fall_time := 0.0
 
@@ -278,34 +351,6 @@ func _terraced(cell: Vector2i) -> bool:
 	return World.walkable(cell) and look >= 0 and look != World.ARROYO
 
 
-## A brook's level on a row: the highest step under the cells of its run
-## across that row (`cell` is any of them), each cell of the run as well. A
-## brook runs across the steps at a slant, so its own cells straddle one; the
-## water on a row is one level, and it falls where that level drops.
-func _brook_row(cell: Vector2i) -> Array:
-	while World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
-		cell += Vector2i.LEFT
-	var run: Array[Vector2i] = []
-	var level := 0
-	while World.zone_at(cell) == World.ARROYO and run.size() < 5:
-		run.append(cell)
-		level = maxi(level, World.height(cell))
-		cell += Vector2i.RIGHT
-	return [run, level]
-
-
-## Whether the brook falls into the run of brook that starts at `cell`, from
-## the row above, and so a waterfall stands over it.
-func _falls_into(cell: Vector2i) -> bool:
-	if World.zone_at(cell) != World.ARROYO or World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
-		return false
-	var row := _brook_row(cell)
-	for under: Vector2i in row[0]:
-		if World.zone_at(under + Vector2i.UP) == World.ARROYO:
-			return _brook_row(under + Vector2i.UP)[1] > row[1]
-	return false
-
-
 ## The step under a point of the world, for a walk's hop (`Climb`), or -1
 ## where none shows: a path is the ramp, and water and banks have none.
 func step_at(at: Vector2) -> int:
@@ -398,7 +443,9 @@ func _cliffs(cell: Vector2i) -> Array:
 			for i in range(shade.size() - 1, -1, -1):
 				points.append(shade[i])
 				colours.append(Color(SIDE_DARK, 0.0))
-			out.append([points, colours, PackedVector2Array(), null])
+			# A shade whose step doubles back on itself cannot be filled.
+			if not Geometry2D.triangulate_polygon(points).is_empty():
+				out.append([points, colours, PackedVector2Array(), null])
 	return out
 
 
@@ -424,36 +471,61 @@ func _face(run: Array, corner: Vector2, own: Array, rock: Array, out: Array) -> 
 		uvs.append((rock[1].position + Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO,
 			rock[1].size)) / rock[0].get_size())
 	out.append([cast, _all(CAST, cast.size()), CAST_WIDTH])
-	out.append([points, colours, uvs, rock[0]])
+	# A face whose top doubles back on itself (two crossings a step apart
+	# rounding to one pixel) cannot be filled; its lines are still drawn.
+	if not Geometry2D.triangulate_polygon(points).is_empty():
+		out.append([points, colours, uvs, rock[0]])
 	out.append([foot, _all(FOOT, foot.size()), 1.0])
 	out.append([top, _lip_along(top, own[0], own[1], corner), LIP])
 
 
 ## Brings the waterfalls in view into being and lets the ones out of view go:
-## one where a brook's row is a step below the row above (`_falls_into`),
-## centred on the row's run of brook, its pool on the bottom of its cells.
+## a set of pieces at the west end of each falling run, keyed on that cell.
 func _show_falls() -> void:
 	for cell: Vector2i in _falls.keys():
 		if not _shown.has_point(cell):
-			_falls[cell].queue_free()
+			for piece: Sprite2D in _falls[cell]:
+				piece.queue_free()
 			_falls.erase(cell)
 	for y in range(_shown.position.y, _shown.end.y):
 		for x in range(_shown.position.x, _shown.end.x):
 			var cell := Vector2i(x, y)
-			if _falls.has(cell) or not _falls_into(cell):
+			if _falls.has(cell) or not World.falls_at(cell) or World.falls_at(cell + Vector2i.LEFT):
 				continue
-			var run: int = _brook_row(cell)[0].size()
-			var fall := Sprite2D.new()
-			fall.texture = FALLS
-			fall.hframes = FALL_FRAMES
-			fall.centered = false
-			fall.modulate = FALL_TINT
-			var cell_size := FALLS.get_size() / Vector2(FALL_FRAMES, 1)
-			var middle := Grid.cell_to_world(cell).x + Grid.TILE_SIZE.x * (run - 1) * 0.5
-			fall.position = Vector2(middle - cell_size.x * 0.5,
-				Grid.cell_to_world(cell).y + Grid.TILE_SIZE.y * 0.5 - FALL_BASE).round()
-			add_child(fall)
-			_falls[cell] = fall
+			var run: int = World.brook_row(cell)[0].size()
+			var frame := FALLS.get_size() / Vector2(FALL_FRAMES, 1)
+			var left := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5 + Vector2(FALL_INSET, 0.0)
+			var wide := Grid.TILE_SIZE.x * run - FALL_INSET * 2.0
+			# From the step itself, where the land either side drops: the same
+			# line the rock faces hang from, so the fall and its cliffs are one.
+			# The land either side is looked at first: under the brook itself
+			# the step can lie a row off, the brook's level being its row's.
+			var top := Grid.cell_to_world(cell).y - Grid.TILE_SIZE.y * 0.5
+			for side: float in [left.x - FALL_INSET * 2.0, left.x + wide + FALL_INSET * 2.0,
+					left.x + wide * 0.5]:
+				var over := Vector2(side, Grid.cell_to_world(cell).y - Grid.TILE_SIZE.y * 1.5)
+				var under := Vector2(side, Grid.cell_to_world(cell).y + Grid.TILE_SIZE.y * 0.5)
+				if _tier(over) > _tier(under):
+					top = _crossing(over, under).y
+					break
+			var pieces: Array[Sprite2D] = []
+			var done := 0.0
+			while done < wide:
+				var piece := Sprite2D.new()
+				piece.texture = FALLS
+				piece.centered = false
+				piece.region_enabled = true
+				piece.modulate = FALL_TINT
+				# A piece cut short keeps the middle of the picture, its sides
+				# being the same water as anywhere else.
+				var w := minf(frame.x, wide - done)
+				piece.set_meta(&"from", floorf((frame.x - w) * 0.5))
+				piece.region_rect = Rect2(piece.get_meta(&"from"), 0.0, w, frame.y)
+				piece.position = Vector2(left.x + done, top).round()
+				add_child(piece)
+				pieces.append(piece)
+				done += w
+			_falls[cell] = pieces
 
 
 ## Keeps the waterfalls falling, all on one clock.
@@ -462,8 +534,10 @@ func _pour(delta: float) -> void:
 		return
 	_fall_time += delta
 	var frame := int(_fall_time * FALL_FPS) % FALL_FRAMES
-	for fall: Sprite2D in _falls.values():
-		fall.frame = frame
+	var wide := FALLS.get_width() / float(FALL_FRAMES)
+	for pieces: Array in _falls.values():
+		for piece: Sprite2D in pieces:
+			piece.region_rect.position.x = frame * wide + piece.get_meta(&"from")
 ```
 <!-- /código -->
 
@@ -478,11 +552,20 @@ cuánto levantar el dibujo.
   Lo da `main.gd` (`_step_at`): dentro de una casa no hay escalones, y en el
   suelo `Ground.step_at` deja fuera caminos, agua y orillas, igual que las
   caras.
-- Con un escalón más alto justo al norte de los pies (`FACE_REACH`) y
-  andando hacia arriba, está trepando por la cara: va a `SCRAMBLE` de su paso.
-- Al cambiar de escalón da un salto: un arco de `HOP_FOR` segundos que levanta
-  el dibujo `HOP_UP` píxeles al subir, `HOP_DOWN` al bajar (a `LEAP`, más
-  deprisa) y `SIDE_HOP` cruzando de lado.
+- **Subir es trepar.** Con un escalón más alto justo al norte de los pies
+  (`FACE_REACH`) y andando hacia arriba, está en la cara. Avanza a tirones:
+  cada `PULL` segundos un impulso que sube el cuerpo `BOB` píxeles y casi
+  nada entre dos, `SCRAMBLE` de su paso de media. Arriba se aúpa con un salto
+  de `HOP_UP`.
+- **Bajar es saltar.** Al pasar el borde hacia el sur salta durante
+  `JUMP_FOR` segundos, a `LEAP` de su paso. Los pies siguen bajando por la
+  cara, pero el cuerpo se queda un momento arriba y luego cae como cae algo:
+  lo que han avanzado los pies menos lo que ha caído el cuerpo es una
+  parábola, `FALL * t * (1 - t)`, más un pequeño arco de `HOP_DOWN`. Al tocar
+  suelo, `landed` da una pisada.
+- De lado, el escalón es un salto pequeño (`SIDE_HOP`).
+- En el aire (`airborne`) las piernas no siguen el ciclo: se quedan en la
+  zancada.
 
 El jugador lo usa sólo cuando anda por su cuenta: un paseo que el juego da por
 él, como rodear una casa al construirla, no salta. Los vecinos multiplican por
@@ -499,20 +582,33 @@ extends RefCounted
 ## and every villager hold one. The steps change nothing about where you can
 ## go (`World.tier_at`), and walking straight over a face of rock at the same
 ## pace read as gliding over a painting of one. So whoever crosses one makes
-## the gesture: up a face they scramble (`SCRAMBLE` of their pace) and hop
-## onto the top; off the edge they hop down at a bound (`LEAP`); a step seen
-## from the side is a smaller hop. The hop is a lift of the sprite, an arc
-## `HOP_FOR` long, in whole pixels; the feet never leave the ground's line.
+## the gesture, and each is a lift of the sprite in whole pixels, the feet
+## never leaving the ground's line:
+## - Up a face they climb: heaves (`PULL` long, `SCRAMBLE` of their pace on
+##   average, almost still between two), the body bobbing with each, and at
+##   the top they pull themselves over with a hop (`HOP_UP`).
+## - Off the edge they jump: `JUMP_FOR` long at a bound (`LEAP`), the body
+##   rising `HOP_DOWN` and then falling under gravity to the feet, which have
+##   gone on down the face, so it reads as a drop and not a step; `landed`
+##   says when they touch down, for a footfall.
+## - A step seen from the side is a smaller hop (`SIDE_HOP`).
+## `airborne` is true in the air, for holding a stride frame meanwhile.
 
-const HOP_FOR := 0.26
+const HOP_FOR := 0.22
 const HOP_UP := 5.0
-const HOP_DOWN := 4.0
-const SIDE_HOP := 2.0
-const SCRAMBLE := 0.55
-const LEAP := 1.5
+const SIDE_HOP := 3.0
+const JUMP_FOR := 0.34
+const HOP_DOWN := 5.0
+const LEAP := 1.4
+## About how far the feet go in a jump (a walker at `LEAP` for `JUMP_FOR`):
+## what the body lags them by, at most a quarter of it.
+const FALL := 40.0
+const SCRAMBLE := 0.4
+const PULL := 0.32
+const BOB := 3.0
 ## How far north of the feet the top of a face is looked for: a face is
 ## `Ground.FACE` pixels a step, and feet that far below a higher step are on it.
-const FACE_REACH := 10.0
+const FACE_REACH := 12.0
 
 ## Point -> the step there, or -1 where no step shows (indoors, on a path or
 ## in water: a path is the ramp). Handed in by whoever knows; unset, nothing
@@ -521,8 +617,17 @@ var ground := Callable()
 
 var _was := -1
 var _hop := 0.0
+var _long := 0.0
 var _height := 0.0
 var _down := false
+var _climb := 0.0
+## Whether the last `step` touched down from a jump.
+var landed := false
+
+
+## Whether they are in the air, mid-hop or mid-jump.
+func airborne() -> bool:
+	return _hop > 0.0
 
 
 ## One frame of walking at `at` towards `way`: `x` is what to multiply the
@@ -534,21 +639,39 @@ func step(at: Vector2, way: Vector2, delta: float) -> Vector2:
 	if here >= 0 and _was >= 0 and here != _was and _hop <= 0.0:
 		_down = here < _was
 		var across := absf(way.x) > absf(way.y)
-		_height = SIDE_HOP if across else (HOP_DOWN if _down else HOP_UP)
-		_hop = HOP_FOR
+		if across:
+			_height = SIDE_HOP
+			_long = HOP_FOR
+			_down = false
+		elif _down:
+			_height = HOP_DOWN
+			_long = JUMP_FOR
+		else:
+			_height = HOP_UP
+			_long = HOP_FOR
+		_hop = _long
 	_was = here
-	var pace := 1.0
-	var lift := 0.0
+	landed = false
 	if _hop > 0.0:
 		_hop = maxf(_hop - delta, 0.0)
-		lift = roundf(sin(PI * (1.0 - _hop / HOP_FOR)) * _height)
-		if _down:
-			pace = LEAP
-	elif here >= 0 and way.y < -0.3 \
+		var t := 1.0 - _hop / _long
+		var lift := sin(PI * t) * _height
+		if not _down:
+			return Vector2(1.0, roundf(lift))
+		# The feet go on down the face at `LEAP`; the body hangs over the edge
+		# and then drops to them: how far the feet have come less how far a
+		# falling body has, which is a parabola, t(1 - t).
+		landed = _hop <= 0.0
+		return Vector2(LEAP, roundf(lift + FALL * t * (1.0 - t)))
+	if here >= 0 and way.y < -0.3 \
 			and int(ground.call(at - Vector2(0.0, FACE_REACH))) > here:
-		pace = SCRAMBLE
-	return Vector2(pace, lift)
-
+		# Climbing: a heave, then a breath; the body rises a little ahead of
+		# the feet on each heave.
+		_climb += delta
+		var heave := maxf(sin(TAU * _climb / PULL), 0.0)
+		return Vector2(SCRAMBLE * (0.15 + 2.6 * heave), roundf(heave * BOB))
+	_climb = 0.0
+	return Vector2(1.0, 0.0)
 ```
 <!-- /código -->
 
@@ -634,8 +757,12 @@ func _physics_process(delta: float) -> void:
 		_walk.position.y = -lift
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
-		_walk_time += delta * walk_fps * (pace / speed)
+		# In the air the legs hold their stride.
+		if not climb.airborne():
+			_walk_time += delta * walk_fps * (pace / speed)
 		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
+		if climb.landed:
+			stepped.emit()
 		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.
@@ -670,8 +797,11 @@ func _process(delta: float) -> void:
 		return
 	var climbing := climb.step(position, goal - position, delta)
 	position = position.move_toward(goal, pace * climbing.x * delta)
-	_walk_time += delta * walk_fps * climbing.x
+	if not climb.airborne():
+		_walk_time += delta * walk_fps * climbing.x
 	var step := int(_walk_time) % _sprite.hframes
+	if climb.landed:
+		stepped.emit()
 	_sprite.frame = _row * _sprite.hframes + step
 	if step != _last_step and step in FOOTFALLS:
 		stepped.emit()

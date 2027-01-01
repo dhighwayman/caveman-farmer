@@ -1905,14 +1905,19 @@ noise, like everything else in `World`, cut into steps and held flat round the
 village. A step is drawn as a face of rock hung from where it crosses each
 cell, found to the pixel, because a height per cell turned every slope into a
 staircase of one-cell faces. Where a brook drops a step there is a PixelLab
-waterfall. Nothing about it blocks you: making heights change where you can
-walk would have been a different map, and every path, errand and villager's
-route was laid over this one.
+waterfall, a curtain laid across the brook's whole run from the step down.
+Nothing on land blocks you: making heights change where you can walk would
+have been a different map, and every path, errand and villager's route was laid
+over this one. A waterfall does: `World.walkable` makes its cells a wall, since
+wading up one read as walking up a painting of water, so you go round it on
+the bank. Two steps on broad hills, not three on narrow ones: the first map
+had a cliff every few paces.
 
 **Crossing a step is a gesture.** Heights that change nothing about where
 you walk still read as gliding over a painting if you cross them at an even
-pace, so everyone who walks carries a `Climb`: up a face they scramble, at
-the top they hop, off an edge they bound down.
+pace, so everyone who walks carries a `Climb`: up a face they climb in heaves,
+at the top they pull themselves over, and off an edge they jump, the body
+hanging a moment and then falling after the feet on a parabola.
 
 **A master at home works.** A villager stood at their bench facing the door,
 and was already in when you had just left them in the street. Now one in the

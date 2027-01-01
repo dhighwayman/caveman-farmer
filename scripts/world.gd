@@ -926,7 +926,7 @@ static func inside(cell: Vector2i) -> bool:
 
 ## Whether your feet can be there.
 static func walkable(cell: Vector2i) -> bool:
-	return ZONES[zone_at(cell)]["walk"]
+	return ZONES[zone_at(cell)]["walk"] and not falls_at(cell)
 
 
 ## Whether seed takes there. The plain and the marsh, and nowhere else.
@@ -1147,13 +1147,15 @@ static func in_clearing(cell: Vector2i) -> bool:
 ## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing)
 ## and the market (past `MARKET_CLEAR`), so the hills start out in the country
 ## and the squares are flat. Only drawn:
-## a step is a cliff's face (`ground.gd`'s `_cliffs`) and where a brook steps
-## down, a waterfall, but every cell is exactly as walkable as before, since
-## every path, errand and villager's walk was laid out over this map.
-const TIERS := 3
-const HILLS := 13.0
-const STEP_FROM := 0.36
-const STEP := 0.13
+## a step is a cliff's face (`ground.gd`'s `_cliffs`), and every land cell is
+## exactly as walkable as before, since every path, errand and villager's walk
+## was laid out over this map. Where a brook steps down it falls (`falls_at`),
+## and that water is a wall. Two steps, broad hills: three on a 13-cell noise
+## put a cliff across every other walk.
+const TIERS := 2
+const HILLS := 20.0
+const STEP_FROM := 0.5
+const STEP := 0.16
 const LOWLAND := 22.0
 ## And a finer octave, so a step wanders like a hillside instead of running
 ## as straight as a wall.
@@ -1168,6 +1170,42 @@ static func height(cell: Vector2i) -> int:
 	var steps := tier_at(Vector2(cell))
 	_heights[cell] = steps
 	return steps
+
+
+## A brook's level on a row: the highest step under the cells of its run
+## across that row (`cell` is any of them), and the run itself, west to east. A
+## brook runs across the steps at a slant, so its own cells straddle one; the
+## water on a row is one level, and it falls where that level drops.
+static func brook_row(cell: Vector2i) -> Array:
+	while zone_at(cell + Vector2i.LEFT) == ARROYO:
+		cell += Vector2i.LEFT
+	var run: Array[Vector2i] = []
+	var level := 0
+	while zone_at(cell) == ARROYO and run.size() < 5:
+		run.append(cell)
+		level = maxi(level, height(cell))
+		cell += Vector2i.RIGHT
+	return [run, level]
+
+
+## Whether a cell is brook falling from the row above: its row's run is a step
+## below the run it touches above. The whole run of a fall is a wall (`walkable`):
+## you cannot wade up or down a waterfall, you go round it on the bank.
+static func falls_at(cell: Vector2i) -> bool:
+	if _falling.has(cell):
+		return _falling[cell]
+	var falls := false
+	if zone_at(cell) == ARROYO:
+		var row := brook_row(cell)
+		for under: Vector2i in row[0]:
+			if zone_at(under + Vector2i.UP) == ARROYO:
+				falls = brook_row(under + Vector2i.UP)[1] > row[1]
+				break
+		for at: Vector2i in row[0]:
+			_falling[at] = falls
+	_falling[cell] = falls
+	return falls
+static var _falling := {}
 
 
 ## The step the land is on at any point, in cells (a cell's centre is the cell

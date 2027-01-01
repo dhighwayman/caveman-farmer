@@ -142,14 +142,19 @@ atravesada y otra a lo largo.
 python3 tools/pixellab.py objects art_src/pixellab/objects fords.png stepping_stones_across stepping_stones_up
 ```
 
-La cascada (lección 81) es uno de los 16 candidatos de un objeto de 64 píxeles
-("wide low waterfall spanning its whole width..."), animado con v3 ("water
-flowing continuously down over the ledge... rocks completely still"), nueve
-fotogramas. Una primera de 48 píxeles (`waterfall`) se quedaba estrecha para
-los arroyos y se guarda como historia.
+La cascada (lección 81) es una imagen `create_image_pro` de 64x32 ("a low
+wide waterfall seen in a top-down RPG: a short band of blue water pouring over
+a ledge... fills the full width from the left border to the right border, no
+rocks, no pillars, no pool"), el candidato 19 de 25, animada con
+`animate_image` ("the water sheet pours steadily downward... white foam at the
+bottom churning and splashing, seamless loop"), nueve fotogramas. Los
+fotogramas se guardan en `art_src/pixellab/objects/waterfall_curtain/` con la
+forma de un objeto exportado, para que `objects` la lea. Las de antes, de 48 y
+de 64 píxeles (`waterfall`, `waterfall_wide`), tenían pilares de roca y una
+poza cuadrada, y se guardan como historia.
 
 ```
-python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_wide@flowing"
+python3 tools/pixellab.py objects art_src/pixellab/objects waterfall.png "waterfall_curtain@flowing"
 ```
 
 Las cuevas (lección 85) son un tileset `pro` de 64 píxeles ("dark cave

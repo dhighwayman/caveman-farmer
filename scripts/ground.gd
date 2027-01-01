@@ -168,18 +168,24 @@ const SIDE_SHADE := 7.0
 const SIDE_DARK := Color(0.02, 0.04, 0.02, 0.30)
 ## Cell -> what `_cliffs` draws there, like `_edges`.
 var _steps := {}
-## Where a brook steps down: a PixelLab waterfall (`waterfall.png`, nine frames
-## of water falling, `FALL_FPS`), a sprite each, made and freed with the view
-## like the flowers, and over the ground but under everyone, as a frontier is.
-## One broad fall, as wide as a brook is drawn (the first, PixelLab's 48-pixel
-## one, left water showing either side of it), standing on `FALL_BASE`, the
-## foot of its pool, which goes on the bottom of the cells it falls into.
+## Where a brook steps down (`World.falls_at`): a PixelLab sheet of falling
+## water (`waterfall.png`, nine frames, `FALL_FPS`), a band with foam along its
+## foot and nothing either side, so it is laid across the brook's whole run,
+## `FALL_INSET` in from each side where the banks' lips reach into it: one
+## piece for a run of two cells, a piece cut down for one, two for three. Its
+## top is the step where the land beside drops (`_crossing`), the line the
+## rock faces hang from, and the cells it falls into are a wall
+## (`World.walkable`): you go round a fall, not through it. Made and freed with the view like the flowers, over the ground but
+## under everyone. The first one, a 62-pixel picture between two pillars of
+## rock with a square pool, stood on the brook like a patch, wider than a
+## one-cell brook and narrower than a three-cell one.
 const FALLS := preload("res://assets/waterfall.png")
 const FALL_FRAMES := 9
 const FALL_FPS := 9.0
-const FALL_BASE := 55.0
-## A touch darker than drawn: PixelLab's water is brighter than the brooks'.
-const FALL_TINT := Color(0.82, 0.88, 0.92)
+const FALL_INSET := 3.0
+## Lighter than drawn, towards the brooks' own water: PixelLab's is a deep
+## navy beside them.
+const FALL_TINT := Color(1.1, 1.15, 1.15)
 var _falls := {}
 var _fall_time := 0.0
 
@@ -424,34 +430,6 @@ func _terraced(cell: Vector2i) -> bool:
 	return World.walkable(cell) and look >= 0 and look != World.ARROYO
 
 
-## A brook's level on a row: the highest step under the cells of its run
-## across that row (`cell` is any of them), each cell of the run as well. A
-## brook runs across the steps at a slant, so its own cells straddle one; the
-## water on a row is one level, and it falls where that level drops.
-func _brook_row(cell: Vector2i) -> Array:
-	while World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
-		cell += Vector2i.LEFT
-	var run: Array[Vector2i] = []
-	var level := 0
-	while World.zone_at(cell) == World.ARROYO and run.size() < 5:
-		run.append(cell)
-		level = maxi(level, World.height(cell))
-		cell += Vector2i.RIGHT
-	return [run, level]
-
-
-## Whether the brook falls into the run of brook that starts at `cell`, from
-## the row above, and so a waterfall stands over it.
-func _falls_into(cell: Vector2i) -> bool:
-	if World.zone_at(cell) != World.ARROYO or World.zone_at(cell + Vector2i.LEFT) == World.ARROYO:
-		return false
-	var row := _brook_row(cell)
-	for under: Vector2i in row[0]:
-		if World.zone_at(under + Vector2i.UP) == World.ARROYO:
-			return _brook_row(under + Vector2i.UP)[1] > row[1]
-	return false
-
-
 ## The step under a point of the world, for a walk's hop (`Climb`), or -1
 ## where none shows: a path is the ramp, and water and banks have none.
 func step_at(at: Vector2) -> int:
@@ -544,7 +522,9 @@ func _cliffs(cell: Vector2i) -> Array:
 			for i in range(shade.size() - 1, -1, -1):
 				points.append(shade[i])
 				colours.append(Color(SIDE_DARK, 0.0))
-			out.append([points, colours, PackedVector2Array(), null])
+			# A shade whose step doubles back on itself cannot be filled.
+			if not Geometry2D.triangulate_polygon(points).is_empty():
+				out.append([points, colours, PackedVector2Array(), null])
 	return out
 
 
@@ -570,36 +550,61 @@ func _face(run: Array, corner: Vector2, own: Array, rock: Array, out: Array) -> 
 		uvs.append((rock[1].position + Vector2(_fold(at.x), _fold(at.y)).clamp(Vector2.ZERO,
 			rock[1].size)) / rock[0].get_size())
 	out.append([cast, _all(CAST, cast.size()), CAST_WIDTH])
-	out.append([points, colours, uvs, rock[0]])
+	# A face whose top doubles back on itself (two crossings a step apart
+	# rounding to one pixel) cannot be filled; its lines are still drawn.
+	if not Geometry2D.triangulate_polygon(points).is_empty():
+		out.append([points, colours, uvs, rock[0]])
 	out.append([foot, _all(FOOT, foot.size()), 1.0])
 	out.append([top, _lip_along(top, own[0], own[1], corner), LIP])
 
 
 ## Brings the waterfalls in view into being and lets the ones out of view go:
-## one where a brook's row is a step below the row above (`_falls_into`),
-## centred on the row's run of brook, its pool on the bottom of its cells.
+## a set of pieces at the west end of each falling run, keyed on that cell.
 func _show_falls() -> void:
 	for cell: Vector2i in _falls.keys():
 		if not _shown.has_point(cell):
-			_falls[cell].queue_free()
+			for piece: Sprite2D in _falls[cell]:
+				piece.queue_free()
 			_falls.erase(cell)
 	for y in range(_shown.position.y, _shown.end.y):
 		for x in range(_shown.position.x, _shown.end.x):
 			var cell := Vector2i(x, y)
-			if _falls.has(cell) or not _falls_into(cell):
+			if _falls.has(cell) or not World.falls_at(cell) or World.falls_at(cell + Vector2i.LEFT):
 				continue
-			var run: int = _brook_row(cell)[0].size()
-			var fall := Sprite2D.new()
-			fall.texture = FALLS
-			fall.hframes = FALL_FRAMES
-			fall.centered = false
-			fall.modulate = FALL_TINT
-			var cell_size := FALLS.get_size() / Vector2(FALL_FRAMES, 1)
-			var middle := Grid.cell_to_world(cell).x + Grid.TILE_SIZE.x * (run - 1) * 0.5
-			fall.position = Vector2(middle - cell_size.x * 0.5,
-				Grid.cell_to_world(cell).y + Grid.TILE_SIZE.y * 0.5 - FALL_BASE).round()
-			add_child(fall)
-			_falls[cell] = fall
+			var run: int = World.brook_row(cell)[0].size()
+			var frame := FALLS.get_size() / Vector2(FALL_FRAMES, 1)
+			var left := Grid.cell_to_world(cell) - Grid.TILE_SIZE * 0.5 + Vector2(FALL_INSET, 0.0)
+			var wide := Grid.TILE_SIZE.x * run - FALL_INSET * 2.0
+			# From the step itself, where the land either side drops: the same
+			# line the rock faces hang from, so the fall and its cliffs are one.
+			# The land either side is looked at first: under the brook itself
+			# the step can lie a row off, the brook's level being its row's.
+			var top := Grid.cell_to_world(cell).y - Grid.TILE_SIZE.y * 0.5
+			for side: float in [left.x - FALL_INSET * 2.0, left.x + wide + FALL_INSET * 2.0,
+					left.x + wide * 0.5]:
+				var over := Vector2(side, Grid.cell_to_world(cell).y - Grid.TILE_SIZE.y * 1.5)
+				var under := Vector2(side, Grid.cell_to_world(cell).y + Grid.TILE_SIZE.y * 0.5)
+				if _tier(over) > _tier(under):
+					top = _crossing(over, under).y
+					break
+			var pieces: Array[Sprite2D] = []
+			var done := 0.0
+			while done < wide:
+				var piece := Sprite2D.new()
+				piece.texture = FALLS
+				piece.centered = false
+				piece.region_enabled = true
+				piece.modulate = FALL_TINT
+				# A piece cut short keeps the middle of the picture, its sides
+				# being the same water as anywhere else.
+				var w := minf(frame.x, wide - done)
+				piece.set_meta(&"from", floorf((frame.x - w) * 0.5))
+				piece.region_rect = Rect2(piece.get_meta(&"from"), 0.0, w, frame.y)
+				piece.position = Vector2(left.x + done, top).round()
+				add_child(piece)
+				pieces.append(piece)
+				done += w
+			_falls[cell] = pieces
 
 
 ## Keeps the waterfalls falling, all on one clock.
@@ -608,8 +613,10 @@ func _pour(delta: float) -> void:
 		return
 	_fall_time += delta
 	var frame := int(_fall_time * FALL_FPS) % FALL_FRAMES
-	for fall: Sprite2D in _falls.values():
-		fall.frame = frame
+	var wide := FALLS.get_width() / float(FALL_FRAMES)
+	for pieces: Array in _falls.values():
+		for piece: Sprite2D in pieces:
+			piece.region_rect.position.x = frame * wide + piece.get_meta(&"from")
 
 
 ## Takes away the flower on a cell, if there is one: it has just been dug up or

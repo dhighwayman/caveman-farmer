@@ -94,10 +94,12 @@ static func in_clearing(cell: Vector2i) -> bool:
 ## `STEP_FROM`, held down near the village (`LOWLAND` cells past the clearing)
 ## and the market (past `MARKET_CLEAR`), so the hills start out in the country
 ## and the squares are flat. Only drawn:
-## a step is a cliff's face (`ground.gd`'s `_cliffs`) and where a brook steps
-## down, a waterfall, but every cell is exactly as walkable as before, since
-## every path, errand and villager's walk was laid out over this map.
-const TIERS := 3
+## a step is a cliff's face (`ground.gd`'s `_cliffs`), and every land cell is
+## exactly as walkable as before, since every path, errand and villager's walk
+## was laid out over this map. Where a brook steps down it falls (`falls_at`),
+## and that water is a wall. Two steps, broad hills: three on a 13-cell noise
+## put a cliff across every other walk.
+const TIERS := 2
 
 
 ## The step the land is on at any point, in cells (a cell's centre is the cell
@@ -887,8 +889,12 @@ func _physics_process(delta: float) -> void:
 		_walk.position.y = -lift
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
-		_walk_time += delta * walk_fps * (pace / speed) * GAITS[gait]["cycle"]
+		# In the air the legs hold their stride.
+		if not climb.airborne():
+			_walk_time += delta * walk_fps * (pace / speed) * GAITS[gait]["cycle"]
 		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
+		if climb.landed:
+			stepped.emit()
 		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.

@@ -416,8 +416,12 @@ func _physics_process(delta: float) -> void:
 		_walk.position.y = -lift
 		# Wind the cycle down with the pace, or a tired caveman would trudge
 		# along scrubbing his legs at full speed.
-		_walk_time += delta * walk_fps * (pace / speed) * GAITS[gait]["cycle"]
+		# In the air the legs hold their stride.
+		if not climb.airborne():
+			_walk_time += delta * walk_fps * (pace / speed) * GAITS[gait]["cycle"]
 		var step := STANDING + 1 + int(_walk_time) % (WALK_FRAMES - 1)
+		if climb.landed:
+			stepped.emit()
 		_walk.frame = _walk_row() * _walk.hframes + step
 		# Only on the frame it *changes* to a footfall, or a slow tired walk would
 		# fire the same step several frames running.

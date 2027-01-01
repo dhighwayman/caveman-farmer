@@ -278,8 +278,11 @@ func _process(delta: float) -> void:
 		return
 	var climbing := climb.step(position, goal - position, delta)
 	position = position.move_toward(goal, pace * climbing.x * delta)
-	_walk_time += delta * walk_fps * climbing.x
+	if not climb.airborne():
+		_walk_time += delta * walk_fps * climbing.x
 	var step := int(_walk_time) % _sprite.hframes
+	if climb.landed:
+		stepped.emit()
 	_sprite.frame = _row * _sprite.hframes + step
 	if step != _last_step and step in FOOTFALLS:
 		stepped.emit()
